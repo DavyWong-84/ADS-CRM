@@ -69,6 +69,7 @@ async function start(kept) {
   progress(1, '开档！');
 
   G.mode = 'menu';
+  app.dataset.screen = 'title';
   ui.show('title');
   boot.classList.add('boot--gone');
   setTimeout(() => boot.remove(), 600);
@@ -141,6 +142,7 @@ function startLevel(levelId) {
   stage.load({ stageId, stageDef, level, loadout, data });
   stage.setView('play');
   G.mode = 'play';
+  app.dataset.screen = 'hud';
   ui.show('hud', { level, stage: stageDef });
 }
 
@@ -149,6 +151,7 @@ function toMenu(screen, screenParams) {
   stopLevel();
   G.mode = 'menu';
   if (wasPlaying || !stage.loaded) showStall(); else stage.setView('title');
+  app.dataset.screen = screen;
   ui.show(screen, screenParams);
 }
 
@@ -291,7 +294,11 @@ function watchSpeed(ms) {
   frames++;
   if (ms > 30) slow++;
   if (frames < 120) return;
-  if (slow > 70) { stage.setQuality(QUALITY[qualityStep++]); }
+  if (slow > 70) {
+    const step = QUALITY[qualityStep++];
+    // never sharper than the screen itself
+    stage.setQuality({ ...step, dpr: Math.min(step.dpr, window.devicePixelRatio || 1) });
+  }
   frames = 0; slow = 0;
 }
 

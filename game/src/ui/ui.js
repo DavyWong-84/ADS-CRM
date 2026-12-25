@@ -49,7 +49,7 @@ function loadStyles() {
  *   titleTop     bottom edge of the title signboard
  *   titleBottom  height of the tagline and the 开档 button at the bottom of the title
  */
-export const UI_INSETS = { hud: 66, slip: 122, slipTall: 226, titleTop: 216, titleBottom: 170 };
+export const UI_INSETS = { hud: 66, slip: 134, slipTall: 249, titleTop: 216, titleBottom: 170 };
 
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true }, seen: {} };
 

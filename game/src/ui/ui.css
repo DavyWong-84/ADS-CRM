@@ -904,9 +904,9 @@
 .tk-item__name { min-width: 0; font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); }
 .tk-item__name.is-long { font-size: var(--tk-fs-2); }   /* four characters and more would wrap */
 .tk-item__mods { display: flex; flex-wrap: wrap; gap: 3px 5px; margin-top: 3px; padding-left: 1px; }
-.tk-item__hints { display: flex; flex-wrap: wrap; gap: 4px 3px; margin-top: 5px; --tk-icon: 17px; }
+.tk-item__hints { display: flex; flex-wrap: wrap; gap: 4px 2px; margin-top: 5px; --tk-icon: 20px; }
 .is-hintless .tk-item__hints { display: none; }
-.tk-hint { position: relative; display: block; border-radius: 50%; }
+.tk-hint { position: relative; display: block; border-radius: 4px; }
 /* an extra the customer asked for: a red + on the corner, so the row keeps its width */
 .tk-hint.is-extra::before {
   content: '+';

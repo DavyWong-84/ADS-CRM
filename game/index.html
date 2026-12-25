@@ -26,6 +26,16 @@
   #safe { position: absolute; visibility: hidden; pointer-events: none;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 
+  /* Share and comment, drawn by the host page inside these tags where it offers them
+     (they stay hidden otherwise). Shown on the title screen only. */
+  #platform { position: absolute; z-index: 5; display: none; gap: 8px;
+    top: calc(env(safe-area-inset-top, 0px) + 12px); left: calc(env(safe-area-inset-left, 0px) + 12px); }
+  #app[data-screen="title"] #platform { display: flex; }
+  #platform button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+    border: 2px solid rgba(255, 244, 220, .45); border-radius: 50%; background: rgba(27, 21, 53, .86); color: #fff4dc; }
+  #platform button:active { background: #3a2c6e; }
+  #platform svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
   #boot { position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
     background: radial-gradient(120% 80% at 50% 30%, #2b1f55 0%, #1b1535 55%, #0d0a1c 100%); transition: opacity .5s ease; }
   #boot.boot--gone { opacity: 0; pointer-events: none; }
@@ -41,6 +51,10 @@
   <canvas id="scene"></canvas>
   <div id="ui"></div>
   <div id="safe"></div>
+  <div id="platform">
+    <claude-share hidden><button type="button" aria-label="分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></claude-share>
+    <claude-comment hidden><button type="button" aria-label="留言"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></button></claude-comment>
+  </div>
   <div id="boot">
     <h1 class="boot__name">头家来一碟</h1>
     <div class="boot__bar"><div class="boot__fill"></div></div>

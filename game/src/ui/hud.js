@@ -14,6 +14,7 @@ const FEVER_BANNER_MS = 1700;                 // matches the tk-banner animation
 const MAX_NEXT_ICONS = 3;                    // more would push the pill off the screen edge
 const HEAT_EDGE = 34;                         // closest the 镬气 meter's centre gets to the left edge
 const HEAT_REACH = 124;                       // how far left of the first customer it stands on wide screens
+const SLIP_BOOST = 1.1;                       // order chits are drawn a little larger than the scene's scale: they are the text players read most
 const SLIP_WIDTH = 96;                        // order chit width at scale 1; keep in step with --tk-slip-w in ui.css
 
 const REJECT_TEXT = {
@@ -270,7 +271,7 @@ export function createHud({ data, icons, on, hintsOn }) {
       setShown(slip, a.visible);
       if (!a.visible) continue;
       if (!slip.height) slip.height = slip.paper.offsetHeight;   // one layout read per new chit
-      const s = scaleOf(a);
+      const s = scaleOf(a) * SLIP_BOOST;
       const halfWidth = SLIP_WIDTH * s / 2;
       const x = clamp(a.x, halfWidth + 4, size.w - halfWidth - 4);
       const y = Math.max(a.y, size.top + 10 + slip.height * s);  // never slide under the top bar

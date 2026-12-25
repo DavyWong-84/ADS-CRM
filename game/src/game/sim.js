@@ -133,26 +133,61 @@ function seededRandom(seed) {
 const roundMoney = (rm) => Math.round(rm * 10) / 10;
 const roundHeat = (value) => Math.round(value * 100) / 100;
 
+function shuffled(list, random) {
+  const cards = [...list];
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  return cards;
+}
+
+// `count` picks from `options` in random order, every option equally often (the odd
+// ones out go to random options).
+function dealEvenly(options, count, random) {
+  const order = shuffled(options, random);
+  return shuffled(Array.from({ length: count }, (_, i) => order[i % order.length]), random);
+}
+
+// `count` yes/no answers in random order, the share `chance` of them yes. A fractional
+// number of yeses is rounded up or down at random, which keeps the odds exact.
+function dealChances(chance, count, random) {
+  const yeses = Math.floor(chance * count + random());
+  return shuffled(Array.from({ length: count }, (_, i) => i < yeses), random);
+}
+
 // Who comes, when, and what they order. Everything random is decided here, before the
 // level starts, so the same seed brings the same customers however the player plays.
+// Customer types, recipes, extras and double orders are DEALT rather than rolled one by
+// one: every customer still has the odds the level states, but two runs of a level hold
+// the same mix, so the takings (and the stars) depend on the cooking, not on the draw.
 function planCustomers(level, data, random) {
-  const pick = (list) => list[Math.floor(random() * list.length)];
+  const count = level.customers;
+  const types = dealEvenly(level.types, count, random);
+  const recipes = dealEvenly(level.recipes, count, random);
+  const doubles = dealChances(level.twoItems, count, random);
+  // for each mod of a recipe: one answer per customer who orders that recipe
+  const asked = {};
+  for (const recipe of level.recipes) {
+    const orders = recipes.filter((id) => id === recipe).length;
+    asked[recipe] = modsAllowed(level, recipe, data).map((mod) => ({ mod, answers: dealChances(level.modChance, orders, random) }));
+  }
+  // The second dish of a double order is a plain roll: it has to differ from the first.
   const rollDish = () => {
-    const recipe = pick(level.recipes);
+    const recipe = level.recipes[Math.floor(random() * level.recipes.length)];
     return makeDish(recipe, modsAllowed(level, recipe, data).filter(() => random() < level.modChance));
   };
+
   const plans = [];
-  for (let i = 0; i < level.customers; i++) {
+  for (let i = 0; i < count; i++) {
     const gap = level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]);
-    const type = pick(level.types);
-    const dishes = [rollDish()];
-    if (random() < level.twoItems) {
-      for (let roll = 0; roll < SECOND_DISH_ROLLS; roll++) {
-        const second = rollDish();
-        if (second.key !== dishes[0].key) { dishes.push(second); break; }
-      }
+    const mods = asked[recipes[i]].filter(({ answers }) => answers.pop()).map(({ mod }) => mod);
+    const dishes = [makeDish(recipes[i], mods)];
+    for (let roll = 0; doubles[i] && dishes.length === 1 && roll < SECOND_DISH_ROLLS; roll++) {
+      const second = rollDish();
+      if (second.key !== dishes[0].key) dishes.push(second);
     }
-    plans.push({ gap, type, dishes, seatRoll: random() });
+    plans.push({ gap, type: types[i], dishes, seatRoll: random() });
   }
   return plans;
 }

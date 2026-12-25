@@ -5,6 +5,7 @@ import THREE from '../three.js';
 import { applyStyle, finishForStyle } from '../art/style.js';
 import { getShading, contactShadow } from '../art/kit.js';
 import * as Food from '../art/food.js';
+import { tray } from '../art/cookware.js';
 
 export function createIcons({ size = 168 } = {}) {
   const cache = new Map();
@@ -71,8 +72,16 @@ export function createIcons({ size = 168 } = {}) {
       const norm = [recipe, ...mods.sort()].join('+');
       return safe('dish:' + norm, () => Food.dish(recipe, Object.fromEntries(mods.map((m) => [m, true])), 7));
     },
+    // shown in its steel tray, exactly as it sits on the counter: pale food (rice noodles,
+    // bean sprouts) would vanish on the paper of an order slip without it
     ingredient(id) {
-      return safe('ing:' + id, () => Food.pile(id), { elevation: 52, pad: 1.1 });
+      return safe('ing:' + id, () => {
+        const box = tray(), holder = new THREE.Group();
+        const food = Food.pile(id, { w: box.userData.innerW, d: box.userData.innerD });
+        food.position.y = box.userData.foodY;
+        holder.add(box, food);
+        return holder;
+      }, { elevation: 64, pad: 1.02, shadow: false });
     },
     // Draw everything a stage can show up front (in small batches so the page stays alive).
     async warm({ data, stageDef, onProgress }) {
