@@ -83,7 +83,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
       {
         picture: holdPicture(dish, recipe.name),
         title: '没人等的，先放保温架',
-        text: '做好了却没人点，会自动放上保温架；有客人点它，再点一下就上菜。',
+        text: '做好的菜要是没有客人在等，点一下就先放上保温架；等有客人点这道菜，再点保温架上的菜就上菜。',
       },
       {
         picture: h('div', { class: 'tk-help__heat' }, flame.svg, h('span', null, '镬气全开')),
@@ -93,7 +93,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
       {
         picture: h('div', { class: 'tk-help__reward' }, stars(3), h('i', { class: 'tk-coin' })),
         title: '拿星星，换金币',
-        text: '赚够钱就有星星；收入换成金币，拿去升级档口。',
+        text: '赚够钱就有星星；收入换成金币，拿去升级店面。',
       },
     ];
 

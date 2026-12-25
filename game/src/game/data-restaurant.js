@@ -15,7 +15,7 @@ export const INGREDIENTS = {
   kamheong: { name: '甘香酱' },
   duck: { name: '光鸭' },
   porkstrip: { name: '梅头肉' },
-  glaze: { name: '蜜汁' },
+  glaze: { name: '麦芽糖' },
   buns: { name: '寿桃包' },
   veg: { name: '彩丝' },
   salmon: { name: '鱼生' },
@@ -74,7 +74,7 @@ const MODS = ['butterprawn.noleaf', 'yeesang.nosalmon'];
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
   name: '酒楼', sub: '宴席大菜 · 金玉满堂', style: 'hall', sign: '旺记酒楼', set: 'restaurant',
-  unlock: { stage: 'daichow', stars: 12 },
+  unlock: { stage: 'daichow', stars: 10 },
   counterSlots: 3,
   baseHolds: 1,
   stations: [{ type: 'wok', base: 1, max: 1 }, { type: 'roaster', base: 1, max: 1 }, { type: 'steamer', base: 1, max: 1 }, { type: 'platter', base: 1, max: 1 }],
@@ -86,22 +86,22 @@ export const STAGE = {
   levels: [
     { id: 'restaurant-1', name: '酒楼开张', recipes: ['butterprawn', 'yeesang'], mods: [], modChance: 0, twoItems: 0.2,
       customers: 10, arrive: [3, 4.4], maxWaiting: 3, patience: 44, types: BANQUET,
-      stars: [256, 438, 457], tutorial: 'platter', intro: { dish: 'yeesang' } },
+      stars: [256, 437, 456], tutorial: 'platter', intro: { dish: 'yeesang' } },
     { id: 'restaurant-2', name: '明炉烧鸭', recipes: ['butterprawn', 'yeesang', 'roastduck'], mods: [], modChance: 0, twoItems: 0.3,
       customers: 12, arrive: [2.9, 4.3], maxWaiting: 3, patience: 46, types: BANQUET,
-      stars: [364, 589, 614], tutorial: 'roaster', intro: { dish: 'roastduck' } },
+      stars: [362, 589, 614], tutorial: 'roaster', intro: { dish: 'roastduck' } },
     { id: 'restaurant-3', name: '寿桃包', recipes: ['butterprawn', 'yeesang', 'roastduck', 'peachbuns'], mods: [], modChance: 0, twoItems: 0.35,
       customers: 14, arrive: [2.8, 4.2], maxWaiting: 3, patience: 46, types: BANQUET,
       stars: [416, 651, 679], intro: { dish: 'peachbuns' } },
     { id: 'restaurant-4', name: '蜜汁叉烧', recipes: ['butterprawn', 'yeesang', 'peachbuns', 'bbqpork'], mods: [], modChance: 0, twoItems: 0.4,
-      customers: 16, arrive: [2.1, 3.2], maxWaiting: 3, patience: 36, types: EVERYONE,
-      stars: [464, 714, 795], intro: { dish: 'bbqpork' } },
-    { id: 'restaurant-5', name: '客人有要求', recipes: ['butterprawn', 'yeesang', 'roastduck', 'peachbuns', 'bbqpork'], mods: MODS, modChance: 0.45, twoItems: 0.4,
-      customers: 15, arrive: [2.8, 4.2], maxWaiting: 3, patience: 44, types: EVERYONE,
-      stars: [480, 718, 748], intro: { mod: 'butterprawn.noleaf' } },
-    { id: 'restaurant-6', name: '甘香蟹', recipes: ['butterprawn', 'kamheongcrab', 'yeesang', 'roastduck', 'peachbuns'], mods: MODS, modChance: 0.4, twoItems: 0.5,
+      customers: 16, arrive: [2.8, 4.2], maxWaiting: 3, patience: 44, types: EVERYONE,
+      stars: [487, 763, 799], intro: { dish: 'bbqpork' } },
+    { id: 'restaurant-5', name: '客人有要求', recipes: ['butterprawn', 'yeesang', 'roastduck', 'peachbuns', 'bbqpork'], mods: ['butterprawn.noleaf'], modChance: 0.45, twoItems: 0.4,
+      customers: 17, arrive: [2.8, 4.2], maxWaiting: 3, patience: 44, types: EVERYONE,
+      stars: [556, 848, 892], intro: { mod: 'butterprawn.noleaf' } },
+    { id: 'restaurant-6', name: '甘香蟹', recipes: ['butterprawn', 'kamheongcrab', 'yeesang', 'roastduck', 'peachbuns'], mods: ['butterprawn.noleaf'], modChance: 0.4, twoItems: 0.5,
       customers: 16, arrive: [2.7, 4.1], maxWaiting: 3, patience: 44, types: EVERYONE,
-      stars: [653, 956, 1033], intro: { dish: 'kamheongcrab' } },
+      stars: [662, 971, 1053], intro: { dish: 'kamheongcrab' } },
     { id: 'restaurant-7', name: '寿宴', recipes: ['butterprawn', 'kamheongcrab', 'yeesang', 'bbqpork', 'peachbuns', 'roastduck'], mods: MODS, modChance: 0.4, twoItems: 0.55,
       customers: 18, arrive: [2.6, 3.9], maxWaiting: 3, patience: 42, types: EVERYONE,
       stars: [794, 1138, 1264], intro: { mod: 'yeesang.nosalmon' } },
@@ -113,7 +113,7 @@ export const STAGE = {
       stars: [1193, 1641, 1776] },
     { id: 'restaurant-10', name: '金玉满堂', recipes: ['butterprawn', 'kamheongcrab', 'yeesang', 'roastduck', 'bbqpork', 'peachbuns'], mods: MODS, modChance: 0.5, twoItems: 0.6,
       customers: 26, arrive: [2.0, 3.1], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [1330, 1775, 2052] },
+      stars: [1330, 1792, 1996] },
   ],
 };
 
@@ -125,7 +125,7 @@ export const UPGRADES = [
   { id: 'window', name: '明炉烧腊窗', desc: '烧味挂出来卖相好：烧鸭、叉烧各加 RM5，双拼加 RM8', levels: [{ cost: 900, effect: { priceAdd: { roastduck: 5, bbqpork: 5, roastcombo: 8 } } }] },
   { id: 'tank', name: '活海鲜池', desc: '海鲜现捞：甘香蟹加 RM8，奶油虾加 RM4', levels: [{ cost: 1000, effect: { priceAdd: { kamheongcrab: 8, butterprawn: 4 } } }] },
   { id: 'lantern', name: '大红宫灯', desc: '场面够气派，小费更多', levels: [{ cost: 720, effect: { tipMul: 1.25 } }, { cost: 1700, effect: { tipMul: 1.2 } }] },
-  { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', levels: [{ cost: 2100, effect: { feverTime: 3 } }] },
+  { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', levels: [{ cost: 1500, effect: { feverTime: 5 } }] },
 ];
 
 export const TUTORIALS = {
@@ -139,7 +139,7 @@ export const TUTORIALS = {
   roaster: {
     flags: {},
     steps: [
-      { id: 'roaster', text: '新菜：烧鸭。光鸭上叉、刷上蜜汁，点一下烧腊炉开烤。它烤得慢，客人一点就先烤上；烤好要快点拿，放久会烤焦。', target: 'slot:roaster0', until: 'tap', waitFor: { type: 'customerArrive' } },
+      { id: 'roaster', text: '新菜：烧鸭。光鸭上叉、刷上麦芽糖，点一下烧腊炉开烤。它烤得慢，客人一点就先烤上；烤好要快点拿，放久会烤焦。', target: 'slot:roaster0', until: 'tap', waitFor: { type: 'customerArrive' } },
     ],
   },
 };

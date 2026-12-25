@@ -7,6 +7,7 @@ import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
+import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
 
@@ -52,7 +53,6 @@ for (const [stageId, stageDef] of Object.entries(data.STAGES)) {
   stageDef.levels.forEach((level, index) => LEVELS.set(level.id, { stageId, stageDef, level, index }));
 }
 const BUILT_STAGES = data.STAGE_ORDER.filter((id) => data.STAGES[id]);
-const FIRST_STAGE = BUILT_STAGES[0];
 
 const bootBar = boot.querySelector('.boot__fill');
 const bootText = boot.querySelector('.boot__text');
@@ -85,7 +85,7 @@ async function start(kept) {
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
   audio.music(true); // starts at the first tap, if the music setting allows
 
-  G.venue = homeVenue();
+  G.venue = homeStageId(data, G.save); // its shop is the one shown behind the menus
   stage = createStage({ canvas, styleName: data.STAGES[G.venue].style || 'night' });
   stage.onContextLost = pause;
   layout();
@@ -99,7 +99,7 @@ async function start(kept) {
   await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.55 + k * 0.35) });
   icons.release();
 
-  ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks });
+  ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks, keepsProgress: store.persistent });
   ui.setSave(G.save);
   await ui.ready;
   progress(1, '开档！');
@@ -119,19 +119,6 @@ async function start(kept) {
   if (params.has('debug')) window.__tk = { G, stage, ui, data, anchor, startLevel }; // for automated play-tests
   window.__ready = true;
   warmOtherVenues();
-}
-
-// The furthest venue the player has opened: its shop is the one shown behind the menus.
-function homeVenue() {
-  let home = FIRST_STAGE;
-  for (const id of BUILT_STAGES) {
-    const levels = data.STAGES[id].levels;
-    const played = levels.some((level) => (G.save.stars[level.id] ?? 0) > 0);
-    // "unlock everything" is for looking around: it does not move the player's home
-    const reached = isUnlocked({ ...G.save, settings: { ...G.save.settings, unlockAll: false } }, levels[0].id, data);
-    if (played || reached) home = id;
-  }
-  return home;
 }
 
 // Pictures for the other venues' menus are drawn once the title screen is up, a few per
@@ -250,7 +237,7 @@ function finishLevel() {
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
     const canBuy = (data.UPGRADES[stageId] || []).some((u) => upgradeState(G.save, stageId, u.id, data).affordable);
-    if (canBuy) tipOnce('shopTip', '金币够了！点「升级」给档口添点装备');
+    if (canBuy) tipOnce('shopTip', '金币够了！点「升级」给店里添点装备');
   }, 1500);
 }
 
@@ -341,23 +328,25 @@ function bindInput() {
     }
     // Holding a finger on a station or a kept dish throws it away. Only a press that did
     // nothing else may do that: a slow tap that started the cooking must not dump the dish.
-    if (hit.kind !== 'ingredient' && !res.ok && canDump(hit)) G.press = { hit, at: performance.now(), x: e.clientX, y: e.clientY };
+    if (hit.kind !== 'ingredient' && !res.ok && canDump(hit)) G.press = { hit, at: performance.now(), x: e.clientX, y: e.clientY, pointer: e.pointerId };
   });
-  const release = () => { G.press = null; };
+  // only the finger that holds may end the hold: the other thumb is free to keep cooking
+  const release = (e) => { if (G.press && e.pointerId === G.press.pointer) G.press = null; };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerleave', release);
   canvas.addEventListener('pointermove', (e) => {
-    if (G.press && Math.hypot(e.clientX - G.press.x, e.clientY - G.press.y) > 24) G.press = null;
+    if (G.press && e.pointerId === G.press.pointer && Math.hypot(e.clientX - G.press.x, e.clientY - G.press.y) > 24) G.press = null;
   });
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // no browser menu on a long press, in the kitchen or on a picture in the menus
+  app.addEventListener('contextmenu', (e) => e.preventDefault());
   // sound may only start from a finger-up or a click (a touch that is still down does not count)
   for (const type of ['pointerup', 'click']) window.addEventListener(type, () => audio.unlock(), { capture: true });
 }
 
 // Is there anything under this press that a long press would throw away?
 function canDump(hit) {
-  if (G.tutorial && !G.tutorial.done) return false;
+  if (G.tutorial && !G.tutorial.open) return false;
   const state = G.sim.state;
   if (hit.kind === 'hold') return !!state.holds[hit.id];
   const slot = state.slots.find((s) => s.id === hit.id);
@@ -368,7 +357,7 @@ function checkLongPress(now) {
   const p = G.press;
   if (!p || now - p.at < LONG_PRESS_MS) return;
   G.press = null;
-  if (G.tutorial && !G.tutorial.done) return;
+  if (G.tutorial && !G.tutorial.open) return;
   const res = p.hit.kind === 'slot' ? G.sim.dump(p.hit.id) : G.sim.dumpHold(p.hit.id);
   if (!res || !res.ok) return;
   audio.play('trash');
@@ -494,7 +483,8 @@ function frame(now) {
   G.swallowTap = false;
   // Behind the map, a level's intro and the bill the scene is almost blacked out: draw it
   // only every few frames there, which spares the phone's battery while the player reads.
-  const covered = (G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown;
+  // A paused scene stands still, so it gets the same treatment.
+  const covered = (G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused;
   const sceneDt = G.paused ? 0 : dt;
   dimmed.dt += sceneDt;
   if (!covered || ++dimmed.skipped >= DIMMED_EVERY) {
@@ -512,10 +502,15 @@ function frame(now) {
   if (!document.hidden) watchSpeed(ms);
 }
 
+// three.js needs WebGL 2. Without it a refresh cannot help, and the player is told so.
+function canDraw3d() {
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
+}
+
 const hot = window.claude && window.claude.hot;
 const begin = (kept) => start(kept || {}).catch((e) => {
   console.error('[boot] ' + ((e && e.stack) || e));
-  bootText.textContent = '加载失败，请刷新页面再试';
+  bootText.textContent = canDraw3d() ? '加载失败，请刷新页面再试' : '这个浏览器开不了 3D 画面，请换用新版 Chrome 打开';
   window.__ready = true;
   window.__failed = true;
 });

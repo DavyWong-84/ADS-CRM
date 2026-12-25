@@ -1143,7 +1143,7 @@ function hintTests() {
 function saveTests() {
   const memoryStorage = () => {
     const items = new Map();
-    return { items, getItem: (key) => (items.has(key) ? items.get(key) : null), setItem: (key, value) => { items.set(key, String(value)); } };
+    return { items, getItem: (key) => (items.has(key) ? items.get(key) : null), setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } };
   };
 
   test('save: default save', () => {
@@ -1168,6 +1168,22 @@ function saveTests() {
     assert.deepEqual([...storage.items.keys()], ['towkay.save.v1']);
     assert.deepEqual(saves.createStore(storage).load(), save, 'another store on the same storage reads it back');
     assert.notEqual(store.load(), save, 'load gives a copy');
+  });
+
+  test('save: the store knows whether progress outlasts the visit', () => {
+    assert.equal(saves.createStore(memoryStorage()).persistent, true, 'a working storage keeps it');
+    assert.equal(saves.createStore(null).persistent, false, 'no storage at all');
+    const blocked = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); }, removeItem: () => {} };
+    assert.equal(saves.createStore(blocked).persistent, false, 'a storage that refuses');
+    // a storage that fills up later: the first failed write is noticed, the session copy stays
+    const filling = memoryStorage();
+    const store = saves.createStore(filling);
+    filling.setItem = () => { throw new Error('QuotaExceededError'); };
+    const save = store.load();
+    save.coins = 7;
+    store.save(save);
+    assert.equal(store.persistent, false);
+    assert.equal(store.load().coins, 7, 'progress still lasts until the page closes');
   });
 
   test('save: broken or foreign stored data never throws and falls back to defaults', () => {
@@ -1381,6 +1397,29 @@ function tutorialTests() {
     }
   });
 
+  test('lesson levels: the first customer orders what the lesson teaches', () => {
+    let lessons = 0;
+    for (const { stageId, stage: venue, level } of allLevels()) {
+      const taught = level.tutorial && level.intro && (level.intro.dish || level.intro.mod);
+      if (!taught) continue;
+      lessons++;
+      const [modRecipe, mod] = (level.intro.mod || '').split('.');
+      for (let seed = 1; seed <= 40; seed++) {
+        const sim = createSim({ level, stage: venue, data, loadout: saves.computeLoadout(saves.defaultSave(), stageId, data), seed });
+        let first = null;
+        for (let i = 0; i < 4000 && !first; i++) { sim.update(DT); first = sim.state.customers.find(Boolean); }
+        const dishes = first.items;
+        const fits = level.intro.dish
+          ? dishes.some((dish) => dish.recipe === level.intro.dish)
+          : dishes.some((dish) => dish.recipe === modRecipe && dish.mods.includes(mod));
+        assert.ok(fits, `${level.id}, seed ${seed}: first order ${dishes.map((dish) => dish.key).join(' + ')}`);
+      }
+    }
+    assert.ok(lessons >= 7, `${lessons} lesson levels with a card`);
+    // the basics script has no card: its level sells one dish only
+    assert.equal(guided('hawker-1').tutorial.open, false, 'the guided first level keeps the player by the hand');
+  });
+
   test('tutorial "basics": guides the first dish from order to payment on hawker-1', () => {
     const game = guided('hawker-1');
     const { sim, tutorial } = game;
@@ -1481,7 +1520,9 @@ function tutorialTests() {
 
     assert.equal(game.stepId(), null, 'nothing is shown at second 0');
     assert.equal(sim.state.flags.noActions, false, 'the kitchen is open while the first card waits');
+    assert.equal(tutorial.open, true, 'and the player is on his own: a long press may throw a dish away');
     playUntil('burn');
+    assert.equal(tutorial.open, false, 'not while a card is up');
     assert.ok(sim.state.slots.some((slot) => slot.state === 'done'), 'the burn card comes with the first finished dish');
     const shownAt = sim.state.time;
     for (let i = 0; i < 20; i++) game.frame();

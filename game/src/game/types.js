@@ -67,7 +67,9 @@
  * @property {[number, number, number]} stars  money needed for 1 / 2 / 3 stars
  * @property {string} [tutorial]     TUTORIALS key
  * @property {{dish?: string, mod?: string, tip?: string}} [intro]  what the pre-level card introduces:
- *           a new dish (recipe id), a new request (mod id) and / or a line of advice
+ *           a new dish (recipe id), a new request (mod id) and / or a line of advice.
+ *           In a level with a `tutorial` the first customer orders that dish (or a dish with
+ *           that request): the lesson's bubbles teach it (sim.js lessonFirst)
  *
  * @typedef {Object} Loadout         what the player's upgrades give this level (save.js computeLoadout)
  * @property {Object<string, number>} slots   cooking slots per station type, e.g. { wok: 2 }
@@ -184,8 +186,10 @@
  * @property {{sfx: boolean, music: boolean, hints: boolean}} settings
  * @property {Object<string, boolean>} seen    one-time tips / tutorials already shown
  *
- * createStore(storage?) -> { load(): Save, save(Save): void }   storage = { getItem, setItem } (defaults to
- *                           localStorage wrapped in try/catch; falls back to memory). Never throws.
+ * createStore(storage?) -> { load(): Save, save(Save): void, persistent: boolean }
+ *                           storage = { getItem, setItem, removeItem } (defaults to localStorage wrapped
+ *                           in try/catch; falls back to memory). Never throws. persistent = false when
+ *                           nothing can be written: progress then lasts until the page closes.
  * computeLoadout(save, stageId, data) -> Loadout
  * applyResult(save, levelId, result) -> { coins: number (earned now), stars, newBest: boolean, firstClear: boolean }
  *                           coins earned = result.money rounded; replaying still pays.
@@ -206,8 +210,10 @@
  *                                    (omitted with until 'tap' = no game action; null = none)
  * @property {{type: string}} [waitFor]   step only appears after this sim event
  *
- * createTutorial(script, sim) -> { current: TutorialStep|null, done: boolean,
+ * createTutorial(script, sim) -> { current: TutorialStep|null, done: boolean, open: boolean,
  *     onEvent(evt), onTap(), allows({kind, id}) -> boolean, update(dt) }
+ *   open = the player cooks unguided (the script is over, or a `free` step waits with the
+ *   kitchen open): only then may a long press throw a dish away.
  *   Applies script.flags to sim.state.flags at start and script.after when finished.
  *   While a step with until 'tap' is current, the level is frozen (main.js skips sim.update).
  */
@@ -228,7 +234,9 @@
 
 /* -------------------------------------------------------------------- ui.js */
 /**
- * createUI({ root, data, icons, audio, on }) -> UI
+ * createUI({ root, data, icons, audio, on, keepsProgress? }) -> UI
+ *   keepsProgress  false when the save lasts only until the page closes (createStore().persistent):
+ *          the title and the settings then say so
  *   root   an empty full-screen element above the canvas (pointer-events: none; the UI enables
  *          pointer events on its own interactive elements only, so taps reach the 3D scene)
  *   icons  { dish(key) -> url|null, ingredient(id) -> url|null }   rendered from the 3D models

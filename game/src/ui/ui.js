@@ -23,12 +23,12 @@ const SHEETS = ['shop', 'recipes', 'help', 'settings'];
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
+// Body text uses the device's own Chinese font (see --tk-font-body in ui.css).
 const FONT_LINKS = {
   'ZCOOL+KuaiLe': 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap',
-  'Noto+Sans+SC': 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap',
 };
 
-// Adds ui.css (and the two web fonts, unless the page already links them). Resolves when
+// Adds ui.css (and the display font, unless the page already links it). Resolves when
 // the stylesheet is applied, or failed: the UI must never wait forever on the network.
 function loadStyles() {
   for (const [family, href] of Object.entries(FONT_LINKS)) {
@@ -77,7 +77,7 @@ export function uiInsets(width, height) {
 
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
-export function createUI({ root, data, icons, audio, on }) {
+export function createUI({ root, data, icons, audio, on, keepsProgress = true }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
   let base = null;               // { name, params } of the base screen showing
@@ -100,6 +100,7 @@ export function createUI({ root, data, icons, audio, on }) {
     data, icons, on, sfx,
     getSave: () => save,
     getSettings: () => settings,
+    keepsProgress,                 // false: this browser forgets the save when the page closes
     setSetting(key, value) {
       // Apply at once so the switch answers the tap; main.js persists it and may call setSave.
       settings = { ...settings, [key]: value };
@@ -208,6 +209,7 @@ export function createUI({ root, data, icons, audio, on }) {
   // level, right under the HUD's top bar and clear of the ingredient trays; on the bill,
   // above the paper and clear of the buttons (the tip about 升级 must not cover that button).
   function toastTop() {
+    if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
     if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
     return base?.name === 'result' ? TOAST_GAP : null;
   }

@@ -372,6 +372,7 @@ export function createStage({ canvas, styleName = 'night' }) {
   /* ---------------------------------------------------------- customers */
 
   const HANDS = [[0, 0.82, 0.36], [-0.2, 0.82, 0.34], [0.2, 0.82, 0.34]];
+  const HAND_MIN_Y = 0.72;
 
   function spawnCustomer(c, { ambient = false } = {}) {
     const obj = makeCustomer(c.type, c.uid * 7 + 3);
@@ -450,7 +451,8 @@ export function createStage({ canvas, styleName = 'night' }) {
   function deliver(obj, from, actor, index, perfect) {
     const hand = HANDS[actor.items > 1 ? 1 + (index % 2) : 0];
     const k = actor.height / D.customerH;
-    const local = new THREE.Vector3(hand[0], hand[1] * k, hand[2]);
+    // a child holds the plate up: it has to clear the rail of the pass
+    const local = new THREE.Vector3(hand[0], Math.max(hand[1] * k, HAND_MIN_Y), hand[2]);
     const to = local.clone().add(new THREE.Vector3(actor.x, 0, D.customerZ));
     b.world.add(obj);
     actor.plates.push(obj);

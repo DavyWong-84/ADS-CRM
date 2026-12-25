@@ -171,6 +171,29 @@ function dealDishes(level, data, count, random) {
 // level holds the same customer types, the same dishes and the same number of double
 // orders, only who orders what and when differs. That way the takings (and the stars)
 // depend on the cooking, not on the luck of the draw.
+/**
+ * In a level with a lesson the first customer orders what the lesson teaches (the dish or
+ * the request on the level's card): the bubbles tell the player to cook it, and that must
+ * not be a dish nobody is waiting for. Only the order of the queue changes.
+ */
+function lessonFirst(queue, level) {
+  const taught = level.tutorial && level.intro && (level.intro.dish || level.intro.mod);
+  if (!taught) return;
+  const [modRecipe, mod] = (level.intro.mod || '').split('.');
+  const recipe = level.intro.dish || modRecipe;
+  const exact = (dish) => dish.recipe === recipe && (level.intro.dish ? dish.mods.length === 0 : dish.mods.includes(mod));
+  const tests = [
+    (dishes) => dishes.length === 1 && exact(dishes[0]),
+    (dishes) => dishes.length === 1 && dishes[0].recipe === recipe,
+    (dishes) => dishes.some(exact),
+    (dishes) => dishes.some((dish) => dish.recipe === recipe),
+  ];
+  for (const fits of tests) {
+    const at = queue.findIndex(fits);
+    if (at >= 0) { [queue[0], queue[at]] = [queue[at], queue[0]]; return; }
+  }
+}
+
 function planCustomers(level, data, random) {
   const count = level.customers;
   const doubles = Math.round(level.twoItems * count);
@@ -188,7 +211,9 @@ function planCustomers(level, data, random) {
   while (orders.length < count) orders.push([pile.pop()]);
 
   const types = dealEvenly(level.types, count, random);
-  return shuffled(orders, random).map((dishes, i) => ({
+  const queue = shuffled(orders, random);
+  lessonFirst(queue, level);
+  return queue.map((dishes, i) => ({
     gap: level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]),
     type: types[i],
     dishes,

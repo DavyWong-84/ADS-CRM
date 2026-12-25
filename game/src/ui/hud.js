@@ -143,7 +143,8 @@ export function createHud({ data, icons, on, hintsOn }) {
   // the ring of a long press: one for the whole HUD, moved to whatever the finger is on
   const press = { ...pressRing(), shown: false };
   const root = h('div', { class: 'tk-hud', hidden: true },
-    feverEdge, ringLayer, holdLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
+    // station pills over the name tags of kept dishes: the tag hangs into their band
+    feverEdge, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let stage = null;              // the StageDef of the level being played (for its wording)
@@ -190,7 +191,8 @@ export function createHud({ data, icons, on, hintsOn }) {
     if (state.money !== shown.money) {
       if (shown.money >= 0 && state.money > shown.money) bump(moneyValue);
       shown.money = state.money;
-      moneyValue.textContent = state.money.toFixed(2);
+      // four figures fill the board on a narrow phone: the cents go
+      moneyValue.textContent = state.money >= 1000 ? state.money.toFixed(0) : state.money.toFixed(2);
       const scale = clamp((state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
       const lit = state.goal.filter((g) => state.money >= g).length;

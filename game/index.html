@@ -8,21 +8,25 @@
 <meta name="theme-color" content="#1b1535">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- the biggest files are asked for at once, not when the chain of imports reaches them -->
+<link rel="modulepreload" href="vendor/three/three.module.min.js">
+<link rel="modulepreload" href="vendor/three/three.core.min.js">
 <script>
-  // The two web fonts are added from script: a slow font host must not hold up the first paint.
-  ['ZCOOL+KuaiLe', 'Noto+Sans+SC:wght@400;500;700'].forEach(function (family) {
+  // The display font is added from script: a slow font host must not hold up the first paint.
+  // Body text uses the phone's own Chinese font, which saves about 1 MB on the first visit.
+  (function () {
     var link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=' + family + '&display=swap';
+    link.href = 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap';
     document.head.appendChild(link);
-  });
+  })();
 </script>
 <style>
   :root { color-scheme: dark; }
   html, body {
     height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
     background: #0d0a1c; color: #fff4dc;
-    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; -webkit-touch-callout: none;
     font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   /* the game is a phone-shaped column; main.js sets its width on wide screens */
@@ -56,7 +60,11 @@
   @media (orientation: landscape) and (max-height: 500px) { #rotate { display: grid; } }
   .boot__name { margin: 0; font: 400 44px/1.1 "ZCOOL KuaiLe", "Noto Sans SC", sans-serif; color: #ffc832; letter-spacing: .06em;
     text-shadow: 0 3px 0 #b3261e, 0 8px 22px rgba(229, 52, 43, .55); }
-  .boot__bar { width: 180px; height: 8px; border-radius: 99px; background: rgba(255, 244, 220, .16); overflow: hidden; }
+  .boot__bar { position: relative; width: 180px; height: 8px; border-radius: 99px; background: rgba(255, 244, 220, .16); overflow: hidden; }
+  /* a light runs along the bar from the first paint on, before any script has arrived */
+  .boot__bar::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 244, 220, .6), transparent); animation: boot-sheen 1.2s linear infinite; }
+  @keyframes boot-sheen { to { transform: translateX(100%); } }
   .boot__fill { height: 100%; background: #ffc832; transform: scaleX(.04); transform-origin: left; transition: transform .3s ease; }
   .boot__text { margin: 0; font-size: 14px; color: rgba(255, 244, 220, .8); min-height: 1.4em; }
 </style>

@@ -51,6 +51,27 @@ export function canAffordUpgrade(data, save, stageId) {
   });
 }
 
+/** What bought upgrades add to a dish's price in a venue (the rule of game/save.js computeLoadout). */
+export function priceBonus(data, save, stageId, recipeId) {
+  const bought = save.upgrades[stageId] ?? {};
+  let bonus = 0;
+  for (const upgrade of data.UPGRADES[stageId] ?? []) {
+    const levels = Math.min(bought[upgrade.id] ?? 0, upgrade.levels.length);
+    for (let i = 0; i < levels; i++) bonus += upgrade.levels[i].effect.priceAdd?.[recipeId] ?? 0;
+  }
+  return bonus;
+}
+
+/**
+ * The furthest venue the player has opened or won a star in: its shop stands behind the
+ * title and the map opens on it. Venues that only the review switch opens do not count.
+ */
+export function homeStageId(data, save) {
+  return builtStageIds(data)
+    .filter((id) => stageAccess(data, save, false, id).open || starsIn(save, data.STAGES[id]) > 0)
+    .pop();
+}
+
 /**
  * How texts refer to one session of trade. Only the coffee shop (style 'day') trades by
  * day; the wok stalls ('night') and the restaurant ('hall') open in the evening.

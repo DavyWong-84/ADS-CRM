@@ -104,8 +104,8 @@ export const SETS = {
         add(Resto.teaCups(), EDGE - 0.26, Y, D.passZ + 0.02);
       }
       if (holds <= 1) {
+        // (no call bell: the steamer's raised lid would sit right on top of it)
         add(Resto.orchidPot(), -0.66, Y, D.passZ);
-        add(Resto.serviceBell(), 0.4, Y, D.passZ + 0.04);
         add(Resto.menuStand(), 0.64, Y, D.passZ);
       }
     },

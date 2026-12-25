@@ -41,7 +41,7 @@ function withAnnouncedVenues(t) {
     const from = built[i % built.length];
     stages[id] = {
       ...t.STAGES[from], name: t.COMING_SOON[id].name, sub: t.COMING_SOON[id].sub,
-      unlock: { stage: t.STAGE_ORDER[i - 1], stars: 12 },
+      unlock: { stage: t.STAGE_ORDER[i - 1], stars: 10 },
       levels: t.STAGES[from].levels.map((level, n) => ({ ...level, id: `${id}-${n + 1}` })),
     };
     upgrades[id] = t.UPGRADES[from];

@@ -64,13 +64,22 @@ function browserStorage() {
 }
 
 /**
- * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void}} [storage]
- * @returns {{load: () => object, save: (save: object) => void}} Neither ever throws.
+ * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void, removeItem: (key: string) => void}} [storage]
+ * @returns {{load: () => object, save: (save: object) => void, persistent: boolean}} Neither ever throws.
  */
 export function createStore(storage = browserStorage()) {
   // The last text written through this store. It is what load() returns from then on,
   // so progress survives until the page closes even when storage is missing or full.
   let written = null;
+  // Can anything be kept past this visit? One test write tells: a blocked or full storage throws.
+  let persistent = false;
+  try {
+    if (storage) {
+      storage.setItem(SAVE_KEY + '.probe', '1');
+      storage.removeItem(SAVE_KEY + '.probe');
+      persistent = true;
+    }
+  } catch { /* stays false */ }
   const stored = () => {
     try { return storage ? storage.getItem(SAVE_KEY) : null; } catch { return null; }
   };
@@ -82,8 +91,10 @@ export function createStore(storage = browserStorage()) {
       try {
         written = JSON.stringify(save);
         if (storage) storage.setItem(SAVE_KEY, written);
-      } catch { /* the copy in `written` is all there is */ }
+      } catch { persistent = false; /* the copy in `written` is all there is */ }
     },
+    /** False when progress lasts only until the page is closed. */
+    get persistent() { return persistent; },
   };
 }
 

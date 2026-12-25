@@ -74,7 +74,8 @@
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  -webkit-touch-callout: none;        /* no picture menu on a long press */
+  touch-action: pan-x pan-y;          /* lists scroll; no pinch or double-tap zoom */
   -webkit-text-size-adjust: 100%;
 }
 .tk-root *, .tk-root *::before, .tk-root *::after { box-sizing: border-box; }
@@ -206,6 +207,10 @@
 .tk-btn--big { min-height: 64px; padding: 0 var(--tk-sp-6); border-radius: 20px; font-size: var(--tk-fs-6); letter-spacing: 0.08em; }
 .tk-btn--small { min-height: 44px; padding: 0 var(--tk-sp-3); font-size: var(--tk-fs-3); gap: var(--tk-sp-1); }
 .tk-btn:disabled { opacity: 0.5; cursor: default; }
+/* pressed and working (the level card's 开档 while the kitchen is set up) */
+.tk-btn.is-busy { translate: 0 3px; filter: saturate(0.7) brightness(0.9); pointer-events: none; }
+/* A plain warning line (this browser cannot keep the save). */
+.tk-warn { max-width: 320px; margin: 0; font-size: var(--tk-fs-1); line-height: 1.5; text-align: center; color: var(--tk-yellow); text-wrap: balance; }
 .tk-btn span { white-space: nowrap; }
 /* A red dot on the corner: something behind this button is new (parts.js button `dot`). */
 .tk-btn__dot {
@@ -706,8 +711,8 @@
 
 /* An intro taller than the screen (menus.js intro.fit): its buttons stay at the foot of
    the screen, on a backdrop that fades the notes scrolling under them. */
-.tk-intro.is-long .tk-actions { position: sticky; bottom: 0; z-index: 1; padding-bottom: var(--tk-sp-3); }
-.tk-intro.is-long .tk-actions::before {
+.tk-intro.is-long .tk-actions, .tk-result.is-long .tk-actions { position: sticky; bottom: 0; z-index: 1; padding-bottom: var(--tk-sp-3); }
+.tk-intro.is-long .tk-actions::before, .tk-result.is-long .tk-actions::before {
   content: '';
   position: absolute;
   inset: -22px calc(-1 * var(--tk-sp-4)) -40px;

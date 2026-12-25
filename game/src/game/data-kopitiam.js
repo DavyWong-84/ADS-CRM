@@ -76,7 +76,7 @@ const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 export const STAGE = {
   name: '茶室', sub: '早市 · 炭烤吐司配咖啡', style: 'day', sign: '福记茶室', set: 'kopitiam',
   // opens once the player holds this many stars in the stage before it
-  unlock: { stage: 'hawker', stars: 12 },
+  unlock: { stage: 'hawker', stars: 10 },
   counterSlots: 3,
   baseHolds: 1,
   // left to right along the cooking row
@@ -92,12 +92,12 @@ export const STAGE = {
     { id: 'kopitiam-2', name: '来杯咖啡', recipes: ['toast', 'kopi'], mods: [], modChance: 0, twoItems: 0.3,
       customers: 9, arrive: [4, 6], maxWaiting: 2, patience: 42, types: [...REGULARS, 'office'],
       stars: [35, 58, 62], tutorial: 'bar', intro: { dish: 'kopi' } },
-    { id: 'kopitiam-3', name: '咖啡乌，加牛油', recipes: ['toast', 'kopi'], mods: ['toast.butter', 'kopi.o'], modChance: 0.45, twoItems: 0.35,
+    { id: 'kopitiam-3', name: '咖啡乌加牛油', recipes: ['toast', 'kopi'], mods: ['toast.butter', 'kopi.o'], modChance: 0.45, twoItems: 0.35,
       customers: 11, arrive: [3.6, 5.4], maxWaiting: 3, patience: 40, types: MORNING,
-      stars: [46, 77, 82], intro: { mod: 'toast.butter' } },
+      stars: [46, 77, 82], intro: { mod: 'toast.butter', tip: '单子上盖「不要奶」的咖啡就是咖啡乌：只下咖啡，别放炼奶。' } },
     { id: 'kopitiam-4', name: '生熟蛋', recipes: ['toast', 'kopi', 'eggs'], mods: ['toast.butter', 'kopi.o'], modChance: 0.35, twoItems: 0.45,
       customers: 12, arrive: [2.8, 4.2], maxWaiting: 3, patience: 40, types: MORNING,
-      stars: [52, 84, 88], tutorial: 'pot', intro: { dish: 'eggs' } },
+      stars: [51, 84, 89], tutorial: 'pot', intro: { dish: 'eggs' } },
     { id: 'kopitiam-5', name: '拉茶', recipes: ['toast', 'kopi', 'eggs', 'teh'], mods: ['toast.butter', 'kopi.o'], modChance: 0.35, twoItems: 0.45,
       customers: 14, arrive: [3.2, 4.8], maxWaiting: 3, patience: 38, types: MORNING,
       stars: [60, 95, 109], intro: { dish: 'teh' } },
@@ -109,7 +109,7 @@ export const STAGE = {
       stars: [95, 145, 167] },
     { id: 'kopitiam-8', name: '咖喱面', recipes: ['toast', 'kopi', 'teh', 'wantan', 'currymee'], mods: ALL_MODS, modChance: 0.4, twoItems: 0.45,
       customers: 18, arrive: [2.8, 4.2], maxWaiting: 3, patience: 36, types: EVERYONE,
-      stars: [138, 214, 247], intro: { dish: 'currymee' } },
+      stars: [138, 214, 247], intro: { dish: 'currymee', tip: '单子上写「加叉烧」的咖喱面，多下一份叉烧。' } },
     { id: 'kopitiam-9', name: '鸳鸯', recipes: ['toast', 'kopi', 'eggs', 'teh', 'wantan', 'currymee', 'cham'], mods: ALL_MODS, modChance: 0.45, twoItems: 0.45,
       customers: 22, arrive: [2.4, 3.8], maxWaiting: 3, patience: 34, types: EVERYONE,
       stars: [162, 232, 259], intro: { dish: 'cham' } },

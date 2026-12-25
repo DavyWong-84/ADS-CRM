@@ -83,6 +83,8 @@ export function createTutorial(script, sim) {
   return {
     get current() { return isDone() || !shown ? null : steps[index]; },
     get done() { return isDone(); },
+    /** True once the player cooks unguided: the script is over, or waits with the kitchen open. */
+    get open() { return isDone() || waitsFreely(); },
     onEvent,
     onTap,
     allows,

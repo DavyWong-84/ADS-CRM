@@ -41,7 +41,7 @@ const P = {
   sauceDeep: 0x3e230a, driedShrimp: 0xe58a4a,
   duckRawShade: 0xdcaa92, duckDeep: 0x4a1e0c, bone: 0xf3ead8, boneRoast: 0xdcc8a4, duckMeatPale: 0xf0d2ae,
   porkFat: 0xf3b9a8, charSiewBright: 0xc63c22, charSiewMeat: 0xf2bda8, charSiewMeatPale: 0xf9d9c8,
-  bunRaw: 0xf1e4d8, bunShade: 0xe6d2c4, bunOver: 0xb7a878, blushDeep: 0xe2588a,
+  bunRaw: 0xf1e4d8, bunShade: 0xe6d2c4, bunOver: 0x7a6548, blushDeep: 0xe2588a,
   lotus: 0x3d7848, lotusLight: 0x6ba660, lotusDark: 0x2a5837, paperLiner: 0xfffaf0,
   cucumberSkin: 0x3f8f3a, cucumberFlesh: 0xe2f2c6,
   coriander: 0x3fa348, corianderStem: 0x8fd06a,
@@ -647,9 +647,10 @@ function peachBun(r, h, c, kind, { wrinkle = 0, seed = 1 } = {}) {
   return g;
 }
 
-// The colours of a peach bun at a given heat. overdone: steamed until dull and yellow.
+// The colours of a peach bun at a given heat. overdone: steamed until grey-brown and dull,
+// plainly ruined beside a fresh one (the pink blush goes with it).
 const bunTones = (cooked, overdone) => {
-  const tone = heat({ cooked, ruin: overdone ? [P.bunOver, 0.72] : null });
+  const tone = heat({ cooked, ruin: overdone ? [P.bunOver, 0.88] : null });
   return {
     dough: tone(P.bunRaw, S.bun), shade: tone(P.bunShade, darken(S.bun, 0.1)), blush: tone(lighten(S.bunBlush, 0.3), S.bunBlush), blushDeep: tone(S.bunBlush, P.blushDeep),
     leaf: tone(lighten(S.bunLeaf, 0.15), S.bunLeaf), leafDark: tone(S.bunLeaf, darken(S.bunLeaf, 0.2)),
@@ -676,7 +677,7 @@ export function steamFood(ingredients, { cooked = 0, burnt = false, seed = 1 } =
   const g = group([], null, 'steamFood');
   if (list.includes('buns')) {
     const c = bunTones(cooked, burnt), R = rng(seed * 131 + 5);
-    g.add(lotusLeaf(D.steamerFoodR - 0.004, heat({ cooked, ruin: burnt ? [P.bunOver, 0.45] : null }), seed));
+    g.add(lotusLeaf(D.steamerFoodR - 0.004, heat({ cooked, ruin: burnt ? [P.bunOver, 0.6] : null }), seed));
     const puff = burnt ? 0.76 : lerp(0.8, 1, cooked), r = 0.059 * puff, h = 0.086 * (burnt ? 0.68 : lerp(0.78, 1, cooked));
     // four in a ring and one in the middle
     const ring = 0.122;
@@ -969,8 +970,9 @@ function bbqpork(flags, seed) {
 // 烧味双拼 roast combo: duck on the left half, char siew on the right half of one long
 // plate, a sprig of coriander between them.
 function roastcombo(flags, seed) {
-  const g = group([], null, 'dish-roastcombo'), rx = 0.2, rz = 0.112, base = (x, z) => ovalTop(rx, rz)(x, z) + 0.001;
-  g.add(ovalPlate(rx, rz));
+  // a deep platter with a blue rim: on a chit its picture must not be a sliver, nor pass for 烧鸭
+  const g = group([], null, 'dish-roastcombo'), rx = 0.2, rz = 0.142, base = (x, z) => ovalTop(rx, rz)(x, z) + 0.001;
+  g.add(ovalPlate(rx, rz, C.ceramicBlue));
   g.add(pool(splat(1, seed, 0.06, 0.15, 0.07), base, mix(S.duckRoast, S.charSiew, 0.5), mix(S.charSiew, S.glaze, 0.6), { seed, lift: 0.002 }));
   duckRow(g, base, [-0.14, -0.004], [-0.05, 0.0], 4, (f) => [0.056 + 0.014 * Math.sin(Math.PI * f), 0.088 + 0.012 * Math.sin(Math.PI * f)], { turn: -0.2, thick: 0.032 });
   const row = [0, 1, 2, 3, 4].map((i) => [0.04 + i * 0.027, 0.002, Math.PI / 2]);
