@@ -56,7 +56,12 @@ const serve = () => new Promise((resolve) => {
   await clickText('开档');
   await shot('map');
   // open the level from the map: its plate carries the level's name
-  const levelName = await page.evaluate((id) => { for (const s of Object.values(window.__tk.data.STAGES)) for (const l of s.levels) if (l.id === id) return l.name; return null; }, levelId);
+  const found = await page.evaluate((id) => { for (const s of Object.values(window.__tk.data.STAGES)) for (const l of s.levels) if (l.id === id) return { level: l.name, venue: s.name }; return null; }, levelId);
+  if (!found) { console.error('[play] no such level: ' + levelId); process.exit(2); }
+  const levelName = found.level;
+  // the map shows one venue at a time: go to the level's venue first (its tab starts with the venue's name)
+  const tab = page.getByRole('button', { name: new RegExp('^' + found.venue) }).first();
+  if (await tab.count()) { await tab.click(); await page.waitForTimeout(500); await shot('venue'); }
   await page.getByText(levelName, { exact: false }).first().click();
   await page.waitForTimeout(700);
   await shot('intro');

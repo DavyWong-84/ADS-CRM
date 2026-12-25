@@ -1,20 +1,33 @@
 // Every screen that is not the in-level HUD: title, map, level intro, pause, result bill,
-// upgrade shop, recipe book and the settings sheet. Each screen is { el, render(params) };
-// render() rebuilds the screen from the current save, so the shell (ui.js) can simply call
-// it again whenever the save changes.
+// upgrade shop, recipe book, the how-to-play guide and the settings sheet. Each screen is
+// { el, render(params) }; render() rebuilds the screen from the current save, so the shell
+// (ui.js) can simply call it again whenever the save changes.
+//
+// The game has several venues (stages). The map remembers which one it is showing; the
+// shop, the recipe book and the guide open on that venue unless they are given another.
 import { h, glyph, rm } from './dom.js';
 import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish } from './dishes.js';
+import { button, iconButton, coins, stars, sheetBar } from './parts.js';
+import { builtStageIds, stageOfLevel, starsIn, stageAccess, levelOpen, shiftWord } from './venues.js';
+import { createHelp } from './help.js';
 
 const TITLE = '头家来一碟';
 const STAR_STAMP_FIRST_MS = 550;   // pause before the first star is stamped on the bill
 const STAR_STAMP_EVERY_MS = 420;
 
-const VERDICTS = [
-  '今晚还不够本… 再开一次档？',
-  '有赚到，继续加油！',
-  '生意不错，起锅再准一点就满星。',
-  '头家，今晚旺到爆！',
-];
+// What one level of an upgrade gives, as a short tag. Multipliers read as percentages.
+const percent = (mul) => Math.round(Math.abs(mul - 1) * 100) + '%';
+const EFFECT_TAG = {
+  holds: (n) => `保温架 +${n}`,
+  cookMul: (mul) => `快 ${percent(mul)}`,
+  doneWindowMul: (mul) => `耐放 +${percent(mul)}`,
+  patienceMul: (mul) => `耐心 +${percent(mul)}`,
+  tipMul: (mul) => `小费 +${percent(mul)}`,
+  feverTime: (secs) => `镬气全开 +${secs} 秒`,
+};
+
+// RM2 for whole amounts, RM0.80 otherwise.
+const tidyRm = (amount) => rm(amount, Number.isInteger(amount) ? 0 : 2);
 
 /**
  * @param {object} ctx
@@ -22,50 +35,52 @@ const VERDICTS = [
  *   getSave() / getSettings()  current save and settings
  *   setSetting(key, value)     change a setting (updates the UI and tells main.js)
  *   show(screen, params)       the shell's show()
- *   closeSheet()               close the shop / recipes / settings sheet
+ *   closeSheet()               close the sheet on top
  *   toast(text)
  *   sfx(name)                  play a UI sound if audio is available
  */
 export function createMenus(ctx) {
   const { data, icons, on } = ctx;
+  const stageIds = builtStageIds(data);
+
+  // The venue the map shows: the one it was opened on last, or that of the level played since.
+  let mapStageId = stageIds[0];
+  // Venues that were open when the level in play started, to announce one that opens with its result.
+  let openAtStart = null;
+
+  /* ------------------------------------------------------------ progress */
+  const unlockAll = () => ctx.getSettings().unlockAll === true;
+  const starsOf = (levelId) => ctx.getSave().stars[levelId] ?? 0;
+  const accessOf = (stageId) => stageAccess(data, ctx.getSave(), unlockAll(), stageId);
+  const isLevelOpen = (stage, index) => levelOpen(ctx.getSave(), unlockAll(), stage, index);
+  const knownStage = (stageId) => (stageId && data.STAGES[stageId] ? stageId : mapStageId);
+
+  // Leaves the level screens for the map of one venue. main.js owns the way back to the
+  // menus (it stops the level), so this goes through its callback.
+  function goToVenue(stageId) {
+    mapStageId = stageId;
+    on.toMap(stageId);
+  }
 
   /* ------------------------------------------------------------ small parts */
-  function button(label, { variant = 'paper', icon = null, onclick, disabled = false, cls = '' } = {}) {
-    return h('button', { class: `tk-btn tk-btn--${variant} ${cls} tk-on`, type: 'button', onclick, disabled },
-      icon && glyph(icon), h('span', null, label));
-  }
-
-  function iconButton(icon, label, onclick, cls = '') {
-    return h('button', { class: `tk-iconbtn ${cls} tk-on`, type: 'button', 'aria-label': label, onclick }, glyph(icon));
-  }
-
   // Round on/off button for a setting; a diagonal bar (CSS) marks "off".
   function settingToggle(key, icon, label) {
-    const value = ctx.getSettings()[key];
+    const value = ctx.getSettings()[key] === true;
     return h('button', {
       class: 'tk-iconbtn tk-toggle tk-on', type: 'button', 'aria-label': label, 'aria-pressed': String(value),
       onclick: () => ctx.setSetting(key, !value),
     }, glyph(icon));
   }
 
-  function settingSwitch(key, icon, label, note) {
-    const value = ctx.getSettings()[key];
+  function settingSwitch(key, icon, label, note, aside) {
+    const value = ctx.getSettings()[key] === true;
     return h('button', {
       class: 'tk-switch tk-on', type: 'button', role: 'switch', 'aria-checked': String(value),
       onclick: () => ctx.setSetting(key, !value),
     },
       h('span', { class: 'tk-switch__icon' }, glyph(icon)),
-      h('span', { class: 'tk-switch__text' }, h('b', null, label), note && h('small', null, note)),
+      h('span', { class: 'tk-switch__text' }, h('b', null, label, aside && h('small', null, aside)), note && h('small', null, note)),
       h('span', { class: 'tk-switch__knob' }, value ? '开' : '关'));
-  }
-
-  function coins(amount) {
-    return h('div', { class: 'tk-coins', 'aria-label': `金币 ${amount}` }, h('i', { class: 'tk-coin' }), h('span', null, String(amount)));
-  }
-
-  function stars(count, cls = '') {
-    return h('span', { class: `tk-stars ${cls}`, 'aria-label': `${count} 颗星` },
-      [0, 1, 2].map((i) => h('i', { class: i < count ? 'is-on' : '' }, glyph('star'))));
   }
 
   // The ingredients of a dish in cooking order, each with its name: 虾 > 粿条 > 豆芽 (+ 鸡蛋).
@@ -79,17 +94,53 @@ export function createMenus(ctx) {
         h('span', null, ingredientName(data, ing.id)))));
   }
 
-  function stageOfLevel(levelId) {
-    for (const [stageId, stage] of Object.entries(data.STAGES)) {
-      const index = stage.levels.findIndex((l) => l.id === levelId);
-      if (index >= 0) return { stageId, stage, index };
-    }
-    return null;
+  // A list as running text that only wraps between its entries, never inside one. Each
+  // entry keeps the separator after it; a space at the separator's end is where lines break.
+  function unbroken(entries, separator) {
+    const mark = separator.trimEnd();
+    const space = separator.slice(mark.length) || null;
+    return entries.map((entry, i) => [h('span', { class: 'tk-nowrap' }, entry + (i < entries.length - 1 ? mark : '')), space]);
   }
 
-  const starsOf = (levelId) => ctx.getSave().stars[levelId] ?? 0;
-  const isUnlocked = (stage, index) => index === 0 || starsOf(stage.levels[index - 1].id) >= 1;
-  const currentStageId = () => data.STAGE_ORDER.find((id) => data.STAGES[id]);
+  // What happens after the ingredients are in, in the words of the dish's station.
+  function cookLine(recipe) {
+    const station = data.STATIONS[recipe.station];
+    return station.heat
+      ? h('p', { class: 'tk-recipe__cook' }, glyph('clock'), `${station.cookVerb} ${recipe.cook.toFixed(1)} 秒，好了就${station.serveVerb}`)
+      : h('p', { class: 'tk-recipe__cook' }, glyph('check'), `不用等，料齐了点一下就${station.serveVerb}`);
+  }
+
+  /**
+   * The venue switcher: one enamel plate per venue, with its star count or a lock.
+   * Nothing is drawn while there is only one venue to choose from.
+   */
+  function venueTabs(ids, currentId, onPick) {
+    if (ids.length < 2) return null;
+    const save = ctx.getSave();
+    return h('nav', { class: 'tk-venues', 'aria-label': '店面' }, ids.map((id) => {
+      const stage = data.STAGES[id];
+      const open = accessOf(id).open;
+      const earned = starsIn(save, stage);
+      return h('button', {
+        class: 'tk-venue' + (id === currentId ? ' is-current' : '') + (open ? '' : ' is-locked') + ' tk-on',
+        type: 'button', 'aria-pressed': String(id === currentId),
+        'aria-label': stage.name + (open ? `，${earned} 颗星` : '，还没开张'),
+        onclick: () => { if (id !== currentId) onPick(id); },
+      },
+        h('span', { class: 'tk-venue__name' }, stage.name),
+        open
+          ? h('span', { class: 'tk-venue__meta' }, glyph('star'), `${earned}/${stage.levels.length * 3}`)
+          : h('span', { class: 'tk-venue__meta' }, glyph('lock'), '未开张'),
+        // a venue the player has earned but not played yet
+        open && stage.unlock && earned === 0 && h('span', { class: 'tk-venue__new' }, '新'));
+    }));
+  }
+
+  // The switcher on the shop and the recipe book: venues that are open, plus the one showing.
+  function sheetTabs(sheetName, currentId) {
+    const ids = stageIds.filter((id) => id === currentId || accessOf(id).open);
+    return venueTabs(ids, currentId, (id) => ctx.show(sheetName, { stageId: id }));
+  }
 
   /* ------------------------------------------------------------------ title */
   const title = {
@@ -104,56 +155,86 @@ export function createMenus(ctx) {
           h('h1', { class: 'tk-sign__name' }, TITLE)),
         h('div', { class: 'tk-title__foot' },
           h('p', { class: 'tk-neon' }, '从路边炒档到酒楼'),
-          button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() })));
+          button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() }),
+          button('怎么玩', { variant: 'ghost', icon: 'help', cls: 'tk-btn--small', onclick: () => ctx.show('help') })));
     },
   };
 
   /* -------------------------------------------------------------------- map */
+  // A venue the player has not earned yet: its shutter is down, with a notice that says
+  // in plain words what opens it and how far the player has come.
+  function closedVenue(stage, need) {
+    const missing = need.stars - need.have;
+    const menu = unbroken(stage.recipes.map((id) => data.RECIPES[id].name), '、');
+    return h('div', { class: 'tk-closed' },
+      h('div', { class: 'tk-closed__sign' }, stage.sign ?? stage.name),
+      h('div', { class: 'tk-closed__door' },
+        h('div', { class: 'tk-closed__note' },
+          h('span', { class: 'tk-stamp tk-stamp--big' }, '还没开张'),
+          h('p', { class: 'tk-closed__rule' },
+            h('span', { class: 'tk-nowrap' }, `在「${need.name}」拿到 `, h('b', null, `${need.stars} 颗星`)), ' ',
+            h('span', { class: 'tk-nowrap' }, '就能开张')),
+          h('div', { class: 'tk-closed__meter' }, h('i', { style: { width: (need.have / need.stars) * 100 + '%' } })),
+          h('p', { class: 'tk-closed__have' }, glyph('star'), `已经有 ${need.have} 颗，还差 ${missing} 颗`))),
+      h('p', { class: 'tk-closed__menu' }, '到时候卖：', menu),
+      button(`回「${need.name}」拿星星`, { variant: 'yellow', icon: 'back', onclick: () => ctx.show('map', { stageId: need.stageId }) }));
+  }
+
+  function levelPlates(stage) {
+    const nextIndex = stage.levels.findIndex((l, i) => isLevelOpen(stage, i) && starsOf(l.id) === 0);
+    return h('ol', { class: 'tk-street' }, stage.levels.map((level, i) => {
+      const open = isLevelOpen(stage, i);
+      const state = !open ? 'is-locked' : i === nextIndex ? 'is-next' : '';
+      return h('li', null, h('button', {
+        class: `tk-plate ${state} tk-on`, type: 'button',
+        'aria-label': `第 ${i + 1} 关 ${level.name}` + (open ? '' : '（未解锁）'),
+        onclick: () => (open ? ctx.show('intro', { level }) : ctx.toast('先在上一关拿到一颗星')),
+      },
+        h('span', { class: 'tk-plate__no' }, open ? String(i + 1) : glyph('lock')),
+        h('span', { class: 'tk-plate__body' },
+          h('span', { class: 'tk-plate__name' }, level.name),
+          open ? stars(starsOf(level.id)) : h('span', { class: 'tk-plate__hint' }, `第 ${i + 1} 关`))));
+    }));
+  }
+
   const map = {
     el: h('section', { class: 'tk-screen tk-map', hidden: true }),
-    render({ stageId = currentStageId() } = {}) {
-      const stage = data.STAGES[stageId];
+    render({ stageId } = {}) {
+      mapStageId = knownStage(stageId);
+      const id = mapStageId;
+      const stage = data.STAGES[id];
       const save = ctx.getSave();
-      const earned = stage.levels.reduce((sum, l) => sum + starsOf(l.id), 0);
-      const nextIndex = stage.levels.findIndex((l, i) => isUnlocked(stage, i) && starsOf(l.id) === 0);
-
-      const plates = stage.levels.map((level, i) => {
-        const open = isUnlocked(stage, i);
-        const state = !open ? 'is-locked' : i === nextIndex ? 'is-next' : '';
-        return h('li', null, h('button', {
-          class: `tk-plate ${state} tk-on`, type: 'button',
-          'aria-label': `第 ${i + 1} 关 ${level.name}` + (open ? '' : '（未解锁）'),
-          onclick: () => (open ? ctx.show('intro', { level }) : ctx.toast('先在上一关拿到一颗星')),
-        },
-          h('span', { class: 'tk-plate__no' }, open ? String(i + 1) : glyph('lock')),
-          h('span', { class: 'tk-plate__body' },
-            h('span', { class: 'tk-plate__name' }, level.name),
-            open ? stars(starsOf(level.id)) : h('span', { class: 'tk-plate__hint' }, `第 ${i + 1} 关`))));
-      });
+      const access = accessOf(id);
+      const earned = starsIn(save, stage);
+      const total = stage.levels.length * 3;
 
       const soon = Object.values(data.COMING_SOON).map((shop) =>
         h('li', { class: 'tk-shutter' },
           h('span', { class: 'tk-shutter__sign' }, shop.name),
           h('span', { class: 'tk-shutter__door' }, h('span', { class: 'tk-stamp tk-stamp--big' }, '即将开张')),
-          h('span', { class: 'tk-shutter__sub' }, shop.sub)));
+          h('span', { class: 'tk-shutter__sub' }, unbroken(shop.sub.split(' · '), ' · '))));
 
       this.el.replaceChildren(
         h('header', { class: 'tk-bar' },
           iconButton('back', '回到标题', () => on.toTitle()),
           coins(save.coins),
           h('span', { class: 'tk-bar__gap' }),
-          button('升级', { variant: 'yellow', icon: 'upgrade', cls: 'tk-btn--small', onclick: () => on.openShop() }),
-          button('菜谱', { variant: 'paper', icon: 'book', cls: 'tk-btn--small', onclick: () => on.openRecipes() }),
+          button('升级', { variant: 'yellow', icon: 'upgrade', cls: 'tk-btn--small', onclick: () => on.openShop(id) }),
+          button('菜谱', { variant: 'paper', icon: 'book', cls: 'tk-btn--small', onclick: () => on.openRecipes(id) }),
           iconButton('gear', '设置', () => ctx.show('settings'))),
+        venueTabs(stageIds, id, (next) => ctx.show('map', { stageId: next })),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           h('div', { class: 'tk-stagehead' },
             h('div', null,
               h('h2', { class: 'tk-stagehead__name' }, stage.name),
               h('p', { class: 'tk-stagehead__sub' }, stage.sub)),
-            h('div', { class: 'tk-stagehead__stars' }, glyph('star'), `${earned}/${stage.levels.length * 3}`)),
-          h('ol', { class: 'tk-street' }, plates),
-          h('h3', { class: 'tk-subhead' }, '下一站'),
-          h('ul', { class: 'tk-soon' }, soon))));
+            access.open && h('div', { class: 'tk-stagehead__stars' },
+              stage.unlock && earned === 0 && h('span', { class: 'tk-stamp tk-stamp--big' }, '新开张'),
+              earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, '满星'),
+              glyph('star'), `${earned}/${total}`)),
+          access.open ? levelPlates(stage) : closedVenue(stage, access.need),
+          soon.length > 0 && h('h3', { class: 'tk-subhead' }, '下一站'),
+          soon.length > 0 && h('ul', { class: 'tk-soon' }, soon))));
     },
   };
 
@@ -170,24 +251,30 @@ export function createMenus(ctx) {
           h('div', null,
             h('h3', { class: 'tk-note__name' }, recipe.name),
             h('p', { class: 'tk-note__sub' }, `${recipe.latin} · ${rm(recipe.price)}`))),
-        h('p', { class: 'tk-note__text' }, '照这个顺序下料：'),
-        steps(dish));
+        h('p', { class: 'tk-note__text' }, `用${data.STATIONS[recipe.station].name}做，照这个顺序下料：`),
+        steps(dish),
+        cookLine(recipe));
     }
     if (level.intro?.mod) {
       const [recipeId, modId] = level.intro.mod.split('.');
       const recipe = data.RECIPES[recipeId];
+      const station = data.STATIONS[recipe.station];
       const mod = recipe.mods[modId];
       const dish = { recipe: recipeId, mods: [modId], key: `${recipeId}+${modId}` };
+      // an extra has to be in before the dish is committed: before cooking starts, or
+      // before a drink is handed out
+      const commitVerb = station.heat ? station.cookVerb : station.serveVerb;
       const how = mod.add
-        ? `单子上盖着这个章，就在起锅前多放一份${ingredientName(data, mod.add)}。`
+        ? `单子上盖着这个章，就在${commitVerb}前多放一份${ingredientName(data, mod.add)}。`
         : `单子上盖着这个章，就别放${ingredientName(data, mod.skip)}，其他照旧。`;
+      const price = mod.price > 0 ? `多收 ${rm(mod.price)}` : mod.price < 0 ? `少收 ${rm(-mod.price)}` : null;
       return h('div', { class: 'tk-note' },
         h('span', { class: 'tk-note__tag' }, '新要求'),
         h('div', { class: 'tk-note__head' },
           h('span', { class: 'tk-stamp tk-stamp--big' }, mod.label),
           h('div', null,
             h('h3', { class: 'tk-note__name' }, `${recipe.name} · ${mod.label}`),
-            mod.price > 0 && h('p', { class: 'tk-note__sub' }, `多收 ${rm(mod.price)}`))),
+            price && h('p', { class: 'tk-note__sub' }, price))),
         h('p', { class: 'tk-note__text' }, how),
         steps(dish, mod.skip));
     }
@@ -197,16 +284,16 @@ export function createMenus(ctx) {
   const intro = {
     el: h('section', { class: 'tk-screen tk-intro', hidden: true }),
     render({ level }) {
-      const { index } = stageOfLevel(level.id);
-      // each dish name is one unbreakable piece, so a long menu wraps between dishes
-      const menu = level.recipes.map((id, i) => h('span', null, (i ? '、' : '') + data.RECIPES[id].name));
+      const { stageId, stage, index } = stageOfLevel(data, level.id);
+      mapStageId = stageId;        // "back to the map" returns to this level's venue
+      const menu = unbroken(level.recipes.map((id) => data.RECIPES[id].name), '、');
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         h('div', { class: 'tk-board' },
-          h('p', { class: 'tk-board__no' }, `第 ${index + 1} 关`),
+          h('p', { class: 'tk-board__no' }, `${stage.name} · 第 ${index + 1} 关`),
           h('h2', { class: 'tk-board__name' }, level.name),
           h('ul', { class: 'tk-board__goals' }, level.stars.map((goal, i) =>
             h('li', null, stars(i + 1, 'tk-stars--chalk'), h('i', { class: 'tk-board__dots' }), h('b', null, rm(goal, 0))))),
-          h('p', { class: 'tk-board__meta' }, h('span', null, `今晚 ${level.customers} 位客人`), ' · 卖', menu)),
+          h('p', { class: 'tk-board__meta' }, h('span', { class: 'tk-nowrap' }, `${shiftWord(stage)} ${level.customers} 位客人`), ' · 卖', menu)),
         introNote(level),
         h('div', { class: 'tk-actions' },
           button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => on.play(level.id) }),
@@ -221,9 +308,11 @@ export function createMenus(ctx) {
       this.el.replaceChildren(h('div', { class: 'tk-panel' },
         h('h2', { class: 'tk-panel__title' }, '休息一下'),
         // hide the overlay right away; main.js un-freezes the level in on.resume()
-        button('继续炒', { variant: 'red', icon: 'play', onclick: () => { ctx.show('hud'); on.resume(); } }),
+        button('继续营业', { variant: 'red', icon: 'play', onclick: () => { ctx.show('hud'); on.resume(); } }),
         button('重新开档', { variant: 'paper', icon: 'retry', onclick: () => on.retry() }),
-        button('看菜谱', { variant: 'paper', icon: 'book', onclick: () => on.openRecipes() }),
+        h('div', { class: 'tk-panel__row' },
+          button('看菜谱', { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
+          button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
         button('回地图', { variant: 'ghost', icon: 'map', onclick: () => on.toMap() }),
         h('div', { class: 'tk-panel__toggles' },
           settingToggle('sfx', 'sound', '音效'),
@@ -235,13 +324,30 @@ export function createMenus(ctx) {
   /* ----------------------------------------------------------------- result */
   let stampTimers = [];
 
+  // One line for each number of stars. It speaks of this venue's shift and its main station.
+  function verdict(starCount, stage) {
+    const shift = shiftWord(stage);
+    const serveVerb = data.STATIONS[stage.stations[0].type].serveVerb;
+    return [
+      `${shift}还不够本… 再开一次档？`,
+      '有赚到，继续加油！',
+      `生意不错，${serveVerb}再准一点就满星。`,
+      `头家，${shift}旺到爆！`,
+    ][starCount];
+  }
+
   const result = {
     el: h('section', { class: 'tk-screen tk-result', hidden: true }),
     render({ level, result: run, reward }) {
       stampTimers.forEach(clearTimeout);
-      const { stage, index } = stageOfLevel(level.id);
+      const { stageId, stage, index } = stageOfLevel(data, level.id);
+      mapStageId = stageId;
       const nextLevel = stage.levels[index + 1];
       const canGoOn = nextLevel && (run.stars >= 1 || starsOf(level.id) >= 1);
+      // venues this result has opened, and the venue to move on to after a venue's last level
+      const opened = openAtStart ? stageIds.filter((id) => !openAtStart.has(id) && accessOf(id).open) : [];
+      const nextVenueId = stageIds[stageIds.indexOf(stageId) + 1];
+      const moveOn = !nextLevel && nextVenueId && accessOf(nextVenueId).open ? nextVenueId : null;
 
       const stamps = [0, 1, 2].map((i) => h('i', { class: 'tk-starstamp' + (i < run.stars ? ' is-earned' : '') }, glyph('star')));
       // Stars are stamped one by one; each lands with its own sound.
@@ -251,56 +357,76 @@ export function createMenus(ctx) {
       }, STAR_STAMP_FIRST_MS + i * STAR_STAMP_EVERY_MS));
 
       const line = (label, value) => h('div', { class: 'tk-bill__line' }, h('dt', null, label), h('i'), h('dd', null, value));
+      const retry = (big) => button('再来一次', { variant: big ? 'red' : 'paper', icon: 'retry', cls: big ? 'tk-btn--big' : '', onclick: () => on.retry() });
+      const primary = canGoOn
+        ? button('下一关', { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => on.next() })
+        : moveOn
+          ? button(`去${data.STAGES[moveOn].name}`, { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => goToVenue(moveOn) })
+          : retry(true);
 
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         h('div', { class: 'tk-bill' },
           h('div', { class: 'tk-bill__head' }, h('b', null, TITLE), h('span', null, '收档单')),
-          h('p', { class: 'tk-bill__level' }, `第 ${index + 1} 关 · ${level.name}`),
+          h('p', { class: 'tk-bill__level' }, `${stage.name} · 第 ${index + 1} 关 · ${level.name}`),
           h('div', { class: 'tk-bill__stars' }, stamps),
-          h('p', { class: 'tk-bill__verdict' }, VERDICTS[run.stars]),
+          h('p', { class: 'tk-bill__verdict' }, verdict(run.stars, stage)),
           h('dl', { class: 'tk-bill__lines' },
             line('上菜', `${run.served} 位`),
             line('跑掉', `${run.lost} 位`),
-            line('刚刚好', `${run.perfects} 碟`),
-            line('烧焦', `${run.burnt} 碟`),
+            line('刚刚好', `${run.perfects} 份`),
+            line('做坏', `${run.burnt} 份`),
             run.bestCombo >= 2 && line('最高连击', `×${run.bestCombo}`)),
-          h('div', { class: 'tk-bill__total' }, h('span', null, '今晚收入'), h('b', null, rm(run.money))),
+          h('div', { class: 'tk-bill__total' }, h('span', null, `${shiftWord(stage)}收入`), h('b', null, rm(run.money))),
           h('div', { class: 'tk-bill__coins' },
             h('span', null, '金币'), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
             reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, '新纪录'))),
+        opened.map((id) => h('div', { class: 'tk-opened' },
+          h('p', { class: 'tk-opened__text' }, h('b', null, `「${data.STAGES[id].name}」`), '可以开张了！'),
+          id !== moveOn && button('去看看', { variant: 'yellow', icon: 'next', cls: 'tk-btn--small', onclick: () => goToVenue(id) }))),
         h('div', { class: 'tk-actions' },
-          canGoOn
-            ? button('下一关', { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => on.next() })
-            : button('再来一次', { variant: 'red', icon: 'retry', cls: 'tk-btn--big', onclick: () => on.retry() }),
+          primary,
           h('div', { class: 'tk-actions__row' },
-            canGoOn && button('再来一次', { variant: 'paper', icon: 'retry', onclick: () => on.retry() }),
-            button('升级', { variant: 'yellow', icon: 'upgrade', onclick: () => on.openShop() }),
+            (canGoOn || moveOn) && retry(false),
+            button('升级', { variant: 'yellow', icon: 'upgrade', onclick: () => on.openShop(stageId) }),
             button('地图', { variant: 'paper', icon: 'map', onclick: () => on.toMap() }))))));
     },
   };
 
   /* ------------------------------------------------------------------- shop */
-  function sheetBar(titleText, right) {
-    return h('header', { class: 'tk-bar' },
-      iconButton('back', '返回', () => ctx.closeSheet()),
-      h('h2', { class: 'tk-bar__title' }, titleText),
-      h('span', { class: 'tk-bar__gap' }),
-      right);
+  // The tags for one level of an upgrade, e.g. 汤锅 +1 or 咖啡、拉茶、鸳鸯 +RM0.80.
+  function effectTags(effect) {
+    const tags = [];
+    for (const [key, value] of Object.entries(effect)) {
+      if (key === 'slots') {
+        for (const [type, extra] of Object.entries(value)) tags.push(`${data.STATIONS[type].name} +${extra}`);
+      } else if (key === 'priceAdd') {
+        // dishes that go up by the same amount share one tag
+        const byAmount = new Map();
+        for (const [recipeId, amount] of Object.entries(value)) {
+          byAmount.set(amount, [...(byAmount.get(amount) ?? []), data.RECIPES[recipeId].name]);
+        }
+        for (const [amount, names] of byAmount) tags.push(`${names.join('、')} +${tidyRm(amount)}`);
+      } else if (EFFECT_TAG[key]) {
+        tags.push(EFFECT_TAG[key](value));
+      }
+    }
+    return tags;
   }
 
   const shop = {
     el: h('section', { class: 'tk-sheet tk-shop', hidden: true }),
-    render({ stageId = currentStageId() } = {}) {
+    render({ stageId } = {}) {
+      const id = knownStage(stageId);
       const save = ctx.getSave();
-      const bought = save.upgrades[stageId] ?? {};
-      const rows = data.UPGRADES[stageId].map((upgrade) => {
+      const bought = save.upgrades[id] ?? {};
+      const rows = data.UPGRADES[id].map((upgrade) => {
         const level = bought[upgrade.id] ?? 0;
         const next = upgrade.levels[level];
         const price = next
           ? h('button', {
             class: 'tk-price tk-on', type: 'button', disabled: save.coins < next.cost,
             'aria-label': `买${upgrade.name}，${next.cost} 金币`,
-            onclick: () => on.buy(stageId, upgrade.id),
+            onclick: () => on.buy(id, upgrade.id),
           }, h('i', { class: 'tk-coin' }), h('span', null, String(next.cost)))
           : h('span', { class: 'tk-price tk-price--max' }, '已满级');
         return h('li', { class: 'tk-upgrade' },
@@ -308,59 +434,74 @@ export function createMenus(ctx) {
             h('h3', { class: 'tk-upgrade__name' }, upgrade.name,
               h('span', { class: 'tk-pips', 'aria-label': `${level}/${upgrade.levels.length} 级` },
                 upgrade.levels.map((_, i) => h('i', { class: i < level ? 'is-on' : '' })))),
-            h('p', { class: 'tk-upgrade__desc' }, upgrade.desc)),
+            h('p', { class: 'tk-upgrade__desc' }, upgrade.desc),
+            next && h('p', { class: 'tk-upgrade__tags' }, effectTags(next.effect).map((tag) => h('span', { class: 'tk-tag' }, tag)))),
           price);
       });
       this.el.replaceChildren(
-        sheetBar('升级档口', coins(save.coins)),
+        sheetBar('升级档口', () => ctx.closeSheet(), coins(save.coins)),
+        sheetTabs('shop', id),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-          h('p', { class: 'tk-sheet__lead' }, '每晚赚到的钱会换成金币，拿来添家当。'),
+          h('p', { class: 'tk-sheet__lead' }, `赚到的钱会换成金币，拿来给「${data.STAGES[id].name}」添家当。`),
           h('ul', { class: 'tk-upgrades' }, rows))));
     },
   };
 
   /* ---------------------------------------------------------------- recipes */
+  function recipeCard(stage, recipeId) {
+    const recipe = data.RECIPES[recipeId];
+    // A dish is known once a level that sells it is unlocked.
+    const firstLevel = stage.levels.findIndex((l) => l.recipes.includes(recipeId));
+    if (!isLevelOpen(stage, firstLevel)) {
+      return h('li', { class: 'tk-recipe is-unknown' },
+        h('span', { class: 'tk-recipe__lock' }, glyph('lock')),
+        h('div', null,
+          h('h3', { class: 'tk-recipe__name' }, '还没学会的菜'),
+          h('p', { class: 'tk-recipe__sub' }, `第 ${firstLevel + 1} 关开卖`)));
+    }
+    const dish = plainDish(recipeId);
+    const mods = Object.values(recipe.mods).map((mod) =>
+      h('li', null,
+        h('span', { class: 'tk-stamp' }, mod.label),
+        h('span', null,
+          mod.add ? `多放${ingredientName(data, mod.add)}` : `不放${ingredientName(data, mod.skip)}`,
+          mod.price > 0 && ` · +${rm(mod.price)}`,
+          mod.price < 0 && ` · −${rm(-mod.price)}`)));
+    return h('li', { class: 'tk-recipe' },
+      h('div', { class: 'tk-recipe__head' },
+        dishIcon(data, icons, dish),
+        h('div', null,
+          h('h3', { class: 'tk-recipe__name' }, recipe.name),
+          h('p', { class: 'tk-recipe__sub' }, `${recipe.latin} · ${data.STATIONS[recipe.station].name}`)),
+        h('b', { class: 'tk-recipe__price' }, rm(recipe.price))),
+      steps(dish),
+      cookLine(recipe),
+      mods.length > 0 && h('ul', { class: 'tk-recipe__mods' }, mods));
+  }
+
   const recipes = {
     el: h('section', { class: 'tk-sheet tk-recipes', hidden: true }),
-    render({ stageId = currentStageId() } = {}) {
-      const stage = data.STAGES[stageId];
-      const cards = stage.recipes.map((recipeId) => {
-        const recipe = data.RECIPES[recipeId];
-        const station = data.STATIONS[recipe.station];
-        // A dish is known once a level that sells it is unlocked.
-        const firstLevel = stage.levels.findIndex((l) => l.recipes.includes(recipeId));
-        if (!isUnlocked(stage, firstLevel)) {
-          return h('li', { class: 'tk-recipe is-unknown' },
-            h('span', { class: 'tk-recipe__lock' }, glyph('lock')),
-            h('div', null,
-              h('h3', { class: 'tk-recipe__name' }, '还没学会的菜'),
-              h('p', { class: 'tk-recipe__sub' }, `第 ${firstLevel + 1} 关开卖`)));
-        }
-        const dish = plainDish(recipeId);
-        const mods = Object.values(recipe.mods).map((mod) =>
-          h('li', null,
-            h('span', { class: 'tk-stamp' }, mod.label),
-            h('span', null,
-              mod.add ? `多放${ingredientName(data, mod.add)}` : `不放${ingredientName(data, mod.skip)}`,
-              mod.price > 0 && ` · +${rm(mod.price)}`)));
-        return h('li', { class: 'tk-recipe' },
-          h('div', { class: 'tk-recipe__head' },
-            dishIcon(data, icons, dish),
-            h('div', null,
-              h('h3', { class: 'tk-recipe__name' }, recipe.name),
-              h('p', { class: 'tk-recipe__sub' }, recipe.latin)),
-            h('b', { class: 'tk-recipe__price' }, rm(recipe.price))),
-          steps(dish),
-          station.heat && h('p', { class: 'tk-recipe__cook' }, glyph('clock'), `${station.cookVerb} ${recipe.cook.toFixed(1)} 秒，熟了就${station.serveVerb}`),
-          mods.length > 0 && h('ul', { class: 'tk-recipe__mods' }, mods));
+    render({ stageId } = {}) {
+      const id = knownStage(stageId);
+      const stage = data.STAGES[id];
+      // one chapter per station, in the order the stations stand on the counter
+      const chapters = stage.stations.map(({ type }) => {
+        const ids = stage.recipes.filter((recipeId) => data.RECIPES[recipeId].station === type);
+        return ids.length > 0 && h('section', { class: 'tk-chapter' },
+          h('h3', { class: 'tk-chapter__name' }, data.STATIONS[type].name, h('small', null, `${ids.length} 样`)),
+          h('ul', { class: 'tk-recipelist' }, ids.map((recipeId) => recipeCard(stage, recipeId))));
       });
       this.el.replaceChildren(
-        sheetBar('菜谱', null),
+        sheetBar('菜谱', () => ctx.closeSheet()),
+        sheetTabs('recipes', id),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           h('p', { class: 'tk-sheet__lead' }, '从左到右照顺序下料，带「+」的是客人加的料。'),
-          h('ul', { class: 'tk-recipelist' }, cards))));
+          chapters)));
     },
   };
+
+  /* ------------------------------------------------------------------- help */
+  const help = createHelp({ data, icons, closeSheet: ctx.closeSheet, stageIdOr: knownStage });
 
   /* --------------------------------------------------------------- settings */
   const settings = {
@@ -371,9 +512,20 @@ export function createMenus(ctx) {
         settingSwitch('sfx', 'sound', '音效'),
         settingSwitch('music', 'music', '音乐'),
         settingSwitch('hints', 'bulb', '菜谱提示', '在客人的单子上显示下料顺序'),
+        settingSwitch('unlockAll', 'lock', '全部解锁', '所有店面和关卡直接开放', '（试玩用）'),
+        h('div', { class: 'tk-panel__row' },
+          button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help') }),
+          // only offered when the game can actually run the guided levels again
+          on.replayTutorial && button('重看新手教学', { variant: 'paper', icon: 'retry', onclick: () => { on.replayTutorial(); ctx.toast('下次开档会再教一次'); } })),
         button('好了', { variant: 'red', onclick: () => ctx.closeSheet() })));
     },
   };
 
-  return { title, map, intro, pause, result, shop, recipes, settings };
+  /** The shell calls this when a level starts. */
+  function levelStarted(level) {
+    mapStageId = stageOfLevel(data, level.id).stageId;
+    openAtStart = new Set(stageIds.filter((id) => accessOf(id).open));
+  }
+
+  return { title, map, intro, pause, result, shop, recipes, help, settings, levelStarted };
 }

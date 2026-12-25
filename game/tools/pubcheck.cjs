@@ -8,7 +8,7 @@
 // outside request except Google Fonts is refused and reported.
 //
 //   node tools/pubcheck.cjs <entry.html> [--out shot.png] [--size 390x844] [--fail-cdn jsdelivr]
-//        [--eval "<js>"] [--wait ms] [--list files.json]
+//        [--eval "<js>"] [--wait ms] [--list files.json] [--vendor no]
 //
 // --list writes the publish list: [{ as, path }] of the files the page asked for, with
 // <entry.html> served as index.html.
@@ -36,10 +36,14 @@ function walk(dir, out = []) {
   return out;
 }
 
-// What gets published: the entry page as index.html plus everything under src/.
-function publishList(entry) {
+// What gets published: the entry page as index.html, everything under src/ and the game's
+// own copy of three.js (--no-vendor leaves that copy out, to rehearse the CDN fallback).
+const VENDOR = ['three.module.min.js', 'three.core.min.js'];
+
+function publishList(entry, withVendor) {
   const list = [{ as: 'index.html', path: path.join(ROOT, entry) }];
   for (const p of walk(path.join(ROOT, 'src'))) list.push({ as: path.relative(ROOT, p).split(path.sep).join('/'), path: p });
+  if (withVendor) for (const name of VENDOR) list.push({ as: 'vendor/three/' + name, path: path.join(ROOT, 'vendor/three', name) });
   return list;
 }
 
@@ -48,7 +52,7 @@ function publishList(entry) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) { if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[++i]; else pos.push(argv[i]); }
   if (!pos.length) { console.error('usage: node tools/pubcheck.cjs <entry.html> [--out shot.png] [--size WxH] [--fail-cdn jsdelivr] [--list files.json]'); process.exit(2); }
-  const list = publishList(pos[0]);
+  const list = publishList(pos[0], opt.vendor !== 'no');
   const files = new Map(list.map((f) => ['/' + f.as, f.path]));
   const used = new Set(['/index.html']);
 
@@ -58,6 +62,7 @@ function publishList(entry) {
   const problems = [];
   page.on('console', (m) => {
     const t = m.text();
+    if (opt.vendor === 'no' && /Failed to load resource/.test(t) && /\/vendor\//.test(m.location().url || '')) return;
     if (m.type() === 'error' || /Refused to|Content Security Policy/i.test(t)) problems.push('console: ' + t);
     else if (!/GPU stall/.test(t)) console.log(`[console.${m.type()}] ${t}`);
   });
@@ -68,7 +73,11 @@ function publishList(entry) {
     if (url.origin === HOST) {
       const p = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
       const file = files.get(p);
-      if (!file) { problems.push('not in the publish list: ' + p); return route.fulfill({ status: 404, body: 'not found' }); }
+      if (!file) {
+        // without the vendor copy the loader is expected to miss it and go on to the CDNs
+        if (!(opt.vendor === 'no' && p.startsWith('/vendor/'))) problems.push('not in the publish list: ' + p);
+        return route.fulfill({ status: 404, body: 'not found' });
+      }
       used.add(p);
       const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' };
       if (p === '/index.html') headers['Content-Security-Policy'] = CSP;

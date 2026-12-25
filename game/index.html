@@ -8,8 +8,15 @@
 <meta name="theme-color" content="#1b1535">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+  // The two web fonts are added from script: a slow font host must not hold up the first paint.
+  ['ZCOOL+KuaiLe', 'Noto+Sans+SC:wght@400;500;700'].forEach(function (family) {
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=' + family + '&display=swap';
+    document.head.appendChild(link);
+  });
+</script>
 <style>
   :root { color-scheme: dark; }
   html, body {
@@ -39,6 +46,14 @@
   #boot { position: absolute; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
     background: radial-gradient(120% 80% at 50% 30%, #2b1f55 0%, #1b1535 55%, #0d0a1c 100%); transition: opacity .5s ease; }
   #boot.boot--gone { opacity: 0; pointer-events: none; }
+  /* the game is made for a phone held upright: a phone on its side is asked to turn */
+  #rotate { position: fixed; inset: 0; z-index: 60; display: none; place-content: center; justify-items: center; gap: 14px;
+    background: #1b1535; color: #fff4dc; font-size: 17px; text-align: center; }
+  #rotate p { margin: 0; }
+  .rotate__phone { width: 44px; height: 76px; border: 4px solid #ffc832; border-radius: 10px; position: relative; animation: rotate-hint 2.4s ease-in-out infinite; }
+  .rotate__phone::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 12px; height: 3px; margin-left: -6px; border-radius: 2px; background: #ffc832; }
+  @keyframes rotate-hint { 0%, 25% { transform: rotate(90deg); } 60%, 100% { transform: rotate(0deg); } }
+  @media (orientation: landscape) and (max-height: 500px) { #rotate { display: grid; } }
   .boot__name { margin: 0; font: 400 44px/1.1 "ZCOOL KuaiLe", "Noto Sans SC", sans-serif; color: #ffc832; letter-spacing: .06em;
     text-shadow: 0 3px 0 #b3261e, 0 8px 22px rgba(229, 52, 43, .55); }
   .boot__bar { width: 180px; height: 8px; border-radius: 99px; background: rgba(255, 244, 220, .16); overflow: hidden; }
@@ -55,12 +70,26 @@
     <claude-share hidden><button type="button" aria-label="分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></claude-share>
     <claude-comment hidden><button type="button" aria-label="留言"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></button></claude-comment>
   </div>
+  <div id="rotate"><div class="rotate__phone"></div><p>请把手机竖起来玩</p></div>
   <div id="boot">
     <h1 class="boot__name">头家来一碟</h1>
     <div class="boot__bar"><div class="boot__fill"></div></div>
     <p class="boot__text">开炉中…</p>
   </div>
 </div>
+<script>
+  // If the game's code cannot be fetched or started, say so instead of leaving the loader up.
+  (function () {
+    function failed() {
+      var text = document.querySelector('.boot__text');
+      if (text && !window.__ready) text.textContent = '加载失败，请检查网络后刷新再试';
+    }
+    // capture: the error of a script that cannot be fetched does not bubble
+    window.addEventListener('error', function (e) { if (!e.target || e.target.tagName !== 'LINK') failed(); }, true);
+    window.addEventListener('unhandledrejection', failed);
+    setTimeout(failed, 45000);
+  })();
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

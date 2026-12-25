@@ -1,27 +1,31 @@
-// The in-level HUD: top bar, 镬气 meter, order chits, cooking rings, 保温架 labels and
-// floating feedback. Everything is rebuilt from sim.state each frame, but DOM writes only
-// happen when a value actually changed, and anything that follows a 3D anchor moves with a
-// transform (no layout work per frame).
-import { h, glyph, svgEl, rm, clamp } from './dom.js';
-import { variantIngredients, modLabels, ingredientName, ingredientIcon, dishIcon, progressByItem, missingForSlot } from './dishes.js';
+// The in-level HUD: top bar (镬气 meter, money, customers, pause), order chits, cooking
+// rings, 保温架 labels and floating feedback. Everything is rebuilt from sim.state each
+// frame, but DOM writes only happen when a value actually changed, and anything that
+// follows a 3D anchor moves with a transform (no layout work per frame).
+import { h, glyph, rm, clamp } from './dom.js';
+import { modLabels, ingredientName, ingredientIcon, progressByItem, missingForSlot } from './dishes.js';
+import { slipPaper, ringNode, ringOffset, flameMeter, burnText } from './hudparts.js';
+import { shiftWord } from './venues.js';
 
-const RING_RADIUS = 40;                       // in the ring's 100 x 100 viewBox
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-const FLAME_TOP = 3, FLAME_BOTTOM = 59;       // y extent of the flame path in its viewBox
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
 const FLOAT_LIFE_MS = 1500;                   // matches the tk-float-rise animation
 const FEVER_BANNER_MS = 1700;                 // matches the tk-banner animation
-const MAX_NEXT_ICONS = 3;                    // more would push the pill off the screen edge
-const HEAT_EDGE = 34;                         // closest the 镬气 meter's centre gets to the left edge
-const HEAT_REACH = 124;                       // how far left of the first customer it stands on wide screens
+const HEAT_NAME = '镬气';
 const SLIP_BOOST = 1.1;                       // order chits are drawn a little larger than the scene's scale: they are the text players read most
-const SLIP_WIDTH = 96;                        // order chit width at scale 1; keep in step with --tk-slip-w in ui.css
+const SLIP_GAP = 3;                           // px kept between neighbouring chits
+const SLIP_EDGE = 4;                          // and between a chit and the screen edge
+const SLIP_MIN_FIT = 0.8;                     // chits shrink at most this far when a full row cannot fit
+const SLIP_TAIL_INSET = 14;                   // the corner pointing at the customer stays this far inside the paper
+const SLIP_CLEAR = 10;                        // px between the top bar and the top of a chit
+// The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
+const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
 
-const REJECT_TEXT = {
-  ingredient: { 'no-slot': '现在不能下这个', 'not-used': '今晚用不到这个' },
-  slot: { empty: '镬里还没下料', cooking: '还没熟', 'no-taker': '没有人点这个', cleaning: '还在洗镬' },
-  hold: { 'no-taker': '没有人点这个' },
-};
+// The top bar is laid out for a 390 x 760 px phone and grows with larger screens, so on a
+// tablet it keeps its size next to the scene. Also used for the camera insets (ui.js).
+const BAR_BASE_W = 390, BAR_BASE_H = 760, BAR_MAX_SCALE = 1.6;
+export function hudScale(width, height) {
+  return clamp(Math.min(width / BAR_BASE_W, height / BAR_BASE_H), 1, BAR_MAX_SCALE);
+}
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -53,15 +57,55 @@ function setShown(rec, shown) {
   rec.el.hidden = !shown;
 }
 
-const scaleOf = (a) => clamp(a.s ?? 1, 0.8, 1.6);
+const scaleOf = (a) => clamp(a.s ?? 1, 0.8, 1.7);
 
-const nothingShown = () => ({ money: -1, served: '', starsLit: -1, heatY: -1, feverSecs: -1, combo: 0, goalScale: -1 });
+// Slot ids are the station type plus an index ('wok0', 'pot1').
+const stationTypeOf = (slotId) => slotId.replace(/\d+$/, '');
+
+/**
+ * Moves the chits of one frame apart so that none overlaps its neighbour or leaves the
+ * screen. `row` holds { x: wanted centre, half: half width }; x is rewritten in place.
+ * @returns {number} the factor (<= 1) the chits must shrink by when they cannot all fit side by side
+ */
+function spreadRow(row, width) {
+  if (!row.length) return 1;
+  row.sort((p, q) => p.x - q.x);
+  const last = row.length - 1;
+  const room = width - 2 * SLIP_EDGE - last * SLIP_GAP;
+  const fit = clamp(room / row.reduce((sum, r) => sum + 2 * r.half, 0), SLIP_MIN_FIT, 1);
+  for (const r of row) r.half *= fit;
+  const apart = (i) => row[i - 1].half + SLIP_GAP + row[i].half;
+  // neighbours that overlap each give way by half the overlap...
+  for (let pass = 0; pass < last; pass++) {
+    for (let i = 1; i <= last; i++) {
+      const over = row[i - 1].x + apart(i) - row[i].x;
+      if (over > 0) { row[i - 1].x -= over / 2; row[i].x += over / 2; }
+    }
+  }
+  // ...then the row is pulled back inside the screen from both ends
+  row[0].x = Math.max(row[0].x, SLIP_EDGE + row[0].half);
+  for (let i = 1; i <= last; i++) row[i].x = Math.max(row[i].x, row[i - 1].x + apart(i));
+  row[last].x = Math.min(row[last].x, width - SLIP_EDGE - row[last].half);
+  for (let i = last; i >= 1; i--) row[i - 1].x = Math.min(row[i - 1].x, row[i].x - apart(i));
+  return fit;
+}
+
+const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1 });
 
 /**
  * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean }} ctx
  */
 export function createHud({ data, icons, on, hintsOn }) {
   /* ---------------------------------------------------------------- top bar */
+  // 镬气 lives in the bar's left corner: the one place that never covers a customer, an
+  // order chit, a station or the plates waiting on the pass. Its text block shows the
+  // meter's name (or the 镬气全开 countdown) and, under it, the run of perfect serves.
+  const flame = flameMeter('hud');
+  const heatLabel = h('span', { class: 'tk-heat__label' }, HEAT_NAME);
+  const comboBox = h('span', { class: 'tk-heat__combo', hidden: true });
+  const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': HEAT_NAME },
+    flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox));
+
   const moneyValue = h('span', { class: 'tk-money__val' }, '0.00');
   const goalFill = h('i', { class: 'tk-goal__fill' });
   const goalTicks = [0, 1, 2].map(() => h('i', { class: 'tk-goal__tick' }, glyph('star')));
@@ -70,24 +114,10 @@ export function createHud({ data, icons, on, hintsOn }) {
     h('div', { class: 'tk-goal' }, h('div', { class: 'tk-goal__track' }, goalFill), goalTicks));
   const servedValue = h('span', { class: 'tk-served__val' }, '0/0');
   const topbar = h('div', { class: 'tk-topbar' },
+    heatBox,
     moneyBox,
     h('div', { class: 'tk-served', 'aria-label': '已上菜的客人' }, glyph('people'), servedValue),
     h('button', { class: 'tk-iconbtn tk-on', type: 'button', 'aria-label': '暂停', onclick: () => on.pause() }, glyph('pause')));
-
-  /* ------------------------------------------------------------- 镬气 meter */
-  const flamePath = 'M22 3c2.5 8 7 11 11 17 3 4.5 6 9 6 16.5C39 49 31.5 59 22 59S5 49 5 36.5c0-6 2.5-9.5 4.5-14 1.5 3.5 3 5.5 5.5 6.5-1-8 2-17 7-26z';
-  const flameFill = svgEl('rect', { class: 'tk-heat__fill', x: 0, y: FLAME_BOTTOM, width: 44, height: 62, 'clip-path': 'url(#tk-flame-clip)' });
-  const flameSvg = svgEl('svg', { class: 'tk-heat__flame', viewBox: '0 0 44 62', 'aria-hidden': 'true' });
-  const clip = svgEl('clipPath', { id: 'tk-flame-clip' });
-  clip.append(svgEl('path', { d: flamePath }));
-  // hot at the tip: the fill runs yellow -> amber -> red from the bottom up
-  const grad = svgEl('linearGradient', { id: 'tk-flame-grad', gradientUnits: 'userSpaceOnUse', x1: 0, y1: FLAME_BOTTOM, x2: 0, y2: FLAME_TOP });
-  grad.append(svgEl('stop', { offset: 0, 'stop-color': '#FFC832' }), svgEl('stop', { offset: 0.55, 'stop-color': '#FF9F1C' }), svgEl('stop', { offset: 1, 'stop-color': '#E5342B' }));
-  flameSvg.append(clip, grad, svgEl('path', { class: 'tk-heat__back', d: flamePath }), flameFill, svgEl('path', { class: 'tk-heat__rim', d: flamePath }));
-  const heatLabel = h('div', { class: 'tk-heat__label' }, '镬气');
-  const comboBox = h('div', { class: 'tk-combo', hidden: true });
-  const heatBox = h('div', { class: 'tk-heat' }, flameSvg, heatLabel, comboBox);
-  const heat = { el: heatBox };  // moved like the other anchored parts, see frameHeat
 
   /* ----------------------------------------------------------------- layers */
   const ringLayer = h('div', { class: 'tk-layer' });
@@ -97,9 +127,10 @@ export function createHud({ data, icons, on, hintsOn }) {
   const feverEdge = h('div', { class: 'tk-fever-edge' });
   const bannerBox = h('div', { class: 'tk-banner-box' });
   const root = h('div', { class: 'tk-hud', hidden: true },
-    feverEdge, ringLayer, holdLayer, slipLayer, topbar, heatBox, floatLayer, bannerBox);
+    feverEdge, ringLayer, holdLayer, slipLayer, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
+  let stage = null;              // the StageDef of the level being played (for its wording)
   let lastState = null;          // the sim state seen last frame; null = a new run starts with the next frame
   let lastTime = 0;              // its time, to notice a restarted sim (time jumps back)
   let size = null;               // { w, h, top } of the HUD; null = measure on the next frame
@@ -116,6 +147,7 @@ export function createHud({ data, icons, on, hintsOn }) {
 
   function measure() {
     const box = root.getBoundingClientRect();
+    root.style.setProperty('--tk-hud-k', String(hudScale(box.width, box.height)));
     size = { w: box.width, h: box.height, top: topbar.getBoundingClientRect().bottom - box.top };
   }
 
@@ -123,7 +155,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     shown = nothingShown();
     feverOn = false; feverMax = 0; ended = false; hintSig = '';
     root.classList.remove('is-fever', 'is-ended');
-    heatLabel.textContent = '镬气';
+    heatLabel.textContent = HEAT_NAME;
     comboBox.hidden = true;
     ringLayer.replaceChildren(); holdLayer.replaceChildren(); slipLayer.replaceChildren();
     floatLayer.replaceChildren(); bannerBox.replaceChildren();
@@ -155,26 +187,16 @@ export function createHud({ data, icons, on, hintsOn }) {
   }
 
   /* ----------------------------------------------------------- 镬气 / fever */
-  function frameHeat(state, anchor) {
-    // The meter stands on the left edge beside the first customer: the one strip of the
-    // picture that neither the order chits nor the counter need.
-    const beside = anchor('customer:0:body');
-    if (beside.visible) {
-      const s = scaleOf(beside);
-      const before = heat.y;
-      place(heat, Math.max(HEAT_EDGE, beside.x - HEAT_REACH * s), beside.y, s);
-      if (heat.y !== before) hudAnchors = null;
-    }
-
+  function frameHeat(state) {
     const fever = state.fever > 0;
     if (fever !== feverOn) {
       feverOn = fever;
       root.classList.toggle('is-fever', fever);
       if (fever) {
         feverMax = state.fever;
-        showBanner('镬气全开!', 'tk-banner--fever', FEVER_BANNER_MS);
+        showBanner(`${HEAT_NAME}全开!`, 'tk-banner--fever', FEVER_BANNER_MS);
       } else {
-        heatLabel.textContent = '镬气';
+        heatLabel.textContent = HEAT_NAME;
         shown.feverSecs = -1;
       }
     }
@@ -186,14 +208,13 @@ export function createHud({ data, icons, on, hintsOn }) {
       const secs = Math.ceil(state.fever);
       if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = `全开 ${secs}`; }
     }
-    const y = Math.round((FLAME_BOTTOM - (FLAME_BOTTOM - FLAME_TOP) * clamp(level, 0, 1)) * 4) / 4;
-    if (y !== shown.heatY) { shown.heatY = y; flameFill.setAttribute('y', y); }
+    flame.fillTo(level);
 
     const combo = state.combo >= 2 ? state.combo : 0;
     if (combo !== shown.combo) {
       shown.combo = combo;
       comboBox.hidden = !combo;
-      if (combo) { comboBox.textContent = `连击 ×${combo}`; bump(comboBox); }
+      if (combo) { comboBox.textContent = `${combo}连击`; bump(comboBox); }
     }
   }
 
@@ -205,29 +226,19 @@ export function createHud({ data, icons, on, hintsOn }) {
 
   /* ------------------------------------------------------------ order chits */
   function buildSlip(customer) {
-    const items = customer.items.map((item) => {
-      const hints = variantIngredients(data, item).map((ing) => ({
-        id: ing.id, ticked: false, next: false,
-        el: h('span', { class: 'tk-hint' + (ing.extra ? ' is-extra' : '') }, ingredientIcon(data, icons, ing.id), h('i', { class: 'tk-hint__tick' }, glyph('check'))),
-      }));
-      const name = data.RECIPES[item.recipe].name;
-      const el = h('div', { class: 'tk-item' },
-        h('div', { class: 'tk-item__head' },
-          dishIcon(data, icons, item),
-          h('div', { class: 'tk-item__name' + (name.length > 3 ? ' is-long' : '') }, name)),
-        item.mods.length > 0 && h('div', { class: 'tk-item__mods' }, modLabels(data, item).map((label) => h('span', { class: 'tk-stamp' }, label))),
-        h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
-        h('i', { class: 'tk-item__done' }, glyph('check')));
-      return { el, hints, served: false, tickSig: null };
-    });
-    const patienceFill = h('i', { class: 'tk-patience__fill' });
-    const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${customer.pos % 3}` },
-      h('i', { class: 'tk-slip__clip' }),
-      items.map((it) => it.el),
-      h('div', { class: 'tk-patience' }, patienceFill));
+    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3);
     const el = h('div', { class: 'tk-slip' }, paper);
     slipLayer.append(el);
-    return { el, paper, items, patienceFill, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true };
+    return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
+  }
+
+  // Slides the paper sideways from the point above its customer (px at the chit's own
+  // scale); the corner that points at the customer stays where it is.
+  function shiftPaper(slip, dx) {
+    dx = Math.round(dx * 2) / 2;
+    if (dx === slip.dx) return;
+    slip.dx = dx;
+    slip.paper.style.setProperty('--tk-dx', dx + 'px');
   }
 
   function frameSlips(state, anchor) {
@@ -244,6 +255,7 @@ export function createHud({ data, icons, on, hintsOn }) {
       if (sig !== hintSig) { hintSig = sig; progress = progressByItem(data, state); }
     }
 
+    const row = [];                // the chits on screen this frame
     for (let pos = 0; pos < state.customers.length; pos++) {
       const customer = state.customers[pos];
       let slip = slips[pos];
@@ -272,10 +284,20 @@ export function createHud({ data, icons, on, hintsOn }) {
       if (!a.visible) continue;
       if (!slip.height) slip.height = slip.paper.offsetHeight;   // one layout read per new chit
       const s = scaleOf(a) * SLIP_BOOST;
-      const halfWidth = SLIP_WIDTH * s / 2;
-      const x = clamp(a.x, halfWidth + 4, size.w - halfWidth - 4);
-      const y = Math.max(a.y, size.top + 10 + slip.height * s);  // never slide under the top bar
-      place(slip, x, y, s);
+      row.push({ slip, a, s, x: a.x, half: slip.width * s / 2 });
+    }
+
+    // Each chit wants to hang right above its customer; where two would overlap (a
+    // two-dish chit is wider than the gap between customers) they move apart, and each
+    // keeps pointing at its own customer.
+    const fit = spreadRow(row, size.w);
+    for (const { slip, a, s, x } of row) {
+      const scale = Math.round(s * fit * 1000) / 1000;
+      const reach = (slip.width / 2 - SLIP_TAIL_INSET) * scale;
+      const tailX = clamp(a.x, x - reach, x + reach);
+      const y = Math.max(a.y, size.top + SLIP_CLEAR + slip.height * scale);  // never slide under the top bar
+      place(slip, tailX, y, scale);
+      shiftPaper(slip, (x - tailX) / scale);
     }
   }
 
@@ -315,19 +337,11 @@ export function createHud({ data, icons, on, hintsOn }) {
   /* ---------------------------------------------------------- cooking rings */
   function buildRing(slot) {
     const station = data.STATIONS[slot.station];
-    const arc = svgEl('circle', { class: 'tk-ring__arc', cx: 50, cy: 50, r: RING_RADIUS, 'stroke-dasharray': RING_LENGTH, 'stroke-dashoffset': RING_LENGTH });
-    const svg = svgEl('svg', { class: 'tk-ring__svg', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
-    svg.append(svgEl('circle', { class: 'tk-ring__track', cx: 50, cy: 50, r: RING_RADIUS }), arc);
-    const pips = h('div', { class: 'tk-ring__pips' });
-    const nextBox = h('div', { class: 'tk-ring__next' });
-    const prompt = h('div', { class: 'tk-ring__prompt' });
-    const inner = h('div', { class: 'tk-ring__inner' },
-      svg, h('div', { class: 'tk-ring__build' }, pips, nextBox), prompt, h('i', { class: 'tk-ring__spin' }));
-    const el = h('div', { class: 'tk-ring' }, inner);
+    const parts = ringNode(station);
+    const el = h('div', { class: 'tk-ring' }, parts.inner);
     ringLayer.append(el);
     return {
-      el, inner, arc, pips, nextBox, prompt, shown: true,
-      prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: '倒掉' },
+      ...parts, el, shown: true, heat: station.heat,
       view: '', pipSig: '', nextSig: '', offset: -1, phase: '',
       // Share of the done window that still counts as perfect. Starts from the data table and
       // is corrected the first time the sim's own `perfect` flag drops (upgrades stretch the window).
@@ -337,12 +351,15 @@ export function createHud({ data, icons, on, hintsOn }) {
   }
 
   function setArc(ring, fraction) {
-    const offset = Math.round(RING_LENGTH * (1 - clamp(fraction, 0, 1)) * 2) / 2;
+    const offset = ringOffset(fraction);
     if (offset !== ring.offset) { ring.offset = offset; ring.arc.setAttribute('stroke-dashoffset', offset); }
   }
 
-  function frameRing(ring, slot) {
-    const ready = slot.state === 'building' && slot.match != null;
+  // `room`: px (at scale 1) to the nearest neighbouring slot, which the pill must not exceed.
+  function frameRing(ring, slot, room) {
+    // A station that does not cook only ever asks for its finished drink to be served,
+    // also in the moment between the tap and the last ingredient settling.
+    const ready = slot.state === 'building' && (slot.match != null || (!ring.heat && slot.dish != null));
     const view = ready ? 'ready' : slot.state;
     if (view !== ring.view) {
       ring.view = view;
@@ -353,6 +370,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     }
 
     if (slot.state === 'building') {
+      const pipCount = slot.contents.length + slot.pending.length;
       const pipSig = slot.contents.length + '+' + slot.pending.length;
       if (pipSig !== ring.pipSig) {
         ring.pipSig = pipSig;
@@ -360,11 +378,15 @@ export function createHud({ data, icons, on, hintsOn }) {
           ...slot.contents.map(() => h('i', { class: 'tk-pip' })),
           ...slot.pending.map(() => h('i', { class: 'tk-pip is-pending' })));
       }
-      const nextSig = slot.next.join();
+      const iconRoom = Math.floor((room - PILL_FIXED - pipCount * PILL_PIP) / PILL_ICON);
+      const next = slot.next.slice(0, clamp(iconRoom, 1, MAX_NEXT_ICONS));
+      const nextSig = next.join();
       if (nextSig !== ring.nextSig) {
         ring.nextSig = nextSig;
-        ring.nextBox.replaceChildren(...slot.next.slice(0, MAX_NEXT_ICONS).map((id) => ingredientIcon(data, icons, id)));
+        ring.nextBox.replaceChildren(...next.map((id) => ingredientIcon(data, icons, id)));
       }
+    } else if (!ring.heat) {
+      return;                      // nothing to time
     } else if (slot.state === 'cooking') {
       setArc(ring, slot.cookT);
     } else if (slot.state === 'done') {
@@ -388,14 +410,20 @@ export function createHud({ data, icons, on, hintsOn }) {
   }
 
   function frameRings(state, anchor) {
-    for (const slot of state.slots) {
+    const spots = state.slots.map((slot) => anchor('slot:' + slot.id));
+    state.slots.forEach((slot, i) => {
       let ring = rings.get(slot.id);
       if (!ring) rings.set(slot.id, ring = buildRing(slot));
-      frameRing(ring, slot);
-      const a = anchor('slot:' + slot.id);
+      const a = spots[i];
+      const s = scaleOf(a);
+      let room = Infinity;
+      for (const other of spots) {
+        if (other !== a && other.visible) room = Math.min(room, Math.abs(other.x - a.x) / s);
+      }
+      frameRing(ring, slot, room);
       setShown(ring, a.visible && slot.state !== 'empty');
-      if (ring.shown) place(ring, a.x, a.y, scaleOf(a));
-    }
+      if (ring.shown) place(ring, a.x, a.y, s);
+    });
   }
 
   /* ---------------------------------------------------------------- 保温架 */
@@ -437,21 +465,37 @@ export function createHud({ data, icons, on, hintsOn }) {
     if (!a.visible || !size) return;
     const el = h('div', { class: 'tk-float' }, h('div', { class: `tk-float__in ${cls}` }, content));
     floatLayer.append(el);
+    // Texts never get smaller than on a phone, and grow with the scene on larger screens.
+    const s = Math.max(1, scaleOf(a));
     // One layout read per text (texts are rare, unlike frames) keeps long ones on screen.
-    const half = el.firstChild.offsetWidth / 2 + 6;
+    const half = el.firstChild.offsetWidth * s / 2 + 6;
     const x = clamp(a.x, half, size.w - half);
-    const y = Math.max(a.y - stackOffset(key), size.top + 30);
-    el.style.transform = `translate3d(${x}px,${y}px,0)`;
+    const y = Math.max(a.y - stackOffset(key) * s, size.top + 30);
+    el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
     setTimeout(() => el.remove(), FLOAT_LIFE_MS);
   }
 
+  // Why a tap was refused, in the words of the station it happened at.
   function rejectText(evt) {
-    if (evt.kind === 'slot' && evt.reason === 'incomplete') {
-      const slot = lastState?.slots.find((s) => s.id === evt.id);
-      const missing = evt.missing ?? (slot ? missingForSlot(data, lastState, slot) : []);
-      return missing.length ? '还差: ' + missing.map((id) => ingredientName(data, id)).join('、') : '料还没下完';
+    if (evt.kind === 'ingredient') {
+      if (evt.reason === 'no-slot') return '现在不能下这个';
+      if (evt.reason === 'not-used') return `${stage ? shiftWord(stage) : ''}用不到这个`;
+      return null;
     }
-    return REJECT_TEXT[evt.kind]?.[evt.reason] ?? null;
+    if (evt.reason === 'no-taker') return '没有人点这个';
+    if (evt.kind !== 'slot') return null;
+    const station = data.STATIONS[stationTypeOf(String(evt.id))];
+    switch (evt.reason) {
+      case 'incomplete': {
+        const slot = lastState?.slots.find((s) => s.id === evt.id);
+        const missing = evt.missing ?? (slot ? missingForSlot(data, lastState, slot) : []);
+        return missing.length ? '还差: ' + missing.map((id) => ingredientName(data, id)).join('、') : '料还没下完';
+      }
+      case 'empty': return station ? `${station.name}还是空的` : null;
+      case 'cooking': return '还没好';
+      case 'cleaning': return station ? `${station.name}还在清理` : null;
+      default: return null;
+    }
   }
 
   function event(evt, anchor) {
@@ -468,10 +512,12 @@ export function createHud({ data, icons, on, hintsOn }) {
       case 'customerLost':
         float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), '不等了!');
         break;
-      case 'burn':
-        float('slot:' + evt.slotId, anchor, 'tk-float--burn', '烧焦了!');
+      case 'burn': {
+        const station = data.STATIONS[stationTypeOf(evt.slotId)];
+        if (station) float('slot:' + evt.slotId, anchor, 'tk-float--burn', burnText(station));
         if (rings.has(evt.slotId)) shake(rings.get(evt.slotId).inner);
         break;
+      }
       case 'toHold':
         float('hold:' + evt.hold, anchor, 'tk-float--note', '先放保温架');
         break;
@@ -482,7 +528,7 @@ export function createHud({ data, icons, on, hintsOn }) {
         break;
       }
       case 'heat':
-        if (evt.delta > 0) bump(flameSvg);
+        if (evt.delta > 0) bump(flame.svg);
         break;
       default:
         break;
@@ -496,7 +542,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     lastTime = state.time;
     if (!size) measure();
     frameTopbar(state);
-    frameHeat(state, anchor);
+    frameHeat(state);
     frameRings(state, anchor);
     frameHolds(state, anchor);
     frameSlips(state, anchor);
@@ -521,8 +567,12 @@ export function createHud({ data, icons, on, hintsOn }) {
     return hudAnchors[key] ?? null;
   }
 
-  /** Called when a level starts: the next frame() rebuilds everything for the new run. */
-  function start() {
+  /**
+   * Called when a level starts: the next frame() rebuilds everything for the new run.
+   * @param {object} stageDef  the venue being played; its wording is used in the HUD's messages
+   */
+  function start(stageDef) {
+    stage = stageDef;
     lastState = null;
     hudAnchors = null;
     size = null;

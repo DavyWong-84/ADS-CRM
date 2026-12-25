@@ -1,0 +1,98 @@
+// The scenery of each venue: backdrop, counter, the frame above it and the small props
+// that fill whatever part of the counter a level leaves empty. The stage builds one
+// set per venue and keeps it for all of that venue's levels.
+import { D } from '../art/dims.js';
+import * as Stall from '../art/stall.js';
+import { street } from '../art/street.js';
+import * as Kopi from '../art/kopitiam.js';
+import * as Dai from '../art/daichow.js';
+
+// How far each backdrop is toned down so the counter keeps the player's eye.
+const STREET_CALM = 0.38;
+const HALL_CALM = 0.3;
+const YARD_CALM = 0.38;
+
+const Y = D.counterY;
+const EDGE = D.counterW / 2;
+
+/**
+ * Each set: {
+ *   backdrop(styleName) -> Object3D at the world origin
+ *   counter() -> Object3D        worktop at y = D.counterY
+ *   frame(name) -> Object3D      posts, roof and the signboard carrying `name`
+ *   fixtures(add)                things standing around the counter for the whole venue
+ *   dress(add, { stations, holds, menu })   counter-top props for one level; `add(obj, x, y, z, ry)`
+ * }
+ */
+export const SETS = {
+  // 路边炒档: a wok cart at a night market
+  hawker: {
+    backdrop: (styleName) => street({ seed: 1, calm: styleName === 'night' ? STREET_CALM : 0 }),
+    counter: () => Stall.stallCounter(),
+    frame: (name) => Stall.stallFrame({ name }),
+    fixtures(add) {
+      add(Stall.gasTank(), EDGE + 0.42, 0, 0.9);
+    },
+    dress(add, { stations, holds, menu }) {
+      if (holds <= 2) {
+        add(Stall.plateStack(5), -EDGE + 0.27, Y, D.passZ + 0.02);
+        add(Stall.sauceRack(), EDGE - 0.27, Y, D.passZ + 0.03);
+      }
+      if (holds <= 1) {
+        add(Stall.luckyCat(), -0.68, Y, D.passZ - 0.02, 0.25);
+        add(Stall.tipJar(), 0.66, Y, D.passZ + 0.02);
+      }
+      if (stations <= 2) {
+        add(Stall.chopstickHolder(), EDGE - 0.2, Y, D.wokZ - 0.12);
+        add(Stall.orderBell(), -EDGE + 0.2, Y, D.wokZ - 0.1);
+      }
+      if (stations <= 1) {
+        add(Stall.towel(), EDGE - 0.62, Y, D.wokZ + 0.1, -0.3);
+        add(Stall.menuBoard(menu), -EDGE + 0.66, Y, D.wokZ - 0.02, 0.2);
+      }
+    },
+  },
+
+  // 茶室: the food corner inside an old coffee shop, in the morning
+  kopitiam: {
+    backdrop: () => Kopi.kopitiamHall({ seed: 1, calm: HALL_CALM }),
+    counter: () => Kopi.kopitiamCounter(),
+    frame: (name) => Kopi.kopitiamFrame({ name }),
+    fixtures() {},
+    dress(add, { holds }) {
+      if (holds <= 2) {
+        add(Kopi.cupStack(), -EDGE + 0.24, Y, D.passZ + 0.02);
+        add(Kopi.biscuitJar(), EDGE - 0.24, Y, D.passZ + 0.02);
+      }
+      if (holds <= 1) {
+        add(Kopi.thermos(), -0.66, Y, D.passZ - 0.02);
+        add(Kopi.milkTins(), 0.64, Y, D.passZ);
+        add(Kopi.orderSpike(), 0.4, Y, D.passZ + 0.04);
+      }
+    },
+  },
+
+  // 大炒: the player's own open-air restaurant, at night
+  daichow: {
+    backdrop: (styleName) => Dai.daichowYard({ seed: 1, calm: styleName === 'night' ? YARD_CALM : 0 }),
+    counter: () => Dai.daichowCounter(),
+    frame: (name) => Dai.daichowFrame({ name }),
+    fixtures() {},
+    dress(add, { holds }) {
+      if (holds <= 2) {
+        add(Dai.bowlStack(), -EDGE + 0.24, Y, D.passZ + 0.02);
+        add(Dai.teaPot(), EDGE - 0.26, Y, D.passZ + 0.02);
+      }
+      if (holds <= 1) {
+        add(Dai.chilliSaucer(), -0.66, Y, D.passZ);
+        add(Dai.orderPad(), 0.62, Y, D.passZ + 0.02);
+      }
+    },
+  },
+};
+
+export function setFor(stageId, stageDef) {
+  const set = SETS[stageDef.set || stageId];
+  if (!set) throw new Error(`sets: no scenery for venue "${stageDef.set || stageId}"`);
+  return set;
+}

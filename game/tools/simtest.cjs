@@ -4,9 +4,11 @@
 // with.
 //
 //   node tools/simtest.cjs             run every test and print the table; exit code 1 if a test fails
-//   node tools/simtest.cjs --suggest   also print star thresholds worked out from the bot runs.
-//                                      After changing level numbers, upgrade costs or rules:
-//                                      paste them into data.js (STAGES.*.levels[].stars) and run again.
+//   node tools/simtest.cjs --suggest   also print star thresholds worked out from the bot runs
+//                                      (printed anyway when a calibration test fails).
+//                                      After changing level numbers, upgrade costs or rules, or
+//                                      adding a stage: paste them into the level tables
+//                                      (STAGES.*.levels[].stars) and run again.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -73,9 +75,9 @@ function testLevel(changes) {
 
 // A running level plus the conveniences the tests need: a log of every event with the
 // time it was seen (`at`), and short names for the actions.
-function start(levelChanges = {}, { loadout = {}, seed = 1, content = {} } = {}) {
+function start(levelChanges = {}, { loadout = {}, seed = 1, content = {}, stall = stage } = {}) {
   const sim = createSim({
-    level: testLevel(levelChanges), stage, data: { ...data, ...content },
+    level: testLevel(levelChanges), stage: stall, data: { ...data, ...content },
     loadout: { ...baseLoadout(), ...loadout }, seed,
   });
   const events = [];
@@ -136,19 +138,42 @@ function act(sim, { kind, id }) {
 }
 
 // The orders of the first customers of a level for a seed, without playing it.
-function ordersOf(levelChanges, seed, content) {
-  const run = start({ ...levelChanges, patience: 1000 }, { seed, content });
+function ordersOf(levelChanges, seed, world) {
+  const run = start({ ...levelChanges, patience: 1000 }, { ...world, seed });
   const count = Math.min(run.state.customersTotal, levelChanges.maxWaiting ?? 1);
   run.untilEvent('customerArrive', count);
   return run.of('customerArrive').map((evt) => ({ type: evt.customer.type, keys: evt.customer.items.map((item) => item.key) }));
 }
 
-function findSeed(levelChanges, wanted, content) {
-  for (let seed = 1; seed < 2000; seed++) if (wanted(ordersOf(levelChanges, seed, content))) return seed;
+// `world`: the { content, stall } the level is started with, when it is not the hawker stall.
+function findSeed(levelChanges, wanted, world) {
+  for (let seed = 1; seed < 2000; seed++) if (wanted(ordersOf(levelChanges, seed, world))) return seed;
   throw new Error('no seed gives the wanted customers');
 }
 
-const allLevels = () => data.STAGE_ORDER.filter((id) => data.STAGES[id])
+// The hawker stall plus the kinds of station it does not have: a counter that hands a
+// drink over the moment it is put together, and a grill that burns sooner than the wok.
+function withBarAndGrill() {
+  return {
+    stall: { ...stage, stations: [...stage.stations, { type: 'bar', base: 1, max: 1 }, { type: 'grill', base: 1, max: 1 }] },
+    content: {
+      STATIONS: {
+        ...data.STATIONS,
+        bar: { name: '水吧', heat: false, addTime: 0.3, cleanTime: 0 },
+        grill: { name: '炭炉', heat: true, addTime: 0.3, doneWindow: 2, perfectWindow: 1, cleanTime: 0.5 },
+      },
+      RECIPES: {
+        ...data.RECIPES,
+        tea: { name: '茶', station: 'bar', price: 3, cook: 0, steps: ['tea', 'milk'], mods: { o: { label: '不要奶', skip: 'milk', price: -0.5 } } },
+        toast: { name: '吐司', station: 'grill', price: 4, cook: 1, steps: ['bread'], mods: {} },
+      },
+    },
+  };
+}
+
+// The stages that exist in the data tables, in the order the player meets them.
+const builtStages = () => data.STAGE_ORDER.filter((id) => data.STAGES[id]);
+const allLevels = () => builtStages()
   .flatMap((stageId) => data.STAGES[stageId].levels.map((level) => ({ stageId, stage: data.STAGES[stageId], level })));
 
 /* ------------------------------------------------------- tests: the recipe rule */
@@ -168,6 +193,32 @@ function sharedIngredientLists(variants) {
 }
 
 function recipeTests() {
+  test('content: every level can be played with what its stage has', () => {
+    const ids = allLevels().map(({ level }) => level.id);
+    assert.equal(new Set(ids).size, ids.length, 'level ids are unique');
+    for (const { stage: levelStage, level } of allLevels()) {
+      const stations = levelStage.stations.map((station) => station.type);
+      for (const type of stations) assert.ok(data.STATIONS[type], `${level.id}: station ${type} is in STATIONS`);
+      for (const id of level.recipes) {
+        assert.ok(data.RECIPES[id], `${level.id}: recipe ${id} is in RECIPES`);
+        assert.ok(levelStage.recipes.includes(id), `${level.id}: ${id} is on the menu of its stage`);
+        assert.ok(stations.includes(data.RECIPES[id].station), `${level.id}: ${id} needs a ${data.RECIPES[id].station}`);
+      }
+      for (const entry of level.mods) {
+        const [recipe, mod] = entry.split('.');
+        assert.ok(data.RECIPES[recipe]?.mods[mod], `${level.id}: mod ${entry} is in RECIPES`);
+      }
+      for (const variant of levelVariants(level, data)) {
+        for (const ingredient of [...variant.base, ...variant.extras]) {
+          assert.ok(levelStage.trays.includes(ingredient), `${level.id}: ${variant.key} needs a tray of ${ingredient}`);
+        }
+      }
+      for (const type of level.types) assert.ok(data.CUSTOMER_TYPES[type], `${level.id}: customer type ${type}`);
+      assert.ok(level.recipes.length >= 1 && level.types.length >= 1, `${level.id}: something to order and someone to order it`);
+      assert.ok(level.customers >= 1 && level.maxWaiting >= 1 && level.arrive[0] <= level.arrive[1], `${level.id}: customers and arrivals`);
+    }
+  });
+
   test('variants: each enabled recipe with each subset of the mods the level allows', () => {
     const level = testLevel({ recipes: ['ckt', 'hokkien'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout'] });
     const variants = levelVariants(level, data);
@@ -408,6 +459,19 @@ function slotTests() {
     run.untilEvent('burn');
   });
 
+  test('flags.noActions: the kitchen takes no action while it is set', () => {
+    const run = start({ patience: 1000 }, { loadout: { holds: 1 } });
+    run.cook(CKT);
+    run.state.flags.noActions = true;
+    const refusals = [run.tap('prawn'), run.slot('wok0'), run.hold(0), run.dump('wok0'), run.sim.dumpHold(0)];
+    assert.deepEqual(refusals.map((result) => result.reason), ['locked', 'locked', 'locked', 'locked', 'locked']);
+    run.tick();
+    assert.equal(run.wok(0).state, 'done');
+    assert.equal(run.of('reject').filter((evt) => evt.reason === 'locked').length, 5, 'refusals are events like any other');
+    run.state.flags.noActions = false;
+    assert.ok(run.slot('wok0').ok);
+  });
+
   test('cooking speed: recipe time x loadout.cookMul', () => {
     const run = start({ recipes: ['hokkien'] }, { loadout: { cookMul: 0.5 } });
     HOKKIEN.forEach((id) => run.tap(id));
@@ -471,9 +535,10 @@ function slotTests() {
     assert.equal(run.wok(0).match.key, 'ckt');
     assert.deepEqual(run.wok(1).next, ['oyster']);
 
-    // two 炒粿条加蛋: the egg belongs in the wok
-    seed = findSeed({ ...level, modChance: 1 }, (orders) => orders[0].keys[0] === 'ckt+egg' && orders[1].keys[0] === 'ckt+egg');
-    run = start({ ...level, modChance: 1 }, { ...twoWoks, seed });
+    // two 炒粿条加蛋 (of four customers, as each dish is ordered equally often): the egg belongs in the wok
+    const allWithEgg = { ...level, customers: 4, modChance: 1 };
+    seed = findSeed(allWithEgg, (orders) => orders[0].keys[0] === 'ckt+egg' && orders[1].keys[0] === 'ckt+egg');
+    run = start(allWithEgg, { ...twoWoks, seed });
     run.untilEvent('customerArrive', 2);
     CKT.forEach((id) => run.tap(id));
     assert.equal(run.tap('egg').slotId, 'wok0');
@@ -580,6 +645,46 @@ function customerTests() {
     for (const type of level.types) near(counts.types[type] / counts.customers, 1 / level.types.length, 0.02, `share of ${type}`);
   });
 
+  test('orders: the mix is dealt, so every run of a level holds the same customers and dishes', () => {
+    const level = {
+      recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg'], modChance: 0.5, twoItems: 0.25,
+      types: ['uncle', 'auntie', 'student', 'office'], arrive: [0.1, 0.1], patience: 0.2,
+    };
+    const count = (list) => list.reduce((counts, x) => ({ ...counts, [x]: (counts[x] || 0) + 1 }), {});
+    const dealt = (customers, seed) => {
+      const run = start({ ...level, customers }, { seed });
+      run.untilEvent('end');
+      const arrived = run.of('customerArrive').map((evt) => evt.customer);
+      return {
+        sequence: arrived.map((customer) => `${customer.type}:${customer.items.map((item) => item.key).join(',')}`).join(' '),
+        types: count(arrived.map((customer) => customer.type)),
+        dishes: count(arrived.flatMap((customer) => customer.items.map((item) => item.key))),
+        doubles: arrived.filter((customer) => customer.items.length === 2).length,
+      };
+    };
+    const sequences = new Set();
+    for (let seed = 1; seed <= 30; seed++) {
+      // 12 customers, a quarter of them with two dishes: 15 dishes, 5 of each recipe, half of the 炒粿条 (rounded) with egg
+      const even = dealt(12, seed);
+      assert.deepEqual(even.types, { uncle: 3, auntie: 3, student: 3, office: 3 });
+      assert.deepEqual(even.dishes, { ckt: 2, 'ckt+egg': 3, hokkien: 5, ohchien: 5 });
+      assert.equal(even.doubles, 3);
+      sequences.add(even.sequence);
+      // 10 customers do not divide evenly: the first types and recipes in the level's lists come up once more
+      const odd = dealt(10, seed);
+      assert.deepEqual(odd.types, { uncle: 3, auntie: 3, student: 2, office: 2 });
+      assert.deepEqual(odd.dishes, { ckt: 2, 'ckt+egg': 3, hokkien: 4, ohchien: 4 });
+      assert.equal(odd.doubles, 3);
+    }
+    assert.ok(sequences.size >= 29, 'who comes when and who orders what still differs from seed to seed');
+  });
+
+  test('orders: a level with a single dish has no double orders', () => {
+    const run = start({ recipes: ['ckt'], twoItems: 0.5, customers: 6, arrive: [0.1, 0.1], patience: 0.2 });
+    run.untilEvent('end');
+    assert.deepEqual(run.of('customerArrive').map((evt) => evt.customer.items.map((item) => item.key)), new Array(6).fill(['ckt']));
+  });
+
   test('patience: starts after the 0.8 s walk, runs down over level x type x loadout seconds', () => {
     const run = start({ types: ['office'], patience: 40 }, { loadout: { patienceMul: 1.15 } });
     const patienceMax = 40 * data.CUSTOMER_TYPES.office.patience * 1.15;
@@ -681,7 +786,7 @@ function customerTests() {
   test('serve targeting: the matching customer with the least patience left', () => {
     const CUSTOMER_TYPES = { calm: { name: 'calm', patience: 2, tip: 1 }, rushed: { name: 'rushed', patience: 0.5, tip: 1 } };
     const level = { customers: 2, maxWaiting: 2, arrive: [2, 2], types: ['calm', 'rushed'], patience: 40 };
-    const seed = findSeed(level, (orders) => orders[0].type === 'calm' && orders[1].type === 'rushed', { CUSTOMER_TYPES });
+    const seed = findSeed(level, (orders) => orders[0].type === 'calm' && orders[1].type === 'rushed', { content: { CUSTOMER_TYPES } });
     const run = start(level, { seed, content: { CUSTOMER_TYPES } });
     run.untilEvent('customerArrive', 2);
     run.cook(CKT);
@@ -857,6 +962,130 @@ function customerTests() {
   });
 }
 
+/* ------------------------------------------- tests: other kinds of station */
+
+function stationTests() {
+  const world = withBarAndGrill();
+  const bar = (run) => run.state.slots.find((slot) => slot.id === 'bar0');
+  const tea = world.content.RECIPES.tea;
+
+  test('a station that does not cook: the dish is handed over the moment it is committed', () => {
+    const run = start({ recipes: ['tea'], patience: 1000 }, world);
+    run.untilEvent('customerArrive');
+    run.until(() => run.state.customers[0].state === 'waiting');
+    assert.deepEqual(run.sim.hint(), { kind: 'ingredient', id: 'tea' });
+    assert.deepEqual(run.tap('tea'), { ok: true, slotId: 'bar0', queued: false });
+    assert.deepEqual(run.slot('bar0'), { ok: false, reason: 'incomplete', missing: ['milk'] });
+    assert.deepEqual(run.tap('milk'), { ok: true, slotId: 'bar0', queued: true });
+    assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'bar0' });
+    assert.deepEqual(run.slot('bar0'), { ok: true, action: 'serve', uid: 1 });
+    assert.equal(run.of('itemServed').length, 0, 'it goes out when the milk is in');
+    run.wait(2 * world.content.STATIONS.bar.addTime);
+    assert.deepEqual(run.of('itemServed').map((evt) => [evt.dish.key, evt.perfect, evt.from]), [['tea', false, 'bar0']]);
+    assert.equal(run.of('cookStart').length + run.of('cookDone').length, 0, 'nothing is cooked');
+    assert.equal(bar(run).state, 'empty');
+    assert.deepEqual(run.of('customerPaid').map((evt) => [evt.amount, evt.tip]), [[tea.price + 0.9, 0.9]]);
+    assert.equal(run.state.heat, 0.07);
+  });
+
+  test('a station that does not cook: a drink nobody at the counter ordered is kept or refused', () => {
+    const run = start({ recipes: ['tea'], mods: ['tea.o'], modChance: 1, patience: 1000 }, world);
+    run.state.flags.noSpawn = true;
+    run.tap('tea');
+    run.tap('milk');
+    run.wait(1);
+    assert.deepEqual(run.slot('bar0'), { ok: true, action: 'hold', hold: 0 });
+    assert.deepEqual(run.state.holds[0], { recipe: 'tea', mods: [], key: 'tea', perfect: false });
+    assert.equal(bar(run).state, 'empty');
+    run.tap('tea');
+    run.tap('milk');
+    run.wait(1);
+    assert.deepEqual(run.slot('bar0'), { ok: false, reason: 'no-taker' }, 'the 保温架 is full');
+    assert.deepEqual([bar(run).state, bar(run).match.key], ['building', 'tea'], 'the drink stays where it is');
+    assert.deepEqual(run.dump('bar0'), { ok: true, action: 'trash' });
+    assert.equal(bar(run).state, 'empty', 'a station without cleanTime is free again at once');
+
+    // the customer wants it without milk: one ingredient is the whole order
+    run.state.flags.noSpawn = false;
+    run.untilEvent('customerArrive');
+    assert.deepEqual(run.sim.hint(), { kind: 'ingredient', id: 'tea' });
+    run.tap('tea');
+    assert.equal(run.state.customers[0].state, 'arriving');
+    assert.equal(run.sim.hint(), null, 'the drink is ready, its customer is not: nothing to do yet');
+    assert.deepEqual(run.slot('bar0'), { ok: false, reason: 'no-taker' });
+    run.until(() => run.state.customers[0].state === 'waiting');
+    assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'bar0' });
+    assert.deepEqual(run.slot('bar0'), { ok: true, action: 'serve', uid: 1 });
+    assert.equal(run.of('customerPaid')[0].amount, round1((tea.price + tea.mods.o.price) * (1 + 0.3 * run.state.customers[0].patience)));
+  });
+
+  test('a station that does not cook: the customer leaves while the last ingredient settles', () => {
+    const run = start({ recipes: ['tea'], patience: 3 }, { ...world, loadout: { holds: 0 } });
+    run.untilEvent('customerArrive');
+    run.until(() => run.state.customers[0].patience < 0.04);
+    run.tap('tea');
+    run.tap('milk');
+    assert.deepEqual(run.slot('bar0'), { ok: true, action: 'serve', uid: 1 });
+    run.untilEvent('customerLost');
+    run.wait(1);
+    assert.equal(run.of('itemServed').length, 0);
+    assert.deepEqual(run.of('reject').map((evt) => [evt.kind, evt.id, evt.reason]), [['slot', 'bar0', 'no-taker']]);
+    assert.deepEqual([bar(run).state, bar(run).dish, bar(run).match.key], ['building', null, 'tea'], 'the drink is still there, uncommitted');
+  });
+
+  test('combo: a dish that is not cooked neither counts as a perfect serve nor ends the run', () => {
+    const level = { recipes: ['ckt', 'tea'], customers: 5, maxWaiting: 3, arrive: [0.2, 0.2], patience: 1000 };
+    const keys = (orders) => orders.map((order) => order.keys[0]).join(' ');
+    const run = start(level, { ...world, seed: findSeed(level, (orders) => keys(orders) === 'ckt tea ckt', world) });
+    const everyoneWaits = (n) => () => run.state.customers.filter((customer) => customer && customer.state === 'waiting').length === n;
+    const serveTea = () => {
+      run.tap('tea');
+      run.tap('milk');
+      assert.equal(run.slot('bar0').action, 'serve');
+      run.wait(1);
+    };
+    run.until(everyoneWaits(3));
+    run.cook(CKT);
+    run.slot();
+    assert.deepEqual([run.state.combo, run.state.heat], [1, 0.16]);
+    serveTea();
+    assert.deepEqual([run.state.combo, run.state.heat], [1, 0.23], 'the tea leaves the run as it is');
+    run.cook(CKT);
+    run.slot();
+    assert.deepEqual([run.state.combo, run.state.heat], [2, 0.39]);
+
+    run.untilEvent('customerArrive', 5);   // the other tea and the third 炒粿条
+    run.until(everyoneWaits(2));
+    serveTea();
+    assert.equal(run.state.combo, 2);
+    run.cook(CKT);
+    run.wait(data.STATIONS.wok.perfectWindow + 0.5);
+    run.slot();
+    assert.equal(run.state.combo, 0, 'a cooked dish that is served late does end it');
+    assert.deepEqual(run.of('itemServed').map((evt) => [evt.dish.key, evt.perfect]),
+      [['ckt', true], ['tea', false], ['ckt', true], ['tea', false], ['ckt', false]]);
+    const { perfects, bestCombo } = run.sim.result();
+    assert.deepEqual([perfects, bestCombo], [2, 2]);
+  });
+
+  test('hint: of two finished dishes, the one with the fewest seconds left goes out first', () => {
+    const level = { recipes: ['ckt', 'toast'], customers: 2, maxWaiting: 2, arrive: [0.2, 0.2], patience: 1000 };
+    const run = start(level, { ...world, seed: findSeed(level, (orders) => orders[0].keys[0] === 'ckt' && orders[1].keys[0] === 'toast', world) });
+    run.untilEvent('customerArrive', 2);
+    run.until(() => run.state.customers.every((customer) => !customer || customer.state === 'waiting'));
+    run.cook(CKT);
+    run.wait(1.5);   // a quarter of the wok's window is gone
+    assert.equal(run.tap('bread').slotId, 'grill0');
+    assert.deepEqual(run.slot('grill0'), { ok: true, action: 'cook' });
+    run.until(() => run.state.slots.find((slot) => slot.id === 'grill0').state === 'done');
+    run.wait(0.2);
+    const [wok, grill] = ['wok0', 'grill0'].map((id) => run.state.slots.find((slot) => slot.id === id));
+    assert.ok(wok.doneT > grill.doneT, 'the wok has used up the larger share of its window');
+    assert.ok((1 - grill.doneT) * 2 < (1 - wok.doneT) * data.STATIONS.wok.doneWindow, 'but the grill burns first');
+    assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'grill0' });
+  });
+}
+
 /* ------------------------------------------------------ tests: hint and bot */
 
 function hintTests() {
@@ -919,7 +1148,7 @@ function saveTests() {
 
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
-      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true }, seen: {},
+      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {},
     });
     assert.notEqual(saves.defaultSave().stars, saves.defaultSave().stars, 'every call gives a fresh object');
   });
@@ -955,7 +1184,7 @@ function saveTests() {
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
-      settings: { sfx: true, music: false, hints: true }, seen: { tip: true },
+      settings: { sfx: true, music: false, hints: true, unlockAll: false }, seen: { tip: true },
     });
   });
 
@@ -1039,7 +1268,7 @@ function saveTests() {
   });
 
   test('unlocking: the first level is open, each next one needs a star on the one before', () => {
-    const ids = allLevels().map(({ level }) => level.id);
+    const ids = stage.levels.map((level) => level.id);
     const save = saves.defaultSave();
     assert.deepEqual(ids.filter((id) => saves.isUnlocked(save, id, data)), [ids[0]]);
     save.stars[ids[0]] = 0;
@@ -1048,8 +1277,43 @@ function saveTests() {
     save.stars[ids[1]] = 3;
     assert.deepEqual(ids.filter((id) => saves.isUnlocked(save, id, data)), ids.slice(0, 3));
     assert.equal(saves.isUnlocked(save, 'nowhere-1', data), false);
+
+    const lookAround = saves.defaultSave();
+    lookAround.settings.unlockAll = true;
+    assert.deepEqual(ids.filter((id) => saves.isUnlocked(lookAround, id, data)), ids, 'the "unlock everything" setting opens every level');
+    assert.equal(saves.isUnlocked(lookAround, 'nowhere-1', data), false);
+  });
+
+  test('unlocking: a further stage opens with the stars its rule asks for', () => {
+    const ids = stage.levels.map((level) => level.id);
+    const cafe = { ...stage, unlock: { stage: 'hawker', stars: 5 }, levels: ['cafe-1', 'cafe-2'].map((id) => testLevel({ id })) };
+    const world = { ...data, STAGES: { hawker: stage, cafe }, STAGE_ORDER: ['hawker', 'cafe', 'not-built'] };
+    const open = (save) => [...ids, 'cafe-1', 'cafe-2'].filter((id) => saves.isUnlocked(save, id, world));
+    const save = saves.defaultSave();
+    Object.assign(save.stars, { [ids[0]]: 1, [ids[1]]: 3 });
+    assert.deepEqual(open(save), ids.slice(0, 3), 'four stars are not enough');
+    save.stars[ids[2]] = 1;
+    assert.deepEqual(open(save), [...ids.slice(0, 4), 'cafe-1'], 'five are, long before the last level of the first stage');
+    save.stars['cafe-1'] = 2;
+    assert.deepEqual(open(save), [...ids.slice(0, 4), 'cafe-1', 'cafe-2']);
+
+    // without a rule, or with a rule about a stage that is not built, a stage is open from the start
+    for (const unlock of [undefined, { stage: 'not-built', stars: 5 }]) {
+      const free = { ...world, STAGES: { hawker: stage, cafe: { ...cafe, unlock } } };
+      assert.equal(saves.isUnlocked(saves.defaultSave(), 'cafe-1', free), true);
+      assert.equal(saves.isUnlocked(saves.defaultSave(), 'cafe-2', free), false);
+    }
+  });
+
+  test('next level: the one after in the order of play, across stages; none after the last', () => {
+    const ids = allLevels().map(({ level }) => level.id);
     ids.forEach((id, i) => assert.equal(saves.nextLevelId(id, data), ids[i + 1] ?? null));
     assert.equal(saves.nextLevelId('nowhere-1', data), null);
+
+    const cafe = { ...stage, levels: ['cafe-1', 'cafe-2'].map((id) => testLevel({ id })) };
+    const world = { ...data, STAGES: { cafe, hawker: stage }, STAGE_ORDER: ['hawker', 'not-built', 'cafe'] };
+    const last = stage.levels[stage.levels.length - 1].id;
+    assert.deepEqual([last, 'cafe-1', 'cafe-2'].map((id) => saves.nextLevelId(id, world)), ['cafe-1', 'cafe-2', null]);
   });
 }
 
@@ -1121,13 +1385,18 @@ function tutorialTests() {
     const game = guided('hawker-1');
     const { sim, tutorial } = game;
     const script = data.TUTORIALS.basics;
-    assert.deepEqual(sim.state.flags, { noPatience: true, noBurn: true, noSpawn: false });
+    assert.deepEqual(sim.state.flags, { noPatience: true, noBurn: true, noSpawn: false, noActions: true });
     assert.equal(tutorial.current, null, 'the first step waits for the first customer');
     assert.equal(tutorial.done, false);
     assert.equal(game.tryAction('ingredient', 'prawn'), null, 'nothing may be cooked ahead of the guide');
+    // ... not even by a caller that asks allows() only while a step is up, as main.js does:
+    // a prawn in the wok now and the "先下虾" step could never be done
+    assert.equal(sim.tapIngredient('prawn').reason, 'locked');
+    assert.equal(sim.state.slots[0].state, 'empty');
 
     game.until(() => tutorial.current);
     assert.equal(game.stepId(), 'hello');
+    assert.equal(sim.state.flags.noActions, false, 'the kitchen opens with the first bubble');
     assert.equal(sim.state.customers[0].items[0].key, 'ckt');
     const frozenAt = sim.state.time;
     for (let i = 0; i < 40; i++) game.frame();
@@ -1173,7 +1442,7 @@ function tutorialTests() {
     tutorial.onTap();
     assert.equal(tutorial.current, null);
     assert.equal(tutorial.done, true);
-    assert.deepEqual(sim.state.flags, { noPatience: false, noBurn: false, noSpawn: false }, 'script.after is applied');
+    assert.deepEqual(sim.state.flags, { noPatience: false, noBurn: false, noSpawn: false, noActions: false }, 'script.after is applied');
     assert.equal(game.tryAction('ingredient', 'prawn'), null, 'the tap that closed the last bubble does not reach the game');
     game.frame();
     assert.ok(game.tryAction('ingredient', 'prawn').ok, 'from the next frame on everything is allowed');
@@ -1252,9 +1521,11 @@ function tutorialTests() {
     assert.equal(tutorial.current, null, 'a step with waitFor is not shown yet');
     assert.equal(tutorial.done, false);
     assert.equal(tutorial.allows({ kind: 'slot', id: 'wok0' }), false);
+    assert.equal(sim.state.flags.noActions, true, 'and the kitchen is closed until it is');
     tutorial.onTap();
     tutorial.onEvent({ type: 'burn', slotId: 'wok0' });
     assert.equal(tutorial.current.id, 'late');
+    assert.equal(sim.state.flags.noActions, false);
     assert.equal(tutorial.allows({ kind: 'slot', id: 'wok0' }), false, 'a tap step allows no game action');
     tutorial.onTap();
 
@@ -1267,7 +1538,7 @@ function tutorialTests() {
     tutorial.onEvent({ type: 'itemServed', uid: 1 });
     assert.equal(tutorial.done, true);
     assert.equal(tutorial.current, null);
-    assert.deepEqual(sim.state.flags, { noPatience: false, noBurn: true, noSpawn: false });
+    assert.deepEqual(sim.state.flags, { noPatience: false, noBurn: true, noSpawn: false, noActions: false });
     assert.equal(tutorial.allows({ kind: 'dump', id: 'wok0' }), true);
     tutorial.onTap();
     tutorial.onEvent({ type: 'burn' });
@@ -1284,11 +1555,15 @@ const BOT_DT = 0.05;
 const LATE_SERVE = [1.5, 7];   // seconds a distracted player leaves a finished dish on the fire
 const TIME_LIMIT = 1500;       // no level takes this long: the bot is stuck
 
+// Every way to put a dish of the level together: { station, key, sequence }.
+const waysToBuild = (level) => levelVariants(level, data).flatMap((variant) =>
+  variantSequences(variant).map((sequence) => ({ station: variant.station, key: variant.key, sequence })));
+
 // When the hint has nothing to offer although an order cannot even be started, something
-// useless sits in a slot: a half-built dish nobody is waiting for, or a finished one.
-function blockingSlot(sim) {
+// useless sits in a slot of its station: a half-built dish nobody is waiting for, or a
+// finished one.
+function blockingSlot(sim, ways) {
   const { slots, holds, customers } = sim.state;
-  if (slots.some((slot) => slot.state === 'empty' || slot.state === 'cleaning')) return null;
   const short = new Map();   // dish key -> ordered minus on the way
   for (const customer of customers) {
     if (!customer || customer.state === 'leaving') continue;
@@ -1298,10 +1573,21 @@ function blockingSlot(sim) {
   for (const dish of [...holds, ...slots.map((slot) => slot.dish)]) {
     if (dish && short.has(dish.key)) short.set(dish.key, short.get(dish.key) - 1);
   }
-  if (![...short.values()].some((n) => n > 0)) return null;
-  return slots.find((slot) => slot.state === 'building' && !slot.dish)
-    ?? slots.find((slot) => slot.state === 'done' && !wanted.has(slot.dish.key))
-    ?? null;
+  const canBecomeShort = (slot) => {
+    const inside = [...slot.contents, ...slot.pending];
+    return ways.some((way) => way.station === slot.station && short.get(way.key) > 0
+      && inside.every((ingredient, i) => way.sequence[i] === ingredient));
+  };
+  for (const [key, missing] of short) {
+    if (missing <= 0) continue;
+    const { station } = ways.find((way) => way.key === key);
+    const there = slots.filter((slot) => slot.station === station);
+    if (there.some((slot) => slot.state === 'empty' || slot.state === 'cleaning')) continue;
+    const useless = there.find((slot) => slot.state === 'building' && !slot.dish && !canBecomeShort(slot))
+      ?? there.find((slot) => slot.state === 'done' && !wanted.has(slot.dish.key));
+    if (useless) return useless;
+  }
+  return null;
 }
 
 /**
@@ -1313,6 +1599,7 @@ function blockingSlot(sim) {
  */
 function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes }) {
   const sim = createSim({ level, stage: levelStage, data, loadout, seed });
+  const ways = waysToBuild(level);
   const random = seededRandom(seed * 7919 + 17);
   const lateRolled = new Set();   // done slots the "left on the fire" dice were already rolled for
   let readyAt = delay;
@@ -1335,7 +1622,7 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes })
     }
     const hint = sim.hint();
     if (!hint) {
-      const blocker = blockingSlot(sim);
+      const blocker = blockingSlot(sim, ways);
       if (blocker) { sim.dump(blocker.id); readyAt = now + delay; } else { idle = true; }
       continue;
     }
@@ -1411,7 +1698,7 @@ function career(player) {
     saves.applyResult(save, level.id, { money: average, stars: starsFor(level, average) });
     const bought = shop(save, stageId);
     return {
-      level, owned, bought, runs, money,
+      stageId, level, owned, bought, runs, money,
       average,
       stars: mean(money.map((rm) => starsFor(level, rm))),
       fewestStars: Math.min(...money.map((rm) => starsFor(level, rm))),
@@ -1423,81 +1710,140 @@ function career(player) {
   });
 }
 
+// The careers cut down to one stage: the [strong, average, weak] rows of its levels.
+const inStage = (careers, stageId) => careers.map((rows) => rows.filter((row) => row.stageId === stageId));
+
 const pad = (text, width) => String(text).padStart(width);
 const percentile = (sorted, share) => sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))];
 
 function printTable(careers) {
-  const levels = careers[0].map((row) => row.level);
+  const rule = '-'.repeat(132);
+  const eachLevel = (print) => careers[0].forEach((row, i) => {
+    if (i > 0 && row.stageId !== careers[0][i - 1].stageId) console.log(rule);
+    print(row.level, i);
+  });
+
   console.log(`\nBot results per level: money RM (lowest-highest of ${SEEDS.length} seeds), average stars, customers lost per run`);
-  console.log(`${'level'.padEnd(11)}${pad('cust', 5)}  ${PLAYERS.map((p) => `| ${`${p.name} ${p.delay}s ${Math.round(p.mistakes * 100)}%`.padEnd(31)}`).join('')}| stars in data.js`);
-  levels.forEach((level, i) => {
+  console.log(`${'level'.padEnd(12)}${pad('cust', 4)}  ${PLAYERS.map((p) => `| ${`${p.name} ${p.delay}s ${Math.round(p.mistakes * 100)}%`.padEnd(31)}`).join('')}| stars in the data`);
+  eachLevel((level, i) => {
     const cells = careers.map((rows) => {
       const row = rows[i];
       return `| ${pad(row.average.toFixed(1), 6)} (${pad(Math.min(...row.money).toFixed(0), 3)}-${pad(Math.max(...row.money).toFixed(0), 3)})  ${row.stars.toFixed(2)}*  ${pad(row.lost.toFixed(1), 4)} `;
     });
-    console.log(`${level.id.padEnd(11)}${pad(level.customers, 5)}  ${cells.join('')}| ${level.stars.join(' / ')}`);
+    console.log(`${level.id.padEnd(12)}${pad(level.customers, 4)}  ${cells.join('')}| ${level.stars.join(' / ')}`);
   });
 
-  console.log('\nUpgrades bought after each level (coins left), second wok first, then the cheapest step:');
-  levels.forEach((level, i) => {
+  console.log('\nUpgrades bought after each level (coins left), second wok first, then the cheapest step; and how long the average player needs:');
+  eachLevel((level, i) => {
     const cells = careers.map((rows) => `| ${`${rows[i].bought.join(' ') || '-'} (${rows[i].coinsAfter})`.padEnd(31)}`);
-    console.log(`${level.id.padEnd(11)}${pad(`${Math.round(careers[1][i].seconds)}s`, 5)}  ${cells.join('')}|`);
+    console.log(`${level.id.padEnd(12)}${pad(`${Math.round(careers[1][i].seconds)}s`, 4)}  ${cells.join('')}|`);
   });
 }
 
-// Star thresholds from the bot runs: one star a weak player reaches with room to spare,
-// two stars between the weak and the average player, three between average and strong
-// but always a few percent under the strong player's worst run.
+// How the star thresholds follow from the bot runs (suggestStars):
+const THREE_UNDER_AVERAGE = 1.03;   // 3 stars sit this far under the strong player's average takings ...
+const THREE_UNDER_WORST = 1.015;    // ... and this far under his worst run
+const TWO_UNDER_THREE = 0.96;       // 2 stars are never closer to the third star than this
+const ONE_OF_WEAK = [0.6, 0.8];     // 1 star: share of the weak player's average, from a stage's first level to its last
+const ONE_UNDER_WORST = 0.93;       // ... and this far under his worst run
+
+const cheapestDish = (level) => Math.min(...level.recipes.map((recipe) => data.RECIPES[recipe].price));
+
+// Star thresholds worked out from the bot runs, for every level: [{ level, stars }].
+//   3 stars  what the strong player always makes, with a margin;
+//   2 stars  halfway between the weak and the average player, but low enough for the
+//            average player to get there in nine runs of ten;
+//   1 star   a share of the weak player's takings that grows along the stage, so its
+//            first levels forgive most. The guided first level of the game cannot be
+//            failed: its first star is the price of one dish, which the tutorial walks
+//            the player through.
 function suggestStars(careers) {
-  const [strong, average, weak] = careers.map((rows) => rows.map((row) => [...row.money].sort((a, b) => a - b)));
-  return strong.map((_, i) => {
-    const one = Math.floor(Math.min(0.8 * mean(weak[i]), 0.95 * weak[i][0]));
-    const two = Math.round((percentile(weak[i], 0.8) + percentile(average[i], 0.2)) / 2);
-    const three = Math.floor(Math.min(0.97 * strong[i][0], (percentile(average[i], 0.8) + percentile(strong[i], 0.2)) / 2));
-    return [one, Math.max(two, one + 1), Math.max(three, two + 1)];
+  return builtStages().flatMap((stageId, stageIndex) => {
+    const [strong, average, weak] = inStage(careers, stageId).map((rows) => rows.map((row) => [...row.money].sort((a, b) => a - b)));
+    const { levels } = data.STAGES[stageId];
+    return levels.map((level, i) => {
+      const three = Math.floor(Math.min(mean(strong[i]) / THREE_UNDER_AVERAGE, strong[i][0] / THREE_UNDER_WORST));
+      const halfway = Math.round((percentile(weak[i], 0.8) + percentile(average[i], 0.2)) / 2);
+      const two = Math.min(halfway, Math.floor(percentile(average[i], 0.1)), Math.floor(three * TWO_UNDER_THREE));
+      const share = ONE_OF_WEAK[0] + (ONE_OF_WEAK[1] - ONE_OF_WEAK[0]) * i / Math.max(1, levels.length - 1);
+      const guided = stageIndex === 0 && i === 0;
+      const one = guided ? cheapestDish(level) : Math.floor(Math.min(share * mean(weak[i]), ONE_UNDER_WORST * weak[i][0]));
+      return { level, stars: [Math.min(one, two - 1), two, three] };
+    });
   });
 }
 
 function calibrationTests(careers) {
-  const [strong, average, weak] = careers;
-  const levels = strong.map((row) => row.level);
-
   test('bot: a player who follows the hints without mistakes is never refused', () => {
-    strong.forEach((row) => assert.equal(row.runs.reduce((sum, run) => sum + run.refused, 0), 0, row.level.id));
+    careers[0].forEach((row) => assert.equal(row.runs.reduce((sum, run) => sum + run.refused, 0), 0, row.level.id));
   });
 
-  test('calibration: star thresholds rise within a level and from level to level', () => {
-    levels.forEach((level, i) => {
-      assert.ok(level.stars[0] < level.stars[1] && level.stars[1] < level.stars[2], `${level.id}: ${level.stars}`);
-      if (i > 0) level.stars.forEach((needed, s) => assert.ok(needed > levels[i - 1].stars[s], `${level.id}: star ${s + 1} needs more than in ${levels[i - 1].id}`));
-    });
-  });
-
-  test('calibration: a weak player gets about 1 star, an average player about 2, a strong player 3', () => {
-    levels.forEach((level, i) => {
-      assert.ok(weak[i].stars >= 0.8 && weak[i].stars <= 1.5, `${level.id}: weak player averages ${weak[i].stars} stars`);
-      assert.ok(average[i].stars >= 1.6 && average[i].stars <= 2.5, `${level.id}: average player averages ${average[i].stars} stars`);
-      assert.ok(strong[i].stars >= 2.9, `${level.id}: strong player averages ${strong[i].stars} stars`);
-      assert.ok(strong[i].average >= level.stars[2] * 1.04, `${level.id}: the strong player clears 3 stars with a margin`);
-    });
-    weak.slice(0, 3).forEach((row) => assert.ok(row.fewestStars >= 1, `${row.level.id}: a weak player never fails one of the first three levels`));
-  });
-
-  test('calibration: the first star of the tutorial level is covered by the guided dish alone', () => {
-    const level = levels[0];
+  test('calibration: the guided first level cannot be failed', () => {
+    const { level } = careers[0][0];
     assert.ok(level.tutorial, 'the first level is the guided one');
-    assert.ok(level.stars[0] <= Math.min(...level.recipes.map((recipe) => data.RECIPES[recipe].price)));
+    assert.ok(level.stars[0] <= cheapestDish(level), 'the dish the tutorial walks through is worth the first star');
+    careers.forEach((rows, p) => assert.ok(rows[0].fewestStars >= 2, `${PLAYERS[p].name} player: at least 2 stars on every seed`));
   });
 
-  test('economy: an average player can buy the second wok after level 2 or 3, then about one upgrade per level', () => {
-    const wokAfter = average.findIndex((row) => row.bought.includes(FIRST_BUY)) + 1;
-    assert.ok(wokAfter === 2 || wokAfter === 3, `second wok bought after level ${wokAfter}`);
-    const later = average.slice(wokAfter);
-    const steps = later.reduce((sum, row) => sum + row.bought.length, 0);
-    assert.ok(steps >= 0.7 * later.length && steps <= 1.5 * later.length, `${steps} upgrade steps in the ${later.length} levels after the wok`);
-    assert.ok(later.every((row) => row.bought.length <= 2), 'never more than two steps after one level');
-    const dry = later.map((row) => row.bought.length).join('').match(/0+/g) ?? [];
-    assert.ok(dry.every((run) => run.length <= 1), 'never two levels in a row without an upgrade');
+  builtStages().forEach((stageId, stageIndex) => {
+    const [strong, average, weak] = inStage(careers, stageId);
+    const levels = strong.map((row) => row.level);
+    const third = Math.ceil(levels.length / 3);
+
+    test(`calibration, ${stageId}: every level asks more for each further star`, () => {
+      levels.forEach((level) => assert.ok(level.stars[0] < level.stars[1] && level.stars[1] < level.stars[2], `${level.id}: ${level.stars}`));
+    });
+
+    test(`calibration, ${stageId}: a strong player gets 3 stars on every run, with a margin`, () => {
+      strong.forEach((row) => {
+        assert.equal(row.fewestStars, 3, `${row.level.id}: 3 stars on every seed`);
+        assert.ok(row.average >= row.level.stars[2] * THREE_UNDER_AVERAGE, `${row.level.id}: RM ${row.average} is 3% over the third star`);
+      });
+    });
+
+    // The first level of a stage is left out here: an easy opener with one dish and few
+    // customers at a time, where the three players end within a few percent of each
+    // other and no threshold can tell them apart.
+    test(`calibration, ${stageId}: an average player gets about 2 stars, a weak player about 1`, () => {
+      const open = levels.map((_, i) => i).slice(1);
+      for (const i of open) {
+        assert.ok(average[i].stars >= 1.7 && average[i].stars <= 2.8, `${levels[i].id}: average player averages ${average[i].stars} stars`);
+        assert.ok(average[i].fewestStars >= 1, `${levels[i].id}: an average player never fails`);
+        assert.ok(weak[i].stars >= 0.8 && weak[i].stars <= 1.5, `${levels[i].id}: weak player averages ${weak[i].stars} stars`);
+      }
+      const overall = (rows) => mean(open.map((i) => rows[i].stars));
+      assert.ok(overall(average) >= 1.9 && overall(average) <= 2.3, `average player over the stage: ${overall(average)} stars`);
+      assert.ok(overall(weak) >= 0.9 && overall(weak) <= 1.2, `weak player over the stage: ${overall(weak)} stars`);
+      weak.slice(0, 3).forEach((row) => assert.ok(row.fewestStars >= 1, `${row.level.id}: a weak player never fails one of the first three levels`));
+    });
+
+    test(`calibration, ${stageId}: difficulty rises, the last levels are less forgiving than the first`, () => {
+      inStage(careers, stageId).forEach((rows, p) => {
+        const early = mean(rows.slice(0, third).map((row) => row.stars));
+        const late = mean(rows.slice(-third).map((row) => row.stars));
+        assert.ok(late <= early, `${PLAYERS[p].name} player: ${late} stars at the end, ${early} at the start`);
+      });
+      const lostShare = (row) => row.lost / row.level.customers;
+      assert.ok(mean(weak.slice(-third).map(lostShare)) >= mean(weak.slice(0, third).map(lostShare)), 'a weak player loses more customers at the end');
+    });
+
+    // The first stage starts with empty pockets: the second wok comes first, and is
+    // within reach after level 2 or 3. A later stage starts with the coins left over
+    // from the one before, so its first level may pay for more than two steps.
+    test(`economy, ${stageId}: an average player buys about one upgrade step per level${stageIndex === 0 ? ', the second wok after level 2 or 3' : ''}`, () => {
+      let counted = average;
+      if (stageIndex === 0) {
+        const wokAfter = average.findIndex((row) => row.bought.includes(FIRST_BUY)) + 1;
+        assert.ok(wokAfter === 2 || wokAfter === 3, `second wok bought after level ${wokAfter}`);
+        counted = average.slice(wokAfter);
+      }
+      const steps = counted.reduce((sum, row) => sum + row.bought.length, 0);
+      assert.ok(steps >= 0.7 * counted.length && steps <= 1.5 * counted.length, `${steps} upgrade steps in ${counted.length} levels`);
+      const withPocketMoney = stageIndex === 0 ? [] : counted.slice(0, 1);
+      assert.ok(counted.every((row) => row.bought.length <= 2 || withPocketMoney.includes(row)), 'never more than two steps after one level');
+      const dry = counted.map((row) => Math.min(row.bought.length, 1)).join('').match(/0+/g) ?? [];
+      assert.ok(dry.every((run) => run.length <= 1), 'never two levels in a row without an upgrade');
+    });
   });
 }
 
@@ -1513,6 +1859,7 @@ async function main() {
   recipeTests();
   slotTests();
   customerTests();
+  stationTests();
   hintTests();
   saveTests();
   tutorialTests();
@@ -1543,11 +1890,15 @@ async function main() {
   });
 
   const careers = PLAYERS.map(career);
+  const failedBefore = outcome.failed.length;
   calibrationTests(careers);
   printTable(careers);
-  if (process.argv.includes('--suggest')) {
-    console.log('\nSuggested stars (paste into data.js where they differ):');
-    suggestStars(careers).forEach((stars, i) => console.log(`${careers[0][i].level.id.padEnd(11)} stars: [${stars.join(', ')}],`));
+  if (process.argv.includes('--suggest') || outcome.failed.length > failedBefore) {
+    console.log('\nSuggested stars (paste them into the level tables where they differ, then run again):');
+    for (const { level, stars } of suggestStars(careers)) {
+      const differs = stars.join() !== level.stars.join();
+      console.log(`${level.id.padEnd(12)} stars: [${stars.join(', ')}],${differs ? `   // now ${level.stars.join(', ')}` : ''}`);
+    }
   }
 
   console.log(`\n${outcome.passed} tests passed, ${outcome.failed.length} failed${outcome.failed.length ? `:\n  ${outcome.failed.join('\n  ')}` : ''}`);

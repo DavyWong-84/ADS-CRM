@@ -8,7 +8,8 @@
    shadow) or neon tube. Requests and awards are red rubber stamps. Menus sit on the night
    itself, not on cards. One loud element per screen: the signboard on the title, the
    chalkboard on the level card, the star stamps on the bill, 镬气全开 in a level; the rest
-   stays quiet. One dark theme, by choice: the game is set at night. */
+   stays quiet. One dark theme, by choice: the menus are the night market even when the
+   venue behind them opens by day. */
 :root {
   color-scheme: dark;
 
@@ -55,7 +56,8 @@
   --tk-safe-b: env(safe-area-inset-bottom, 0px);
   --tk-safe-l: env(safe-area-inset-left, 0px);
 
-  --tk-slip-w: 96px;          /* order chit width at scale 1 (hud.js SLIP_WIDTH) */
+  --tk-slip-w: 96px;          /* order chit widths at scale 1: one dish, two dishes (hudparts.js SLIP_WIDTH) */
+  --tk-slip-w-duo: 136px;
 }
 
 /* ------------------------------------------------------------------ base */
@@ -87,6 +89,7 @@
 .tk-on { pointer-events: auto; }
 
 .tk-glyph { display: block; flex: none; width: 1em; height: 1em; }
+.tk-nowrap { white-space: nowrap; }
 
 .tk-icon {
   display: block;
@@ -120,7 +123,9 @@
   pointer-events: auto;
   background: linear-gradient(180deg, rgba(27, 21, 53, 0.95), rgba(15, 10, 32, 0.98));
 }
-/* Sheets cover another menu, so they are opaque: nothing ghosts through. */
+/* Sheets cover another menu, so they are opaque: nothing ghosts through. They share one
+   layer; ui.js keeps the sheet opened last at its end, which puts it on top. */
+.tk-sheets { position: absolute; inset: 0; }
 .tk-sheet { background: linear-gradient(180deg, #1B1535, #100B22); }
 .tk-overlay {
   pointer-events: auto;
@@ -332,7 +337,12 @@
   text-shadow: 0 -1px 0 #FF7A6E, 3px 4px 0 var(--tk-ink);
 }
 
-.tk-title__foot { display: flex; flex-direction: column; align-items: center; gap: var(--tk-sp-5); }
+.tk-title__foot { display: flex; flex-direction: column; align-items: center; gap: var(--tk-sp-3); }
+.tk-title__foot .tk-neon { margin-bottom: var(--tk-sp-3); }
+/* A short phone has no room for the tagline: the stall behind matters more (ui.js SHORT_SCREEN). */
+@media (max-height: 700px) { .tk-title__foot .tk-neon { display: none; } }
+/* the secondary button sits on the live scene: a dark fill keeps it readable there */
+.tk-title__foot .tk-btn--ghost { background: rgba(27, 21, 53, 0.72); }
 /* Neon tube. */
 .tk-neon {
   padding: 6px 20px;
@@ -360,6 +370,68 @@
   color: var(--tk-yellow);
   font: 400 var(--tk-fs-4)/1 var(--tk-font-display);
   white-space: nowrap;
+}
+.tk-stagehead__stars .tk-stamp { margin-right: var(--tk-sp-2); padding: 1px 6px; font-size: var(--tk-fs-2); }
+
+/* Venue switcher: a row of enamel plates, one per venue; four still fit a 360 px phone.
+   The venue showing is the yellow plate, one that is not open yet has a dashed edge. */
+.tk-venues {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--tk-sp-1) var(--tk-sp-3) var(--tk-sp-2);
+}
+.tk-venue {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border: 2px solid var(--tk-ink);
+  border-radius: 10px;
+  background: var(--tk-night-up);
+  box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.1), 0 3px 0 rgba(0, 0, 0, 0.4);
+  color: rgba(255, 244, 220, 0.85);
+}
+.tk-venue:active { translate: 0 2px; }
+.tk-venue__name { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tk-venue__meta { display: inline-flex; align-items: center; gap: 3px; color: var(--tk-yellow); font: 400 var(--tk-fs-1)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tk-venue.is-current {
+  background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C);
+  box-shadow: inset 0 0 0 2px var(--tk-yellow), inset 0 0 0 4px var(--tk-red), 0 3px 0 rgba(0, 0, 0, 0.4);
+  color: var(--tk-red);
+}
+.tk-venue.is-current .tk-venue__meta { color: var(--tk-ink); }
+.tk-venue.is-locked {
+  border: 2px dashed rgba(255, 244, 220, 0.3);
+  background: rgba(44, 35, 82, 0.6);
+  box-shadow: none;
+  color: rgba(255, 244, 220, 0.62);
+}
+.tk-venue.is-locked .tk-venue__meta { color: inherit; }
+/* a closed venue the player is looking at: the grey of its shutter, with a solid edge */
+.tk-venue.is-locked.is-current { border: 2px solid var(--tk-paper); background: #56506F; color: var(--tk-paper); }
+.tk-venue__new {
+  position: absolute;
+  top: -7px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--tk-ink);
+  border-radius: 50%;
+  background: var(--tk-red);
+  color: var(--tk-paper);
+  font: 400 var(--tk-fs-2)/1 var(--tk-font-display);
+  rotate: 8deg;
 }
 
 /* The street: two rows of door plates either side of a dashed centre line. */
@@ -419,9 +491,54 @@
 }
 .tk-plate.is-locked .tk-plate__no { background: none; border: 2px solid rgba(255, 244, 220, 0.3); color: rgba(255, 244, 220, 0.6); font-size: var(--tk-fs-4); }
 
+/* A venue that is not open yet: its signboard over a closed roller shutter, and on the
+   shutter a paper notice that says what opens it and how far the player has come. */
+.tk-closed { display: flex; flex-direction: column; }
+.tk-closed__sign {
+  border: 2px solid var(--tk-ink);
+  border-radius: 8px 8px 0 0;
+  background: #6C2A3A;
+  color: rgba(255, 244, 220, 0.9);
+  font: 400 var(--tk-fs-5)/1.7 var(--tk-font-display);
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-align: center;
+}
+.tk-closed__door {
+  display: grid;
+  place-items: center;
+  padding: var(--tk-sp-5) var(--tk-sp-4);
+  border: 2px solid var(--tk-ink);
+  border-top: 0;
+  background: repeating-linear-gradient(180deg, #5d5878 0 10px, #46415f 10px 13px);
+}
+.tk-closed__note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tk-sp-2);
+  width: 100%;
+  max-width: 290px;
+  padding: var(--tk-sp-4) var(--tk-sp-4) var(--tk-sp-3);
+  border-radius: var(--tk-r-paper);
+  background: var(--tk-paper);
+  box-shadow: 0 3px 0 var(--tk-paper-edge), 0 8px 18px rgba(0, 0, 0, 0.4);
+  color: var(--tk-ink);
+  text-align: center;
+  rotate: -1.2deg;
+}
+.tk-closed__rule { font-size: var(--tk-fs-3); font-weight: 500; }
+.tk-closed__rule b { color: var(--tk-red); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); }
+.tk-closed__meter { width: 100%; height: 14px; border: 2px solid var(--tk-ink); border-radius: 7px; background: rgba(42, 26, 20, 0.14); overflow: hidden; }
+.tk-closed__meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--tk-amber), var(--tk-yellow)); }
+.tk-closed__have { display: flex; align-items: center; gap: 4px; color: rgba(42, 26, 20, 0.78); }
+.tk-closed__have .tk-glyph { color: var(--tk-yellow-edge); font-size: 15px; }
+.tk-closed__menu { margin: var(--tk-sp-3) 0 var(--tk-sp-4); color: rgba(255, 244, 220, 0.72); text-align: center; text-wrap: balance; }
+.tk-closed .tk-btn { align-self: center; }
+
 /* Coming-soon shops: a signboard over a closed roller shutter with a notice pasted on. */
-.tk-soon { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--tk-sp-2); }
-.tk-shutter { display: flex; flex-direction: column; text-align: center; }
+.tk-soon { display: flex; justify-content: center; gap: var(--tk-sp-2); }
+.tk-shutter { display: flex; flex-direction: column; flex: 0 1 calc((100% - 2 * var(--tk-sp-2)) / 3); min-width: 0; text-align: center; }
 .tk-shutter__sign {
   border: 2px solid var(--tk-ink);
   border-radius: 6px 6px 0 0;
@@ -461,7 +578,6 @@
 .tk-stars--chalk { font-size: 19px; color: rgba(245, 240, 227, 0.18); }
 .tk-stars--chalk .is-on path { stroke: none; }
 .tk-board__meta { color: rgba(245, 240, 227, 0.78); text-wrap: balance; }
-.tk-board__meta span { white-space: nowrap; }
 
 /* A paper note taped next to the board: the new dish or the new request. */
 .tk-note {
@@ -564,6 +680,12 @@
 }
 .tk-panel__title { margin-bottom: var(--tk-sp-1); color: var(--tk-yellow); font: 400 var(--tk-fs-6)/1.2 var(--tk-font-display); text-align: center; }
 .tk-panel__toggles { display: flex; justify-content: center; gap: var(--tk-sp-4); margin-top: var(--tk-sp-2); }
+/* two lesser buttons side by side */
+.tk-panel__row { display: flex; gap: var(--tk-sp-2); }
+.tk-panel__row .tk-btn { flex: 1 1 0; min-width: 0; gap: var(--tk-sp-1); padding: 0 var(--tk-sp-1); font-size: var(--tk-fs-3); }
+/* On short phones the settings panel is taller than the screen: it scrolls, flush with the
+   edges, and its buttons keep the room their hard bottom edge needs. */
+.tk-settings .tk-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--tk-sp-5) + 4px); }
 
 .tk-switch {
   display: flex;
@@ -580,6 +702,7 @@
 .tk-switch__text { flex: 1; display: flex; flex-direction: column; }
 .tk-switch__text b { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
 .tk-switch__text small { font-size: var(--tk-fs-1); color: rgba(255, 244, 220, 0.7); }
+.tk-switch__text b small { font-family: var(--tk-font-body); }
 .tk-switch__knob {
   flex: none;
   min-width: 48px;
@@ -653,6 +776,26 @@
 .tk-bill__coins b { font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); }
 .tk-bill__best { margin-left: auto; rotate: 7deg; animation: tk-stamp 0.3s 1.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
 
+/* A venue this result has opened: announced on an enamel plate under the bill. */
+.tk-opened {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tk-sp-3);
+  align-self: center;
+  width: 100%;
+  max-width: 340px;
+  padding: var(--tk-sp-2) var(--tk-sp-3);
+  border: 3px solid var(--tk-ink);
+  border-radius: 14px;
+  background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C);
+  box-shadow: inset 0 0 0 3px var(--tk-yellow), inset 0 0 0 5px var(--tk-red), 0 5px 0 rgba(0, 0, 0, 0.4);
+  color: var(--tk-red);
+  animation: tk-sign-in 0.5s 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.tk-opened__text { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tk-opened__text b { font-weight: 400; }
+
 /* ------------------------------------------------------------ shop sheet */
 
 .tk-sheet__lead { color: rgba(255, 244, 220, 0.75); }
@@ -664,6 +807,9 @@
 .tk-upgrade__text { flex: 1; min-width: 0; }
 .tk-upgrade__name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--tk-sp-2); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
 .tk-upgrade__desc { color: rgba(255, 244, 220, 0.74); }
+/* what the next level gives, in figures */
+.tk-upgrade__tags { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; }
+.tk-tag { padding: 0 6px; border: 1.5px solid rgba(255, 200, 50, 0.55); border-radius: 4px; color: var(--tk-yellow); font: 400 var(--tk-fs-1)/1.6 var(--tk-font-display); }
 .tk-pips { display: inline-flex; gap: 4px; }
 .tk-pips i { width: 16px; height: 9px; border: 2px solid rgba(255, 200, 50, 0.7); border-radius: 3px; }
 .tk-pips i.is-on { background: var(--tk-yellow); border-color: var(--tk-yellow); }
@@ -690,6 +836,23 @@
 
 /* ---------------------------------------------------------- recipe sheet */
 
+/* One chapter per station, under a small enamel plate with the station's name. */
+.tk-chapter { display: flex; flex-direction: column; gap: var(--tk-sp-3); }
+.tk-chapter__name {
+  display: inline-flex;
+  align-items: baseline;
+  align-self: flex-start;
+  gap: var(--tk-sp-2);
+  padding: 1px var(--tk-sp-3);
+  border: 2px solid var(--tk-ink);
+  border-radius: 8px;
+  background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C);
+  box-shadow: inset 0 0 0 2px var(--tk-yellow), inset 0 0 0 3.5px var(--tk-red);
+  color: var(--tk-red);
+  font: 400 var(--tk-fs-4)/1.6 var(--tk-font-display);
+  rotate: -1.5deg;
+}
+.tk-chapter__name small { color: var(--tk-ink); font-size: var(--tk-fs-1); }
 .tk-recipelist { display: flex; flex-direction: column; gap: var(--tk-sp-4); }
 /* A page of the recipe book: paper with a red index tab down the left. */
 .tk-recipe {
@@ -722,6 +885,66 @@
 .tk-recipe.is-unknown .tk-recipe__sub { color: inherit; }
 .tk-recipe__lock { font-size: 26px; }
 
+/* ------------------------------------------------------------- help sheet */
+
+/* 怎么玩: numbered paper cards, each with a picture cut out of the game. */
+.tk-helplist { display: flex; flex-direction: column; gap: 10px; }
+.tk-helpstep {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--tk-sp-3);
+  padding: 6px;
+  border-radius: var(--tk-r-paper);
+  background: var(--tk-paper);
+  box-shadow: 0 3px 0 var(--tk-paper-edge);
+  color: var(--tk-ink);
+}
+.tk-helpstep__no {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--tk-ink);
+  border-radius: 50%;
+  background: var(--tk-red);
+  color: var(--tk-paper);
+  font: 400 var(--tk-fs-3)/1 var(--tk-font-display);
+}
+.tk-helpstep__pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 35%, var(--tk-night-up), var(--tk-night));
+  overflow: hidden;
+}
+.tk-helpstep__text h3 { color: var(--tk-red); font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tk-helpstep__text p { margin-top: 3px; line-height: 1.5; }
+/* The pictures are HUD parts taken out of the scene: they stand still in the middle of
+   their box instead of hanging from an anchor. */
+.tk-helpstep__pic .tk-slip__paper { position: relative; bottom: auto; left: auto; scale: 0.72; animation: none; }
+.tk-help__pan { position: relative; display: grid; place-items: center; width: 96px; height: 96px; translate: 0 -4px; scale: 0.7; --tk-icon: 50px; }
+.tk-help__pan::before { content: ''; position: absolute; inset: 15px; border-radius: 50%; background: #1d1614; box-shadow: inset 0 0 0 3px #3a2f2b; }
+.tk-help__pan .tk-icon { position: relative; }
+.tk-help__pan .tk-ring__inner { top: 0; left: 0; }
+.tk-help__pan.is-burnt .tk-icon { filter: grayscale(1) brightness(0.35); }
+.tk-help__hold { display: flex; flex-direction: column; align-items: center; gap: 2px; --tk-icon: 48px; }
+.tk-help__hold .tk-hold__label { position: static; translate: none; }
+.tk-help__heat { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.tk-help__heat .tk-heat__flame { width: 34px; height: 48px; }
+.tk-help__heat .tk-heat__rim { stroke: var(--tk-yellow); }
+.tk-help__heat span { padding: 0 var(--tk-sp-2); border-radius: var(--tk-r-pill); background: var(--tk-red); box-shadow: 0 0 0 2px var(--tk-ink); color: var(--tk-paper); font: 400 var(--tk-fs-1)/1.6 var(--tk-font-display); }
+.tk-help__reward { display: flex; flex-direction: column; align-items: center; gap: var(--tk-sp-2); }
+.tk-help__reward .tk-stars { font-size: 22px; }
+.tk-help__reward .tk-coin { width: 30px; height: 30px; }
+
 /* -------------------------------------------------------------------- HUD */
 
 .tk-hud, .tk-layer, .tk-fever-edge, .tk-banner-box { position: absolute; inset: 0; }
@@ -730,13 +953,17 @@
 .tk-topbar {
   position: absolute;
   top: calc(var(--tk-safe-t) + var(--tk-sp-2));
-  left: calc(var(--tk-safe-l) + var(--tk-sp-2));
-  right: calc(var(--tk-safe-r) + var(--tk-sp-2));
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
   gap: var(--tk-sp-2);
-  max-width: 560px;
+  /* Laid out for a phone and enlarged as a whole on bigger screens, so it keeps its size
+     next to the scene (--tk-hud-k is set by hud.js, see hudScale). */
+  width: min(480px, calc((100% - var(--tk-safe-l) - var(--tk-safe-r) - 2 * var(--tk-sp-2)) / var(--tk-hud-k, 1)));
   margin: 0 auto;
+  transform: scale(var(--tk-hud-k, 1));
+  transform-origin: 50% 0;
 }
 /* Money on a little chalk price board; the bar under it is the way to three stars. */
 .tk-money {
@@ -770,42 +997,43 @@
   white-space: nowrap;
 }
 .tk-served .tk-glyph { font-size: 16px; color: rgba(255, 244, 220, 0.75); }
+/* The bar holds four things; on the narrowest phones the money board gets its room from
+   the counter's glyph and from tighter padding. */
+@media (max-width: 379px) {
+  .tk-served { padding: 0 var(--tk-sp-2); }
+  .tk-served .tk-glyph { display: none; }
+  .tk-money { padding-left: var(--tk-sp-2); padding-right: var(--tk-sp-2); }
+}
 
-/* 镬气 meter: a flame that fills from the bottom. */
+/* 镬气 meter, first in the top bar: a flame that fills from the bottom, its name beside
+   it and, under the name, the run of perfect serves. */
 .tk-heat {
-  position: absolute;
-  top: -44px;                 /* hud.js moves the box so this point sits beside the first customer */
-  left: -28px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  width: 56px;
-  transform-origin: 28px 44px;
-  will-change: transform;
+  align-self: stretch;
+  gap: 2px;
+  flex: none;
+  padding: 0 5px 0 3px;
+  border: 2px solid rgba(255, 244, 220, 0.3);
+  border-radius: 12px;
+  background: rgba(42, 26, 20, 0.92);
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
-.tk-heat__flame { width: 46px; height: 65px; overflow: visible; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4)); }
-.tk-heat__back { fill: rgba(27, 21, 53, 0.82); }
-.tk-heat__fill { fill: url(#tk-flame-grad); }
+.tk-heat__flame { display: block; flex: none; width: 30px; height: 42px; overflow: visible; }
+.tk-heat__back { fill: rgba(255, 244, 220, 0.14); }
 .tk-heat__rim { fill: none; stroke: var(--tk-paper); stroke-width: 2.5; stroke-linejoin: round; }
-.tk-heat__label {
-  margin-top: 2px;
-  padding: 0 var(--tk-sp-2);
-  border-radius: var(--tk-r-pill);
-  background: rgba(42, 26, 20, 0.9);
-  font: 400 var(--tk-fs-2)/1.5 var(--tk-font-display);
-  white-space: nowrap;
-}
-.tk-combo {
-  align-self: flex-start;     /* wider than the flame: grows to the right, away from the screen edge */
-  margin-top: 6px;
-  padding: 0 var(--tk-sp-2);
-  border: 2px solid var(--tk-ink);
+/* wide enough for the 镬气全开 countdown, so the bar does not shift when it starts */
+.tk-heat__text { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 42px; }
+.tk-heat__label { padding: 0 3px; border-radius: var(--tk-r-pill); font: 400 var(--tk-fs-2)/1.4 var(--tk-font-display); white-space: nowrap; }
+.tk-heat__combo {
+  padding: 0 5px;
+  border: 1.5px solid var(--tk-ink);
   border-radius: var(--tk-r-pill);
   background: var(--tk-yellow);
   color: var(--tk-ink);
-  font: 400 var(--tk-fs-3)/1.5 var(--tk-font-display);
+  font: 400 var(--tk-fs-1)/1.4 var(--tk-font-display);
   white-space: nowrap;
-  rotate: -5deg;
+  rotate: -4deg;
 }
 
 /* 镬气全开: the flame flickers, the label counts down, the screen edges glow. */
@@ -815,9 +1043,10 @@
   transition: opacity 0.3s;
 }
 .is-fever .tk-fever-edge { opacity: 1; animation: tk-edge 0.9s ease-in-out infinite alternate; }
-.is-fever .tk-heat__flame { filter: drop-shadow(0 0 10px var(--tk-amber)); animation: tk-flicker 0.32s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.is-fever .tk-heat { border-color: var(--tk-amber); box-shadow: 0 0 14px 2px rgba(255, 130, 30, 0.8); }
+.is-fever .tk-heat__flame { filter: drop-shadow(0 0 6px var(--tk-amber)); animation: tk-flicker 0.32s ease-in-out infinite alternate; transform-origin: 50% 100%; }
 .is-fever .tk-heat__rim { stroke: var(--tk-yellow); }
-.is-fever .tk-heat__label { background: var(--tk-red); color: var(--tk-paper); box-shadow: 0 0 0 2px var(--tk-ink); }
+.is-fever .tk-heat__label { background: var(--tk-red); color: var(--tk-paper); }
 
 .tk-banner-box { display: grid; place-items: center; padding: var(--tk-sp-4); }
 .tk-banner {
@@ -859,18 +1088,22 @@
 .tk-slip { transition: opacity 0.25s; }
 .tk-slip.is-gone { opacity: 0; }
 .tk-slip__paper {
+  --tk-w: var(--tk-slip-w);
   position: absolute;
   bottom: 8px;
-  left: calc(var(--tk-slip-w) / -2);
-  width: var(--tk-slip-w);
+  /* --tk-dx: how far hud.js slides the paper aside to keep it clear of its neighbours */
+  left: calc(var(--tk-w) / -2 + var(--tk-dx, 0px));
+  width: var(--tk-w);
   padding: 11px 5px 6px;
   border-radius: 3px;
   background: var(--tk-paper);
   box-shadow: 0 2px 0 var(--tk-paper-edge), 0 5px 10px rgba(0, 0, 0, 0.5);
   color: var(--tk-ink);
   transform-origin: 50% 0;
+  transition: left 0.18s ease-out;
   animation: tk-slip-in 0.28s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
+.tk-slip__paper--duo { --tk-w: var(--tk-slip-w-duo); }
 .tk-slip__paper--0 { rotate: -2deg; }
 .tk-slip__paper--1 { rotate: 1.5deg; }
 .tk-slip__paper--2 { rotate: -1deg; }
@@ -878,12 +1111,13 @@
   content: '';
   position: absolute;
   bottom: -6px;
-  left: 50%;
+  left: calc(50% - var(--tk-dx, 0px));          /* stays over the customer when the paper slides */
   width: 12px;
   height: 12px;
   margin-left: -6px;
   background: var(--tk-paper);
   box-shadow: 2px 2px 0 var(--tk-paper-edge);
+  transition: left 0.18s ease-out;
   rotate: 45deg;
 }
 .tk-slip__clip {
@@ -951,6 +1185,19 @@
 .tk-item.is-served > :not(.tk-item__done) { opacity: 0.35; }
 .tk-item.is-served .tk-item__done { display: block; }
 
+/* Two dishes: two columns on a wider chit, so it is no taller than a chit for one dish. */
+.tk-slip__paper--duo .tk-slip__items { display: flex; align-items: flex-start; }
+.tk-slip__paper--duo .tk-item { flex: 1 1 0; min-width: 0; padding: 0 1px; }
+.tk-slip__paper--duo .tk-item + .tk-item { margin-top: 0; padding-top: 0; border-top: 0; border-left: 1.5px dashed rgba(42, 26, 20, 0.3); }
+.tk-slip__paper--duo .tk-item__head { flex-direction: column; gap: 1px; --tk-icon: 26px; }
+.tk-slip__paper--duo .tk-item__name { font-size: var(--tk-fs-2); white-space: nowrap; }
+.tk-slip__paper--duo .tk-item__mods { justify-content: center; gap: 3px 2px; padding-left: 0; }
+.tk-slip__paper--duo .tk-stamp { font-size: 12px; padding: 0 3px; }
+/* several requests in a narrow column: a size down, so two short stamps share a line */
+.tk-slip__paper--duo .tk-item__mods.is-many .tk-stamp { font-size: 11px; padding: 0 2px; }
+.tk-slip__paper--duo .tk-item__hints { justify-content: center; gap: 3px 2px; --tk-icon: 17px; }
+.tk-slip__paper--duo .tk-item__done { left: 50%; margin-left: -25px; }
+
 .tk-patience { position: relative; z-index: 1; height: 8px; margin-top: 6px; border: 1.5px solid var(--tk-ink); border-radius: 4px; background: rgba(42, 26, 20, 0.16); overflow: hidden; }
 .tk-patience__fill { display: block; height: 100%; background: var(--tk-jade); transform-origin: 0 50%; transition: background-color 0.3s; }
 [data-mood="warn"] .tk-patience__fill { background: var(--tk-amber); }
@@ -1007,6 +1254,8 @@
 [data-view="done"][data-phase="late"] .tk-ring__prompt { background: var(--tk-amber); color: var(--tk-ink); }
 [data-view="done"][data-phase="danger"] .tk-ring__prompt { background: var(--tk-red); color: var(--tk-paper); animation: tk-pulse 0.3s ease-in-out infinite alternate; }
 [data-view="burnt"] .tk-ring__prompt { display: block; border-color: rgba(255, 244, 220, 0.7); background: var(--tk-ink); color: var(--tk-paper); }
+/* a station that does not cook: its one prompt already serves, so it wears the serving colour */
+[data-heat="0"][data-view="ready"] .tk-ring__prompt { background: var(--tk-jade); color: #fff; }
 
 .tk-ring__spin {
   position: absolute;

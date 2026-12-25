@@ -5,17 +5,18 @@
 // (onEvent), and asks it what was tapped (pick) and where things are on screen
 // (anchor, used by the DOM overlay).
 import THREE from '../three.js';
-import { D, trayColumns } from '../art/dims.js';
-import { C, part, rbox, torus, group, bake, glow, clamp, lerp } from '../art/kit.js';
+import { D, trayColumns, trayWidth, stationLayout } from '../art/dims.js';
+import { C, part, rbox, torus, group, bake, clamp, lerp } from '../art/kit.js';
 import { applyStyle, finishForStyle, setOutlineView } from '../art/style.js';
-import { tray, wok, burner, spatula } from '../art/cookware.js';
-import * as Food from '../art/food.js';
-import * as Stall from '../art/stall.js';
+import { tray } from '../art/cookware.js';
+import * as Foods from '../art/foods.js';
+import { holdRack } from '../art/stall.js';
 import { customer as makeCustomer } from '../art/people.js';
-import { street as makeStreet } from '../art/street.js';
-import { burnerFlame, createParticles } from '../art/fx.js';
+import { createParticles } from '../art/fx.js';
 import { fitView, applyView } from './camera.js';
 import { createTweens, ease } from './tween.js';
+import { createRig } from './rigs.js';
+import { setFor } from './sets.js';
 
 const FOV = 36;
 // Camera set-ups. `points` must stay inside the safe area of the screen.
@@ -31,12 +32,10 @@ const VIEWS = {
     points: [[-1.5, 0.5, 1.95], [1.5, 0.5, 1.95], [-1.55, 3.0, D.counterZ0], [1.55, 3.0, D.counterZ0], [0, 3.16, D.counterZ0 - 1.24]],
   },
 };
-const STREET_CALM = 0.38;
 // px per world unit at the wok row on a 390 px wide phone: the UI's scale hint is 1 there
 const BASE_PX_PER_UNIT = 137;
 
 const spread = (n, pitch) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch);
-const slotXs = (n) => (n >= 3 ? D.wokX : spread(n, 0.98));
 const customerXs = (n) => (n >= 3 ? D.customerX : spread(n, 1.0));
 const flagsOf = (dish) => Object.fromEntries((dish.mods || []).map((m) => [m, true]));
 const HIDDEN = Object.freeze({ x: -9999, y: -9999, s: 1, visible: false });
@@ -54,8 +53,8 @@ function disposeTree(root) {
 }
 
 // Lid for ingredient trays that are not used in the current level.
-function trayLid() {
-  const w = D.trayW - 0.03, d = D.trayD - 0.03;
+function trayLid(trayW) {
+  const w = trayW - 0.03, d = D.trayD - 0.03;
   return group([
     part(rbox(w, 0.014, d, 0.006, 1), C.steel, 'metal', { p: [0, D.trayH + 0.006, 0] }),
     part(torus(0.045, 0.008, 6, 12, Math.PI), C.steelDark, 'metal', { p: [0, D.trayH + 0.012, 0] }),
@@ -104,37 +103,43 @@ export function createStage({ canvas, styleName = 'night' }) {
     b = null;
   }
 
-  // Street, counter, awning and the steel trays: built once per stage.
+  // Where the ingredient trays of a stage stand: two rows of `cols`.
+  function trayGrid(stageDef) {
+    const cols = stageDef.trayCols || 5, xs = trayColumns(cols);
+    return { cols, w: trayWidth(cols), at: (i) => [xs[i % cols], D.trayZ[Math.floor(i / cols)]] };
+  }
+
+  // Backdrop, counter, roof and the steel trays: built once per venue.
   function ensureSet(stageId, stageDef) {
     const id = stageId + '|' + styleName;
     if (set && set.id === id) return;
     if (set) { scene.remove(set.group); disposeTree(set.group); }
+    const def = setFor(stageId, stageDef);
     const g = new THREE.Group(), updaters = [];
     const add = (o, x = 0, y = 0, z = 0) => {
-      if (!o) return;
       o.position.set(x, y, z);
       g.add(o);
       if (o.userData.update) updaters.push(o.userData.update);
     };
-    // the backdrop is toned down at night so the counter keeps the player's eye
-    add(makeStreet({ seed: 1, calm: styleName === 'night' ? STREET_CALM : 0 }));
-    add(Stall.stallCounter());
-    add(Stall.stallFrame({ name: stageDef.sign || stageDef.name }));
-    add(Stall.gasTank && Stall.gasTank(), D.counterW / 2 + 0.42, 0, 0.9);
+    add(def.backdrop(styleName));
+    add(def.counter());
+    add(def.frame(stageDef.sign || stageDef.name));
+    def.fixtures(add);
     const trays = new THREE.Group();
-    const cols = trayColumns(5);
+    const grid = trayGrid(stageDef);
     stageDef.trays.forEach((_, i) => {
-      const t = tray();
-      t.position.set(cols[i % 5], D.counterY, D.trayZ[Math.floor(i / 5)]);
+      const t = tray({ w: grid.w });
+      const [x, z] = grid.at(i);
+      t.position.set(x, D.counterY, z);
       trays.add(t);
     });
     g.add(bake(trays));
     finishForStyle(g, style);
     scene.add(g);
-    set = { id, group: g, updaters };
+    set = { id, group: g, updaters, def };
   }
 
-  // Build the stall for one level. loadout decides how many woks and warming places exist.
+  // Build the stall for one level. loadout decides how many stations and warming places exist.
   function load({ stageId, stageDef, level, loadout, data, style: wanted }) {
     unload();
     const want = wanted || stageDef.style || 'night';
@@ -142,8 +147,9 @@ export function createStage({ canvas, styleName = 'night' }) {
     ensureSet(stageId, stageDef);
     const world = new THREE.Group();
     b = {
-      world, stageDef, level, loadout, data,
-      trays: new Map(), slots: [], holds: [], actors: new Map(), atPos: [], posX: customerXs(level ? level.maxWaiting : 3),
+      world, stageDef, level, loadout, data, venue: stageDef.set || stageId,
+      trays: new Map(), trayW: D.trayW, trayHalfW: D.counterW / 10, slots: [], slotById: new Map(), holds: [],
+      actors: new Map(), atPos: [], posX: customerXs(level ? level.maxWaiting : 3),
       updaters: [], dishProtos: new Map(), hint: null, hintRing: null, ambient: [],
     };
     const add = (o, x = 0, y = 0, z = 0, ry = 0) => {
@@ -155,7 +161,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       return o;
     };
 
-    // ingredient trays: two rows of five; unused ones stay covered
+    // ingredient trays: unused ones stay covered
     const used = new Set();
     for (const rid of (level ? level.recipes : stageDef.recipes)) {
       const r = data.RECIPES[rid];
@@ -165,77 +171,50 @@ export function createStage({ canvas, styleName = 'night' }) {
       }
     }
     const statics = new THREE.Group();
-    const cols = trayColumns(5);
-    const trayInfo = tray().userData;
+    const grid = trayGrid(stageDef);
+    const trayInfo = tray({ w: grid.w }).userData;
+    b.trayW = grid.w;
+    b.trayHalfW = D.counterW / grid.cols / 2;
     stageDef.trays.forEach((id, i) => {
-      const x = cols[i % 5], z = D.trayZ[Math.floor(i / 5)];
+      const [x, z] = grid.at(i);
       const active = used.has(id);
       let pile = null;
       if (active) {
-        pile = add(Food.pile(id, { w: trayInfo.innerW, d: trayInfo.innerD }), x, D.counterY + trayInfo.foodY, z);
+        pile = add(Foods.pile(id, { w: trayInfo.innerW, d: trayInfo.innerD }), x, D.counterY + trayInfo.foodY, z);
       } else {
-        const lid = trayLid();
+        const lid = trayLid(grid.w);
         lid.position.set(x, D.counterY, z);
         statics.add(lid);
       }
       b.trays.set(id, { id, x, z, pile, active, bump: null });
     });
 
-    // cooking slots: burner + flame + wok (the wok rig tilts when tossing)
-    const station = stageDef.stations[0];
-    const n = clamp((loadout.slots && loadout.slots[station.type]) || station.base, 1, station.max);
-    slotXs(n).forEach((x, i) => {
-      const bur = burner();
-      bur.position.set(x, D.counterY, D.wokZ);
-      statics.add(bur);
-      const flame = add(burnerFlame({ r: bur.userData.flameR }), x, D.counterY + bur.userData.flameY, D.wokZ);
-      const rig = new THREE.Group();
-      const pan = wok();
-      const foodHolder = new THREE.Group();
-      foodHolder.position.y = pan.userData.foodY - 0.014;
-      const spat = spatula();
-      spat.visible = false;
-      rig.add(pan, foodHolder, spat);
-      add(rig, x, D.counterY + bur.userData.wokY, D.wokZ);
-      b.slots.push({
-        id: station.type + i, x, y: D.counterY + bur.userData.wokY, rig, pan, foodHolder, spat, flame,
-        food: null, key: '', flying: 0, last: 'empty', puff: 0, tossT: 0, level: 0.35,
-      });
+    // cooking stations, left to right in the order the stage lists them (the rules use the same order and ids)
+    const stations = [];
+    for (const station of stageDef.stations) {
+      const count = clamp((loadout.slots && loadout.slots[station.type]) ?? station.base, 0, station.max);
+      for (let i = 0; i < count; i++) stations.push({ type: station.type, id: station.type + i });
+    }
+    const xs = stationLayout(stations.map((st) => st.type));
+    stations.forEach(({ type, id }, i) => {
+      const rig = createRig(type, { x: xs[i], add, statics });
+      const slot = { id, type, rig, nodeX: rig.node.position.x, food: null, key: '', flying: 0, last: 'empty', puff: 0, level: 0.35 };
+      b.slots.push(slot);
+      b.slotById.set(id, slot);
     });
 
     // warming shelf (保温架) along the pass
     const hn = clamp(loadout.holds || 0, 0, 3);
-    const rack = hn > 0 ? add(Stall.holdRack(hn), 0, D.counterY, D.passZ) : null;
+    const rack = hn > 0 ? add(holdRack(hn), 0, D.counterY, D.passZ) : null;
     const plateY = D.counterY + (rack ? rack.userData.plateY || 0.02 : 0.02);
     b.holds = (rack && rack.userData.slots ? rack.userData.slots : spread(hn, 0.86)).map((x) => ({ x, y: plateY, obj: null }));
 
     world.add(bake(statics));
-    dressCounter(add, n, hn);
+    // props fill whatever part of the counter the level leaves empty
+    set.def.dress(add, { stations: stations.length, holds: hn, menu: menuLines() });
     finishForStyle(world, style);
     scene.add(world);
     refit(true);
-  }
-
-  // Props fill whatever part of the counter the level leaves empty.
-  function dressCounter(add, slots, holds) {
-    const Y = D.counterY;
-    const edge = D.counterW / 2;
-    if (holds <= 2) {
-      add(Stall.plateStack && Stall.plateStack(5), -edge + 0.27, Y, D.passZ + 0.02);
-      add(Stall.sauceRack && Stall.sauceRack(), edge - 0.27, Y, D.passZ + 0.03);
-    }
-    if (holds <= 1) {
-      add(Stall.luckyCat && Stall.luckyCat(), -0.68, Y, D.passZ - 0.02, 0.25);
-      add(Stall.tipJar && Stall.tipJar(), 0.66, Y, D.passZ + 0.02);
-    }
-    if (slots <= 2) {
-      add(Stall.chopstickHolder && Stall.chopstickHolder(), edge - 0.2, Y, D.wokZ - 0.12);
-      add(Stall.orderBell && Stall.orderBell(), -edge + 0.2, Y, D.wokZ - 0.1);
-    }
-    if (slots <= 1) {
-      add(Stall.towel && Stall.towel(), edge - 0.62, Y, D.wokZ + 0.1, -0.3);
-      add(Stall.menuBoard && Stall.menuBoard(menuLines()), -edge + 0.66, Y, D.wokZ - 0.02, 0.2);
-    }
   }
 
   function menuLines() {
@@ -245,8 +224,9 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   /* ------------------------------------------------------- camera & size */
 
-  function pxPerUnit(x, y, z) {
-    const a = new THREE.Vector3(x - 0.5, y, z).project(camera), c = new THREE.Vector3(x + 0.5, y, z).project(camera);
+  // on-screen size of one world unit at a point, seen by `cam`
+  function pxPerUnit(cam, x, y, z) {
+    const a = new THREE.Vector3(x - 0.5, y, z).project(cam), c = new THREE.Vector3(x + 0.5, y, z).project(cam);
     return Math.abs(c.x - a.x) * 0.5 * view.w;
   }
 
@@ -269,7 +249,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       top = (s.top || 0) + (s.hud || 0) + (s.slip || 0) * scale;
     }
     cam.updateMatrixWorld(true);
-    return { position: cam.position.clone(), quaternion: cam.quaternion.clone() };
+    return { position: cam.position.clone(), quaternion: cam.quaternion.clone(), cam };
   }
 
   function refit(immediate) {
@@ -290,12 +270,10 @@ export function createStage({ canvas, styleName = 'night' }) {
       });
     }
     camera.updateMatrixWorld(true);
-    measure();
-  }
-
-  function measure() {
-    view.pxCounter = pxPerUnit(0, D.counterY, D.wokZ);
-    view.pxCustomer = pxPerUnit(0, 1.3, D.customerZ);
+    // The overlay's sizes belong to the pose the camera is heading for: measured at the
+    // pose it is leaving, the HUD would come out smaller on the way in from a menu.
+    view.pxCounter = pxPerUnit(target.cam, 0, D.counterY, D.wokZ);
+    view.pxCustomer = pxPerUnit(target.cam, 0, 1.3, D.customerZ);
   }
 
   // size in CSS px; safe = { top, bottom, left, right, hud, slip, titleTop, titleBottom } in CSS px
@@ -336,24 +314,34 @@ export function createStage({ canvas, styleName = 'night' }) {
   function dishObject(dish) {
     let proto = b.dishProtos.get(dish.key);
     if (!proto) {
-      proto = Food.dish(dish.recipe, flagsOf(dish), 7);
+      proto = Foods.dish(dish.recipe, flagsOf(dish), 7);
       finishForStyle(proto, style);
       b.dishProtos.set(dish.key, proto);
     }
     return proto.clone(true);
   }
 
-  // Show `contents` in a wok. cooked 0..1, burnt = charred.
+  // Show `contents` in a station. cooked 0..1, burnt = ruined.
   function showFood(slot, contents, cooked, burnt) {
     const key = contents.join(',') + '|' + cooked.toFixed(2) + '|' + (burnt ? 1 : 0);
     if (key === slot.key) return;
     slot.key = key;
-    if (slot.food) { slot.foodHolder.remove(slot.food); disposeTree(slot.food); slot.food = null; }
+    const holder = slot.rig.foodHolder;
+    if (slot.food) { holder.remove(slot.food); disposeTree(slot.food); slot.food = null; }
     if (!contents.length) return;
-    slot.food = Food.wokFood(contents, { cooked, burnt, seed: 3 + slot.id.length + contents.length });
+    try {
+      slot.food = Foods.stationFood(b.venue, slot.type, contents, { ...slot.rig.foodOpts, cooked, burnt, seed: 3 + slot.id.length + contents.length });
+    } catch (e) {
+      // a combination the food artists did not draw must not stop the game: the station just looks empty
+      console.warn('[stage] ' + e.message);
+      return;
+    }
     finishForStyle(slot.food, style);
-    slot.foodHolder.add(slot.food);
+    holder.add(slot.food);
   }
+
+  // a point above a station: dy = 0 is where its steam rises
+  const above = (slot, dy = 0) => new THREE.Vector3(slot.rig.x, slot.rig.topY + dy, slot.rig.z);
 
   function arcMove(obj, from, to, { dur = 0.32, arc = 0.4, spin = 0, scale0 = 1, scale1 = 1, done }) {
     obj.position.copy(from);
@@ -479,7 +467,7 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   /* -------------------------------------------------------------- events */
 
-  const slotById = (id) => b.slots.find((s) => s.id === id);
+  const slotById = (id) => b.slotById.get(id);
 
   function onEvent(evt) {
     if (!b) return;
@@ -491,13 +479,13 @@ export function createStage({ canvas, styleName = 'night' }) {
       case 'add': {
         const slot = slotById(evt.slotId), tr = b.trays.get(evt.ingredient);
         if (!slot) break;
-        if (!tr || !Food.bits) { break; }
+        if (!tr) break;
         squash(tr.pile);
-        const bits = Food.bits(evt.ingredient, seedCounter++);
+        const bits = Foods.bits(evt.ingredient, seedCounter++);
         finishForStyle(bits, style);
         b.world.add(bits);
         slot.flying++;
-        const from = new THREE.Vector3(tr.x, D.counterY + 0.14, tr.z), to = new THREE.Vector3(slot.x, slot.y + 0.1, D.wokZ);
+        const from = new THREE.Vector3(tr.x, D.counterY + 0.14, tr.z), to = new THREE.Vector3(slot.rig.x, slot.rig.inY, slot.rig.z);
         arcMove(bits, from, to, {
           dur: 0.24, arc: 0.36, spin: 2.5,
           done: () => {
@@ -505,21 +493,21 @@ export function createStage({ canvas, styleName = 'night' }) {
             disposeTree(bits);
             slot.flying = Math.max(0, slot.flying - 1);
             particles.emit('poof', to, { count: 5 });
-            squash(slot.foodHolder, 0.18, 0.2);
+            squash(slot.rig.foodHolder, 0.18, 0.2);
           },
         });
         break;
       }
       case 'reject': {
         if (evt.kind === 'ingredient') { const tr = b.trays.get(evt.id); if (tr && tr.pile) shake(tr.pile, tr.x); }
-        else if (evt.kind === 'slot') { const s = slotById(evt.id); if (s) shake(s.rig, s.x); }
+        else if (evt.kind === 'slot') { const s = slotById(evt.id); if (s) shake(s.rig.node, s.nodeX); }
         break;
       }
-      case 'cookStart': { const s = slotById(evt.slotId); if (s) { s.tossT = 0; particles.emit('sizzle', new THREE.Vector3(s.x, s.y + 0.16, D.wokZ), { count: 10 }); } break; }
-      case 'cookDone': { const s = slotById(evt.slotId); if (s) particles.emit('steam', new THREE.Vector3(s.x, s.y + 0.2, D.wokZ), { count: 6 }); break; }
-      case 'burn': { const s = slotById(evt.slotId); if (s) particles.emit('smoke', new THREE.Vector3(s.x, s.y + 0.2, D.wokZ), { count: 12 }); break; }
+      case 'cookStart': { const s = slotById(evt.slotId); if (s && s.rig.fx) particles.emit(s.rig.fx.start, above(s, -0.04), { count: 10 }); break; }
+      case 'cookDone': { const s = slotById(evt.slotId); if (s) particles.emit('steam', above(s), { count: 6 }); break; }
+      case 'burn': { const s = slotById(evt.slotId); if (s) particles.emit('smoke', above(s), { count: 12 }); break; }
       case 'trash': {
-        if (evt.slotId) { const s = slotById(evt.slotId); if (s) particles.emit('smoke', new THREE.Vector3(s.x, s.y + 0.2, D.wokZ), { count: 6 }); }
+        if (evt.slotId) { const s = slotById(evt.slotId); if (s) particles.emit('smoke', above(s), { count: 6 }); }
         else if (evt.hold != null) { const h = b.holds[evt.hold]; if (h && h.obj) { b.world.remove(h.obj); h.obj = null; } }
         break;
       }
@@ -529,7 +517,7 @@ export function createStage({ canvas, styleName = 'night' }) {
         const obj = dishObject(evt.dish);
         b.world.add(obj);
         h.obj = obj;
-        arcMove(obj, new THREE.Vector3(s.x, s.y + 0.2, D.wokZ), new THREE.Vector3(h.x, h.y, D.passZ), { dur: 0.3, arc: 0.35, spin: Math.PI * 2, scale0: 0.7 });
+        arcMove(obj, above(s), new THREE.Vector3(h.x, h.y, D.passZ), { dur: 0.3, arc: 0.35, spin: Math.PI * 2, scale0: 0.7 });
         break;
       }
       case 'itemServed': {
@@ -542,14 +530,14 @@ export function createStage({ canvas, styleName = 'night' }) {
         if (!obj) {
           const s = slotById(evt.from);
           obj = dishObject(evt.dish);
-          from = s ? new THREE.Vector3(s.x, s.y + 0.2, D.wokZ) : new THREE.Vector3(0, D.counterY + 0.2, D.passZ);
+          from = s ? above(s) : new THREE.Vector3(0, D.counterY + 0.2, D.passZ);
         }
         if (actor) deliver(obj, from, actor, evt.index || 0, !!evt.perfect);
         else if (obj.parent) obj.parent.remove(obj);
         break;
       }
       case 'feverStart':
-        for (const s of b.slots) particles.emit('ember', new THREE.Vector3(s.x, s.y + 0.2, D.wokZ), { count: 14 });
+        for (const s of b.slots) if (s.rig.fx) particles.emit('ember', above(s), { count: 14 });
         break;
       default: break;
     }
@@ -557,51 +545,41 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   /* --------------------------------------------------------------- frame */
 
-  function syncSlot(v, s, fever, dt) {
+  function syncSlot(v, s, fever, dt, closed) {
+    const rig = v.rig;
     if (s.state !== v.last) {
-      if (s.state === 'empty' || s.state === 'cleaning') { v.rig.rotation.set(0, 0, 0); v.foodHolder.rotation.y = 0; }
+      if (s.state === 'empty' || s.state === 'cleaning') rig.rest();
       v.last = s.state;
       v.puff = 0;
     }
-    const cooking = s.state === 'cooking';
-    // what the wok shows: contents that have landed, coloured by how cooked they are
+    const onFire = s.state === 'cooking';
+    const cooking = onFire && !closed;
+    // what the station shows: contents that have landed, coloured by how cooked they are
     const landed = s.contents.slice(0, Math.max(0, s.contents.length - v.flying));
-    const cooked = cooking ? Math.min(1, Math.floor(s.cookT * 3 + 0.5) / 3 * 0.9 + 0.1) : s.state === 'done' || s.state === 'burnt' ? 1 : 0.1;
+    const cooked = onFire ? Math.min(1, Math.floor(s.cookT * 3 + 0.5) / 3 * 0.9 + 0.1) : s.state === 'done' || s.state === 'burnt' ? 1 : 0.1;
     showFood(v, s.state === 'cleaning' ? [] : landed, cooked, s.state === 'burnt');
 
     const target = cooking ? (fever ? 1.6 : 1) : s.state === 'done' ? 0.6 : s.state === 'building' ? 0.55 : 0.35;
     v.level += (target - v.level) * Math.min(1, dt * 6);
-    if (v.flame.userData.setLevel) v.flame.userData.setLevel(v.level);
+    rig.fire(v.level);
+    rig.animate(cooking, fever, dt);
+    if (v.food && v.food.userData.update) v.food.userData.update(time, dt); // things bobbing in a pot
 
-    v.spat.visible = cooking;
+    v.puff -= dt;
+    if (v.puff > 0) return;
     if (cooking) {
-      // toss: a quick tilt every beat, the food turns as it is stirred
-      v.tossT += dt * (fever ? 1.5 : 1);
-      const beat = (v.tossT % 0.7) / 0.7;
-      const kick = beat < 0.35 ? Math.sin((beat / 0.35) * Math.PI) : 0;
-      v.rig.rotation.x = kick * 0.16;
-      v.rig.position.y = v.y + kick * 0.035;
-      v.foodHolder.position.y = v.pan.userData.foodY - 0.014 + kick * 0.05;
-      v.foodHolder.rotation.y += dt * 3.2;
-      const a = v.tossT * 5;
-      v.spat.position.set(Math.cos(a) * 0.08, 0.1, Math.sin(a) * 0.08);
-      v.spat.rotation.set(0, -a - 0.8, 0.75);
-      v.puff -= dt;
-      if (v.puff <= 0) { v.puff = 0.22; particles.emit('sizzle', new THREE.Vector3(v.x, v.y + 0.14, D.wokZ), { count: 2 }); }
-    } else {
-      v.rig.rotation.x *= 0.8;
-      v.rig.position.y = v.y;
-      v.foodHolder.position.y = v.pan.userData.foodY - 0.014;
-      v.puff -= dt;
-      if (v.puff <= 0 && (s.state === 'done' || s.state === 'burnt')) {
-        const danger = s.state === 'burnt' || s.doneT > 0.62;
-        v.puff = danger ? 0.3 : 0.45;
-        particles.emit(danger ? 'smoke' : 'steam', new THREE.Vector3(v.x, v.y + 0.2, D.wokZ), { count: 1 });
-      }
+      if (!rig.fx) return;
+      v.puff = rig.fx.every;
+      particles.emit(rig.fx.tick, above(v, -0.06), { count: rig.fx.tick === 'sizzle' ? 2 : 1 });
+    } else if (s.state === 'done' || s.state === 'burnt') {
+      const danger = s.state === 'burnt' || s.doneT > 0.62;
+      v.puff = danger ? 0.3 : 0.45;
+      particles.emit(danger ? 'smoke' : 'steam', above(v), { count: 1 });
     }
   }
 
-  function frame(state, dt) {
+  // closed: the level is over; whatever is still on the fire stops being stirred
+  function frame(state, dt, { closed = false } = {}) {
     time += dt;
     tweens.update(dt);
     if (set) for (const up of set.updaters) up(time, dt);
@@ -610,7 +588,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       const fever = !!(state && state.fever > 0);
       feverK += ((fever ? 1 : 0) - feverK) * Math.min(1, dt * 3);
       if (state) {
-        b.slots.forEach((v, i) => { const s = state.slots[i]; if (s) syncSlot(v, s, fever, dt); });
+        for (const s of state.slots) { const v = b.slotById.get(s.id); if (v) syncSlot(v, s, fever, dt, closed); }
         for (const c of state.customers) {
           if (!c) continue;
           const a = b.actors.get(c.uid);
@@ -621,7 +599,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       } else {
         for (const v of b.slots) {
           v.level += (0.35 - v.level) * Math.min(1, dt * 6);
-          if (v.flame.userData.setLevel) v.flame.userData.setLevel(v.level);
+          v.rig.fire(v.level);
+          v.rig.animate(false, false, dt);
         }
       }
       for (const a of b.actors.values()) if (a.obj.userData.update) a.obj.userData.update(time, dt);
@@ -652,7 +631,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (b.hintRing) { b.world.remove(b.hintRing); b.hintRing.geometry.dispose(); b.hintRing.material.dispose(); b.hintRing = null; }
     const tr = id && b.trays.get(id);
     if (!tr) return;
-    const w = D.trayW + 0.03, d = D.trayD + 0.03, t = 0.026;
+    const w = b.trayW + 0.03, d = D.trayD + 0.03, t = 0.026;
     const shape = new THREE.Shape();
     const rr = (s, hw, hd, r) => { s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r); s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd); s.lineTo(-hw + r, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - r); s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd); };
     rr(shape, w / 2, d / 2, 0.05);
@@ -684,12 +663,16 @@ export function createStage({ canvas, styleName = 'night' }) {
     const at = (y) => { const t = (y - o.y) / d.y; return t > 0 ? [o.x + d.x * t, o.z + d.z * t] : null; };
     let best = null, bestScore = 1;
     const consider = (kind, id, score) => { if (score < bestScore) { bestScore = score; best = { kind, id }; } };
-    const rim = at(D.counterY + 0.2);
-    if (rim) for (const s of b.slots) consider('slot', s.id, Math.hypot(rim[0] - s.x, rim[1] - D.wokZ) / (D.wokR * 1.08));
+    for (const s of b.slots) {
+      const zone = s.rig.zone, p = at(zone.y);
+      if (!p) continue;
+      const dx = p[0] - zone.x, dz = p[1] - zone.z;
+      consider('slot', s.id, zone.r ? Math.hypot(dx, dz) / zone.r : Math.max(Math.abs(dx) / zone.hw, Math.abs(dz) / zone.hd));
+    }
     const top = at(D.counterY + 0.05);
     if (top) {
       b.holds.forEach((h, i) => consider('hold', i, Math.hypot(top[0] - h.x, top[1] - D.passZ) / (D.plateR * 1.35)));
-      const halfW = D.counterW / 10, halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
+      const halfW = b.trayHalfW, halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
       for (const tr of b.trays.values()) {
         if (!tr.active) continue;
         consider('ingredient', tr.id, Math.max(Math.abs(top[0] - tr.x) / halfW, Math.abs(top[1] - tr.z) / (halfD * 1.04)));
@@ -725,7 +708,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     } else if (parts[0] === 'slot') {
       const s = slotById(parts[1]);
       if (!s) return HIDDEN;
-      p = project(s.x, s.y + 0.17, D.wokZ);
+      p = project(s.rig.x, s.rig.topY - 0.03, s.rig.z);
     } else if (parts[0] === 'hold') {
       const h = b.holds[Number(parts[1])];
       if (!h) return HIDDEN;
@@ -754,8 +737,22 @@ export function createStage({ canvas, styleName = 'night' }) {
     });
   }
 
+  // A phone may take the WebGL context away (long time in the background, GPU reset).
+  // three.js uploads meshes and textures again by itself; the environment lighting is ours.
+  let onContextLost = null;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault(); // without this the context is never given back
+    if (onContextLost) onContextLost();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (style) style.refreshEnv();
+    renderer.shadowMap.needsUpdate = true;
+    scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  });
+
   return {
     renderer, scene, camera,
+    set onContextLost(fn) { onContextLost = fn; },
     load, unload, resize, setView, setQuality, setStyle,
     frame, render, onEvent, setHint, pick, anchor, setAmbient,
     get scale() { return clamp(view.pxCounter / BASE_PX_PER_UNIT, 0.7, 1.7); },

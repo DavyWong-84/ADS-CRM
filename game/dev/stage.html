@@ -19,8 +19,9 @@
 <div id="marks"></div>
 <script type="module">
 // Dev-only: the real stage with a hand-made game state, to judge composition and
-// animation without the rules engine. Query: level, woks, holds, view (play|title),
-// style, t (seconds to simulate before the shot), marks=1 (draw anchors), scene (see below).
+// animation without the rules engine. Query: stage (hawker|kopitiam|daichow), level,
+// slots (e.g. wok:3 or pot:2), holds, view (play|title), style, t (seconds to simulate
+// before the shot), marks=1 (draw anchors), scene (busy|empty|burnt), fever=1.
 import * as data from '../src/game/data.js';
 import { createStage } from '../src/stage/stage.js';
 import { fontsReady } from '../src/art/kit.js';
@@ -28,11 +29,14 @@ import { fontsReady } from '../src/art/kit.js';
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
 try {
-  await fontsReady();
-  const stageId = 'hawker', stageDef = data.STAGES[stageId];
-  const level = stageDef.levels.find((l) => l.id === (q.get('level') || 'hawker-9'));
-  const loadout = { slots: { wok: num('woks', 3) }, holds: num('holds', 1), cookMul: 1, doneWindowMul: 1, patienceMul: 1, tipMul: 1, priceAdd: {}, feverTime: 8 };
-  const stage = createStage({ canvas: document.getElementById('c'), styleName: q.get('style') || 'night' });
+  await fontsReady(Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join(''));
+  const stageId = q.get('stage') || 'hawker', stageDef = data.STAGES[stageId];
+  const level = stageDef.levels.find((l) => l.id === q.get('level')) || stageDef.levels[stageDef.levels.length - 2];
+  const slots = Object.fromEntries(stageDef.stations.map((st) => [st.type, st.max]));
+  if (q.has('woks')) slots.wok = num('woks', 3);
+  for (const pair of (q.get('slots') || '').split(',').filter(Boolean)) { const [type, n] = pair.split(':'); slots[type] = Number(n); }
+  const loadout = { slots, holds: num('holds', 1), cookMul: 1, doneWindowMul: 1, patienceMul: 1, tipMul: 1, priceAdd: {}, feverTime: 8 };
+  const stage = createStage({ canvas: document.getElementById('c'), styleName: q.get('style') || stageDef.style || 'night' });
   const fit = () => stage.resize(innerWidth, innerHeight, { top: 0, bottom: 0, hud: 58, slip: 112, titleTop: innerHeight * 0.3, titleBottom: innerHeight * 0.2 });
   fit();
   stage.load({ stageId, stageDef, level, loadout, data, style: q.get('style') || undefined });
@@ -40,21 +44,36 @@ try {
   stage.setView(viewName, { immediate: true });
 
   const dish = (recipe, ...mods) => ({ recipe, mods: mods.sort(), key: [recipe, ...mods.sort()].join('+') });
-  const slot = (i, state, contents = [], extra = {}) => ({ id: 'wok' + i, station: 'wok', index: i, state, contents, pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, match: null, next: [], dish: null, cleanT: 0, ...extra });
-  const n = loadout.slots.wok;
-  const scenes = {
-    // a busy moment: every wok in a different state
-    busy: [
-      slot(0, 'cooking', ['prawn', 'kwayteow', 'sprout', 'egg'], { cookT: 0.6 }),
-      slot(1, 'done', ['prawn', 'yellowmee', 'darksoy'], { doneT: 0.2 }),
-      slot(2, 'building', ['egg', 'oyster']),
-    ],
-    empty: [slot(0, 'empty'), slot(1, 'empty'), slot(2, 'empty')],
-    burnt: [slot(0, 'burnt', ['radishcake', 'egg', 'sprout']), slot(1, 'cooking', ['egg', 'oyster', 'chive'], { cookT: 0.95 }), slot(2, 'done', ['radishcake', 'egg', 'sprout', 'darksoy'], { doneT: 0.8 })],
+  // what each station holds in each scene: [state, contents, extra] per slot id
+  const SCENES = {
+    hawker: {
+      busy: { wok0: ['cooking', ['prawn', 'kwayteow', 'sprout', 'egg'], { cookT: 0.6 }], wok1: ['done', ['prawn', 'yellowmee', 'darksoy'], { doneT: 0.2 }], wok2: ['building', ['egg', 'oyster']] },
+      burnt: { wok0: ['burnt', ['radishcake', 'egg', 'sprout']], wok1: ['cooking', ['egg', 'oyster', 'chive'], { cookT: 0.95 }], wok2: ['done', ['radishcake', 'egg', 'sprout', 'darksoy'], { doneT: 0.8 }] },
+      order: dish('ckt'), served: dish('ckt', 'egg'), held: dish('carrotcake', 'black'),
+    },
+    kopitiam: {
+      busy: { grill0: ['cooking', ['bread', 'kaya', 'butter'], { cookT: 0.6 }], bar0: ['building', ['kopi', 'milk']], pot0: ['done', ['noodle', 'wonton', 'charsiu'], { doneT: 0.2 }], pot1: ['cooking', ['noodle', 'curry', 'taupok'], { cookT: 0.5 }] },
+      burnt: { grill0: ['burnt', ['bread', 'kaya']], bar0: ['building', ['teh']], pot0: ['burnt', ['noodle', 'wonton', 'charsiu']], pot1: ['building', ['egg']] },
+      order: dish('toast'), served: dish('kopi'), held: dish('wantan'),
+    },
+    daichow: {
+      busy: { wok0: ['cooking', ['egg', 'rice', 'prawn'], { cookT: 0.6 }], wok1: ['done', ['pork', 'pineapple', 'sweetsour'], { doneT: 0.2 }], claypot0: ['cooking', ['ribs', 'herbs'], { cookT: 0.5 }], steamer0: ['done', ['fish', 'ginger'], { doneT: 0.1 }] },
+      burnt: { wok0: ['burnt', ['sambal', 'kangkung']], wok1: ['building', ['sambal', 'prawn']], claypot0: ['burnt', ['ribs', 'herbs']], steamer0: ['cooking', ['fish', 'ginger'], { cookT: 0.4 }] },
+      order: dish('friedrice'), served: dish('kangkung'), held: dish('bkt'),
+    },
   };
+  const scene = SCENES[stageDef.set || stageId];
+  const fill = (q.get('scene') || 'busy') === 'empty' ? {} : scene[q.get('scene') || 'busy'];
+  const slotStates = [];
+  for (const st of stageDef.stations) {
+    for (let i = 0; i < Math.min(slots[st.type], st.max); i++) {
+      const id = st.type + i, [state, contents, extra] = fill[id] || ['empty', [], {}];
+      slotStates.push({ id, station: st.type, index: i, state, contents, pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, match: null, next: [], dish: null, cleanT: 0, ...extra });
+    }
+  }
   const state = {
     phase: 'running', time: 0, money: 0, goal: level.stars, heat: 0.4, fever: q.get('fever') ? 5 : 0, combo: 0,
-    customers: [null, null, null], slots: (scenes[q.get('scene') || 'busy']).slice(0, n), holds: Array(loadout.holds).fill(null),
+    customers: [null, null, null], slots: slotStates, holds: Array(loadout.holds).fill(null),
     flags: {},
   };
 
@@ -62,12 +81,12 @@ try {
   else if (q.get('customers') !== '0') {
     const types = (q.get('types') || 'uncle,auntie,student').split(',');
     types.slice(0, level.maxWaiting).forEach((type, pos) => {
-      const c = { uid: pos + 1, type, pos, state: 'waiting', angry: false, patience: [0.9, 0.4, 0.12][pos], items: [{ ...dish('ckt'), served: false }], paid: 0 };
+      const c = { uid: pos + 1, type, pos, state: 'waiting', angry: false, patience: [0.9, 0.4, 0.12][pos], items: [{ ...scene.order, served: false }], paid: 0 };
       state.customers[pos] = c;
       stage.onEvent({ type: 'customerArrive', customer: c });
     });
-    if (loadout.holds > 0 && q.get('hold') !== '0') stage.onEvent({ type: 'toHold', slotId: 'wok0', hold: 0, dish: dish('carrotcake', 'black') });
-    if (q.get('serve') !== '0') setTimeout(() => stage.onEvent({ type: 'itemServed', uid: 1, pos: 0, index: 0, dish: dish('ckt', 'egg'), perfect: true, from: 'wok1' }), 0);
+    if (loadout.holds > 0 && q.get('hold') !== '0') stage.onEvent({ type: 'toHold', slotId: slotStates[0].id, hold: 0, dish: scene.held });
+    if (q.get('serve') !== '0') setTimeout(() => stage.onEvent({ type: 'itemServed', uid: 1, pos: 0, index: 0, dish: scene.served, perfect: true, from: slotStates[1].id }), 0);
   }
   if (q.get('hint')) stage.setHint({ kind: 'ingredient', id: q.get('hint') });
 
@@ -81,7 +100,7 @@ try {
   if (q.get('marks')) {
     const marks = document.getElementById('marks');
     const bar = document.createElement('div'); bar.id = 'bar'; marks.append(bar);
-    const keys = ['customer:0', 'customer:1', 'customer:2', 'customer:0:body', 'slot:wok0', 'slot:wok1', 'slot:wok2', 'hold:0', ...stageDef.trays.map((t) => 'ingredient:' + t)];
+    const keys = ['customer:0', 'customer:1', 'customer:2', 'customer:0:body', ...slotStates.map((sl) => 'slot:' + sl.id), 'hold:0', ...stageDef.trays.map((t) => 'ingredient:' + t)];
     for (const key of keys) {
       const a = stage.anchor(key);
       if (!a.visible) continue;
@@ -89,9 +108,9 @@ try {
       m.className = 'mark'; m.style.left = a.x + 'px'; m.style.top = a.y + 'px';
       marks.append(m);
       if (/^customer:\d$/.test(key)) {
-        const s = document.createElement('div');
-        s.className = 'slip'; s.style.left = a.x + 'px'; s.style.top = (a.y - 112) + 'px'; s.style.transform = `scale(${a.s})`;
-        marks.append(s);
+        const sl = document.createElement('div');
+        sl.className = 'slip'; sl.style.left = a.x + 'px'; sl.style.top = (a.y - 112) + 'px'; sl.style.transform = `scale(${a.s})`;
+        marks.append(sl);
       }
     }
   }
@@ -99,7 +118,7 @@ try {
     let last = performance.now();
     addEventListener('resize', fit);
     addEventListener('pointerdown', (e) => console.log('[pick]', JSON.stringify(stage.pick(e.clientX, e.clientY))));
-    const loop = (now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; state.slots.forEach((s) => { if (s.state === 'cooking') s.cookT = (s.cookT + dt * 0.2) % 1; }); stage.frame(state, dt); stage.render(); requestAnimationFrame(loop); };
+    const loop = (now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; state.slots.forEach((sl) => { if (sl.state === 'cooking') sl.cookT = (sl.cookT + dt * 0.2) % 1; }); stage.frame(state, dt); stage.render(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
   window.__stage = stage;

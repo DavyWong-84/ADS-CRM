@@ -128,6 +128,13 @@ export function applyStyle({ scene, renderer }, name = 'night', { bounds = 4.5, 
 
   return {
     name, def, hemi, key, fill, rig,
+    // After a lost WebGL context the pre-filtered environment is gone: build it again.
+    refreshEnv() {
+      if (!def.env) return;
+      if (envRT) envRT.dispose();
+      envRT = envTexture(renderer, def.env);
+      scene.environment = envRT.texture;
+    },
     dispose() {
       scene.remove(rig);
       key.shadow.dispose?.();

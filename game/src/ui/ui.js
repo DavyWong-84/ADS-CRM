@@ -1,20 +1,25 @@
 // The game's DOM overlay (see the "ui.js" section of game/types.js). This file is the
 // shell: it loads the stylesheet, owns which screen is showing and hands the work to
-//   hud.js    the in-level HUD          menus.js  every other screen
+//   hud.js    the in-level HUD (drawn parts: hudparts.js)
+//   menus.js  every other screen (the 怎么玩 guide: help.js)
 //   coach.js  the tutorial overlay
+// venues.js holds the rules of which venue and level is open; parts.js, dishes.js and
+// dom.js are the shared builders.
 //
 // Screen model
 //   base screens   title | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
-//   sheets         shop | recipes | settings              open on top of whatever is showing;
-//                  closing one returns to what is underneath
+//   sheets         shop | recipes | help | settings       open on top of whatever is showing,
+//                  also on top of each other (settings -> help); closing one returns to
+//                  what is underneath
 import { h } from './dom.js';
-import { createHud } from './hud.js';
+import { createHud, hudScale } from './hud.js';
 import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
+import { stageOfLevel } from './venues.js';
 
 const BASE_SCREENS = ['title', 'map', 'intro', 'result', 'hud'];
-const SHEETS = ['shop', 'recipes', 'settings'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings'];
 const TOAST_MS = 2200;
 
 const FONT_LINKS = {
@@ -43,21 +48,39 @@ function loadStyles() {
 /**
  * Room the overlay needs over the 3D picture, in CSS px on top of the device safe areas.
  * These are the stage's camera-fit insets (stage.resize(w, h, safe)); measured from ui.css.
- *   hud          bottom edge of the HUD's top bar
- *   slip         an order chit for one dish with one request, at scale 1 (plain: 100)
- *   slipTall     the tallest chit: two dishes with requests (it may cover the customer's head)
+ *   hud          bottom edge of the HUD's top bar on a phone (see uiInsets for larger screens)
+ *   slip         room over a customer's head, at scale 1, for the tallest chit with one dish
+ *                (two requests and two rows of ingredients; a plain one needs 100)
+ *   slipTall     the same for the tallest chit with two dishes; for levels with twoItems > 0
  *   titleTop     bottom edge of the title signboard
- *   titleBottom  height of the tagline and the 开档 button at the bottom of the title
+ *   titleBottom  height of the tagline, the 开档 button and the 怎么玩 button at the bottom of the title
  */
-export const UI_INSETS = { hud: 66, slip: 134, slipTall: 249, titleTop: 216, titleBottom: 170 };
+export const UI_INSETS = { hud: 66, slip: 146, slipTall: 170, titleTop: 216, titleBottom: 222 };
 
-const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true }, seen: {} };
+const BAR_TOP = 8;             // gap above the HUD's top bar; the bar below it grows with the screen
+// ui.css drops the title's tagline on screens this short, to leave the stall some room
+const SHORT_SCREEN = 700, TITLE_BOTTOM_SHORT = 156;
+
+/**
+ * UI_INSETS for a screen of the given size: the HUD's top bar is larger on tablets and
+ * desktop (hud.js hudScale), so the camera has to leave more room for it there; the
+ * title's foot is lower on short phones.
+ */
+export function uiInsets(width, height) {
+  return {
+    ...UI_INSETS,
+    hud: Math.round(BAR_TOP + (UI_INSETS.hud - BAR_TOP) * hudScale(width, height)),
+    titleBottom: height <= SHORT_SCREEN ? TITLE_BOTTOM_SHORT : UI_INSETS.titleBottom,
+  };
+}
+
+const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
 export function createUI({ root, data, icons, audio, on }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
   let base = null;               // { name, params } of the base screen showing
-  let sheet = null;              // { name, params } of the open sheet
+  let sheets = [];               // { name, params } of the open sheets, bottom to top
   let paused = false;
   let toastTimer = 0;
 
@@ -87,8 +110,10 @@ export function createUI({ root, data, icons, audio, on }) {
     toast,
   });
 
+  // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
+  const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.map.el, menus.intro.el, menus.result.el,
-    menus.pause.el, menus.shop.el, menus.recipes.el, menus.settings.el, coach.el, toastBox);
+    menus.pause.el, sheetLayer, coach.el, toastBox);
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
@@ -106,7 +131,7 @@ export function createUI({ root, data, icons, audio, on }) {
   function refresh() {
     if (base && (base.name === 'title' || base.name === 'map')) rerender(menus[base.name], base.params);
     if (paused) menus.pause.render();
-    if (sheet) rerender(menus[sheet.name], sheet.params);
+    for (const sheet of sheets) rerender(menus[sheet.name], sheet.params);
   }
 
   function setPaused(value) {
@@ -115,21 +140,35 @@ export function createUI({ root, data, icons, audio, on }) {
     if (value) menus.pause.render();
   }
 
+  function openSheet(name, params) {
+    // A sheet is open at most once: showing it again (the shop for another venue) redraws
+    // it with the new params and brings it to the top.
+    sheets = sheets.filter((sheet) => sheet.name !== name);
+    sheets.push({ name, params });
+    const { el } = menus[name];
+    menus[name].render(params);
+    el.hidden = false;
+    if (sheetLayer.lastElementChild !== el) sheetLayer.append(el);
+  }
+
+  /** Closes the sheet on top and returns to what is underneath. */
   function closeSheet() {
-    if (!sheet) return;
-    menus[sheet.name].el.hidden = true;
-    sheet = null;
+    const top = sheets.pop();
+    if (!top) return;
+    menus[top.name].el.hidden = true;
     // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
     // return to: the map is the natural home.
-    if (!base) on.toMap();
+    if (!sheets.length && !base) on.toMap();
+  }
+
+  function closeAllSheets() {
+    for (const sheet of sheets) menus[sheet.name].el.hidden = true;
+    sheets = [];
   }
 
   function show(screen, params = {}) {
     if (SHEETS.includes(screen)) {
-      if (sheet) menus[sheet.name].el.hidden = true;
-      sheet = { name: screen, params };
-      menus[screen].render(params);
-      menus[screen].el.hidden = false;
+      openSheet(screen, params);
       return;
     }
     if (screen === 'pause') {
@@ -138,7 +177,7 @@ export function createUI({ root, data, icons, audio, on }) {
     }
     if (!BASE_SCREENS.includes(screen)) throw new Error(`ui.show: unknown screen "${screen}"`);
 
-    if (sheet) { menus[sheet.name].el.hidden = true; sheet = null; }
+    closeAllSheets();
     setPaused(false);
     // show('hud') without a level returns to the level in progress (after pause);
     // with a level it starts a fresh HUD for a new run.
@@ -148,8 +187,12 @@ export function createUI({ root, data, icons, audio, on }) {
         const el = name === 'hud' ? hud.el : menus[name].el;
         el.hidden = name !== screen;
       }
-      if (screen === 'hud') hud.start();
-      else menus[screen].render(params);
+      if (screen === 'hud') {
+        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage);
+        menus.levelStarted(params.level);
+      } else {
+        menus[screen].render(params);
+      }
       base = { name: screen, params };
     }
     if (screen !== 'hud') coach.hide();

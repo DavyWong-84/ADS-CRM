@@ -17,7 +17,7 @@ export function defaultSave() {
     stars: {},
     best: {},
     upgrades: {},
-    settings: { sfx: true, music: true, hints: true },
+    settings: { sfx: true, music: true, hints: true, unlockAll: false },
     seen: {},
   };
 }
@@ -148,22 +148,34 @@ export function buyUpgrade(save, stageId, upgradeId, data) {
 
 /* ----------------------------------------------------------------- levels */
 
-// Every level of the stages that are built, in the order they are played.
-const levelIds = (data) => data.STAGE_ORDER
-  .filter((stageId) => data.STAGES[stageId])
-  .flatMap((stageId) => data.STAGES[stageId].levels.map((level) => level.id));
+// The stages that are built, in the order the player meets them.
+const builtStages = (data) => data.STAGE_ORDER.map((stageId) => data.STAGES[stageId]).filter(Boolean);
 
+const starsIn = (save, stage) => stage.levels.reduce((sum, level) => sum + (save.stars[level.id] ?? 0), 0);
+
+/**
+ * A stage with an `unlock: { stage, stars }` rule opens once the player holds that many
+ * stars in the named stage; without a rule it is open from the start. Inside an open
+ * stage the first level is always open, each next one needs a star on the one before.
+ * The "unlock everything" setting (for looking around) opens every level there is.
+ */
 export function isUnlocked(save, levelId, data) {
-  const ids = levelIds(data);
-  const at = ids.indexOf(levelId);
-  if (at <= 0) return at === 0;
-  return (save.stars[ids[at - 1]] ?? 0) >= 1;
+  for (const stage of builtStages(data)) {
+    const index = stage.levels.findIndex((level) => level.id === levelId);
+    if (index < 0) continue;
+    if (save.settings.unlockAll) return true;
+    const asked = stage.unlock && data.STAGES[stage.unlock.stage];
+    if (asked && starsIn(save, asked) < stage.unlock.stars) return false;
+    return index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
+  }
+  return false;
 }
 
+/** The level played after this one, which may be the first of the next stage (see isUnlocked); null after the last. */
 export function nextLevelId(levelId, data) {
-  const ids = levelIds(data);
+  const ids = builtStages(data).flatMap((stage) => stage.levels.map((level) => level.id));
   const at = ids.indexOf(levelId);
-  return at >= 0 && at + 1 < ids.length ? ids[at + 1] : null;
+  return at >= 0 ? ids[at + 1] ?? null : null;
 }
 
 /**

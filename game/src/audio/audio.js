@@ -83,6 +83,109 @@ function crackleNoise(ctx) {
   return cache.crackle;
 }
 
+// A texture is a looping buffer of many small events (bubbles, ember snaps, lid taps),
+// computed once per context. `paint(grain, rand)` places them: grain(at, length, wave)
+// adds one event, `wave(t)` being its waveform with t in seconds from its start. An
+// event that runs past the end carries on at the beginning, so the loop point sounds
+// like any other moment.
+function texture(ctx, name, seconds, seed, paint) {
+  const cache = cacheOf(ctx);
+  if (!cache[name]) {
+    const sr = ctx.sampleRate;
+    cache[name] = ctx.createBuffer(1, Math.floor(sr * seconds), sr);
+    const data = cache[name].getChannelData(0);
+    const grain = (at, length, wave) => {
+      const start = Math.floor(at * sr), count = Math.floor(length * sr);
+      for (let i = 0; i < count; i++) data[(start + i) % data.length] += wave(i / sr);
+    };
+    paint(grain, seededRandom(seed));
+  }
+  return cache[name];
+}
+
+const BUBBLE_SECONDS = 5.3;
+const EMBER_SECONDS = 4.9;
+const RATTLE_SECONDS = 4.3;
+
+// Soup at a simmer. A bubble is a short tone whose pitch rises as it closes: "blub".
+// Big ones are lower, longer and louder; about one in three is followed by a second.
+function bubbleNoise(ctx) {
+  return texture(ctx, 'bubbles', BUBBLE_SECONDS, 3, (grain, rand) => {
+    const bubble = (at, size) => {
+      const freq = 780 * Math.pow(0.4, size); // 780 Hz (small) down to 310 Hz (big)
+      const ring = 5 / freq;                  // dies away in about five cycles
+      const length = ring * 5;
+      grain(at, length, (t) => {
+        const angle = 2 * Math.PI * freq * t * (1 + 0.3 * t / length); // the pitch climbs
+        // The overtones are for phone speakers: they cannot play the low note itself,
+        // but the ear rebuilds it from these.
+        const wave = Math.sin(angle) + 0.35 * Math.sin(2 * angle) + 0.15 * Math.sin(3 * angle);
+        const shape = Math.min(1, t / 0.003) * Math.exp(-t / ring) * (1 - t / length);
+        return (0.15 + 0.6 * size) * shape * wave;
+      });
+    };
+    const bubblesPerSecond = 7;
+    for (let n = 0; n < BUBBLE_SECONDS * bubblesPerSecond; n++) {
+      const at = rand() * BUBBLE_SECONDS;
+      const size = Math.pow(rand(), 1.6); // mostly small ones
+      bubble(at, size);
+      if (rand() < 0.35) bubble(at + 0.07 + rand() * 0.07, size * (0.5 + rand() * 0.4));
+    }
+  });
+}
+
+// Charcoal. Dry snaps, most of them faint; some come as a quick run, and now and then
+// a coal splits with a pop: a bigger snap with a hollow knock under it.
+function emberNoise(ctx) {
+  return texture(ctx, 'embers', EMBER_SECONDS, 4, (grain, rand) => {
+    const snap = (at, size) => {
+      const ring = 0.0005 + 0.0025 * size; // bigger snaps last longer...
+      const dull = 0.95 - 0.55 * size;     // ...and are duller
+      let smooth = 0;
+      grain(at, ring * 7, (t) => {
+        smooth += dull * (rand() * 2 - 1 - smooth);
+        return size * smooth * Math.exp(-t / ring) * (1 - t / (ring * 7));
+      });
+    };
+    const pop = (at) => {
+      const freq = 520 + rand() * 500;
+      snap(at, 0.7 + rand() * 0.3);
+      grain(at, 0.035, (t) => 0.5 * Math.exp(-t / 0.006) * (1 - t / 0.035) * Math.sin(2 * Math.PI * freq * t));
+    };
+    const snapsPerSecond = 6, popsPerSecond = 0.5;
+    for (let n = 0; n < EMBER_SECONDS * snapsPerSecond; n++) {
+      const at = rand() * EMBER_SECONDS;
+      const size = Math.pow(rand(), 2) * 0.6 + 0.04;
+      snap(at, size);
+      if (rand() < 0.25) {
+        for (let i = 1, next = at; i <= 2 + rand() * 3; i++) snap(next += 0.008 + rand() * 0.03, size * (0.4 + rand() * 0.5));
+      }
+    }
+    for (let n = 0; n < EMBER_SECONDS * popsPerSecond; n++) pop(rand() * EMBER_SECONDS);
+  });
+}
+
+// A bamboo lid on a steamer: lifted by the steam, it chatters back down in a few
+// quick, weakening taps. Three such chatters, spread over the loop.
+function rattleNoise(ctx) {
+  return texture(ctx, 'rattle', RATTLE_SECONDS, 5, (grain, rand) => {
+    const tap = (at, level, freq) => grain(at, 0.03, (t) => {
+      const wood = Math.sin(2 * Math.PI * freq * t) + 0.4 * Math.sin(2 * Math.PI * freq * 2.76 * t);
+      return level * Math.exp(-t / 0.005) * (1 - t / 0.03) * wood;
+    });
+    const chatters = 3;
+    for (let n = 0; n < chatters; n++) {
+      const freq = 620 + rand() * 200;
+      let at = (n + rand() * 0.6) * RATTLE_SECONDS / chatters;
+      let gap = 0.05 + rand() * 0.025, level = 0.55 + rand() * 0.45;
+      for (let taps = 3 + Math.floor(rand() * 3); taps > 0; taps--) {
+        tap(at, level, freq * (0.97 + rand() * 0.06));
+        at += gap; gap *= 0.74; level *= 0.62; // each bounce is quicker and weaker
+      }
+    }
+  });
+}
+
 const STRING_SECONDS = 1.5;
 const STRING_LEVEL = 0.27; // RMS of a string's attack at gain 1 (its peak is then a little above 1)
 
@@ -281,7 +384,10 @@ const SFX = {
   // Dull double thud: "that does not go in there".
   reject(k) {
     for (const at of [0, 0.13]) {
-      tone(k, { at, type: 'triangle', freq: 240, to: 150, dur: 0.12, gain: 0.45, attack: 0.005 });
+      tone(k, { at, type: 'triangle', freq: 240, to: 150, dur: 0.12, gain: 0.42, attack: 0.005 });
+      // A thud this low is lost on a phone speaker (measured there: 16 dB under the
+      // other cues), so it also sounds its third partial, which the speaker can play.
+      tone(k, { at, freq: 720, to: 450, glide: 0.12, dur: 0.1, gain: 0.16, attack: 0.005 });
       noise(k, { at, dur: 0.07, gain: 0.4, attack: 0.005, filter: { type: 'lowpass', freq: 700 } });
     }
   },
@@ -416,6 +522,42 @@ const SFX = {
       tone(k, { at, type: 'square', freq: 185, dur: 0.1, gain: 0.2, fade: [0.012, 0.03], filter: muffled });
     }
   },
+
+  // A hot drink poured into a cup: the stream splashes, and the note of the cup climbs
+  // as it fills, with a glug or two on the way.
+  pour(k) {
+    noise(k, { dur: 0.42, gain: 0.75, fade: [0.05, 0.12], filter: { type: 'bandpass', freq: 520, to: 1700, q: 5 } });
+    noise(k, { dur: 0.38, gain: 0.14, fade: [0.03, 0.14], filter: { type: 'bandpass', freq: 3000, q: 0.8 } });
+    for (const [at, freq] of [[0.07, 560], [0.17, 760], [0.27, 1020]]) {
+      tone(k, { at, freq, to: freq * 1.35, dur: 0.06, gain: 0.2, attack: 0.006 });
+    }
+  },
+
+  // Something dropped into soup: a soft slap, then the "bloop" of the hole closing.
+  plop(k) {
+    noise(k, { dur: 0.035, gain: 0.3, attack: 0.003, filter: { type: 'lowpass', freq: 900 } });
+    tone(k, { at: 0.02, freq: 330, to: 780, glide: 0.08, dur: 0.15, gain: 0.45, attack: 0.008 });
+    // The octave above keeps the bloop audible on a phone speaker.
+    tone(k, { at: 0.02, freq: 660, to: 1560, glide: 0.08, dur: 0.1, gain: 0.1, attack: 0.008 });
+    tone(k, { at: 0.12, freq: 640, to: 980, glide: 0.04, dur: 0.07, gain: 0.18, attack: 0.005 });
+    noise(k, { at: 0.02, dur: 0.12, gain: 0.08, attack: 0.01, filter: { type: 'bandpass', freq: 2600, q: 1 } });
+  },
+
+  // A cup set on its saucer: thick porcelain touches twice as it settles.
+  clink(k) {
+    bell(k, { freq: 1900, ratio: 1.47, index: 0.6, dur: 0.06, gain: 0.3, attack: 0.002 });
+    bell(k, { at: 0.045, freq: 2550, ratio: 1.47, index: 0.5, dur: 0.11, gain: 0.26, attack: 0.002 });
+    noise(k, { dur: 0.015, gain: 0.1, attack: 0.002, filter: { type: 'highpass', freq: 3500 } });
+    tone(k, { type: 'triangle', freq: 520, to: 420, dur: 0.04, gain: 0.12, attack: 0.003 });
+  },
+
+  // A bamboo lid put on the steamer: hollow, woody, soft.
+  lid(k) {
+    tone(k, { type: 'triangle', freq: 400, to: 290, glide: 0.05, dur: 0.14, gain: 0.42, attack: 0.005 });
+    tone(k, { freq: 830, to: 700, glide: 0.04, dur: 0.08, gain: 0.26, attack: 0.004 });
+    noise(k, { dur: 0.045, gain: 0.4, attack: 0.004, filter: { type: 'bandpass', freq: 1100, q: 1.2 } });
+    noise(k, { at: 0.01, dur: 0.1, gain: 0.05, attack: 0.02, filter: { type: 'bandpass', freq: 2400, q: 0.8 } });
+  },
 };
 
 export const SFX_NAMES = Object.keys(SFX);
@@ -495,6 +637,47 @@ const LOOPS = {
       return [roar, wobble(ctx, body.gain, when, 4.3, 0.2), wobble(ctx, body.gain, when, 7.1, 0.12)];
     },
   },
+  // A soup pot at a simmer: soft bubbles over a low murmur of rolling water. No hiss.
+  boil: {
+    maxAudible: 2,
+    levels: [0.5, 0.4],
+    build(ctx, body, when, phase) {
+      const rate = 0.9 + phase * 0.2;
+      const bubbles = loopingSource(ctx, bubbleNoise(ctx), when, phase, rate);
+      const murmur = loopingSource(ctx, whiteNoise(ctx), when, phase, rate);
+      filtered(ctx, bubbles, 'lowpass', 2200, 0.7, 1.0).connect(body);
+      filtered(ctx, murmur, 'lowpass', 420, 0.7, 0.3).connect(body);
+      return [bubbles, murmur, wobble(ctx, body.gain, when, 0.7 + phase * 0.5, 0.18)];
+    },
+  },
+  // A charcoal grill: sparse dry snaps and pops over the faint breath of the embers.
+  coals: {
+    maxAudible: 2,
+    levels: [0.75, 0.6],
+    build(ctx, body, when, phase) {
+      const rate = 0.9 + phase * 0.2;
+      const snaps = loopingSource(ctx, emberNoise(ctx), when, phase, rate);
+      const breath = loopingSource(ctx, whiteNoise(ctx), when, phase, rate);
+      filtered(ctx, snaps, 'bandpass', 2400, 0.5, 1.0).connect(body);
+      filtered(ctx, breath, 'bandpass', 1500, 0.6, 0.06).connect(body);
+      return [snaps, breath, wobble(ctx, body.gain, when, 0.45 + phase * 0.3, 0.2)];
+    },
+  },
+  // A bamboo steamer: a breathy hiss that swells and sinks as the steam pushes out,
+  // and the lid chattering faintly on top.
+  steam: {
+    maxAudible: 2,
+    levels: [0.3, 0.24],
+    build(ctx, body, when, phase) {
+      const rate = 0.9 + phase * 0.2;
+      const hiss = loopingSource(ctx, whiteNoise(ctx), when, phase, rate);
+      const lid = loopingSource(ctx, rattleNoise(ctx), when, phase, rate);
+      filtered(ctx, hiss, 'bandpass', 1700, 1.3, 0.75).connect(body);
+      filtered(ctx, lid, 'bandpass', 800, 0.7, 0.7).connect(body);
+      const pulse = wobble(ctx, body.gain, when, 0.6 + phase * 0.2, 0.3);
+      return [hiss, lid, pulse, wobble(ctx, body.gain, when, 0.23, 0.1)];
+    },
+  },
 };
 
 export const LOOP_NAMES = Object.keys(LOOPS);
@@ -524,40 +707,81 @@ export function startLoop(ctx, dest, name, when, phase = 0) {
 
 /* ------------------------------------------------------------------- music */
 
-// A night-market groove in D major pentatonic (the usual guzheng tuning), 16 bars:
-// A A' B A''. B thins out and climbs, the last bar comes home to D so the loop closes.
-const BPM = 96;
-const BEAT = 60 / BPM;
-export const MUSIC_BAR_SECONDS = BEAT * 4;
-export const MUSIC_BARS = 16;
+// One tune per venue, all written the same way:
+//   strings  the notes the lead may use, low to high: the tune's pentatonic scale
+//   lead     one text per bar, one character per eighth note: a string (0-9, a-f),
+//            '-' to let the note go on, '.' for silence
+//   chords   one name per bar; 'C,D' is two chords sharing the bar
+//   bass     what the bass plays in a bar, as notes
+//   parts    the band: each part schedules its share of one bar
+// Every tune runs A A' B A'' and changes colour in B, so that it does not grate on a
+// player who hears it for ten minutes.
+// Lead and bass are data on purpose. leadNotes() and theme.bass() feed the instruments
+// and also musicScore(), so the notes dev/audio.html checks against the key are the
+// notes that sound.
 
-// D4 E4 F#4 A4 B4 D5 E5 F#5 A5 B5 D6: the melody strings, addressed 0-9 and 'a'.
-const STRINGS = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.26, 739.99, 880.0, 987.77, 1174.66];
+const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-// One character per eighth note: a string index, or '-' to let the last note ring.
-const MELODY = [
-  '5-653-2-', '4-542-4-', '5-457-6-', '6-36----',
-  '5-658-7-', '7-542-4-', '5-457-86', '6--36---',
-  '8--75---', '7--53---', '8--75-78', '9--86---',
-  '5-653-2-', '4-542-4-', '5-457-6-', '5--35---',
-];
-const inSectionB = (bar) => bar >= 8 && bar < 12;
-const SWEEP_BAR = 11; // ends with a run up the strings back into the A section
+// 'F#4' -> Hz (equal temperament, A4 = 440).
+function hz(note) {
+  const steps = SEMITONE[note[0]] + (note[1] === '#' ? 1 : 0) + 12 * Number(note.slice(-1)) - 57;
+  return 440 * Math.pow(2, steps / 12);
+}
+const notes = (text) => text.split(' ').map(hz);
 
-// Bass: [root, fifth] per bar, following D - Bm - G - A.
-const CHORD = { D: [146.83, 220.0], B: [123.47, 185.0], G: [98.0, 146.83], A: [110.0, 164.81] };
-const CHORDS = 'DBGADBGAGDGADBGD';
+// Seconds from the bar line to `pos` (in beats, 0..4). A swing above 0.5 makes every
+// off-beat eighth late: the lazy lilt of the kopitiam, the bounce of the dai chow.
+function beatTime(theme, pos) {
+  const beat = Math.floor(pos), part = pos - beat;
+  const swung = part < 0.5 ? part * 2 * theme.swing : theme.swing + (part * 2 - 1) * (1 - theme.swing);
+  return (beat + swung) * 60 / theme.bpm;
+}
 
-// Wood block per sixteenth note: h = high block, l = low block.
-const WOOD_MAIN = '--l-h--l--l-h---';
-const WOOD_FILL = '--l-h--l--l-h-hh'; // every fourth bar
-const WOOD_THIN = '----h-------h---'; // section B
+// One bar of the lead as notes { at, len, freq }; `at` and `len` are in beats.
+function leadNotes(theme, bar) {
+  const text = theme.lead[bar];
+  const step = 4 / text.length;
+  const line = [];
+  let held = null;
+  [...text].forEach((char, slot) => {
+    if (char === '-') { if (held) held.len += step; return; }
+    held = char === '.' ? null : { at: slot * step, len: step, freq: theme.strings[parseInt(char, 16)] };
+    if (held) line.push(held);
+  });
+  return line;
+}
 
-function bassNote(k, at, freq, beats, gain) {
-  const dur = BEAT * beats;
+// The chord sounding at `pos` in a bar.
+function chordAt(theme, bar, pos) {
+  const names = theme.chords[bar].split(',');
+  return names[pos >= 2 && names.length > 1 ? 1 : 0];
+}
+
+/* The band's instruments (the lead of the night market is the guzheng `pluck`). */
+
+function bassNote(k, at, freq, dur, gain) {
   tone(k, { at, type: 'triangle', freq, dur, gain, attack: 0.012, filter: { type: 'lowpass', freq: 500 } });
   // The octave above is what a phone speaker actually plays back.
   tone(k, { at, freq: freq * 2, dur: dur * 0.8, gain: gain * 0.5, attack: 0.012 });
+}
+
+// Plucked double bass: the buzz of the string dies away before the note does.
+function walkingBassNote(k, at, freq, dur, gain) {
+  const closing = { type: 'lowpass', freq: 1300, to: 380, q: 1 };
+  tone(k, { at, type: 'sawtooth', freq, dur, gain, attack: 0.008, filter: closing });
+}
+
+// Accordion: two reeds a few cents apart, beating slowly against each other.
+function reedNote(k, at, freq, dur, gain) {
+  const mellow = { type: 'lowpass', freq: 1900 };
+  for (const reed of [0.997, 1.003]) {
+    tone(k, { at, type: 'sawtooth', freq: freq * reed, dur, gain: gain / 2, fade: [0.04, 0.09], filter: mellow });
+  }
+}
+
+// A chord across the strings, low to high, a few milliseconds apart.
+function strum(k, at, strings, dur, gain) {
+  strings.forEach((freq, i) => pluck(k, { at: at + i * 0.015, freq, dur, gain }));
 }
 
 function woodBlock(k, at, freq, gain) {
@@ -565,49 +789,284 @@ function woodBlock(k, at, freq, gain) {
   tone(k, { at, freq: freq * 2.4, dur: 0.03, gain: gain * 0.3, attack: 0.002 });
 }
 
-// Schedule one bar (0..MUSIC_BARS-1) of the groove starting at `when`.
-export function scheduleMusicBar(ctx, dest, bar, when) {
+// A whisper of shaker, or the tip of a stick on a small cymbal.
+function tick(k, at, gain) {
+  noise(k, { at, dur: 0.045, gain, attack: 0.004, filter: { type: 'highpass', freq: 6500 } });
+}
+
+// Wire brushes on a snare: `dur` long it is a sweep across the skin, short a tap.
+function brush(k, at, dur, gain) {
+  const skin = { type: 'bandpass', freq: 2600, q: 0.8 };
+  if (dur > 0.2) noise(k, { at, dur, gain, fade: [dur * 0.45, dur * 0.5], filter: skin });
+  else noise(k, { at, dur, gain, attack: 0.004, filter: skin });
+}
+
+// Festive drum (堂鼓): a low skin with enough knock to come through a phone speaker.
+function drum(k, at, gain) {
+  tone(k, { at, freq: 210, to: 120, glide: 0.1, dur: 0.24, gain, attack: 0.004 });
+  noise(k, { at, dur: 0.06, gain: gain * 0.7, attack: 0.003, filter: { type: 'lowpass', freq: 1200 } });
+}
+
+// Small cymbals (镲) clashed together, with a small gong ringing under them.
+function crash(k, at, gain) {
+  noise(k, { at, dur: 0.5, gain, attack: 0.003, filter: { type: 'bandpass', freq: 5200, q: 0.9 } });
+  bell(k, { at, freq: 494, ratio: 1.48, index: 1.6, dur: 0.9, gain: gain * 0.8, attack: 0.004 });
+}
+
+/* 路边炒档: a night-market groove in D major pentatonic (the usual guzheng tuning).
+   Four-bar sections; B thins out and climbs, the last bar comes home to D. */
+const HAWKER = {
+  key: 'D', bpm: 96, swing: 0.5,
+  strings: notes('D4 E4 F#4 A4 B4 D5 E5 F#5 A5 B5 D6'),
+  lead: [
+    '5-653-2-', '4-542-4-', '5-457-6-', '6-36----',
+    '5-658-7-', '7-542-4-', '5-457-86', '6--36---',
+    '8--75---', '7--53---', '8--75-78', '9--86---',
+    '5-653-2-', '4-542-4-', '5-457-6-', '5--35---',
+  ],
+  chords: ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'G', 'A', 'G', 'D', 'G', 'A', 'D', 'Bm', 'G', 'D'],
+  roots: { D: notes('D3 A3'), Bm: notes('B2 F#3'), G: notes('G2 D3'), A: notes('A2 E3') }, // [root, fifth]
+  thin: (bar) => bar >= 8 && bar < 12, // section B
+
+  // Long root, a push before beat 3, the fifth on 3 (just root and fifth in B).
+  bass(bar) {
+    const [root, fifth] = HAWKER.roots[HAWKER.chords[bar]];
+    const busy = !HAWKER.thin(bar);
+    return [
+      { at: 0, len: 1.4, freq: root, gain: 0.4 },
+      busy && { at: 1.5, len: 0.45, freq: root, gain: 0.27 },
+      { at: 2, len: 1.2, freq: fifth, gain: 0.34 },
+      busy && bar % 2 === 1 && { at: 3.5, len: 0.45, freq: root, gain: 0.24 },
+    ].filter(Boolean);
+  },
+
+  parts: {
+    // Notes on the beat are a touch louder; the one on beat 3 slides up into pitch,
+    // the pressed-string ornament that makes a guzheng sound like one.
+    lead(k, bar) {
+      for (const note of leadNotes(HAWKER, bar)) {
+        const onBeat = note.at % 1 === 0;
+        pluck(k, { at: beatTime(HAWKER, note.at), freq: note.freq, dur: 1.1, gain: onBeat ? 0.8 : 0.62, bend: note.at === 2 ? 0.965 : 0 });
+      }
+      if (bar === 11) { // B ends with a run up the strings, back into the A section
+        HAWKER.strings.slice(3, 9).forEach((freq, i) => pluck(k, { at: beatTime(HAWKER, 3) + i * 0.07, freq, dur: 0.6, gain: 0.36 }));
+      }
+    },
+    // A soft low strum of root and fifth every other bar.
+    strum(k, bar) {
+      const [root, fifth] = HAWKER.roots[HAWKER.chords[bar]];
+      if (bar % 2 === 1) return;
+      pluck(k, { at: 0, freq: root * 2, dur: 1.3, gain: 0.3 });
+      pluck(k, { at: 0.03, freq: fifth * 2, dur: 1.3, gain: 0.24 });
+    },
+    bass(k, bar) {
+      for (const note of HAWKER.bass(bar)) bassNote(k, beatTime(HAWKER, note.at), note.freq, note.len * 60 / HAWKER.bpm, note.gain);
+    },
+    // Wood blocks per sixteenth note (h = high, l = low), and a whisper of shaker.
+    percussion(k, bar) {
+      const wood = HAWKER.thin(bar) ? '----h-------h---' : bar % 4 === 3 ? '--l-h--l--l-h-hh' : '--l-h--l--l-h---';
+      [...wood].forEach((char, slot) => {
+        if (char === 'h') woodBlock(k, beatTime(HAWKER, slot / 4), 1150, 0.42);
+        if (char === 'l') woodBlock(k, beatTime(HAWKER, slot / 4), 820, 0.3);
+      });
+      // leaning on the off-beats gives the sway
+      for (let slot = 0; slot < 8; slot++) tick(k, beatTime(HAWKER, slot / 2), slot % 2 === 1 ? 0.16 : 0.08);
+    },
+  },
+};
+
+/* 茶室: a sunny, unhurried morning in G major pentatonic. An accordion sings over
+   off-beat strums and wire brushes; in B the strings take the tune and the accordion
+   only holds the chords. Eight-bar sections. */
+const KOPITIAM = {
+  key: 'G', bpm: 84, swing: 0.6,
+  strings: notes('D4 E4 G4 A4 B4 D5 E5 G5 A5 B5'),
+  lead: [
+    '4-56--54', '2---..34', '6-78--76', '5-----..', '4-56--54', '2---..56', '7-6-5-3-', '4-----..',
+    '4-56--54', '2---..34', '6-78--76', '8---..65', '4-56--78', '9---8-7-', '6-7-6-5-', '5-4-2---',
+    '6---7-6-', '5---..45', '6---7-8-', '8---6-5-', '4-56--54', '6-78--76', '8---6---', '5---..23',
+    '4-56--54', '2---..34', '6-78--76', '8---..65', '4-56--78', '9---8-7-', '6-7-6-5-', '5-4-2---',
+  ],
+  chords: [
+    'G', 'Em', 'C', 'D', 'G', 'Em', 'C,D', 'G',
+    'G', 'Em', 'C', 'D', 'G', 'Em', 'C,D', 'G',
+    'C', 'G', 'C', 'D', 'Em', 'C', 'Am', 'D',
+    'G', 'Em', 'C', 'D', 'G', 'Em', 'C,D', 'G',
+  ],
+  roots: { G: notes('G2 D3'), Em: notes('E3 B2'), C: notes('C3 G2'), D: notes('D3 A2'), Am: notes('A2 E3') }, // [root, fifth]
+  voicings: { G: notes('B3 D4 G4'), Em: notes('B3 E4 G4'), C: notes('C4 E4 G4'), D: notes('A3 D4 F#4'), Am: notes('A3 C4 E4') },
+  plucked: (bar) => bar >= 16 && bar < 24, // section B
+
+  // Two in a bar: the root, then the fifth (or the root of the bar's second chord).
+  bass(bar) {
+    const [first, second] = KOPITIAM.chords[bar].split(',').map((name) => KOPITIAM.roots[name]);
+    return [
+      { at: 0, len: 1.6, freq: first[0], gain: 0.36 },
+      { at: 2, len: 1.4, freq: second ? second[0] : first[1], gain: 0.3 },
+    ];
+  },
+
+  parts: {
+    lead(k, bar) {
+      for (const note of leadNotes(KOPITIAM, bar)) {
+        const at = beatTime(KOPITIAM, note.at);
+        if (KOPITIAM.plucked(bar)) pluck(k, { at, freq: note.freq, dur: 1.2, gain: 0.8, bend: note.len >= 2 ? 0.97 : 0 });
+        else reedNote(k, at, note.freq, beatTime(KOPITIAM, note.at + note.len) - at - 0.03, 0.36);
+      }
+    },
+    // Chords on two and four; in B the accordion holds them under the plucked tune.
+    chords(k, bar) {
+      for (const pos of [1, 3]) {
+        const strings = KOPITIAM.voicings[chordAt(KOPITIAM, bar, pos)];
+        const at = beatTime(KOPITIAM, pos - 1);
+        if (!KOPITIAM.plucked(bar)) strum(k, beatTime(KOPITIAM, pos), strings, 0.7, 0.2);
+        else for (const freq of strings.slice(1)) reedNote(k, at, freq, beatTime(KOPITIAM, pos + 1) - at - 0.03, 0.1);
+      }
+    },
+    bass(k, bar) {
+      for (const note of KOPITIAM.bass(bar)) bassNote(k, beatTime(KOPITIAM, note.at), note.freq, note.len * 60 / KOPITIAM.bpm, note.gain);
+    },
+    // A sweep on every beat, a tap on two and four, a ghost of a tap before one and three.
+    brushes(k, bar) {
+      for (let beat = 0; beat < 4; beat++) {
+        brush(k, beatTime(KOPITIAM, beat), 0.5, 0.07);
+        if (beat % 2 === 1) brush(k, beatTime(KOPITIAM, beat), 0.07, 0.2);
+        else if (bar % 2 === 1 || beat === 2) brush(k, beatTime(KOPITIAM, beat + 1.5), 0.05, 0.09);
+      }
+    },
+  },
+};
+
+/* 大炒: a lively evening out in A major pentatonic, a little faster and fuller than the
+   night market. The strings play a swung riff with small bells on the strong beats,
+   the bass walks, a stick rides on a small cymbal, and drum and cymbals mark the end
+   of every eight-bar section. B is the bridge: longer notes over D, A, Bm, E. */
+const DAICHOW = {
+  key: 'A', bpm: 112, swing: 0.62,
+  strings: notes('E4 F#4 A4 B4 C#5 E5 F#5 A5 B5 C#6 E6'),
+  lead: [
+    '4-56-54-', '2--42---', '3-45-43-', '3--53---', '4-56-54-', '7--67---', '6-54-34-', '2-----..',
+    '4-56-54-', '2--42---', '3-45-43-', '3--53-56', '7-87-65-', '4--54---', '3-45-65-', '5-7---..',
+    '6---7-6-', '5-6-7---', '5---7-5-', '4-5-4---', '6---5-3-', '3-4-6---', '5-5-65-3', '3568----',
+    '7-87-65-', '4--54---', '3-45-43-', '3--53---', '4-56-54-', '7--67---', '6-54-34-', '2-----..',
+  ],
+  chords: [
+    'A', 'F#m', 'Bm', 'E', 'A', 'F#m', 'Bm,E', 'A',
+    'A', 'F#m', 'Bm', 'E', 'A', 'F#m', 'Bm,E', 'A',
+    'D', 'D', 'A', 'A', 'Bm', 'Bm', 'E', 'E',
+    'A', 'F#m', 'Bm', 'E', 'A', 'F#m', 'Bm,E', 'A',
+  ],
+  voicings: { A: notes('C#4 E4 A4'), 'F#m': notes('C#4 F#4 A4'), Bm: notes('B3 D4 F#4'), E: notes('B3 E4 G#4'), D: notes('D4 F#4 A4') },
+  // The walking bass: one character per beat, a note of the A major scale. Beats one
+  // and three land on notes of the chord, the last note of a bar leads into the next.
+  bassStrings: notes('E2 F#2 G#2 A2 B2 C#3 D3 E3 F#3 G#3 A3 B3 C#4'),
+  walk: [
+    '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a757',
+    '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a7a3',
+    '68a8', '6789', 'a975', '3575', '4568', '4868', '789b', '7b97',
+    '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a757',
+  ],
+  bridge: (bar) => bar >= 16 && bar < 24, // section B
+
+  bass(bar) {
+    return [...DAICHOW.walk[bar]].map((char, beat) => (
+      { at: beat, len: 0.9, freq: DAICHOW.bassStrings[parseInt(char, 16)], gain: beat % 2 ? 0.34 : 0.4 }
+    ));
+  },
+
+  parts: {
+    // A small bell an octave up doubles the notes on beats one and three.
+    lead(k, bar) {
+      for (const note of leadNotes(DAICHOW, bar)) {
+        const at = beatTime(DAICHOW, note.at);
+        pluck(k, { at, freq: note.freq, dur: 1.0, gain: note.at % 1 === 0 ? 0.8 : 0.62, bend: note.len >= 1.5 ? 0.965 : 0 });
+        if (note.at % 2 === 0) bell(k, { at, freq: note.freq * 2, index: 0.5, dur: 0.4, gain: 0.1, attack: 0.003 });
+      }
+    },
+    // Short chords: on one and the "and" of two in the A sections, on two and four in the bridge.
+    chords(k, bar) {
+      for (const pos of DAICHOW.bridge(bar) ? [1, 3] : [0, 1.5]) {
+        strum(k, beatTime(DAICHOW, pos), DAICHOW.voicings[chordAt(DAICHOW, bar, pos)], 0.4, 0.2);
+      }
+    },
+    bass(k, bar) {
+      for (const note of DAICHOW.bass(bar)) walkingBassNote(k, beatTime(DAICHOW, note.at), note.freq, note.len * 60 / DAICHOW.bpm, note.gain);
+    },
+    percussion(k, bar) {
+      const at = (pos) => beatTime(DAICHOW, pos);
+      // The swing ride: ding, ding-a, ding, ding-a.
+      for (const [pos, gain] of [[0, 0.09], [1, 0.16], [1.5, 0.08], [2, 0.09], [3, 0.16], [3.5, 0.08]]) tick(k, at(pos), gain);
+      woodBlock(k, at(1), 1150, 0.3);
+      woodBlock(k, at(2.5), 820, 0.24);
+      // 咚咚锵: two drum beats close each section, cymbals and gong open the next.
+      if (bar % 8 === 7) { drum(k, at(2), 0.4); drum(k, at(3), 0.5); }
+      if (bar % 8 === 0) crash(k, 0, 0.3);
+    },
+  },
+};
+
+const THEMES = { hawker: HAWKER, kopitiam: KOPITIAM, daichow: DAICHOW };
+
+export const MUSIC_THEMES = Object.keys(THEMES);
+
+// What a theme is made of, for dev/audio.html: key, tempo, length, and bar by bar
+// the chords, the lead and the bass (notes as { at, len, freq }, in beats and Hz).
+export function musicScore(name) {
+  const theme = THEMES[name];
+  const bars = theme.lead.map((_, bar) => bar);
+  return {
+    key: theme.key, bpm: theme.bpm, swing: theme.swing, bars: bars.length, barSeconds: 240 / theme.bpm,
+    parts: Object.keys(theme.parts),
+    chords: theme.chords,
+    lead: bars.map((bar) => leadNotes(theme, bar)),
+    bass: bars.map((bar) => theme.bass(bar)),
+  };
+}
+
+// Schedule one bar of a theme starting at `when`. `parts` picks instruments by name
+// (see musicScore().parts); leave it out to hear the whole band.
+export function scheduleMusicBar(ctx, dest, name, bar, when, parts) {
+  const theme = THEMES[name];
   const k = makeKit(ctx, dest, when);
-  const eighth = BEAT / 2, sixteenth = BEAT / 4;
-  const thin = inSectionB(bar);
+  for (const part of parts || Object.keys(theme.parts)) theme.parts[part](k, bar);
+}
 
-  // Melody. Notes on the beat are a touch louder; the one on beat 3 slides up into
-  // pitch, the pressed-string ornament that makes a guzheng sound like one.
-  [...MELODY[bar]].forEach((char, slot) => {
-    if (char === '-') return;
-    const freq = STRINGS[parseInt(char, 16)];
-    const onBeat = slot % 2 === 0;
-    pluck(k, { at: slot * eighth, freq, dur: 1.1, gain: onBeat ? 0.8 : 0.62, bend: slot === 4 ? 0.965 : 0 });
-  });
-  if (bar === SWEEP_BAR) {
-    [3, 4, 5, 6, 7, 8].forEach((string, i) => {
-      pluck(k, { at: BEAT * 3 + i * 0.07, freq: STRINGS[string], dur: 0.6, gain: 0.36 });
-    });
+const THEME_FADE = 1; // seconds for one tune to give way to another
+
+// The music as a running thing: it knows which bar comes next and when. The live
+// engine calls fill() from a timer; dev/audio.html calls it to render a change of theme.
+export function createMusicTrack(ctx, dest, when) {
+  // Two decks, like a DJ's: the next tune starts on the idle one, so each can have
+  // its own fade.
+  const decks = [ctx.createGain(), ctx.createGain()];
+  for (const deck of decks) deck.connect(dest);
+  let live = 0, theme = null, bar = 0, next = when;
+
+  // Schedule every bar that starts before `until`, playing the theme `wanted`. If
+  // another tune is playing it finishes its bar first: the change comes on the bar
+  // line, the old tune's last notes ringing out under the first bar of the new one.
+  // `from` is the present: bars that should have started before it are not played late.
+  function fill(from, until, wanted) {
+    if (next < from) next = from + 0.05;
+    while (next < until) {
+      if (theme && theme !== wanted) {
+        decks[live].gain.setTargetAtTime(0, next, THEME_FADE / 4);
+        live = 1 - live;
+        decks[live].gain.setValueAtTime(0, next);
+        decks[live].gain.setTargetAtTime(1, next, THEME_FADE / 4);
+        bar = 0;
+      }
+      theme = wanted;
+      // Move on before scheduling: if a bar fails half-way it must not be retried
+      // on every call, stacking copies of its first notes.
+      const start = next, playing = bar;
+      const score = THEMES[theme];
+      bar = (bar + 1) % score.lead.length;
+      next += 240 / score.bpm;
+      scheduleMusicBar(ctx, decks[live], theme, playing, start);
+    }
   }
-
-  // Accompaniment: a soft low strum of root and fifth every other bar.
-  const [root, fifth] = CHORD[CHORDS[bar]];
-  if (bar % 2 === 0) {
-    pluck(k, { at: 0, freq: root * 2, dur: 1.3, gain: 0.3 });
-    pluck(k, { at: 0.03, freq: fifth * 2, dur: 1.3, gain: 0.24 });
-  }
-
-  // Bass: long root, a push before beat 3, the fifth on 3 (just root and fifth in B).
-  bassNote(k, 0, root, 1.4, 0.4);
-  if (!thin) bassNote(k, eighth * 3, root, 0.45, 0.27);
-  bassNote(k, eighth * 4, fifth, 1.2, 0.34);
-  if (!thin && bar % 2 === 1) bassNote(k, eighth * 7, root, 0.45, 0.24);
-
-  // Percussion: wood blocks and a whisper of shaker on the eighths.
-  const wood = thin ? WOOD_THIN : bar % 4 === 3 ? WOOD_FILL : WOOD_MAIN;
-  [...wood].forEach((char, slot) => {
-    if (char === 'h') woodBlock(k, slot * sixteenth, 1150, 0.42);
-    if (char === 'l') woodBlock(k, slot * sixteenth, 820, 0.3);
-  });
-  for (let slot = 0; slot < 8; slot++) {
-    const gain = slot % 2 === 1 ? 0.16 : 0.08; // leaning on the off-beats gives the sway
-    noise(k, { at: slot * eighth, dur: 0.045, gain, attack: 0.004, filter: { type: 'highpass', freq: 6500 } });
-  }
+  return { fill };
 }
 
 /* --------------------------------------------------------------------- bus */
@@ -649,13 +1108,14 @@ export function createAudio() {
   // and `sync` turns it into sound whenever that becomes possible.
   const enabled = { sfx: true, music: true };
   let musicWanted = false;
+  let themeWanted = 'hawker';
   const loopsWanted = {};
   const loopVoices = {};
   for (const name of LOOP_NAMES) { loopsWanted[name] = new Set(); loopVoices[name] = new Map(); }
 
   const voices = [];       // one-shots still sounding: { out, end }
   const lastPlayed = {};   // name -> context time
-  let session = null;      // the music currently playing: { out, bar, nextTime, timer }
+  let session = null;      // the music currently playing: { out, track, timer }
 
   // Sound is decoration: whatever goes wrong in here must never break the game.
   const quiet = (fn) => (...args) => {
@@ -712,18 +1172,10 @@ export function createAudio() {
     }
   }
 
+  // Also how a change of theme takes effect: the track switches on its next bar line.
   function musicTick() {
     const now = ctx.currentTime;
-    // If the timer was starved, skip ahead instead of firing a burst of late notes.
-    if (session.nextTime < now) session.nextTime = now + 0.05;
-    while (session.nextTime < now + MUSIC_LOOKAHEAD) {
-      // Move on before scheduling: if a bar fails half-way it must not be retried
-      // on every tick, stacking copies of its first notes.
-      const { bar, nextTime } = session;
-      session.bar = (bar + 1) % MUSIC_BARS;
-      session.nextTime = nextTime + MUSIC_BAR_SECONDS;
-      scheduleMusicBar(ctx, session.out, bar, nextTime);
-    }
+    session.track.fill(now, now + MUSIC_LOOKAHEAD, themeWanted);
   }
 
   function startMusic() {
@@ -732,7 +1184,7 @@ export function createAudio() {
     out.gain.setValueAtTime(0, now);
     out.gain.setTargetAtTime(1, now, 0.5);
     out.connect(bus.music);
-    session = { out, bar: 0, nextTime: now + 0.1, timer: setInterval(quiet(musicTick), MUSIC_TICK_MS) };
+    session = { out, track: createMusicTrack(ctx, out, now + 0.1), timer: setInterval(quiet(musicTick), MUSIC_TICK_MS) };
     musicTick();
   }
 
@@ -787,7 +1239,10 @@ export function createAudio() {
     sync();
   }
 
-  function music(on) {
+  // `theme` is optional and remembered: music(true) alone plays the last one asked for
+  // (the night market at first). A name that is not a theme changes nothing.
+  function music(on, theme) {
+    if (THEMES[theme]) themeWanted = theme;
     if (musicWanted === !!on) return;
     musicWanted = !!on;
     sync();

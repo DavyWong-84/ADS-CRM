@@ -1,0 +1,218 @@
+// The cooking stations of the cooking row. Each kind of station is a "rig": its
+// hardware on the counter, the place where its food appears, its fire and its small
+// animation. The stage treats them all alike through the object createRig returns.
+import THREE from '../three.js';
+import { D } from '../art/dims.js';
+import { wok, burner, spatula } from '../art/cookware.js';
+import { burnerFlame } from '../art/fx.js';
+import { soupPot, toastGrill, drinkBar } from '../art/kopiware.js';
+import { claypotStove, steamer } from '../art/daiware.js';
+
+/**
+ * @typedef {object} Rig
+ * @property {number} x  centre of the food (world)
+ * @property {number} z
+ * @property {number} inY    height at which a flying ingredient lands
+ * @property {number} topY   height at which steam rises and from which a finished dish leaves
+ * @property {THREE.Object3D} node        what shakes when a tap is refused
+ * @property {THREE.Group} foodHolder     the stage puts the station's food model in here
+ * @property {{y: number, r?: number, hw?: number, hd?: number, x: number, z: number}} zone
+ *           tap zone on the horizontal plane at height y: a circle (r) or a rectangle (hw, hd)
+ * @property {(level: number) => void} fire   0.35 idle, 1 cooking, 1.6 镬气全开
+ * @property {(cooking: boolean, fever: boolean, dt: number) => void} animate  called every frame
+ * @property {() => void} rest                back to the neutral pose
+ * @property {{start: string, tick: string, every: number}|null} fx  particles while cooking
+ * @property {object} [foodOpts]  extra options for this station's food model
+ */
+
+// Gas burner with a wok that is tossed while it cooks.
+function wokRig({ x, add, statics }) {
+  const z = D.wokZ;
+  const bur = burner();
+  bur.position.set(x, D.counterY, z);
+  statics.add(bur);
+  const flame = add(burnerFlame({ r: bur.userData.flameR }), x, D.counterY + bur.userData.flameY, z);
+  const node = new THREE.Group();
+  const pan = wok();
+  const foodHolder = new THREE.Group();
+  const foodY = pan.userData.foodY - 0.014;
+  foodHolder.position.y = foodY;
+  const spat = spatula();
+  spat.visible = false;
+  node.add(pan, foodHolder, spat);
+  const y = D.counterY + bur.userData.wokY;
+  add(node, x, y, z);
+  let tossT = 0;
+  return {
+    x, z, inY: y + 0.1, topY: y + 0.2, node, foodHolder,
+    zone: { x, z, y: D.counterY + 0.2, r: D.wokR * 1.08 },
+    fx: { start: 'sizzle', tick: 'sizzle', every: 0.22 },
+    fire: (level) => flame.userData.setLevel(level),
+    animate(cooking, fever, dt) {
+      spat.visible = cooking;
+      if (!cooking) {
+        node.rotation.x *= 0.8;
+        node.position.y = y;
+        foodHolder.position.y = foodY;
+        return;
+      }
+      // toss: a quick tilt every beat, the food turns as it is stirred
+      tossT += dt * (fever ? 1.5 : 1);
+      const beat = (tossT % 0.7) / 0.7;
+      const kick = beat < 0.35 ? Math.sin((beat / 0.35) * Math.PI) : 0;
+      node.rotation.x = kick * 0.16;
+      node.position.y = y + kick * 0.035;
+      foodHolder.position.y = foodY + kick * 0.05;
+      foodHolder.rotation.y += dt * 3.2;
+      const a = tossT * 5;
+      spat.position.set(Math.cos(a) * 0.08, 0.1, Math.sin(a) * 0.08);
+      spat.rotation.set(0, -a - 0.8, 0.75);
+    },
+    rest() { tossT = 0; node.rotation.set(0, 0, 0); foodHolder.rotation.y = 0; },
+  };
+}
+
+// just inside the stock pot's wall (the pot shows 0.214 of stock)
+const POT_BROTH_R = 0.212;
+
+// Stock pot on the same gas burner: things bob in the simmering stock.
+function potRig({ x, add, statics }) {
+  const z = D.wokZ;
+  const bur = burner();
+  bur.position.set(x, D.counterY, z);
+  statics.add(bur);
+  const pot = soupPot();
+  const info = pot.userData;
+  const flame = add(burnerFlame({ r: bur.userData.flameR, wokR: D.potR, rimY: info.flameRimY }), x, D.counterY + bur.userData.flameY, z);
+  const node = new THREE.Group();
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.foodY;
+  node.add(pot, foodHolder);
+  const y = D.counterY + info.seatY;
+  add(node, x, y, z);
+  let t = 0;
+  return {
+    x, z, inY: y + info.foodY + 0.04, topY: y + info.rimY + 0.04, node, foodHolder,
+    zone: { x, z, y: y + info.rimY, hw: D.stationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: { start: 'steam', tick: 'steam', every: 0.3 },
+    // the food brings its own broth: wide enough to cover the pot's plain stock to the wall
+    foodOpts: { liquidR: POT_BROTH_R },
+    fire: (level) => flame.userData.setLevel(level),
+    animate(cooking, fever, dt) {
+      if (pot.userData.update) pot.userData.update(t, dt);
+      if (!cooking) { foodHolder.position.y = info.foodY; return; }
+      t += dt * (fever ? 1.6 : 1);
+      foodHolder.position.y = info.foodY + Math.sin(t * 7) * 0.003;
+      foodHolder.rotation.y += dt * 0.5;
+    },
+    rest() { foodHolder.rotation.y = 0; },
+  };
+}
+
+// Charcoal toast grill: its own coals are the fire.
+function grillRig({ x, add }) {
+  const z = D.wokZ;
+  const grill = toastGrill();
+  const info = grill.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.rackY;
+  const node = new THREE.Group();
+  node.add(grill, foodHolder);
+  add(node, x, D.counterY, z);
+  let t = 0;
+  const rack = D.counterY + info.rackY;
+  return {
+    x, z, inY: rack + 0.05, topY: rack + 0.12, node, foodHolder,
+    zone: { x, z, y: rack, hw: D.stationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: { start: 'sizzle', tick: 'ember', every: 0.4 },
+    fire: (level) => info.setLevel(level),
+    animate(cooking, fever, dt) { t += dt; if (info.update) info.update(t, dt); },
+    rest() {},
+  };
+}
+
+// Drinks tray: nothing cooks here, a drink is handed out as soon as it is complete.
+function barRig({ x, add }) {
+  const bar = drinkBar();
+  const info = bar.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.set(info.cupX || 0, info.topY, info.cupZ || 0);
+  const node = new THREE.Group();
+  node.add(bar, foodHolder);
+  add(node, x, D.counterY, D.wokZ);
+  let t = 0;
+  const top = D.counterY + info.topY;
+  return {
+    x: x + (info.cupX || 0), z: D.wokZ + (info.cupZ || 0), inY: top + 0.12, topY: top + 0.2, node, foodHolder,
+    zone: { x, z: D.wokZ, y: top + 0.08, hw: D.stationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: null,
+    fire() {},
+    animate(cooking, fever, dt) { t += dt; if (info.update) info.update(t, dt); },
+    rest() {},
+  };
+}
+
+// Claypot on a small charcoal stove: slow, and its own coals are the fire.
+function claypotRig({ x, add }) {
+  const z = D.wokZ;
+  const stove = claypotStove();
+  const info = stove.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.foodY;
+  const node = new THREE.Group();
+  node.add(stove, foodHolder);
+  add(node, x, D.counterY, z);
+  let t = 0;
+  const rim = D.counterY + info.rimY;
+  return {
+    x, z, inY: D.counterY + info.foodY + 0.05, topY: rim + 0.06, node, foodHolder,
+    zone: { x, z, y: rim, hw: D.smallStationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: { start: 'steam', tick: 'steam', every: 0.35 },
+    fire: (level) => info.setLevel(level),
+    animate(cooking, fever, dt) { t += dt; info.update(t, dt); },
+    rest() {},
+  };
+}
+
+// Bamboo steamer: the lid goes on while it steams and lifts to show what is inside.
+function steamerRig({ x, add }) {
+  const z = D.wokZ;
+  const unit = steamer();
+  const info = unit.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.foodY;
+  const node = new THREE.Group();
+  node.add(unit, foodHolder);
+  add(node, x, D.counterY, z);
+  info.setLid(1, true);
+  let t = 0;
+  const rim = D.counterY + info.rimY;
+  return {
+    x, z, inY: D.counterY + info.foodY + 0.06, topY: rim + 0.1, node, foodHolder,
+    zone: { x, z, y: rim, hw: D.smallStationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: { start: 'steam', tick: 'steam', every: 0.22 },
+    fire: (level) => info.setLevel(level),
+    animate(cooking, fever, dt) {
+      t += dt;
+      info.setLid(cooking ? 0 : 1);
+      info.update(t, dt);
+    },
+    rest() {},
+  };
+}
+
+const RIGS = { wok: wokRig, pot: potRig, grill: grillRig, bar: barRig, claypot: claypotRig, steamer: steamerRig };
+
+/**
+ * Build one station.
+ * @param {string} type  key of data.STATIONS
+ * @param {{x: number, add: Function, statics: THREE.Group}} ctx  x = centre of the station in the
+ *        cooking row; add(obj, x, y, z) puts an animated object into the level; statics collects
+ *        hardware that never moves (the caller bakes it into one mesh)
+ * @returns {Rig}
+ */
+export function createRig(type, ctx) {
+  const make = RIGS[type];
+  if (!make) throw new Error(`rigs: unknown station "${type}"`);
+  return make(ctx);
+}

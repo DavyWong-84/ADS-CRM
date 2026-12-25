@@ -8,7 +8,6 @@
 const ARRIVE_SECONDS = 0.8;       // walking up to the counter: the order is known, patience is not running yet
 const LEAVE_SECONDS = 1.0;        // walking away: the counter position is still taken
 const FIRST_ARRIVAL_AT = 1.0;     // seconds into the level
-const SECOND_DISH_ROLLS = 8;      // tries at finding a second dish that differs from the first
 const PATIENCE_BACK = 0.2;        // share of the maximum given back when one dish of a two-dish order lands
 
 const TIP_RATE = 0.3;             // tip per dish = price x TIP_RATE x patience left x customer type x upgrades ...
@@ -142,54 +141,59 @@ function shuffled(list, random) {
   return cards;
 }
 
-// `count` picks from `options` in random order, every option equally often (the odd
-// ones out go to random options).
-function dealEvenly(options, count, random) {
-  const order = shuffled(options, random);
-  return shuffled(Array.from({ length: count }, (_, i) => order[i % order.length]), random);
-}
+// `count` picks from `options` in random order, every option equally often; when that
+// does not come out even, the first ones in the list come up once more.
+const dealEvenly = (options, count, random) =>
+  shuffled(Array.from({ length: count }, (_, i) => options[i % options.length]), random);
 
-// `count` yes/no answers in random order, the share `chance` of them yes. A fractional
-// number of yeses is rounded up or down at random, which keeps the odds exact.
-function dealChances(chance, count, random) {
-  const yeses = Math.floor(chance * count + random());
-  return shuffled(Array.from({ length: count }, (_, i) => i < yeses), random);
+// `count` yes/no answers in random order, the share `chance` of them (rounded) yes.
+const dealShare = (chance, count, random) =>
+  shuffled(Array.from({ length: count }, (_, i) => i < Math.round(chance * count)), random);
+
+// Every dish the level's customers order, in random order: each recipe equally often,
+// each extra on its share of the dishes of its recipe.
+function dealDishes(level, data, count, random) {
+  const recipes = dealEvenly(level.recipes, count, random);
+  const dishes = [];
+  for (const recipe of level.recipes) {
+    const orders = recipes.filter((id) => id === recipe).length;
+    const asked = modsAllowed(level, recipe, data).map((mod) => ({ mod, answers: dealShare(level.modChance, orders, random) }));
+    for (let i = 0; i < orders; i++) {
+      dishes.push(makeDish(recipe, asked.filter(({ answers }) => answers[i]).map(({ mod }) => mod)));
+    }
+  }
+  return shuffled(dishes, random);
 }
 
 // Who comes, when, and what they order. Everything random is decided here, before the
 // level starts, so the same seed brings the same customers however the player plays.
-// Customer types, recipes, extras and double orders are DEALT rather than rolled one by
-// one: every customer still has the odds the level states, but two runs of a level hold
-// the same mix, so the takings (and the stars) depend on the cooking, not on the draw.
+// The level's odds are DEALT rather than rolled customer by customer: every run of a
+// level holds the same customer types, the same dishes and the same number of double
+// orders, only who orders what and when differs. That way the takings (and the stars)
+// depend on the cooking, not on the luck of the draw.
 function planCustomers(level, data, random) {
   const count = level.customers;
-  const types = dealEvenly(level.types, count, random);
-  const recipes = dealEvenly(level.recipes, count, random);
-  const doubles = dealChances(level.twoItems, count, random);
-  // for each mod of a recipe: one answer per customer who orders that recipe
-  const asked = {};
-  for (const recipe of level.recipes) {
-    const orders = recipes.filter((id) => id === recipe).length;
-    asked[recipe] = modsAllowed(level, recipe, data).map((mod) => ({ mod, answers: dealChances(level.modChance, orders, random) }));
-  }
-  // The second dish of a double order is a plain roll: it has to differ from the first.
-  const rollDish = () => {
-    const recipe = level.recipes[Math.floor(random() * level.recipes.length)];
-    return makeDish(recipe, modsAllowed(level, recipe, data).filter(() => random() < level.modChance));
-  };
+  const doubles = Math.round(level.twoItems * count);
+  const pile = dealDishes(level, data, count + doubles, random);
 
-  const plans = [];
-  for (let i = 0; i < count; i++) {
-    const gap = level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]);
-    const mods = asked[recipes[i]].filter(({ answers }) => answers.pop()).map(({ mod }) => mod);
-    const dishes = [makeDish(recipes[i], mods)];
-    for (let roll = 0; doubles[i] && dishes.length === 1 && roll < SECOND_DISH_ROLLS; roll++) {
-      const second = rollDish();
-      if (second.key !== dishes[0].key) dishes.push(second);
-    }
-    plans.push({ gap, type: types[i], dishes, seatRoll: random() });
+  // Double orders are two different dishes. A level that sells only one dish cannot
+  // make them: its orders stay single and the spare dishes are not ordered at all.
+  const orders = [];
+  while (orders.length < doubles) {
+    const first = pile.pop();
+    const other = pile.findIndex((dish) => dish.key !== first.key);
+    if (other < 0) { pile.push(first); break; }
+    orders.push([first, ...pile.splice(other, 1)]);
   }
-  return plans;
+  while (orders.length < count) orders.push([pile.pop()]);
+
+  const types = dealEvenly(level.types, count, random);
+  return shuffled(orders, random).map((dishes, i) => ({
+    gap: level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]),
+    type: types[i],
+    dishes,
+    seatRoll: random(),
+  }));
 }
 
 /* -------------------------------------------------------------------- sim */
@@ -217,7 +221,9 @@ export function createSim({ level, stage, data, loadout, seed }) {
     customers: new Array(stage.counterSlots).fill(null),
     slots: [],
     holds: new Array(loadout.holds).fill(null),
-    flags: { noPatience: false, noBurn: false, noSpawn: false },
+    // noActions is not in types.js: the tutorial sets it while its next bubble is still to
+    // come, so that nothing the player does then can get ahead of the guided steps.
+    flags: { noPatience: false, noBurn: false, noSpawn: false, noActions: false },
   };
   for (const station of stage.stations) {
     const count = loadout.slots[station.type] ?? station.base;
@@ -351,6 +357,8 @@ export function createSim({ level, stage, data, loadout, seed }) {
     return taker;
   }
 
+  const stationOf = (dish) => data.STATIONS[data.RECIPES[dish.recipe].station];
+
   function dishPrice(dish) {
     const recipe = data.RECIPES[dish.recipe];
     const modsPrice = dish.mods.reduce((sum, mod) => sum + (recipe.mods[mod].price || 0), 0);
@@ -366,11 +374,13 @@ export function createSim({ level, stage, data, loadout, seed }) {
     customer.items[index].served = true;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
 
+    // A dish from a station that does not cook has no moment to get right: it neither
+    // counts as a perfect serve nor breaks a run of them.
     if (perfect) {
       perfects++;
       state.combo++;
       bestCombo = Math.max(bestCombo, state.combo);
-    } else {
+    } else if (stationOf(dish).heat) {
       state.combo = 0;
     }
 
@@ -472,6 +482,8 @@ export function createSim({ level, stage, data, loadout, seed }) {
   }
 
   const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul * (state.fever > 0 ? FEVER_COOK_MUL : 1);
+  const burnSeconds = (slot) => data.STATIONS[slot.station].doneWindow * loadout.doneWindowMul;
+  const secondsToBurn = (slot) => (1 - slot.doneT) * burnSeconds(slot);
 
   // Moves a 0..1 progress field forward by up to `seconds` of a phase that lasts
   // `duration`; returns the seconds left over, so a frame that crosses a phase boundary
@@ -499,7 +511,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
         slot.perfect = true;
         emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish) });
       } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn) {
-        const window = station.doneWindow * loadout.doneWindowMul;
+        const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
         slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow;
         if (slot.doneT < 1) break;
@@ -618,6 +630,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
 
   function tapIngredient(id) {
     if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('ingredient', id, 'locked');
     if (!usedIngredients.has(id)) return refuse('ingredient', id, 'not-used');
     const slot = routeIngredient(id);
     if (!slot) return refuse('ingredient', id, 'no-slot');
@@ -630,6 +643,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
 
   function tapSlot(slotId) {
     if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('slot', slotId, 'locked');
     const slot = slotById(slotId);
     if (!slot || slot.state === 'empty') return refuse('slot', slotId, 'empty');
     if (slot.state === 'cleaning') return refuse('slot', slotId, 'cleaning');
@@ -652,6 +666,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
 
   function tapHold(i) {
     if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('hold', i, 'locked');
     const held = state.holds[i];
     if (!held) return refuse('hold', i, 'empty');
     const taker = findTaker(held.key);
@@ -663,6 +678,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
 
   function dump(slotId) {
     if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('slot', slotId, 'locked');
     const slot = slotById(slotId);
     if (!slot || slot.state === 'empty') return refuse('slot', slotId, 'empty');
     if (slot.state === 'cleaning') return refuse('slot', slotId, 'cleaning');
@@ -671,6 +687,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
 
   function dumpHold(i) {
     if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('hold', i, 'locked');
     if (!state.holds[i]) return refuse('hold', i, 'empty');
     state.holds[i] = null;
     emit('trash', { hold: i });
@@ -693,7 +710,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
     // 1. hand out what is ready, the dish closest to burning first
     let ready = null;
     for (const slot of state.slots) {
-      if (slot.state === 'done' && servable.has(slot.dish.key) && (!ready || slot.doneT > ready.doneT)) ready = slot;
+      if (slot.state === 'done' && servable.has(slot.dish.key) && (!ready || secondsToBurn(slot) < secondsToBurn(ready))) ready = slot;
     }
     if (ready) return { kind: 'slot', id: ready.id };
     const held = state.holds.findIndex((dish) => dish && servable.has(dish.key));
@@ -703,14 +720,21 @@ export function createSim({ level, stage, data, loadout, seed }) {
     const burntSlot = state.slots.find((slot) => slot.state === 'burnt');
     if (burntSlot) return { kind: 'slot', id: burntSlot.id };
 
-    // 3. start cooking what is complete, 4. then keep building, most urgent order first
+    // 3. commit what is complete. A dish that cooks goes on the fire at once; one that
+    //    does not is handed over, so it waits until its customer has reached the counter.
     const { items, builds, uncovered } = planKitchen();
     for (const [item, slot] of builds) {
-      if (slot.match && slot.match.key === item.key) return { kind: 'slot', id: slot.id };
+      const complete = slot.match && slot.match.key === item.key;
+      if (complete && (data.STATIONS[slot.station].heat || servable.has(item.key))) return { kind: 'slot', id: slot.id };
     }
+    // 4. keep building, most urgent order first
     for (const item of items) {
       const slot = builds.get(item);
-      if (slot) return { kind: 'ingredient', id: stepsToward(slot, item.key)[0] };
+      if (slot) {
+        const [next] = stepsToward(slot, item.key);
+        if (next) return { kind: 'ingredient', id: next };
+        continue;   // complete and waiting for its customer
+      }
       const variant = variantByKey.get(item.key);
       const canStart = uncovered.has(item) && state.slots.some((s) => s.state === 'empty' && s.station === variant.station);
       if (canStart) return { kind: 'ingredient', id: variant.base[0] };

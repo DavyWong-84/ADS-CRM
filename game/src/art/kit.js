@@ -452,18 +452,32 @@ export const FONT_BODY = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Wen
 // Every character the 3D scene paints with the display font. The web font arrives in
 // small pieces, one per group of characters: only what is asked for here gets loaded, and
 // a character that is missing when a sign is painted falls back to a system font.
-const SIGN_TEXT = '头家来一碟炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·';
+const SIGN_TEXT = '头家来一碟炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·'
+  + '福生意兴隆拉椰吐司云吞喱熟蛋鸳鸯'       // 茶室: sign, wall mirror and price boards
+  + '旺清蒸鱼肉骨咕噜参巴虾马风饭光';        // 大炒: lightbox, menu boards and paper strips
 
 // Wait (briefly) for the display font so canvas-drawn signs use it. Never rejects.
 // extra: more text that is about to be painted (menu lines, a new stall name).
 export async function fontsReady(extra = '', ms = 2500) {
   if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
+  const load = async () => {
+    await fontSheetReady();
+    await document.fonts.load('400 48px "ZCOOL KuaiLe"', SIGN_TEXT + extra);
+  };
   try {
-    await Promise.race([
-      document.fonts.load('400 48px "ZCOOL KuaiLe"', SIGN_TEXT + extra),
-      new Promise((r) => setTimeout(r, ms)),
-    ]);
+    await Promise.race([load(), new Promise((r) => setTimeout(r, ms))]);
   } catch { /* fall back to system fonts */ }
+}
+
+// Resolves once the display font's stylesheet is applied or has failed. Pages add it
+// from script so that a slow font host cannot hold up the first paint.
+function fontSheetReady() {
+  const link = document.querySelector('link[href*="ZCOOL+KuaiLe"]');
+  if (!link || link.sheet) return Promise.resolve();
+  return new Promise((done) => {
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+  });
 }
 
 // Text drawn on a canvas. Returns { texture, aspect } (aspect = width / height).

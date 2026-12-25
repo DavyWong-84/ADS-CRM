@@ -4,12 +4,18 @@
 import THREE from '../three.js';
 import { applyStyle, finishForStyle } from '../art/style.js';
 import { getShading, contactShadow } from '../art/kit.js';
-import * as Food from '../art/food.js';
+import * as Foods from '../art/foods.js';
 import { tray } from '../art/cookware.js';
+import { trayWidth } from '../art/dims.js';
 
-export function createIcons({ size = 168 } = {}) {
+// data: the game's tables; ingredient pictures use the tray size of the venue that stocks them
+export function createIcons({ size = 168, data = null } = {}) {
   const cache = new Map();
   let gl = null; // { renderer, scene, camera, style } created on first use
+  const trayW = new Map();
+  for (const stageDef of Object.values((data && data.STAGES) || {})) {
+    for (const id of stageDef.trays) if (!trayW.has(id)) trayW.set(id, trayWidth(stageDef.trayCols || 5));
+  }
 
   function ensure() {
     if (gl) return gl;
@@ -70,14 +76,14 @@ export function createIcons({ size = 168 } = {}) {
     dish(key) {
       const [recipe, ...mods] = String(key).split('+');
       const norm = [recipe, ...mods.sort()].join('+');
-      return safe('dish:' + norm, () => Food.dish(recipe, Object.fromEntries(mods.map((m) => [m, true])), 7));
+      return safe('dish:' + norm, () => Foods.dish(recipe, Object.fromEntries(mods.map((m) => [m, true])), 7));
     },
     // shown in its steel tray, exactly as it sits on the counter: pale food (rice noodles,
     // bean sprouts) would vanish on the paper of an order slip without it
     ingredient(id) {
       return safe('ing:' + id, () => {
-        const box = tray(), holder = new THREE.Group();
-        const food = Food.pile(id, { w: box.userData.innerW, d: box.userData.innerD });
+        const box = tray({ w: trayW.get(id) }), holder = new THREE.Group();
+        const food = Foods.pile(id, { w: box.userData.innerW, d: box.userData.innerD });
         food.position.y = box.userData.foodY;
         holder.add(box, food);
         return holder;

@@ -4,6 +4,9 @@
 // Theme: 头家之路. You run a Malaysian Chinese food business, from a roadside wok
 // stall up to a restaurant. Currency is RM.
 
+import * as kopitiam from './data-kopitiam.js';
+import * as daichow from './data-daichow.js';
+
 export const CURRENCY = 'RM';
 
 /* ------------------------------------------------------------ ingredients */
@@ -19,6 +22,8 @@ export const INGREDIENTS = {
   chive: { name: '韭菜' },
   radishcake: { name: '萝卜糕' },
   sambal: { name: '参巴辣椒' },
+  ...kopitiam.INGREDIENTS,
+  ...daichow.INGREDIENTS,
 };
 
 /* --------------------------------------------------------------- stations */
@@ -29,6 +34,8 @@ export const INGREDIENTS = {
 // seconds of that window, which count as a perfect ("刚刚好") serve.
 export const STATIONS = {
   wok: { name: '炒镬', heat: true, addTime: 0.45, doneWindow: 6.5, perfectWindow: 1.8, cleanTime: 0.9, cookVerb: '开炒', serveVerb: '起锅' },
+  ...kopitiam.STATIONS,
+  ...daichow.STATIONS,
 };
 
 /* ---------------------------------------------------------------- recipes */
@@ -60,6 +67,8 @@ export const RECIPES = {
     steps: ['radishcake', 'egg', 'sprout'],
     mods: { black: { label: '要黑的', add: 'darksoy', price: 0.5 }, spicy: SPICY },
   },
+  ...kopitiam.RECIPES,
+  ...daichow.RECIPES,
 };
 
 /* -------------------------------------------------------------- customers */
@@ -92,43 +101,43 @@ export const STAGES = {
     levels: [
       { id: 'hawker-1', name: '第一晚', recipes: ['ckt'], mods: [], modChance: 0, twoItems: 0,
         customers: 5, arrive: [5, 7], maxWaiting: 1, patience: 60, types: ['uncle', 'auntie'],
-        stars: [20, 34, 42], tutorial: 'basics' },
+        stars: [8, 48, 51], tutorial: 'basics' },
       { id: 'hawker-2', name: '熟客上门', recipes: ['ckt'], mods: [], modChance: 0, twoItems: 0,
         customers: 8, arrive: [4, 6], maxWaiting: 2, patience: 40, types: ['uncle', 'auntie', 'student'],
-        stars: [36, 56, 68], tutorial: 'timing' },
+        stars: [47, 77, 81], tutorial: 'timing' },
       { id: 'hawker-3', name: '黑黑的福建面', recipes: ['ckt', 'hokkien'], mods: [], modChance: 0, twoItems: 0,
-        customers: 10, arrive: [4, 6], maxWaiting: 2, patience: 38, types: ['uncle', 'auntie', 'student', 'office'],
-        stars: [48, 74, 90], intro: { dish: 'hokkien' } },
+        customers: 10, arrive: [3.4, 5], maxWaiting: 2, patience: 38, types: ['uncle', 'auntie', 'student', 'office'],
+        stars: [69, 108, 113], intro: { dish: 'hokkien' } },
       { id: 'hawker-4', name: '加蛋！', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.5, twoItems: 0,
-        customers: 12, arrive: [3.5, 5.5], maxWaiting: 3, patience: 36, types: ['uncle', 'auntie', 'student', 'office', 'kid'],
-        stars: [60, 92, 112], intro: { mod: 'ckt.egg' }, tutorial: 'mods' },
+        customers: 12, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid'],
+        stars: [83, 130, 139], intro: { mod: 'ckt.egg' }, tutorial: 'mods' },
       { id: 'hawker-5', name: '两口镬', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.35, twoItems: 0,
-        customers: 14, arrive: [3, 4.5], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
-        stars: [72, 110, 134] },
+        customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
+        stars: [102, 158, 170] },
       { id: 'hawker-6', name: '蚝煎香', recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg'], modChance: 0.3, twoItems: 0,
-        customers: 14, arrive: [3, 4.5], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
-        stars: [78, 120, 146], intro: { dish: 'ohchien' } },
+        customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
+        stars: [116, 175, 193], intro: { dish: 'ohchien' } },
       { id: 'hawker-7', name: '辣不辣', recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'hokkien.spicy', 'ohchien.spicy'], modChance: 0.4, twoItems: 0,
-        customers: 16, arrive: [2.8, 4.2], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider'],
-        stars: [90, 138, 168], intro: { mod: 'ckt.spicy' } },
+        customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider'],
+        stars: [151, 225, 257], intro: { mod: 'ckt.spicy' } },
       { id: 'hawker-8', name: '黑的还是白的', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'carrotcake.black'], modChance: 0.4, twoItems: 0,
-        customers: 16, arrive: [2.8, 4.2], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [92, 140, 172], intro: { dish: 'carrotcake' } },
+        customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
+        stars: [148, 210, 231], intro: { dish: 'carrotcake' } },
       { id: 'hawker-9', name: '夜市高峰', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'hokkien.spicy', 'ohchien.spicy', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.45, twoItems: 0,
         customers: 20, arrive: [2.2, 3.6], maxWaiting: 3, patience: 30, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [112, 172, 210], intro: { mod: 'ckt.noSprout' } },
+        stars: [186, 262, 298], intro: { mod: 'ckt.noSprout' } },
       { id: 'hawker-10', name: '一档难求', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'hokkien.spicy', 'ohchien.spicy', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.5, twoItems: 0.3,
         customers: 22, arrive: [2.2, 3.4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [150, 230, 280] },
+        stars: [276, 400, 479] },
     ],
   },
+  kopitiam: kopitiam.STAGE,
+  daichow: daichow.STAGE,
 };
 
 export const STAGE_ORDER = ['hawker', 'kopitiam', 'daichow', 'restaurant'];
 // Stages that are announced but not built yet show as "即将开张".
 export const COMING_SOON = {
-  kopitiam: { name: '茶室', sub: '咖椰吐司 · 白咖啡 · 云吞面' },
-  daichow: { name: '大炒', sub: '奶油虾 · 咸蛋苏东 · 瓦煲鸡饭' },
   restaurant: { name: '酒楼', sub: '清蒸鱼 · 甘香蟹 · 捞生' },
 };
 
@@ -151,6 +160,8 @@ export const UPGRADES = {
     { id: 'prawns', name: '大头虾', desc: '用料升级，炒粿条和福建面各加 RM2', levels: [{ cost: 120, effect: { priceAdd: { ckt: 2, hokkien: 2 } } }] },
     { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', levels: [{ cost: 110, effect: { feverTime: 3 } }] },
   ],
+  kopitiam: kopitiam.UPGRADES,
+  daichow: daichow.UPGRADES,
 };
 
 /* -------------------------------------------------------------- tutorials */
@@ -186,4 +197,6 @@ export const TUTORIALS = {
       { id: 'mod', text: '有些客人会加料。单子上写「加蛋」，就在起锅前多放一个鸡蛋。', target: 'ingredient:egg', until: 'tap' },
     ],
   },
+  ...kopitiam.TUTORIALS,
+  ...daichow.TUTORIALS,
 };
