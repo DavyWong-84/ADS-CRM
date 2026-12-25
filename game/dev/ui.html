@@ -71,7 +71,7 @@ function anchor(key) {
   if (kind === 'ingredient') {
     const cols = scene.stage.trayCols ?? 5;
     const i = scene.stage.trays.indexOf(id);
-    return { x: cx + ((i % cols) - (cols - 1) / 2) * (350 / cols) * s, y: h * (0.735 + Math.floor(i / cols) * 0.095), s, visible: i >= 0 };
+    return { x: cx + ((i % cols) - (cols - 1) / 2) * (350 / cols) * s, y: h * (0.735 + Math.floor(i / cols) * 0.095) + (part === 'tag' ? 28 * s : 0), s, visible: i >= 0 };
   }
   return { x: 0, y: 0, s, visible: false };
 }

@@ -1,7 +1,7 @@
 // What the UI needs to know about dishes, derived from the data tables: the ingredient
 // list of a dish variant (the same rule as "Adding" in game/types.js), which order each
 // cooking slot is being filled for, and what a slot still needs.
-import { iconNode } from './dom.js';
+import { h, iconNode } from './dom.js';
 
 /**
  * Ingredients of a dish variant in the order to show them: the recipe's base steps minus
@@ -28,6 +28,19 @@ export function ingredientName(data, id) {
 
 export function ingredientIcon(data, icons, id, extraClass) {
   return iconNode(icons.ingredient(id), id, ingredientName(data, id), extraClass);
+}
+
+/** The ingredient's name on its own colour: the same tag on the tray, the chit and the card. */
+export function nameTag(data, id) {
+  const name = ingredientName(data, id), color = data.INGREDIENTS[id]?.tag;
+  const el = h('span', { class: 'tk-tag' + (name.length > 3 ? ' is-long' : '') }, name);
+  if (color) {
+    el.style.setProperty('--tk-tag', color);
+    // dark letters on a light tag
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+    if (r * 0.299 + g * 0.587 + b * 0.114 > 160) el.classList.add('is-light');
+  }
+  return el;
 }
 
 /** Dish picture: the exact variant if the art exists, else the plain recipe, else a disc. */
@@ -81,11 +94,13 @@ export function stillNeeded(contents, ingredients) {
  * first; each claims a kept dish, else a committed one, else the open slot that is furthest
  * along and can still become that dish. Each slot or 保温架 place backs one order only.
  * @returns {{have: Map<string, string[]>, targets: Map<string, {key: string, missing: string[]}>,
- *            toMake: object[], uncovered: object[], wanted: Set<string>, servable: Set<string>, freeHold: boolean}}
+ *            toMake: object[], uncovered: object[], now: Set<string>, wanted: Set<string>, servable: Set<string>, freeHold: boolean}}
  *   have       '<customer uid>:<item index>' -> ingredient ids already in for that order item
  *   targets    slot id -> the order an open slot is being filled for, and what it still needs
  *   toMake     order items no finished or committed dish exists for yet, most urgent first
  *   uncovered  those of them that no slot is being filled for either
+ *   now        '<customer uid>:<item index>' of the order items to put ingredients in for right now:
+ *              those a slot is being filled for and, for every empty slot, the most urgent uncovered one
  *   wanted     keys of the dishes somebody at the counter, or walking up to it, still waits for
  *   servable   keys of those a customer can take right now (walking up does not count)
  *   freeHold   a 保温架 place is empty
@@ -95,9 +110,11 @@ export function kitchenPlan(data, state) {
   present.sort((a, b) => a.patience - b.patience || a.uid - b.uid);
   const usedHolds = new Set(), usedSlots = new Set();
   const plan = {
-    have: new Map(), targets: new Map(), toMake: [], uncovered: [],
+    have: new Map(), targets: new Map(), toMake: [], uncovered: [], now: new Set(),
     wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
   };
+
+  const free = state.slots.filter((slot) => slot.state === 'empty').map((slot) => slot.station);
 
   for (const customer of present) {
     for (const [index, item] of customer.items.entries()) {
@@ -130,7 +147,13 @@ export function kitchenPlan(data, state) {
         const missing = stillNeeded(queued, ingredients);
         if (missing && (!best || queued.length > best.length)) best = { slot, missing, length: queued.length };
       }
-      if (!best) { plan.uncovered.push(item); continue; }
+      if (!best) {
+        plan.uncovered.push(item);
+        const at = free.indexOf(data.RECIPES[item.recipe].station);
+        if (at >= 0) { free.splice(at, 1); plan.now.add(key); }
+        continue;
+      }
+      plan.now.add(key);
       usedSlots.add(best.slot.id);
       plan.have.set(key, best.slot.contents);
       plan.targets.set(best.slot.id, { key: item.key, missing: best.missing });

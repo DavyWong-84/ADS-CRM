@@ -81,6 +81,9 @@ export function createIcons({ size = 168, data = null } = {}) {
     // shown in its steel tray, exactly as it sits on the counter: pale food (rice noodles,
     // bean sprouts) would vanish on the paper of an order slip without it
     ingredient(id) {
+      // an ingredient with a name tag has a ground of its own (basket, ice, plate): drawn without
+      // the tray it fills the whole picture
+      if (data && data.INGREDIENTS[id]?.tag) return safe('ing:' + id, () => Foods.pile(id, { w: 0.41, d: 0.33 }), { elevation: 66, pad: 1.0, shadow: false });
       return safe('ing:' + id, () => {
         const box = tray({ w: trayW.get(id) }), holder = new THREE.Group();
         const food = Foods.pile(id, { w: box.userData.innerW, d: box.userData.innerD });

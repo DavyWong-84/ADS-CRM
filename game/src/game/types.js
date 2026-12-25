@@ -229,6 +229,7 @@
  *   'slot:<slotId>'         centre of that cooking slot (cooking ring is centred here)
  *   'hold:<i>'              centre of that 保温架 place
  *   'ingredient:<id>'       centre of that ingredient tray
+ *   'ingredient:<id>:tag'   middle of the tray's front edge, where its name tag hangs
  *   'hud:money' / 'hud:heat'   provided by the UI itself (tutorial targets)
  */
 

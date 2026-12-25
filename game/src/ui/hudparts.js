@@ -3,27 +3,32 @@
 // over the scene; help.js shows the same parts as still pictures, so the guide always
 // looks like the game.
 import { h, glyph, svgEl, clamp } from './dom.js';
-import { variantIngredients, modLabels, ingredientIcon, dishIcon } from './dishes.js';
+import { variantIngredients, modLabels, ingredientIcon, dishIcon, nameTag } from './dishes.js';
 
 /* ------------------------------------------------------------ order chit */
 
 // Chit widths at scale 1; keep in step with --tk-slip-w in ui.css. An order of two dishes
 // is laid out as two columns on a wider chit instead of a chit twice as tall.
 const SLIP_WIDTH = { single: 96, duo: 136 };
+// The same with one big "next ingredient" instead of the row of small pictures.
+const GUIDE_WIDTH = { single: 112, duo: 150 };
+const ALL_IN_TEXT = '料齐了';
 
 /**
  * The paper of an order chit.
  * @param {object[]} orderItems  the customer's OrderItems (one or two dishes)
  * @param {number} tilt          0..2, which way the paper hangs
+ * @param {boolean} guide        show only the ingredient to put in now, large and by name, with
+ *                               a row of dots for the whole list (venues with name tags)
  * @returns {{paper: HTMLElement, width: number, patienceFill: HTMLElement,
- *            items: {el: HTMLElement, hints: {id: string, el: HTMLElement, ticked: boolean, next: boolean}[], served: boolean, tickSig: string|null}[]}}
+ *            items: {el: HTMLElement, hints: {id: string, el: HTMLElement, ticked: boolean, next: boolean}[], showNext: (id: string|null) => void, served: boolean, tickSig: string|null}[]}}
  */
-export function slipPaper(data, icons, orderItems, tilt = 0) {
+export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
   const duo = orderItems.length === 2;
   const items = orderItems.map((item) => {
     const hints = variantIngredients(data, item).map((ing) => ({
       id: ing.id, ticked: false, next: false,
-      el: h('span', { class: 'tk-hint' + (ing.extra ? ' is-extra' : '') }, ingredientIcon(data, icons, ing.id), h('i', { class: 'tk-hint__tick' }, glyph('check'))),
+      el: guide ? h('i', { class: 'tk-dot' }, glyph('check')) : h('span', { class: 'tk-hint' + (ing.extra ? ' is-extra' : '') }, ingredientIcon(data, icons, ing.id), h('i', { class: 'tk-hint__tick' }, glyph('check'))),
     }));
     const name = data.RECIPES[item.recipe].name;
     // short requests first, so that two of them share a line and the chit stays low
@@ -33,16 +38,29 @@ export function slipPaper(data, icons, orderItems, tilt = 0) {
         dishIcon(data, icons, item),
         h('div', { class: 'tk-item__name' + (name.length > 3 ? ' is-long' : '') }, name)),
       stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, label))),
-      h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
+      !guide && h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
       h('i', { class: 'tk-item__done' }, glyph('check')));
-    return { el, hints, served: false, tickSig: null };
+    let showNext = () => {};
+    if (guide) {
+      const picture = h('div', { class: 'tk-next__pic' }), tag = h('div', { class: 'tk-next__name' });
+      const box = h('div', { class: 'tk-next' }, picture, h('div', { class: 'tk-next__side' }, h('div', { class: 'tk-dots' + (hints.length > 4 ? ' is-many' : '') }, hints.map((hint) => hint.el)), tag));
+      showNext = (id) => {
+        box.classList.toggle('is-all-in', !id);
+        picture.replaceChildren(id ? ingredientIcon(data, icons, id) : glyph('check'));
+        tag.replaceChildren(id ? nameTag(data, id) : ALL_IN_TEXT);
+      };
+      showNext(hints[0].id);
+      el.append(box);
+    }
+    return { el, hints, showNext, served: false, tickSig: null };
   });
   const patienceFill = h('i', { class: 'tk-patience__fill' });
-  const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${tilt}` + (duo ? ' tk-slip__paper--duo' : '') },
+  const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${tilt}` + (duo ? ' tk-slip__paper--duo' : '') + (guide ? ' tk-slip__paper--guide' : '') },
     h('i', { class: 'tk-slip__clip' }),
     h('div', { class: 'tk-slip__items' }, items.map((it) => it.el)),
     h('div', { class: 'tk-patience' }, patienceFill));
-  return { paper, items, patienceFill, width: duo ? SLIP_WIDTH.duo : SLIP_WIDTH.single };
+  const widths = guide ? GUIDE_WIDTH : SLIP_WIDTH;
+  return { paper, items, patienceFill, width: duo ? widths.duo : widths.single };
 }
 
 /* ---------------------------------------------------------- cooking ring */

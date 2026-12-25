@@ -13,16 +13,18 @@ export const CURRENCY = 'RM';
 /* ------------------------------------------------------------ ingredients */
 
 export const INGREDIENTS = {
-  prawn: { name: '虾' },
-  kwayteow: { name: '粿条' },
-  sprout: { name: '豆芽' },
-  egg: { name: '鸡蛋' },
-  yellowmee: { name: '大碌面' },
-  darksoy: { name: '黑酱油' },
-  oyster: { name: '鲜蚝' },
-  chive: { name: '韭菜' },
-  radishcake: { name: '萝卜糕' },
-  sambal: { name: '参巴辣椒' },
+  // tag: the colour of the ingredient's name tag, the same on its tray, on the order slip and
+  // over the wok. Coloured food takes its own colour, pale food that of its basket (art/food.js).
+  prawn: { name: '虾', tag: '#F2693C' },
+  kwayteow: { name: '粿条', tag: '#1F7FD1' },
+  sprout: { name: '豆芽', tag: '#D83F8C' },
+  egg: { name: '鸡蛋', tag: '#A8652F' },
+  yellowmee: { name: '大碌面', tag: '#FFC832' },
+  darksoy: { name: '黑酱油', tag: '#1C1310' },
+  oyster: { name: '鲜蚝', tag: '#5F7390' },
+  chive: { name: '韭菜', tag: '#1F8A45' },
+  radishcake: { name: '萝卜糕', tag: '#7440C4' },
+  sambal: { name: '参巴辣椒', tag: '#C81E1E' },
   ...kopitiam.INGREDIENTS,
   ...daichow.INGREDIENTS,
   ...restaurant.INGREDIENTS,
@@ -98,6 +100,7 @@ export const STAGES = {
     name: '路边炒档', sub: '夜市 · 从一口镬开始', style: 'night', sign: '炒粿条',
     counterSlots: 3,
     baseHolds: 1,
+    nameTags: true,   // trays carry name tags and the order slip shows one big "next ingredient"
     stations: [{ type: 'wok', base: 1, max: 3 }],
     // tray layout: two rows of five, far row first (left to right as seen by the cook)
     trays: ['kwayteow', 'yellowmee', 'radishcake', 'prawn', 'oyster', 'egg', 'sprout', 'chive', 'darksoy', 'sambal'],
@@ -178,14 +181,14 @@ export const TUTORIALS = {
     flags: { noBurn: true, noPatience: true },
     steps: [
       { id: 'hello', text: '头家，开档啦！第一位客人来了，想吃一碟炒粿条。', target: 'customer:0', until: 'tap', waitFor: { type: 'customerArrive' } },
-      { id: 'prawn', text: '照着菜谱来：先下虾。点一下「虾」。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' } },
+      { id: 'prawn', text: '客人的单子上，亮着的就是下一样要放的：虾。点一下写着「虾」的那一盘。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' } },
       { id: 'kwayteow', text: '再下粿条。', target: 'ingredient:kwayteow', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
       { id: 'sprout', text: '最后是豆芽。', target: 'ingredient:sprout', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
       { id: 'cook', text: '材料齐了！点一下镬，开炒。', target: 'slot:wok0', until: { type: 'cookStart' }, allow: { kind: 'slot', id: 'wok0' } },
       { id: 'wait', text: '看着火候，圈转满就熟了。', target: 'slot:wok0', until: { type: 'cookDone' }, allow: null },
       { id: 'serve', text: '熟了！趁圈还是绿色，点一下镬就能起镬上菜。', target: 'slot:wok0', until: { type: 'serve' }, allow: { kind: 'slot', id: 'wok0' } },
       { id: 'paid', text: '收钱！上菜越快、起镬越准，小费越多。', target: 'hud:money', until: 'tap' },
-      { id: 'go', text: '接下来靠你了。忘了菜谱？看客人头上的单子，食材会按顺序亮起来。', target: null, until: 'tap' },
+      { id: 'go', text: '接下来靠你了。忘了菜谱？看客人的单子，亮着的就是下一样要放的。', target: null, until: 'tap' },
     ],
     after: { noBurn: false, noPatience: false },
   },

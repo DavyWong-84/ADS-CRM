@@ -4,7 +4,7 @@
 // actually changed, and anything that follows a 3D anchor moves with a transform (no
 // layout work per frame).
 import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
-import { modLabels, ingredientName, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
+import { modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
 
@@ -32,6 +32,7 @@ const SLIP_TAIL_INSET = 14;                   // the corner pointing at the cust
 const SLIP_CLEAR = 10;                        // px between the top bar and the top of a chit
 // The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
 const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
+const TAG_CHAR = 13, TAG_FIXED = 16;           // width of a name tag in that pill: per character, and its padding
 const NOTE_GAP = 6;                           // px kept free between the "还差…" notes of two neighbouring slots
 
 // The top bar is laid out for a 390 x 760 px phone and grows with larger screens, so on a
@@ -136,6 +137,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   /* ----------------------------------------------------------------- layers */
   const ringLayer = h('div', { class: 'tk-layer' });
   const holdLayer = h('div', { class: 'tk-layer' });
+  const tagLayer = h('div', { class: 'tk-layer' });
   const slipLayer = h('div', { class: 'tk-layer' });
   const floatLayer = h('div', { class: 'tk-layer' });
   const feverEdge = h('div', { class: 'tk-fever-edge' });
@@ -144,7 +146,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   const press = { ...pressRing(), shown: false };
   const root = h('div', { class: 'tk-hud', hidden: true },
     // station pills over the name tags of kept dishes: the tag hangs into their band
-    feverEdge, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
+    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let stage = null;              // the StageDef of the level being played (for its wording)
@@ -161,6 +163,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   const slips = [];              // per counter position
   let rings = new Map();         // slot id -> ring record
   const holds = [];              // per 保温架 place
+  let trayTags = [];             // the name tags on the trays of this level's ingredients
   const floatStacks = new Map(); // anchor key -> { until, n } so texts at one spot do not overlap
   let refusal = null;            // { el, key } of the "you cannot do that" text on screen, if any
 
@@ -180,10 +183,27 @@ export function createHud({ data, icons, on, hintsOn }) {
     heatLabel.textContent = HEAT_NAME;
     comboBox.hidden = true;
     ringLayer.replaceChildren(); holdLayer.replaceChildren(); slipLayer.replaceChildren();
+    buildTrayTags();
     floatLayer.replaceChildren(); bannerBox.replaceChildren();
     rings = new Map(); slips.length = 0; holds.length = 0; floatStacks.clear(); refusal = null;
     const [, , top] = state.goal;
     goalTicks.forEach((tick, i) => { tick.style.left = (state.goal[i] / top) * GOAL_BAR_SHARE * 100 + '%'; });
+  }
+
+  /* ------------------------------------------------- name tags on the trays */
+  // Every tray that is open today says what is in it, in the ingredient's own colour.
+  function buildTrayTags() {
+    const ids = stage?.nameTags ? stage.trays.filter((id) => recipesTaking(data, level, id).length > 0) : [];
+    trayTags = ids.map((id) => ({ id, el: h('div', { class: 'tk-traytag' }, nameTag(data, id)), shown: true }));
+    tagLayer.replaceChildren(...trayTags.map((rec) => rec.el));
+  }
+
+  function frameTrayTags(anchor) {
+    for (const rec of trayTags) {
+      const a = anchor(`ingredient:${rec.id}:tag`);
+      setShown(rec, a.visible);
+      if (rec.shown) place(rec, a.x, a.y, scaleOf(a));
+    }
   }
 
   /* --------------------------------------------------------------- top bar */
@@ -249,7 +269,7 @@ export function createHud({ data, icons, on, hintsOn }) {
 
   /* ------------------------------------------------------------ order chits */
   function buildSlip(customer) {
-    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3);
+    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags);
     const el = h('div', { class: 'tk-slip' }, paper);
     slipLayer.append(el);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
@@ -287,7 +307,11 @@ export function createHud({ data, icons, on, hintsOn }) {
       slip.items.forEach((rec, index) => {
         const item = customer.items[index];
         if (item.served !== rec.served) { rec.served = item.served; rec.el.classList.toggle('is-served', rec.served); }
-        if (progress) tickHints(rec, item, progress.get(`${customer.uid}:${index}`) ?? []);
+        if (progress) {
+          const key = `${customer.uid}:${index}`;
+          tickHints(rec, item, progress.get(key) ?? []);
+          rec.el.classList.toggle('is-now', plan.now.has(key));   // the chit to work on now
+        }
       });
 
       const leaving = customer.state === 'leaving';
@@ -328,6 +352,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     rec.tickSig = sig;
     const left = have.slice();
     let nextFound = item.served;
+    let nextId = null;
     for (const hint of rec.hints) {
       const at = left.indexOf(hint.id);
       if (at >= 0) left.splice(at, 1);
@@ -335,9 +360,10 @@ export function createHud({ data, icons, on, hintsOn }) {
       if (ticked !== hint.ticked) { hint.ticked = ticked; hint.el.classList.toggle('is-in', ticked); }
       // the first ingredient still missing is the one to put in now: it lights up
       const next = !ticked && !nextFound;
-      if (next) nextFound = true;
+      if (next) { nextFound = true; nextId = hint.id; }
       if (next !== hint.next) { hint.next = next; hint.el.classList.toggle('is-next', next); }
     }
+    if (!item.served) rec.showNext(nextId);
   }
 
   /* ------------------------------------------------ orders versus the kitchen */
@@ -449,12 +475,16 @@ export function createHud({ data, icons, on, hintsOn }) {
           ...slot.contents.map(() => h('i', { class: 'tk-pip' })),
           ...slot.pending.map(() => h('i', { class: 'tk-pip is-pending' })));
       }
-      const iconRoom = Math.floor((room - PILL_FIXED - pipCount * PILL_PIP) / PILL_ICON);
-      const next = slot.next.slice(0, clamp(iconRoom, 1, MAX_NEXT_ICONS));
+      const pillRoom = room - PILL_FIXED - pipCount * PILL_PIP;
+      // what this station is being filled for comes first; the rest only while there is room
+      const wanted = plan.targets.get(slot.id)?.missing.filter((id) => slot.next.includes(id)) ?? [];
+      const next = stage?.nameTags
+        ? wanted.concat(slot.next.filter((id) => !wanted.includes(id))).slice(0, wanted.length ? 1 : namesThatFit(slot.next, pillRoom))
+        : slot.next.slice(0, clamp(Math.floor(pillRoom / PILL_ICON), 1, MAX_NEXT_ICONS));
       const nextSig = next.join();
       if (nextSig !== ring.nextSig) {
         ring.nextSig = nextSig;
-        ring.nextBox.replaceChildren(...next.map((id) => ingredientIcon(data, icons, id)));
+        ring.nextBox.replaceChildren(...next.map((id) => (stage?.nameTags ? nameTag(data, id) : ingredientIcon(data, icons, id))));
       }
     } else if (!ring.heat) {
       return;                      // nothing to time
@@ -472,6 +502,13 @@ export function createHud({ data, icons, on, hintsOn }) {
         setArc(ring, left);
       }
     }
+  }
+
+  // How many name tags fit into the pill over a station (at least one).
+  function namesThatFit(ids, room) {
+    let n = 0, used = 0;
+    for (const id of ids) { used += ingredientName(data, id).length * TAG_CHAR + TAG_FIXED; if (used > room) break; n++; }
+    return clamp(n, 1, MAX_NEXT_ICONS);
   }
 
   function setPhase(ring, phase) {
@@ -733,6 +770,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     frameHeat(state);
     frameRings(state, anchor, plan, extra?.dump ?? null);
     frameHolds(state, anchor, plan);
+    frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
     framePress(extra?.press ?? null, anchor);
     if (state.phase === 'ended' && !ended) {

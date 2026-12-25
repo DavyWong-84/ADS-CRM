@@ -15,11 +15,11 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
   const el = h('section', { class: 'tk-sheet tk-help', hidden: true });
 
   // An order chit halfway through: the first ingredient is in, the second is the one to tap.
-  function slipPicture(dish) {
-    const slip = slipPaper(data, icons, [{ ...dish, served: false }], 1);
+  function slipPicture(dish, guide) {
+    const slip = slipPaper(data, icons, [{ ...dish, served: false }], 1, guide);
     const [first, second] = slip.items[0].hints;
     first.el.classList.add('is-in');
-    if (second) second.el.classList.add('is-next');
+    if (second) { second.el.classList.add('is-next'); slip.items[0].showNext(second.id); slip.items[0].el.classList.add('is-now'); }
     slip.patienceFill.style.transform = 'scaleX(0.7)';
     return slip.paper;
   }
@@ -60,9 +60,11 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
 
     const steps = [
       {
-        picture: slipPicture(dish),
+        picture: slipPicture(dish, !!stage.nameTags),
         title: '看单子，照顺序下料',
-        text: '客人头上的单子写着要吃什么。照上面的顺序，一样一样点食材。',
+        text: stage.nameTags
+          ? '单子上写着客人要吃什么。亮着的那一样，就是现在要放的：点下面同一个名字、同一个颜色的那一盘。'
+          : '客人头上的单子写着要吃什么。照上面的顺序，一样一样点食材。',
       },
       {
         picture: ringPicture(cooker, dish, 'ready', { pips: recipe.steps.length }),

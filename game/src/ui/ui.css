@@ -58,6 +58,8 @@
 
   --tk-slip-w: 96px;          /* order chit widths at scale 1: one dish, two dishes (hudparts.js SLIP_WIDTH) */
   --tk-slip-w-duo: 136px;
+  --tk-guide-w: 112px;        /* the same with one big next ingredient (GUIDE_WIDTH) */
+  --tk-guide-w-duo: 150px;
 }
 
 /* ------------------------------------------------------------------ base */
@@ -677,10 +679,11 @@
   rotate: none;
 }
 .tk-step.is-extra .tk-icon { outline: 2px dashed var(--tk-red); outline-offset: 2px; border-radius: 50%; }
-.tk-step.is-extra span { color: var(--tk-red); }
+.tk-step.is-extra span:not(.tk-tag) { color: var(--tk-red); }
 /* left out on request: greyed, with a red bar through the picture */
 .tk-step.is-struck .tk-icon { opacity: 0.35; filter: grayscale(1); }
 .tk-step.is-struck span { color: var(--tk-red); text-decoration: line-through; }
+.tk-step.is-struck .tk-tag { background: #8B827A; color: #fff; }
 .tk-step.is-struck::after {
   content: '';
   position: absolute;
@@ -998,6 +1001,7 @@
 /* The pictures are HUD parts taken out of the scene: they stand still in the middle of
    their box instead of hanging from an anchor. */
 .tk-helpstep__pic .tk-slip__paper { position: relative; bottom: auto; left: auto; scale: 0.72; animation: none; }
+.tk-helpstep__pic .tk-slip__paper--guide { scale: 0.66; }
 .tk-help__pan { position: relative; display: grid; place-items: center; width: 96px; height: 96px; translate: 0 -4px; scale: 0.7; --tk-icon: 50px; }
 .tk-help__pan::before { content: ''; position: absolute; inset: 15px; border-radius: 50%; background: #1d1614; box-shadow: inset 0 0 0 3px #3a2f2b; }
 .tk-help__pan .tk-icon { position: relative; }
@@ -1256,6 +1260,55 @@
 .tk-item.is-served > :not(.tk-item__done) { opacity: 0.35; }
 .tk-item.is-served .tk-item__done { display: block; }
 
+/* An ingredient's name on its own colour: on its tray, on the chit, over the wok, on the card. */
+.tk-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1.5px solid var(--tk-ink);
+  border-radius: 6px;
+  background: var(--tk-tag, #55504A);
+  color: #fff;
+  font: 700 14px/1.4 var(--tk-font-body);
+  white-space: nowrap;
+}
+.tk-tag.is-light { color: var(--tk-ink); }
+.tk-tag.is-long { padding: 0 3px; font-size: 13px; }
+
+/* the tag hanging on the front edge of a tray */
+.tk-traytag { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+.tk-traytag .tk-tag { position: absolute; translate: -50% -58%; border-color: rgba(255, 244, 220, 0.9); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45); }
+.tk-traytag .tk-tag.is-light { border-color: var(--tk-ink); }
+
+/* Chit with one big "next ingredient": its picture, how far along the dish is, and its name. */
+.tk-slip__paper--guide { --tk-w: var(--tk-guide-w); }
+.tk-slip__paper--guide .tk-item__head { --tk-icon: 32px; }
+.tk-slip__paper--guide.tk-slip__paper--duo .tk-item__head { --tk-icon: 30px; }
+.tk-slip__paper--guide.tk-slip__paper--duo { --tk-w: var(--tk-guide-w-duo); }
+.tk-next { display: flex; align-items: center; gap: 5px; margin-top: 5px; padding: 3px 4px 3px 3px; border-radius: 7px; background: rgba(42, 26, 20, 0.07); }
+.tk-next__pic, .tk-next .tk-tag { opacity: 0.62; }
+/* only the chit that is being worked on now shines; the others wait their turn */
+.is-now .tk-next { background: rgba(255, 200, 50, 0.5); box-shadow: 0 0 0 2px var(--tk-yellow-edge); }
+.is-now .tk-next__pic, .is-now .tk-next .tk-tag, .is-all-in .tk-next__pic { opacity: 1; }
+.tk-next__pic { flex: none; width: 46px; height: 38px; display: grid; place-items: center; --tk-icon: 46px; }
+.tk-next__pic .tk-icon { height: 38px; object-fit: cover; border-radius: 5px; }
+.tk-next__side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tk-next .tk-tag { font-size: 13px; padding: 0 4px; }
+.tk-next .tk-tag.is-long { font-size: 12px; padding: 0 1px; }
+.tk-dots { display: flex; justify-content: center; gap: 3px; }
+.tk-dots.is-many { gap: 2px; }
+.tk-dots.is-many .tk-dot { width: 7.5px; height: 7.5px; font-size: 6px; border-width: 1px; }
+.tk-dot { display: grid; place-items: center; width: 9px; height: 9px; border: 1.5px solid rgba(42, 26, 20, 0.55); border-radius: 50%; font-size: 7px; color: #fff; }
+.tk-dot .tk-glyph { visibility: hidden; }
+.tk-dot path { stroke-width: 5; }
+.tk-dot.is-next { border-color: var(--tk-ink); background: var(--tk-yellow); }
+.tk-dot.is-in { border-color: var(--tk-jade); background: var(--tk-jade); }
+.tk-dot.is-in .tk-glyph { visibility: visible; }
+.tk-next.is-all-in { background: rgba(31, 166, 122, 0.2); }
+.tk-next.is-all-in .tk-next__pic { color: var(--tk-jade); font-size: 26px; }
+.tk-next.is-all-in .tk-next__pic path { stroke-width: 3.6; }
+.tk-next.is-all-in .tk-next__name { color: #0E6B4C; font: 700 13px/1.4 var(--tk-font-body); }
+.is-hintless .tk-next { display: none; }
+
 /* Two dishes: two columns on a wider chit, so it is no taller than a chit for one dish. */
 .tk-slip__paper--duo .tk-slip__items { display: flex; align-items: flex-start; }
 .tk-slip__paper--duo .tk-item { flex: 1 1 0; min-width: 0; padding: 0 1px; }
@@ -1268,6 +1321,11 @@
 .tk-slip__paper--duo .tk-item__mods.is-many .tk-stamp { font-size: var(--tk-fs-1); padding: 0 1px; }
 .tk-slip__paper--duo .tk-item__hints { justify-content: center; gap: 3px 2px; --tk-icon: 17px; }
 .tk-slip__paper--duo .tk-item__done { left: 50%; margin-left: -25px; }
+
+.tk-slip__paper--duo .tk-next { flex-direction: column; gap: 3px; margin: 4px 2px 0; padding: 3px 2px; }
+.tk-slip__paper--duo .tk-next__pic { width: 42px; height: 32px; --tk-icon: 42px; }
+.tk-slip__paper--duo .tk-next__pic .tk-icon { height: 32px; }
+.tk-slip__paper--duo .tk-next__side { flex: none; flex-direction: column-reverse; gap: 3px; }
 
 .tk-patience { position: relative; z-index: 1; height: 8px; margin-top: 6px; border: 1.5px solid var(--tk-ink); border-radius: 4px; background: rgba(42, 26, 20, 0.16); overflow: hidden; }
 .tk-patience__fill { display: block; height: 100%; background: var(--tk-jade); transform-origin: 0 50%; transition: background-color 0.3s; }
@@ -1305,6 +1363,7 @@
 .tk-pip.is-pending { background: none; border: 2px solid rgba(255, 244, 220, 0.6); }
 .tk-ring__next { display: flex; gap: 4px; --tk-icon: 20px; }
 .tk-ring__next:empty { display: none; }
+.tk-ring__next .tk-tag { font-size: 13px; padding: 0 5px; border-color: rgba(255, 244, 220, 0.8); }
 .tk-ring__next .tk-icon { border-radius: 50%; outline: 1.5px dashed var(--tk-yellow); outline-offset: 1px; }
 
 .tk-ring__prompt {

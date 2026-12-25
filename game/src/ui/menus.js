@@ -6,7 +6,7 @@
 // The game has several venues (stages). The map remembers which one it is showing; the
 // shop, the recipe book and the guide open on that venue unless they are given another.
 import { h, glyph, rm } from './dom.js';
-import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish } from './dishes.js';
+import { variantIngredients, ingredientName, nameTag, ingredientIcon, dishIcon, plainDish } from './dishes.js';
 import { button, iconButton, coins, stars, sheetBar } from './parts.js';
 import { builtStageIds, stageOfLevel, starsIn, stageAccess, levelOpen, canAffordUpgrade, shiftWord, priceBonus, homeStageId } from './venues.js';
 import { createHelp } from './help.js';
@@ -103,13 +103,15 @@ export function createMenus(ctx) {
 
   // The ingredients of a dish in cooking order, each with its name: 虾 > 粿条 > 豆芽 (+ 鸡蛋).
   // `struck` names a base ingredient the dish leaves out, shown crossed out in its place.
+  // Venues with name tags on their trays show the same tags here.
   function steps(dish, struck = null) {
+    const tagged = stageIds.some((id) => data.STAGES[id].nameTags && data.STAGES[id].recipes.includes(dish.recipe));
     const list = variantIngredients(data, dish);
     if (struck) list.splice(data.RECIPES[dish.recipe].steps.indexOf(struck), 0, { id: struck, extra: false, struck: true });
     return h('ol', { class: 'tk-steps' }, list.map((ing) =>
       h('li', { class: 'tk-step' + (ing.extra ? ' is-extra' : '') + (ing.struck ? ' is-struck' : '') },
         ingredientIcon(data, icons, ing.id),
-        h('span', null, ingredientName(data, ing.id)))));
+        tagged ? nameTag(data, ing.id) : h('span', null, ingredientName(data, ing.id)))));
   }
 
   // A list as running text that only wraps between its entries, never inside one. Each

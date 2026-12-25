@@ -731,7 +731,8 @@ export function createStage({ canvas, styleName = 'night' }) {
     } else if (parts[0] === 'ingredient') {
       const tr = b.trays.get(parts[1]);
       if (!tr) return HIDDEN;
-      p = project(tr.x, D.counterY + D.trayH, tr.z);
+      // ':tag' = the middle of the tray's front edge, where its name tag hangs
+      p = project(tr.x, D.counterY + D.trayH, tr.z + (parts[2] === 'tag' ? D.trayD / 2 : 0));
     } else return HIDDEN;
     p.s = scale;
     return p;
