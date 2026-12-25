@@ -3,26 +3,28 @@
 // and the packets' contents on the bill. menus.js asks for each piece where it belongs.
 import { h, glyph, rm } from './dom.js';
 import { button, coins } from './parts.js';
-import { skillIcon, temperIcon, bagIcon, coinIcon } from './skillicons.js';
+import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
 
 export function createTrialMenus({ data, on, getSave, show, toast, giftLabel, trial }) {
   const { SKILLS, TEMPERS, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = trial.powers;
-  const { newIn, levelSkills, skillInfo, bagOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
+  const { newIn, levelSkills, skillInfo, bagOpen, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
   let shelfLevel = null, bought = {};         // extra uses bought for the level whose card is open
 
   const heart = () => h('i', { class: 'tks-heart' });
-  const titleBadge = () => h('p', { class: 'tks-trial' }, '试玩版 · 技能 · 福袋 · 合成');
+  const titleBadge = () => h('p', { class: 'tks-trial' }, '试玩版');
 
   /* -------------------------------------------------------------------- map */
   function mapRow() {
     const save = getSave();
     if (!bagOpen(save, data)) return null;
-    return h('div', { class: 'tks-maprow' },
+    return h('div', { class: 'tks-maprow' + (regularsOpen(save, data) ? ' is-three' : '') },
       h('button', { class: 'tks-mapbtn tks-mapbtn--bag tk-on', type: 'button', onclick: () => show('bag') },
         bagIcon(), h('span', null, h('b', null, '福袋'), h('small', null, `${BAG.price} 金币抽一次`))),
       h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('album') },
         skillIcon('freeze'), h('span', null, h('b', null, '收藏'), h('small', null, '技能 · 食材 · 装扮')),
-        canGrow(save, data) && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': '有东西可以升级' })));
+        canGrow(save, data) && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': '有东西可以升级' })),
+      regularsOpen(save, data) && h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('friends') },
+        heart(), h('span', null, h('b', null, REGULARS.name), h('small', null, '爱吃什么'))));
   }
 
   // On a level's plate: what appears there for the first time.
@@ -153,5 +155,16 @@ export function createTrialMenus({ data, on, getSave, show, toast, giftLabel, tr
   const albumButton = () => canGrow(getSave(), data)
     && button('收藏里有东西可以升', { variant: 'paper', icon: 'star', cls: 'tk-btn--small', onclick: () => show('album') });
 
-  return { titleBadge, mapRow, plateTag, newNote, shelf, takeBought, billGifts, albumButton, endlessPlate, endlessBoard, endlessBill };
+  /* ------------------------------------------------------------------- help */
+  const helpPicture = (...content) => h('div', { class: 'tks-helppic' }, content);
+  const helpSteps = () => [
+    { picture: helpPicture(skillIcon('freeze'), skillIcon('boost')), title: '技能：急的时候点一下', text: '画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。' },
+    { picture: helpPicture(packetIcon()), title: '红包：快点拿', text: '上菜够快，客人会留红包。里面有技能、碎片、食材卡或小费。' },
+    { picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: '客人等久了，喊一声', text: GREET.line },
+    { picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, '老样子')), title: '熟客：记得爱吃什么', text: REGULARS.line },
+    { picture: helpPicture(bagIcon()), title: '福袋和收藏', text: `金币可以抽福袋。碎片够了，技能升级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
+    { picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
+  ];
+
+  return { helpSteps, titleBadge, mapRow, plateTag, newNote, shelf, takeBought, billGifts, albumButton, endlessPlate, endlessBoard, endlessBill };
 }

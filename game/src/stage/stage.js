@@ -401,8 +401,8 @@ export function createStage({ canvas, styleName = 'night' }) {
   const HANDS = [[0, 0.82, 0.36], [-0.2, 0.82, 0.34], [0.2, 0.82, 0.34]];
   const HAND_MIN_Y = 0.72;
 
-  function spawnCustomer(c, { ambient = false } = {}) {
-    const obj = makeCustomer(c.type, c.regular ? c.regular.seed : c.uid * 7 + 3);   // a regular is the same person every time
+  function spawnCustomer(c, { ambient = false, make = null } = {}) {
+    const obj = make ? make() : makeCustomer(c.type, c.regular ? c.regular.seed : c.uid * 7 + 3);   // a regular is the same person every time
     finishForStyle(obj, style);
     const x = b.posX[c.pos] != null ? b.posX[c.pos] : 0;
     const side = x < -0.1 ? -1 : x > 0.1 ? 1 : (c.uid % 2 ? 1 : -1);
@@ -786,7 +786,8 @@ export function createStage({ canvas, styleName = 'night' }) {
   /* -------------------------------------------------------------- ambient */
 
   // Title-screen life: a few happy regulars at the counter, no game running.
-  function setAmbient(on, types = ['uncle', 'auntie', 'student']) {
+  // makeHost: builds the figure that takes the middle place (the 头家 himself, trial build)
+  function setAmbient(on, { types = ['auntie', 'uncle', 'student'], makeHost = null } = {}) {
     if (!b) return;
     for (const a of b.ambient) removeActor(a);
     b.ambient = [];
@@ -794,7 +795,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     const xs = customerXs(3);
     b.posX = xs;
     types.slice(0, 3).forEach((type, i) => {
-      b.ambient.push(spawnCustomer({ uid: 9000 + i, type, pos: i, items: [] }, { ambient: true }));
+      b.ambient.push(spawnCustomer({ uid: 9000 + i, type, pos: i, items: [] }, { ambient: true, make: i === 1 ? makeHost : null }));
     });
   }
 

@@ -3,7 +3,7 @@
 // level by tapping the screen where the rules engine's hint says the next move is.
 //
 //   node tools/play.cjs [--level hawker-1] [--size 390x844] [--shots dev/shots/play] [--every 4]
-//        [--react 350] [--max 240] [--save '<json>'] [--speed 1]
+//        [--react 350] [--max 240] [--save '<json>'] [--speed 1] [--trial 1]
 //
 // --every N: screenshot every N seconds of play. --react: ms between bot actions.
 // --save: a save object to start from (written to localStorage before the game boots).
@@ -15,13 +15,14 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
-const serve = () => new Promise((resolve) => {
+const serve = (trial) => new Promise((resolve) => {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
     if (p.endsWith('/')) p += 'index.html';
     const file = path.join(ROOT, p);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    if (trial && file.endsWith(path.join('src', 'flags.js'))) { res.end('export const TRIAL = true;'); return; }
     fs.createReadStream(file).pipe(res);
   });
   srv.listen(0, '127.0.0.1', () => resolve(srv));
@@ -36,20 +37,20 @@ const serve = () => new Promise((resolve) => {
   const levelId = opt.level || 'hawker-1';
   const react = Number(opt.react || 350), every = Number(opt.every || 4) * 1000, maxMs = Number(opt.max || 240) * 1000;
 
-  const srv = await serve();
+  const srv = await serve(opt.trial);
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
   const page = await context.newPage();
   const errors = [];
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errors.push(t); else if (!/GPU stall/.test(t) && opt.verbose) console.log('[console] ' + t); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  if (opt.save) await context.addInitScript((save) => { try { localStorage.setItem('towkay.save.v1', save); } catch (e) {} }, opt.save);
+  if (opt.save) await context.addInitScript(([key, save]) => { try { localStorage.setItem(key, save); } catch (e) {} }, [opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1', opt.save]);
 
   await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&q=high&seed=${opt.seed || 7}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 120000 });
   let n = 0;
   const shot = async (name) => { const f = path.join(shots, `${String(n++).padStart(2, '0')}-${name}.png`); await page.screenshot({ path: f }); console.log('[shot] ' + path.relative(process.cwd(), f)); };
-  const clickText = async (text) => { await page.getByRole('button', { name: text }).first().click(); await page.waitForTimeout(700); };
+  const clickText = async (text) => { await page.getByRole('button', { name: text }).first().click({ timeout: 8000 }); await page.waitForTimeout(700); };
 
   await page.waitForTimeout(900);
   await shot('title');
@@ -77,6 +78,9 @@ const serve = () => new Promise((resolve) => {
       if (!G.sim) return { gone: true };
       const s = G.sim.state, step = G.tutorial && !G.tutorial.done ? G.tutorial.current : null;
       const hint = G.sim.hint();
+      // the trial build's own buttons: what the lesson asks for, and every red packet
+      const asked = step && step.allow && step.allow.kind === 'skill' ? 'hud:skill:' + step.allow.id : s.packets.length && !step ? 'hud:packet' : step && step.id === 'packet' ? 'hud:packet' : null;
+      if (asked && anchor(asked).visible) return { phase: s.phase, time: s.time, step: { id: step ? step.id : '', until: step ? step.until : '', text: step ? step.text : '' }, at: anchor(asked) };
       const key = hint ? (hint.kind === 'ingredient' ? 'ingredient:' + hint.id : hint.kind === 'slot' ? 'slot:' + hint.id : 'hold:' + hint.id) : null;
       return {
         phase: s.phase, ended: G.ended, time: s.time, money: s.money, served: s.served, lost: s.lost, heat: s.heat, fever: s.fever,

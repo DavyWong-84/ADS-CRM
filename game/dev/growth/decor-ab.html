@@ -34,7 +34,7 @@ const VIEWS = {
   'kopitiam-9': { az: 15, el: 9, zoom: 1.08 },
 };
 const LIGHT = {
-  hawker: { style: 'night', wall: [0x5c3d5e, 0x2f2656], floor: 0x443450, pool: 0xff8a3c },
+  hawker: { style: 'night', wall: [0x4d4a78, 0x28265c], floor: 0x3b3a5c, pool: 0xff8a3c },
   kopitiam: { style: 'day', wall: [0xecc894, 0xf1d9ae], floor: 0xb97f5a, pool: 0xfff8e4 },
 };
 
@@ -54,12 +54,12 @@ function painter(L, chapter, pools) {
 }
 
 // A seamless studio backdrop: floor, a curve, a wall. The wall stands at z = back.
-function cyclorama(L, back, lit) {
-  const prof = [], r = 1.1, seg = 14, w = 14;
+function cyclorama(L, back, lit, w = 14) {
+  const prof = [], r = 1.1, seg = 14;
   for (let z = 6; z > back + r + 0.1; z -= 0.3) prof.push([z, 0]);
   for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI / 2; prof.push([back + r - Math.sin(a) * r, r - Math.cos(a) * r]); }
   for (let y = r + 0.1; y < 7; y += 0.1) prof.push([back, y]);
-  const pos = [], idx = [], nx = 140;
+  const pos = [], idx = [], nx = Math.round(w * 10);
   prof.forEach(([z, y]) => { for (let i = 0; i <= nx; i++) pos.push((i / nx - 0.5) * w, y, z); });
   for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -127,7 +127,7 @@ try {
 
   const lit = painter(L, chapter, pools), loneWallFan = kind === 'hang' && shown.length === 1 && kindOf(shown[0]) === 'wall';
   if (kind === 'wall') scene.add(place(flatWall(L, mountY, lit), { p: [0, mountY, -0.004] }));
-  else scene.add(cyclorama(L, loneWallFan ? -0.003 : kind === 'hang' ? (id === 'kopitiam-6' ? -1.5 : -1.1) : -1.9, lit));
+  else scene.add(cyclorama(L, loneWallFan ? -0.003 : kind === 'hang' ? (id === 'kopitiam-6' ? -1.5 : -1.1) : -1.9, lit, shown.length > 1 ? 34 : 14));
 
   function ceilingBeam(w) { return part(rbox(w, 0.16, 0.34, 0.02, 1), 0x6b4630, 'soft', { p: [0, 0.08, 0] }); }
   // two posts and the ridge beam of a stall, kept dark and plain
@@ -142,7 +142,9 @@ try {
 
   // one distance for the three versions: the closest from which every one fits
   const fov = 26, asp = innerWidth / innerHeight, th = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const az = THREE.MathUtils.degToRad(num('az', view.az)), el = THREE.MathUtils.degToRad(num('el', view.el));
+  // side by side the view is flatter, so that nearness does not make one version look bigger
+  const flat = shown.length > 1 ? 0.35 : 1;
+  const az = THREE.MathUtils.degToRad(num('az', view.az * flat)), el = THREE.MathUtils.degToRad(num('el', view.el * (kind === 'floor' ? 1 : flat)));
   const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   const camera = new THREE.PerspectiveCamera(fov, asp, 0.05, 100);
   camera.up.set(0, 1, 0);

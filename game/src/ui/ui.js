@@ -125,7 +125,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   });
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
-  const sheetNames = trial ? [...SHEETS, 'bag', 'album'] : SHEETS;
+  const sheetNames = trial ? [...SHEETS, 'bag', 'album', 'friends'] : SHEETS;
   const sheetLayer = h('div', { class: 'tk-sheets' }, sheetNames.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.map.el, menus.intro.el, menus.result.el,
     menus.pause.el, sheetLayer, coach.el, toastBox);

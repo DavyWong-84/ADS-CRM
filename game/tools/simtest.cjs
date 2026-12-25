@@ -2047,12 +2047,14 @@ function shop(save, stageId) {
 
 // Between two levels of the trial build: keep what the packets held, open a lucky bag when
 // there are coins to spare, then raise whatever can be raised and wear the best looks.
-function growKit(save, { gifts, friends }, random) {
+function growKit(save, stageId, { gifts, friends }, random) {
   for (const gift of gifts) collection.keepGift(save, gift);
   for (const id of friends) collection.befriend(save, id);
   if (collection.bagOpen(save, data)) {
     if (!save.seen.bag) { save.seen.bag = true; collection.openBags(save, 1, data, random, { free: true }); }
-    if (save.coins >= 2 * powersOf.BAG.price) collection.openBags(save, 1, data, random);   // the shop comes first
+    // the shop comes first: bags are paid for once this venue has nothing left to buy
+    const shopDone = data.UPGRADES[stageId].every((upgrade) => NOT_FOR_BOTS.includes(upgrade.id) || saves.upgradeState(save, stageId, upgrade.id, data).nextCost === null);
+    while (shopDone && save.coins >= 5 * powersOf.BAG.price) collection.openBags(save, 1, data, random);
   }
   for (const id of collection.openSkills(save, data)) while (collection.upgradeSkill(save, id).ok);
   if (collection.craftOpen(save, data)) for (const id of collection.openIngredients(save, data)) while (collection.craft(save, id).ok);
@@ -2085,7 +2087,7 @@ function career(player) {
     const average = round1(mean(money));
     saves.applyResult(save, level.id, { money: average, stars: starsFor(level, average) });
     const bought = shop(save, stageId);
-    if (TRIAL) growKit(save, runs[0], bagDice);
+    if (TRIAL) growKit(save, stageId, runs[0], bagDice);
     return {
       stageId, level, owned, bought, runs, money,
       average,

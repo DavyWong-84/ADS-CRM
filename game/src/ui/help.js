@@ -1,4 +1,4 @@
-// The 怎么玩 sheet: the whole game in seven steps, one picture and one or two short lines
+// The 怎么玩 sheet: the whole game in seven steps (the trial build adds some), one picture and one or two short lines
 // each. The pictures are the HUD's own parts (hudparts.js) and the game's dish icons,
 // frozen in the state the step talks about; the wording takes the station's name and
 // verbs from the data tables, so the guide reads right in every venue.
@@ -10,8 +10,9 @@ import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from '
 /**
  * @param {{ data: object, icons: object, closeSheet: () => void, stageIdOr: (stageId?: string) => string }} ctx
  *   stageIdOr(id) returns id if it names a venue, else the venue the menus are on
+ *   moreSteps() gives further steps { picture, title, text } (trial build)
  */
-export function createHelp({ data, icons, closeSheet, stageIdOr }) {
+export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () => [] }) {
   const el = h('section', { class: 'tk-sheet tk-help', hidden: true });
 
   // An order chit halfway through: the first ingredient is in, the second is the one to tap.
@@ -97,6 +98,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
         title: '拿星星，换金币',
         text: '赚够钱就有星星；收入换成金币，拿去升级店面。',
       },
+      ...moreSteps(),
     ];
 
     el.replaceChildren(

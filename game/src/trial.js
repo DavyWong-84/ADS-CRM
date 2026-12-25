@@ -4,7 +4,10 @@ export * as powers from './game/powers.js';
 export * as collection from './game/collection.js';
 export { createSkillBar, SKILL_BAR_H } from './ui/skillbar.js';
 export { createCollection } from './ui/collection.js';
+export { createFriends } from './ui/friends.js';
 export { createTrialMenus } from './ui/trialmenus.js';
+export { customer } from './art/people.js';
+export { group } from './art/kit.js';
 export * as looks from './art/looks.js';
 export { dressUpgrades } from './art/upgrades.js';
 

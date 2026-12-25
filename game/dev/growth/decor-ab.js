@@ -1,7 +1,8 @@
 // Proposal art for the growing shop 旺记: the prize decorations of chapter 1 (street stall,
 // night market) and chapter 2 (kopitiam, bright morning), three versions of each.
 //
-//   DECOR[levelId] = { name, kind, size, versions: [{ name, build() -> THREE.Group } x 3] }
+//   DECOR[levelId] = { name, kind, versions: [{ name, build() -> THREE.Group, kind? } x 3] }
+//   a version's own `kind`, where present, goes before the item's (kopitiam-6 v0 is a wall fan)
 //   versions are in the order 普通款, 升级款, 满星款
 //
 // Units as in the game's sets: 1 unit is about 1 metre, a customer is 1.62 tall. Fronts face +z.
@@ -10,12 +11,12 @@
 //   'hang'  : hanging thing, origin at the hanging point (y = 0), the thing is below it
 //   'wall'  : wall thing, origin at the centre of its back plane (z = 0), it grows toward +z
 // Kinds and rough sizes (w x h x d):
-//   hawker-3   wall   1.3 x 0.8 x 0.07  | 1.85 x 0.75 x 0.24 | 1.95 x 1.9 x 0.2
-//   hawker-6   floor  1.6 x 0.8 x 0.7   | 2.0 x 1.1 x 2.0    | 2.9 x 2.7 x 2.8
-//   hawker-9   hang   3.0 wide (hooks at x = -1.5 and 1.5): 0.55 | 0.7 | 1.15 high
-//   kopitiam-3 wall   0.46 x 0.85 x 0.06 | 1.55 x 1.15 x 0.06 | 2.6 x 1.9 x 0.45
-//   kopitiam-6 v0 is 'wall' 0.5 x 0.75 x 0.36, v1 'hang' 1.4 across x 0.95, v2 'hang' 1.9 across x 1.2
-//   kopitiam-9 floor  1.15 x 0.8 x 0.34 | 1.05 x 1.5 x 0.45  | 1.85 x 2.15 x 0.62
+//   hawker-3   wall   1.51 x 0.77 x 0.08 | 1.97 x 0.77 x 0.23 | 1.94 x 1.98 x 0.22
+//   hawker-6   floor  1.68 x 0.88 x 0.71 | 2.05 x 1.10 x 2.08 | 2.71 x 2.68 x 2.50
+//   hawker-9   hang   3.1 wide (outer hooks near x = -1.5 and 1.5): 0.5 | 0.65 | 1.1 high
+//   kopitiam-3 wall   0.59 x 1.03 x 0.14 | 1.58 x 1.13 x 0.05 | 2.34 x 1.60 x 0.35
+//   kopitiam-6 v0 'wall' 0.52 x 0.82 x 0.35 | v1 'hang' 1.86 across x 0.95 | v2 'hang' 2.1 across x 1.19
+//   kopitiam-9 floor  1.15 x 0.71 x 0.34 | 1.07 x 1.47 x 0.47 | 1.84 x 1.94 x 0.66
 //
 // Light is faked with 'glow' surfaces and halo sprites; only the 满星款 versions carry one
 // real PointLight each. Things that turn (fans) have userData.update(t); the pose without
@@ -202,30 +203,32 @@ function brushChar(ctx, ch, x, y, size, color, { weight = 13, seed = 1, dry = 0.
 // 普通款: three old planks nailed together, a wash of leftover cream paint, the name in red
 // house paint. Hangs from a nail on a bit of rope, not quite straight.
 function woodSign() {
-  const R = rng(5), g = group([], null, 'woodSign'), W = 1.5, ph = 0.128, H = ph * 3;
+  const R = rng(5), g = group([], null, 'woodSign'), W = 1.5, rows = [0.085, 0.27, 0.085], H = 0.44;
   const b = group([], { p: [0, -0.1, 0], r: [0, 0, 0.035] });
   for (const x of [-0.5, 0.5]) b.add(part(rbox(0.07, H + 0.02, 0.022, 0.006, 1), P.oldWoodDark, 'matte', { p: [x, 0, 0.011] }));
   const ends = [];
+  const tops = [0, rows[0], rows[0] + rows[1]]; // distance of each plank's top edge from the top
   for (let i = 0; i < 3; i++) {
-    const w = W - R() * 0.09, x = (R() - 0.5) * 0.04, y = (1 - i) * ph;
+    const ph = rows[i], w = W - R() * 0.09 - (i === 1 ? 0 : 0.05), x = (R() - 0.5) * 0.04, y = H / 2 - tops[i] - ph / 2;
     ends.push([x - w / 2, x + w / 2]);
     b.add(part(paintGrad(rbox(w, ph - 0.012, 0.036, 0.012, 2), darken(P.oldWood, 0.12 + R() * 0.12), lighten(P.oldWood, R() * 0.12), 'x'), null, 'matte', { p: [x, y, 0.04] }));
-    for (const nx of [-0.68, 0.68]) for (const ny of [-0.028, 0.028]) b.add(part(sph(0.0095, 7, 5), 0x5b5552, 'metal', { p: [nx + (R() - 0.5) * 0.01, y + ny, 0.059] }));
+    for (const nx of [-0.68, 0.68]) for (const ny of [-0.24 * ph, 0.24 * ph]) b.add(part(sph(0.0095, 7, 5), 0x5b5552, 'metal', { p: [nx + (R() - 0.5) * 0.01, y + ny, 0.059] }));
   }
   b.add(picture(W, H, 620, (ctx, w, h) => {
-    const row = h / 3, X = (m) => (m / W + 0.5) * w;
+    const X = (m) => (m / W + 0.5) * w;
     for (let i = 0; i < 3; i++) {
+      const row = (rows[i] / H) * h, top = (tops[i] / H) * h;
       ctx.save();
-      ctx.beginPath(); ctx.roundRect(X(ends[i][0]) + 7, i * row + 7, X(ends[i][1]) - X(ends[i][0]) - 14, row - 14, 6); ctx.clip();
+      ctx.beginPath(); ctx.roundRect(X(ends[i][0]) + 7, top + 7, X(ends[i][1]) - X(ends[i][0]) - 14, row - 14, 6); ctx.clip();
       // wood grain, then the worn cream wash in long dry strokes
       for (let j = 0; j < 16; j++) {
         ctx.strokeStyle = `rgba(66,38,18,${0.12 + R() * 0.22})`; ctx.lineWidth = 0.8 + R() * 1.8;
-        const y = (i + R()) * row, a = R() * 6; ctx.beginPath();
+        const y = top + R() * row, a = R() * 6; ctx.beginPath();
         for (let x = 0; x <= w; x += 20) ctx.lineTo(x, y + Math.sin(x * 0.008 + a) * 5);
         ctx.stroke();
       }
-      for (let j = 0; j < 130; j++) {
-        const y = (i + 0.08 + R() * 0.84) * row, x0 = X(ends[i][0]) + (R() < 0.5 ? R() * 0.05 : R() * 0.7) * w, len = (0.15 + R() * 0.5) * w;
+      for (let j = 0; j < 760 * rows[i] + 30; j++) {
+        const y = top + (0.08 + R() * 0.84) * row, x0 = X(ends[i][0]) + (R() < 0.5 ? R() * 0.05 : R() * 0.7) * w, len = (0.15 + R() * 0.5) * w;
         ctx.strokeStyle = `rgba(250,238,208,${0.2 + R() * 0.35})`; ctx.lineWidth = 4 + R() * 10; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(Math.min(x0 + len, w * (0.93 + R() * 0.05)), y + (R() - 0.5) * 5); ctx.stroke();
       }
@@ -233,13 +236,13 @@ function woodSign() {
     }
     // the lettering sits on its own canvas so that dry bristle marks do not cut the wash
     const ink = document.createElement('canvas'); ink.width = w; ink.height = h;
-    const ic = ink.getContext('2d'), size = h * 0.63;
-    [...'旺记炒粿条'].forEach((ch, i) => brushChar(ic, ch, w * (0.128 + i * 0.186), h * (0.5 + [0.01, -0.03, 0.03, -0.01, 0.02][i]), size * [1.08, 1, 1.02, 1.04, 1][i], '#a3160c', { weight: 11.8, seed: 4, dry: 0.3, turn: [-0.03, 0.02, -0.02, 0.03, -0.03][i] }));
+    const ic = ink.getContext('2d'), size = h * 0.545;
+    [...'旺记炒粿条'].forEach((ch, i) => brushChar(ic, ch, w * (0.128 + i * 0.186), h * (0.5 + [0.005, -0.012, 0.012, -0.005, 0.008][i]), size * [1.08, 1, 1.02, 1.04, 1][i], '#a3160c', { weight: 12.2, seed: 4, dry: 0.3, turn: [-0.03, 0.02, -0.02, 0.03, -0.03][i] }));
     ic.fillStyle = '#a81d12'; // two runs of paint
-    for (const [x, y, l] of [[0.072, 0.8, 0.1], [0.69, 0.82, 0.12]]) { ic.fillRect(w * x, h * y, 5, h * l); ic.beginPath(); ic.arc(w * x + 2.5, h * (y + l), 5, 0, TAU); ic.fill(); }
+    for (const [x, y, l] of [[0.072, 0.72, 0.055], [0.69, 0.73, 0.05]]) { ic.fillRect(w * x, h * y, 5, h * l); ic.beginPath(); ic.arc(w * x + 2.5, h * (y + l), 5, 0, TAU); ic.fill(); }
     ctx.drawImage(ink, 0, 0);
     ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 0.9; // paint does not bridge the gaps
-    for (const i of [1, 2]) ctx.fillRect(0, i * row - 3, w, 6);
+    for (const i of [1, 2]) ctx.fillRect(0, (tops[i] / H) * h - 3, w, 6);
   }, { t: { p: [0, 0, 0.0592] } }));
   g.add(b);
   // rope from two holes up to the nail
@@ -903,7 +906,7 @@ function enamelSet() {
     const round = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = '#eab063'; ctx.fill(); ctx.stroke(); ctx.fillStyle = '#a8672a'; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.09, 0, TAU); ctx.fill(); } };
     round(w * 0.2, h * 0.67, h * 0.17); round(w * 0.11, h * 0.44, h * 0.13);
     ctx.save(); ctx.translate(w * 0.195, h * 0.36); ctx.rotate(-0.5); ctx.beginPath(); ctx.arc(0, 0, h * 0.2, 0.35, Math.PI + 0.9); ctx.quadraticCurveTo(0, h * 0.11, h * 0.188, h * 0.07); ctx.closePath(); ctx.fillStyle = '#fff1cf'; ctx.fill(); ctx.stroke(); ctx.restore();
-    signText(ctx, '月牙饼干', w * 0.63, h * 0.44, h * 0.37, '#c5261b', { bold: 0.06, gap: 0.02 });
+    signText(ctx, '月牙饼干', w * 0.612, h * 0.44, h * 0.325, '#c5261b', { bold: 0.06, gap: 0.02 });
     ctx.fillStyle = '#1f6f59'; ctx.beginPath(); ctx.roundRect(w * 0.345, h * 0.69, w * 0.57, h * 0.17, 8); ctx.fill();
     signText(ctx, '香脆松化', w * 0.63, h * 0.778, h * 0.15, '#fff4d8', { bold: 0, gap: 0.3 });
   }, { seed: 9 });
@@ -1388,13 +1391,13 @@ function litShowcase() {
     part(board(roundRect(sw - 0.05, sh - 0.05, 0.045, 6), 0.012, 0.004), 0x8f1a16, 'gloss', { p: [0, 0, 0.036] }),
     picture(sw - 0.07, sh - 0.07, 700, (ctx, w, h) => { signText(ctx, '旺记糕点', w / 2, h * 0.52, h * 0.74, '#ffdf86', { bold: 0.07, gap: 0.12 }); }, { lit: false, t: { p: [0, 0, 0.05] } }),
     ...[-1, 1].map((s) => part(sph(0.03, 12, 8), B, 'metal', { p: [s * (sw / 2 - 0.0), 0, 0.03] })),
-    halo(0xffc45a, 1, 0.3, [0, 0, 0.08]),
+    wash(0xffc45a, 1.5, 0.8, 0.2, [0, 0, -0.03]),
   ], { p: [0, top + sh / 2 + 0.012, 0.08], r: [-0.06, 0, 0] });
   sign.children[sign.children.length - 1].scale.set(1.3, 0.62, 1);
   g.add(sign);
   g.add(place(biscuitTin(0xd23a2c, '奶油', 0xe3b877, { w: 0.23, h: 0.24 }), { p: [-0.73, top, 0.04], r: [0, 0.08, 0] }), place(biscuitTin(0x2f7fae, '椰子', 0xf2e2ba, { w: 0.2, h: 0.19 }), { p: [-0.515, top, 0.1], r: [0, -0.06, 0] }));
   g.add(place(biscuitJar(), { p: [0.76, top, 0.05], s: 0.95 }), place(luckyCat(), { p: [0.54, top, 0.1], s: 1.02, r: [0, -0.12, 0] }));
-  const h1 = halo(0xffc25a, 1, 0.24, [0, (y1 + base) / 2, zf + 0.12]); h1.scale.set(2.5, 1.5, 1); g.add(h1);
+  g.add(wash(0xffc25a, 2.5, 1.5, 0.2, [0, (y1 + base) / 2, zf + 0.03]));
   g.add(lamp(0xffd08a, 1.3, 2.4, [0, 1.25, 0.85]));
   return bake(g);
 }

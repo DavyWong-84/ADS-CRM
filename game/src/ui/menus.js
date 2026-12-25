@@ -63,7 +63,8 @@ export function createMenus(ctx) {
     if (!mapStageId) mapStageId = homeStageId(data, ctx.getSave());   // the first venue is always open
     return mapStageId;
   };
-  const priceOf = (stageId, recipeId) => data.RECIPES[recipeId].price + priceBonus(data, ctx.getSave(), stageId, recipeId);
+  const priceOf = (stageId, recipeId) => data.RECIPES[recipeId].price + priceBonus(data, ctx.getSave(), stageId, recipeId)
+    + (ctx.trial ? ctx.trial.collection.dishBonus(ctx.getSave(), recipeId, data) : 0);
 
   // Leaves the level screens for the map of one venue. main.js owns the way back to the
   // menus (it stops the level), so this goes through its callback.
@@ -622,7 +623,7 @@ export function createMenus(ctx) {
   };
 
   /* ------------------------------------------------------------------- help */
-  const help = createHelp({ data, icons, closeSheet: ctx.closeSheet, stageIdOr: knownStage });
+  const help = createHelp({ data, icons, closeSheet: ctx.closeSheet, stageIdOr: knownStage, moreSteps: extra ? extra.helpSteps : undefined });
 
   /* --------------------------------------------------------------- settings */
   const settings = {
@@ -649,7 +650,7 @@ export function createMenus(ctx) {
     openAtStart = new Set(stageIds.filter((id) => accessOf(id).open));
   }
 
-  // the trial build's two sheets come with the others
-  const more = ctx.trial ? ctx.trial.createCollection(ctx) : {};
+  // the trial build's sheets come with the others
+  const more = ctx.trial ? { ...ctx.trial.createCollection(ctx), friends: ctx.trial.createFriends(ctx) } : {};
   return { title, map, intro, pause, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

@@ -59,24 +59,33 @@ function words(text) {
  * script: [ms, fn] pairs in order of time. A tap runs what is left of it at once.
  */
 function createShow(host, body) {
-  let layer = null, left = [], timers = [], overAt = 0;
+  let layer = null, left = [], timer = 0, overAt = 0;
   function close() {
-    timers.forEach(clearTimeout);
-    timers = [];
+    clearTimeout(timer);
     left = [];
     if (layer) layer.remove();
     layer = null;
     body.inert = false;
   }
-  function step(beat) {
-    if (left[0] !== beat) return;
-    left.shift();
-    beat[1]();
+  // Each beat waits for the one before it: when the phone is busy for a moment (a new
+  // picture is being drawn) the show takes longer, it does not lose its middle.
+  function wait(from) {
+    timer = setTimeout(() => {
+      const at = left[0][0];
+      step();
+      if (left.length) wait(at);
+    }, left[0][0] - from);
+  }
+  function step() {
+    left.shift()[1]();
     if (left.length) return;
     overAt = performance.now();
     layer.classList.add('is-over');
   }
-  const skip = () => { while (left.length) step(left[0]); };
+  function skip() {
+    clearTimeout(timer);
+    while (left.length) step();
+  }
   return {
     get layer() { return layer; },
     close, skip,
@@ -88,7 +97,7 @@ function createShow(host, body) {
       host.append(el);
       el.addEventListener('click', skip);
       if (prefersLessMotion()) skip();
-      else timers = script.map((beat) => setTimeout(() => step(beat), beat[0]));
+      else wait(0);
     },
     /** For the buttons of a show: deaf for a moment after they appear. */
     guarded: (action) => () => { if (!left.length && performance.now() - overAt >= BUTTON_GUARD) action(); },
@@ -101,13 +110,13 @@ const meter = (have, need, cls = '') =>
   h('span', { class: `tkx-meter ${have >= need ? 'is-full' : ''} ${cls}`, role: 'img', 'aria-label': `${have} / ${need}` },
     h('i', { style: { width: Math.min(1, have / need) * 100 + '%' } }), h('b', null, `${have}/${need}`));
 
-const rarityTag = (rarity) => h('span', { class: `tkx-rarity is-r${rarity}` }, rarity === 0 ? '一开档就有' : RARITY_NAMES[rarity]);
+const rarityTag = (rarity) => h('span', { class: `tkx-rarity is-r${rarity}` }, rarity === 0 ? '原装' : RARITY_NAMES[rarity]);
 
-/** Little stars and paper bits flying off a place; they remove themselves. */
-function sparks(host, x, y, colours) {
+/** Little stars flying off a place, `k` times as far and as large; they remove themselves. */
+function sparks(host, x, y, colours, k = 1) {
   if (prefersLessMotion()) return;
   const bits = Array.from({ length: 12 }, (_, i) => h('i', {
-    class: 'tkx-spark', style: { '--a': `${i * 30 + (i % 2) * 12}deg`, '--far': `${i % 2 ? 62 : 88}px`, color: colours[i % colours.length] },
+    class: 'tkx-spark', style: { '--a': `${i * 30 + (i % 2) * 12}deg`, '--far': `${(i % 2 ? 62 : 88) * k}px`, 'font-size': `${20 * k}px`, color: colours[i % colours.length] },
   }, glyph('star')));
   const box = h('div', { class: 'tkx-sparks', 'aria-hidden': 'true', style: { left: x + 'px', top: y + 'px' } }, bits);
   host.append(box);
@@ -135,18 +144,19 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   // and those that were never drawn before follow one by one.
   const drawn = new Set();
   let waiting = [];
+  const drawSoon = () => requestAnimationFrame(() => setTimeout(drawNext));     // the page is painted first
   function drawNext() {
     const { key, make } = waiting[0], same = waiting.filter((one) => one.key === key);
     waiting = waiting.filter((one) => one.key !== key);
     drawn.add(key);
     for (const { hole } of same) hole.replaceWith(make());
-    if (waiting.length) setTimeout(drawNext);
+    if (waiting.length) drawSoon();
     else icons.release?.();        // gives the drawing context back until something new is asked for
   }
   function lazyPicture(key, make) {
     if (drawn.has(key)) return make();
     const hole = h('span', { class: 'tk-icon tkx-hole' });
-    if (!waiting.length) setTimeout(drawNext);
+    if (!waiting.length) drawSoon();
     waiting.push({ key, make, hole });
     return hole;
   }
@@ -329,7 +339,7 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
       layer.classList.add('is-burst');
       sfx('fever');
       const box = layer.getBoundingClientRect();
-      sparks(layer, box.width / 2, box.height * 0.42, ['#FFC832', '#FFF4DC', '#FF8A7E']);
+      sparks(layer, box.width / 2, box.height * 0.42, ['#FFC832', '#FFF4DC', '#FF8A7E'], 1.8);
     };
     sfx('clink');
     stage.start(layer, [

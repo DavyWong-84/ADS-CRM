@@ -149,7 +149,7 @@
 
 /* Stars flying off a place (collection.js sparks()). */
 .tkx-sparks { position: absolute; z-index: 3; width: 0; height: 0; pointer-events: none; }
-.tkx-spark { position: absolute; font-size: 20px; translate: -50% -50%; rotate: var(--a); animation: tkx-fly 0.85s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
+.tkx-spark { position: absolute; translate: -50% -50%; rotate: var(--a); animation: tkx-fly 0.85s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
 .tkx-spark path { stroke: var(--tk-ink); stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
 
 /* ------------------------------------------------------------- 福袋 sheet */
@@ -274,6 +274,7 @@
 /* five gifts: a stack of wide cards */
 .is-many .tkx-gift { flex: 0 1 92px; min-height: 0; }
 .is-many .tkx-gift__pic { width: 84px; --tk-icon: 60px; --tkx-frame: 66px; }
+.is-many .tkx-gift__pic.is-look img.tk-icon { --tk-icon: 82px; }
 .is-many .tkx-gift__text { padding: 6px 12px; }
 .is-many .tkx-gift__text p { line-height: 1.35; }
 
@@ -286,6 +287,7 @@
 .is-one .tkx-gift__front { flex-direction: column; }
 .is-one .tkx-gift__pic { height: min(190px, 30vh); border-right: 0; border-bottom: 2px solid var(--tk-ink); --tk-icon: min(140px, 23vh); --tkx-frame: min(150px, 25vh); }
 .is-one .tkx-gift__pic .tkx-frame { --tk-icon: 100%; }
+.is-one .tkx-gift__pic.is-look img.tk-icon { --tk-icon: min(186px, 29vh); }
 .is-one .tkx-gift__text { gap: 8px; min-height: 118px; padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-4); text-align: center; font-size: var(--tk-fs-3); }
 .is-one .tkx-gift__name { justify-content: center; font-size: var(--tk-fs-5); }
 .is-one .tkx-gift__name .tk-tag { font-size: 18px; }
@@ -331,12 +333,12 @@
 .tkx-levelup { position: absolute; left: 50%; z-index: 4; translate: -50% -50%; font-size: var(--tk-fs-6); white-space: nowrap; animation: tk-stamp 0.32s ease-out both, tkx-leave 0.3s 1.15s ease-in forwards; }
 
 /* 食材 */
-.tkx-materials { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: var(--tk-sp-3); }
+.tkx-materials { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--tk-sp-3); }
 .tkx-material {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  align-content: start;
+  align-content: space-between;
   gap: 6px 8px;
   padding: 10px 8px 8px 10px;
   border: 2px solid var(--tk-ink);
@@ -391,10 +393,12 @@
 .tkx-dearer__price b { color: var(--tk-red); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); }
 
 /* 装扮 */
-.tkx-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: var(--tk-sp-3); }
+.tkx-looks { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--tk-sp-3); }
 .tkx-look { display: flex; flex-direction: column; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.1); text-align: center; overflow: hidden; }
 .tkx-look.is-worn { box-shadow: 0 0 0 3px var(--tk-jade); }
-.tkx-look__pic { position: relative; display: grid; place-items: center; height: 112px; border-bottom: 2px solid var(--tk-ink); background: radial-gradient(circle at 50% 42%, #8E8478, #4F4842); overflow: hidden; --tk-icon: 88px; }
+.tkx-look__pic { position: relative; display: grid; place-items: center; height: 120px; border-bottom: 2px solid var(--tk-ink); background: radial-gradient(circle at 50% 42%, #8E8478, #4F4842); overflow: hidden; --tk-icon: 92px; }
+/* the 3D pictures have air around them, the drawn stand-ins do not */
+.tkx-look__pic img.tk-icon { --tk-icon: 116px; }
 .tkx-look.is-r1 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #DCE6DF, var(--tkx-r1)); }
 .tkx-look.is-r2 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #CFE2FF, var(--tkx-r2)); }
 .tkx-look.is-r3 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #FFF3C4, #F0A81A); }

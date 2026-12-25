@@ -6,13 +6,13 @@
 //   hanging  hangs from the origin, everything below y = 0
 //   wall     the origin is the centre of its back plane (z = 0), front toward +Z
 //
-//   id            kind      普通 / 升级 / 满星, about width x height x depth
-//   daichow-3     floor     1.6x1.1x1.0   / 1.6x1.7x0.7   / 2.6x2.7x1.3
-//   daichow-6     floor     1.7x0.9x1.6   / 2.0x1.1x1.9   / 2.7x1.4x2.5
-//   daichow-9     wall      2.6x0.9x0.1   / 2.8x1.2x0.5   / 3.4x3.3x0.5
-//   restaurant-3  hanging   0.8x1.3       / 1.3x1.8       / 2.0x1.9
-//   restaurant-6  floor     1.0x1.6x1.0   / 1.2x1.4x1.2   / 2.6x2.4x1.3
-//   restaurant-9  wall      1.7x1.6x0.1   / 2.4x1.6x0.2   / 3.6x2.5x0.5
+//   id            kind      普通 / 升级 / 满星: about width x height x depth
+//   daichow-3     floor     2.3x1.3x1.4 / 1.6x1.5x0.7 / 2.4x2.8x1.1
+//   daichow-6     floor     1.9x1.0x1.9 / 2.3x0.9x2.2 / 3.3x1.2x2.9
+//   daichow-9     wall      2.9x1.1x0.1 / 3.0x1.2x0.7 / 3.3x3.3x1.2
+//   restaurant-3  hanging   0.8x1.3x0.8 / 1.6x2.0x1.6 / 2.3x2.0x2.3
+//   restaurant-6  floor     1.3x1.7x1.3 / 1.2x1.6x1.2 / 2.7x2.2x1.2
+//   restaurant-9  wall      2.0x1.9x0.1 / 2.8x1.8x0.3 / 4.1x2.9x0.5 (lamps included)
 //
 // Built with the game's own kit. What glows is a 'glow' surface or an additive halo; the
 // 满星 versions also carry ONE real point light each (named 'decor-light', no shadow).
@@ -72,7 +72,7 @@ const skin = (kind) => (geo, color, t) => {
 // `w` wide, domed toward +Z by th. fat < 1 puts its widest place near the root, > 1 near
 // the tip. bend curls it toward +X, lean lets the tip fall toward +Z. color: hex, or
 // [root, tip], or fn(u, v) with u along and v across (-1..1). both: seen from behind too.
-function petal(len, w, { th = w * 0.22, bend = 0, lean = 0, fat = 0.75, nu = 7, nv = 4, both = false, round = 0.8 } = {}) {
+function petal(len, w, { th = w * 0.22, bend = 0, lean = 0, fat = 0.75, nu = 5, nv = 2, both = false, round = 0.8 } = {}) {
   const pos = [], idx = [], uv = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
     const u = i / nu, v = (j / nv) * 2 - 1, half = (w / 2) * Math.pow(Math.max(0, Math.sin(PI * Math.pow(lerp(0.04, 1, u), fat))), round);
@@ -148,7 +148,6 @@ function plate(outline, depth = 0.03, bevel = 0.008, holes = []) {
   g.deleteAttribute('uv');
   return g;
 }
-function ringPts(r, n = 28, ry = r, cx = 0, cy = 0) { return Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * TAU) * r, cy + Math.sin((i / n) * TAU) * ry]); }
 function roundRect(w, h, r, n = 5) {
   const pts = [];
   for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= n; i++) {
@@ -292,7 +291,7 @@ function fit(mesh, maxW) {
 // look: back / belly colours, deep = height for its length, mark(x, y) -> colour or null
 // (x, y in fish lengths), fin colour. finish: 'glow' in a lit tank, or a kit kind.
 function fish(len, { back, belly = lighten(back, 0.6), deep = 0.42, fin = darken(back, 0.15), mark = null, finish = 'glow', eye = 1 }) {
-  const S = skin(finish), body = sph(0.5, 18, 12), pos = body.attributes.position;
+  const S = skin(finish), body = sph(0.5, 16, 10), pos = body.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), k = x < 0 ? lerp(1, 0.3, Math.pow(-x * 2, 1.4)) : 1; // tapers to the tail
     pos.setXYZ(i, x * 0.82, pos.getY(i) * deep * k * (x > 0 ? 1.0 : 1) + (x > 0 ? 0 : 0.012), pos.getZ(i) * Math.min(deep, 0.42) * 0.7 * k);
@@ -305,8 +304,8 @@ function fish(len, { back, belly = lighten(back, 0.6), deep = 0.42, fin = darken
   g.add(S(petal(0.18, 0.12, { th: 0.02, both: true }), fin, { p: [-0.02, -deep * 0.38, 0], r: [0, 0, PI - 0.7] }));
   for (const s of [-1, 1]) {
     g.add(S(petal(0.2, 0.12, { th: 0.02, both: true }), lighten(fin, 0.15), { p: [0.12, -0.05, s * deep * 0.33], r: [s * -0.5, 0, PI / 2 + 0.5] }));
-    g.add(S(sph(0.052 * eye, 10, 8), 0xffffff, { p: [0.29, 0.045, s * Math.min(deep, 0.42) * 0.22], s: [1, 1, 0.6] }));
-    g.add(S(sph(0.032 * eye, 8, 6), 0x17131a, { p: [0.3, 0.045, s * (Math.min(deep, 0.42) * 0.22 + 0.022)], s: [1, 1, 0.6] }));
+    g.add(S(sph(0.052 * eye, 9, 6), 0xffffff, { p: [0.29, 0.045, s * Math.min(deep, 0.42) * 0.22], s: [1, 1, 0.6] }));
+    g.add(S(sph(0.032 * eye, 7, 5), 0x17131a, { p: [0.3, 0.045, s * (Math.min(deep, 0.42) * 0.22 + 0.022)], s: [1, 1, 0.6] }));
   }
   return g;
 }
@@ -368,7 +367,7 @@ function bubbles(n, h, seed = 1, { finish = 'glow', r = 0.022 } = {}) {
   const R = rng(seed), g = group([], null, 'bubbles'), S = skin(finish);
   for (let i = 0; i < n; i++) {
     const t = (i + R() * 0.6) / n, k = r * lerp(0.55, 1.35, R()) * lerp(0.8, 1.2, t), a = R() * TAU, d = 0.045 * t + 0.012;
-    g.add(S(sph(k, 8, 6), (x, y) => mix(0x8fe9ec, 0xffffff, clamp(y / k * 0.5 + 0.6)), { p: [Math.cos(a) * d + Math.sin(t * 9 + seed) * 0.02, t * h, Math.sin(a) * d * 0.6] }));
+    g.add(S(sph(k, 7, 5), (x, y) => mix(0x8fe9ec, 0xffffff, clamp(y / k * 0.5 + 0.6)), { p: [Math.cos(a) * d + Math.sin(t * 9 + seed) * 0.02, t * h, Math.sin(a) * d * 0.6] }));
   }
   return g;
 }
@@ -543,7 +542,7 @@ function seafoodTank() {
 // 满星: the seafood wall. Three lit tanks climbing like steps, a red signboard and a
 // leaping golden fish on top.
 function seafoodWall() {
-  const g = group([], null, 'seafood-2'), w = 2.3, back = -0.52, rose = P.lacquer, gold = C.gold;
+  const g = group([], null, 'seafood-2'), w = 2.3, back = -0.52, rose = P.lacquer, gold = 0xfbb330;
   // tiled plinth with a band of blue waves
   g.add(part(rbox(w + 0.12, 0.06, 1.12, 0.02, 1), 0x5a5560, 'soft', { p: [0, 0.03, back + 0.56] }));
   g.add(part(rbox(w + 0.04, 0.3, 1.06, 0.02, 1), 0xf2ede0, 'gloss', { p: [0, 0.2, back + 0.53] }));
@@ -551,7 +550,7 @@ function seafoodWall() {
   const nw = 11, ww = w / nw, zf = back + 1.062;
   for (let i = 0; i < nw; i++) for (const [r, c] of [[0.098, P.tileBlue], [0.068, 0xf2ede0], [0.042, 0x5aa9d8]]) {
     const o = Array.from({ length: 11 }, (_, k) => [Math.cos((k / 10) * PI) * r, Math.sin((k / 10) * PI) * r]);
-    g.add(part(plate(o, 0.006, 0.001), c, 'gloss', { p: [-w / 2 + (i + 0.5) * ww, 0.075, zf + (0.1 - r) * 0.06] }));
+    g.add(part(plate(o, 0.006, 0), c, 'gloss', { p: [-w / 2 + (i + 0.5) * ww, 0.075, zf + (0.1 - r) * 0.06] }));
   }
 
   // [bottom, height, depth, colours]
@@ -612,7 +611,7 @@ function seafoodWall() {
     top.add(part(sph(0.035, 8, 6), 0xffffff, 'gloss', { p: [x, y, 0.07] }));
   }
   g.add(top);
-  g.add(glow(0x4fe6f0, 3.6, 0.34, { p: [0, 1.2, back - 0.1] }), glow(0xffb04a, 1.9, 0.35, { p: [0, 2.5, back + 0.1] }));
+  g.add(glow(0x4fe6f0, 4.2, 0.5, { p: [0, 1.15, back - 0.1] }), glow(0xffb04a, 1.9, 0.35, { p: [0, 2.5, back + 0.1] }));
   g.add(lamp(0x9ff2ee, 3.2, 3.2, [0, 0.75, 1.3]));
   return bake(fitted(g, 0.93));
 }
@@ -669,8 +668,8 @@ function clothOver(r, topY, hem, n, color, fold, { flare = 0.08, depth = 0.05, b
 // A place laid at the table, facing the guest who sits toward +Z of it.
 function setting({ rich = false } = {}) {
   const W = C.ceramic, g = group([], null, 'setting');
-  if (rich) g.add(part(lathe([[0, 0], [0.1, 0], [0.118, 0.008], [0.112, 0.011], [0, 0.008]], 20), C.gold, 'gloss'));
-  g.add(part(lathe([[0, 0, W], [0.05, 0, W], [0.085, 0.012, W], [0.085, 0.012, rich ? C.gold : C.lanternRed], [0.09, 0.016, W], [0.082, 0.017, W], [0.05, 0.007, W], [0, 0.007, W]], 18), null, 'gloss', { p: [0, rich ? 0.01 : 0, 0] }));
+  if (rich) g.add(part(lathe([[0, 0], [0.1, 0], [0.118, 0.008], [0.112, 0.011], [0, 0.008]], 14), C.gold, 'gloss'));
+  g.add(part(lathe([[0, 0, W], [0.05, 0, W], [0.085, 0.012, W], [0.085, 0.012, rich ? C.gold : C.lanternRed], [0.09, 0.016, W], [0.082, 0.017, W], [0.05, 0.007, W], [0, 0.007, W]], 14), null, 'gloss', { p: [0, rich ? 0.01 : 0, 0] }));
   if (rich) { // a red napkin folded into a fan
     for (let i = 0; i < 5; i++) g.add(part(petal(0.13, 0.05, { th: 0.012, both: true, fat: 1.5 }), byColor(P.ribbon, i), 'matte', { p: [0, 0.018, 0], r: [-0.15, 0, (i - 2) * 0.32] }));
     g.add(part(torus(0.017, 0.006, 5, 10), C.gold, 'gloss', { p: [0, 0.03, 0], r: [PI / 2, 0, 0] }));
@@ -737,40 +736,40 @@ function scroll(s, color, kind = 'gloss', th = 0.05) {
     const pts = [];
     for (let i = 0; i <= 18; i++) { const t = i / 18, a = -0.5 * PI + t * 2.6 * PI, r = lerp(0.24, 0.05, t); pts.push([k * (0.24 + Math.cos(a) * r), 0.02 + Math.sin(a) * r, 0]); }
     pts.unshift([0, -0.24, 0]);
-    g.add(part(relief(pts, (t) => lerp(0.075, 0.04, t), { seg: 26, radial: 5, flat: th * 12 }), color, kind));
+    g.add(part(relief(pts, (t) => lerp(0.075, 0.04, t), { seg: 18, radial: 4, flat: th * 12 }), color, kind));
   }
   return g;
 }
 
 // Carved rosewood armchair, front toward +Z, 1.18 high, with a silk cushion.
 function carvedChair() {
-  const w = 0x8d3d24, dk = P.rosewood, gold = P.gilt, g = group([], null, 'chair'), K = 'gloss';
-  const rod = (pts, r, c = w, tub = 8) => g.add(part(sweep(pts, { rx: r, radial: 7, tubular: tub }), c, K));
-  g.add(part(rbox(0.54, 0.055, 0.5, 0.02, 2), w, K, { p: [0, 0.46, 0] }));
-  g.add(part(rbox(0.545, 0.014, 0.505, 0.006, 1), gold, K, { p: [0, 0.437, 0] }));
+  const w = 0x9a4527, dk = P.rosewood, gold = 0xffbe45, g = group([], null, 'chair'), K = 'gloss';
+  const rod = (pts, r, c = w, tub = 8) => g.add(part(sweep(pts, { rx: r, radial: 6, tubular: tub }), c, K));
+  g.add(part(rbox(0.54, 0.055, 0.5, 0.02, 1), w, K, { p: [0, 0.46, 0] }));
+  g.add(part(rbox(0.545, 0.014, 0.505, 0.006, 1), gold, 'metal', { p: [0, 0.437, 0] }));
   g.add(part(rbox(0.44, 0.075, 0.41, 0.035, 2), P.cloth, 'soft', { p: [0, 0.515, 0.01] }));
   g.add(part(rbox(0.448, 0.012, 0.418, 0.005, 1), gold, 'soft', { p: [0, 0.512, 0.01] }));
   for (const s of [-1, 1]) {
     rod([[s * 0.245, 0, 0.22], [s * 0.235, 0.25, 0.215], [s * 0.235, 0.5, 0.21], [s * 0.25, 0.72, 0.2]], 0.024);
     rod([[s * 0.245, 0, -0.23], [s * 0.235, 0.45, -0.215], [s * 0.235, 0.8, -0.225], [s * 0.225, 1.12, -0.275]], 0.024);
     rod([[s * 0.232, 0.8, -0.23], [s * 0.285, 0.76, -0.06], [s * 0.285, 0.73, 0.12], [s * 0.25, 0.725, 0.24]], 0.024, w, 10);
-    g.add(part(sph(0.032, 9, 7), gold, K, { p: [s * 0.25, 0.725, 0.245] }));
+    g.add(part(sph(0.032, 9, 7), gold, 'metal', { p: [s * 0.25, 0.725, 0.245] }));
     rod([[s * 0.24, 0.12, 0.22], [s * 0.24, 0.12, -0.22]], 0.015, dk, 3);
     // carved bracket under the seat, seen from the side
     g.add(part(rbox(0.018, 0.06, 0.36, 0.006, 1), dk, K, { p: [s * 0.24, 0.4, 0] }));
   }
   for (const z of [0.22, -0.225]) rod([[-0.24, 0.09, z], [0.24, 0.09, z]], 0.017, dk, 3);
-  g.add(place(scroll(0.34, gold, K), { p: [0, 0.385, 0.225] }), place(scroll(0.34, gold, K), { p: [0, 0.385, -0.235], r: [0, PI, 0] }));
+  g.add(place(scroll(0.34, gold, 'metal'), { p: [0, 0.385, 0.225] }), place(scroll(0.34, gold, 'metal'), { p: [0, 0.385, -0.235], r: [0, PI, 0] }));
   // crest rail with upturned ends, and the carved splat, dressed on both faces
   rod([[-0.34, 1.13, -0.3], [-0.24, 1.125, -0.28], [-0.1, 1.16, -0.265], [0, 1.175, -0.26], [0.1, 1.16, -0.265], [0.24, 1.125, -0.28], [0.34, 1.13, -0.3]], 0.03, w, 18);
-  for (const s of [-1, 1]) g.add(part(sph(0.036, 9, 7), gold, K, { p: [s * 0.345, 1.132, -0.302] }));
+  for (const s of [-1, 1]) g.add(part(sph(0.036, 9, 7), gold, 'metal', { p: [s * 0.345, 1.132, -0.302] }));
   const splat = group([], { p: [0, 0.82, -0.238], r: [-0.09, 0, 0] });
   splat.add(part(rbox(0.23, 0.64, 0.03, 0.012, 1), w, K));
   for (const s of [-1, 1]) {
     const face = group([], { p: [0, 0, s * 0.016], r: [0, s < 0 ? PI : 0, 0] });
-    face.add(part(torus(0.082, 0.012, 6, 24), gold, K, { p: [0, 0.14, 0] }), part(cyl(0.074, 0.074, 0.012, 22), P.cloth, K, { p: [0, 0.14, 0], r: [PI / 2, 0, 0] }), part(sph(0.017, 8, 6), gold, K, { p: [0, 0.14, 0.008] }));
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; face.add(part(sph(0.021, 8, 5), gold, K, { p: [Math.sin(a) * 0.037, 0.14 + Math.cos(a) * 0.037, 0.006], s: [1, 1, 0.5] })); }
-    face.add(place(scroll(0.17, gold, K), { p: [0, -0.06, 0] }), place(scroll(0.13, gold, K), { p: [0, -0.2, 0], r: [0, 0, PI] }));
+    face.add(part(torus(0.082, 0.012, 5, 18), gold, 'metal', { p: [0, 0.14, 0] }), part(cyl(0.074, 0.074, 0.012, 22), P.cloth, K, { p: [0, 0.14, 0], r: [PI / 2, 0, 0] }), part(sph(0.017, 8, 6), gold, 'metal', { p: [0, 0.14, 0.008] }));
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; face.add(part(sph(0.021, 6, 4), gold, 'metal', { p: [Math.sin(a) * 0.037, 0.14 + Math.cos(a) * 0.037, 0.006], s: [1, 1, 0.5] })); }
+    face.add(place(scroll(0.17, gold, 'metal'), { p: [0, -0.06, 0] }), place(scroll(0.13, gold, 'metal'), { p: [0, -0.2, 0], r: [0, 0, PI] }));
     splat.add(face);
   }
   g.add(splat);
@@ -781,9 +780,9 @@ function carvedChair() {
 function tableBanquet() {
   const g = group([], null, 'table-2'), y = 0.79, r = 0.98;
   g.add(clothOver(r, y - 0.004, 0.03, 13, 0xa8182a, 0x5c0c1c, { flare: 0.1, depth: 0.045, band: P.gilt }));
-  g.add(clothOver(r + 0.02, y, y - 0.2, 13, 0xf0b63a, 0xb87a1e, { flare: 0.09, depth: 0.05, band: P.lacquer, kind: 'soft' }));
+  g.add(clothOver(r + 0.02, y, y - 0.2, 13, 0xf6be1a, 0xa8660e, { flare: 0.09, depth: 0.05, band: P.lacquer, kind: 'soft' }));
   // beads along the edge of the overcloth
-  for (let i = 0; i < 52; i++) { const a = (i / 52) * TAU, k = 1 + Math.sin(a * 13) * 0.05; g.add(part(sph(0.016, 6, 5), P.lacquer, 'gloss', { p: [Math.cos(a) * (r + 0.112) * k, y - 0.212, Math.sin(a) * (r + 0.112) * k] })); }
+  for (let i = 0; i < 39; i++) { const a = (i / 39) * TAU, k = 1 + Math.sin(a * 13) * 0.05; g.add(part(sph(0.018, 6, 4), P.lacquer, 'gloss', { p: [Math.cos(a) * (r + 0.112) * k, y - 0.212, Math.sin(a) * (r + 0.112) * k] })); }
   // the turntable: gilt foot, thick clear glass, a bright edge
   const gy = y + 0.075, gr = 0.62;
   g.add(part(lathe([[0, 0], [0.2, 0], [0.22, 0.012], [0.15, 0.03], [0.13, 0.05], [0.17, 0.062], [0, 0.062]], 26), C.gold, 'gloss', { p: [0, y, 0] }));
@@ -797,7 +796,7 @@ function tableBanquet() {
   const seats = [48, 105, 155, 205, 255, 312];
   for (const o of around([15, ...seats, 345].map((a) => a), 0.8, () => setting({ rich: true }))) { o.position.y = y + 0.002; g.add(o); }
   for (const o of around(seats, 1.34, carvedChair)) g.add(o);
-  g.add(lamp(0xffc88a, 6, 4.5, [0.3, 2.1, 0.7]));
+  g.add(lamp(0xffb860, 3.6, 4.5, [0.3, 2.1, 0.7]));
   return bake(fitted(g, 0.95));
 }
 
@@ -888,8 +887,8 @@ const NEON_TEXT = {
 };
 
 // A glass tube lit from inside: white-hot along the middle, its colour at the edges.
-function neonTube(points, r, color, tubular, white = 0.8) {
-  const T = tubular || Math.max(3, Math.round(points.length * 1.6)), geo = sweep(points, { rx: r, radial: 7, tubular: T }), n = geo.attributes.normal, core = lighten(color, white);
+function neonTube(points, r, color, tubular, hot = lighten(color, 0.8)) {
+  const T = tubular || Math.max(3, Math.round(points.length * 1.6)), geo = sweep(points, { rx: r, radial: 7, tubular: T }), n = geo.attributes.normal, core = hot;
   return part(paintFn(geo, (x, y, z, i) => mix(color, core, clamp(n.getZ(i) * 1.25 - 0.2))), null, 'glow');
 }
 
@@ -897,7 +896,7 @@ function neonTube(points, r, color, tubular, white = 0.8) {
 // halo }]. The halo is one additive picture w x h, painted from the same lines.
 function neonSign(key, strokes, w, h, { z = 0.05, blur = 0.13, power = 1 } = {}) {
   const g = group([], null, 'neon');
-  for (const s of strokes) g.add(neonTube(s.pts, s.r, s.color, s.seg, s.white));
+  for (const s of strokes) g.add(neonTube(s.pts, s.r, s.color, s.seg, s.hot));
   const px = 150, map = picture('neon:' + key, Math.round(w * px), Math.round(h * px), (x, W, H) => {
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
     x.globalCompositeOperation = 'lighter'; x.lineCap = x.lineJoin = 'round';
@@ -934,11 +933,11 @@ function signNeon() {
   for (const s of [-1, 1]) {
     bar(s * 1.42, -1.6, s * 1.42, 0.72); bar(s * 0.95, -0.6, s * 0.95, 1.2);
     for (const [a, b] of [[-0.52, -0.1], [-0.1, 0.31], [0.31, 0.72]]) { bar(s * 1.42, a, s * 0.95, b, 0.07, 0.016); bar(s * 1.42, b, s * 0.95, b, 0.07, 0.016); }
-    g.add(part(sph(0.05, 8, 6), C.gold, 'gloss', { p: [s * 1.42, 0.75, 0.07] }));
+    g.add(part(sph(0.05, 8, 6), 0xffbe45, 'metal', { p: [s * 1.42, 0.75, 0.07] }));
   }
   // lower storey: the name on a dark board framed in running bulbs
   g.add(part(rbox(w, hB, 0.2, 0.07, 3), P.lacquer, 'gloss', { p: [0, yB, 0.16] }));
-  g.add(part(rbox(w - 0.05, hB - 0.05, 0.2, 0.05, 2), C.gold, 'gloss', { p: [0, yB, 0.172] }));
+  g.add(part(rbox(w - 0.05, hB - 0.05, 0.2, 0.05, 2), 0xffbe45, 'metal', { p: [0, yB, 0.172] }));
   g.add(part(rbox(w - 0.26, hB - 0.26, 0.2, 0.03, 2), P.night, 'soft', { p: [0, yB, 0.182] }));
   const bulbs = [], nx = 20, ny = 6, bx = w / 2 - 0.075, by = hB / 2 - 0.075;
   for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) bulbs.push([lerp(-bx, bx, i / nx), yB + s * by]);
@@ -970,7 +969,7 @@ function signNeon() {
   for (const l of layers) {
     const o = flameOutline(l.w, l.t);
     up.add(part(paintGrad(plate(o, 0.03, 0.006), l.lo, l.hi, 'y', 0.9), null, 'glow', { p: [0, 0.02, l.z] }));
-    if (l.z < 0.05) N.push({ pts: o.map(([x, y]) => [x, y + 0.02, l.z + 0.05]), r: 0.018, color: l.z ? 0xffd23a : 0xff7a2a, white: 0.45, seg: 120 });
+    if (l.z < 0.05) N.push({ pts: o.map(([x, y]) => [x, y + 0.02, l.z + 0.05]), r: 0.018, color: l.z ? 0xffb41e : 0xff6414, hot: l.z ? 0xfff3a8 : 0xffc85a, seg: 120 });
   }
   // the wok, black iron with a blue-white neon rim, tipped so its food shows
   const wok = group([], { p: [0, 0.62, 0.24], r: [0.42, 0, -0.06] });
@@ -988,13 +987,18 @@ function signNeon() {
   }
   wok.add(part(cyl(0.035, 0.04, 0.2, 10), P.blackIron, 'iron', { p: [R + 0.1, 0.03, 0], r: [0, 0, -PI / 2 + 0.16] }), part(capsule(0.052, 0.34, 5, 12), C.wood, 'gloss', { p: [R + 0.36, 0.075, 0], r: [0, 0, -PI / 2 + 0.16] }));
   // food: prawns, greens, egg and noodles, in the pan and in the air
-  const prawn = () => group([part(sweep(Array.from({ length: 8 }, (_, i) => { const a = -0.6 + (i / 7) * 4; return [Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0]; }), { rx: (t) => lerp(0.05, 0.022, t), radial: 8, tubular: 14 }), 0xff6e42, 'glow'), part(petal(0.08, 0.08, { th: 0.01, both: true, fat: 1.4 }), 0xff4a2a, 'glow', { p: [-0.07, -0.025, 0], r: [0, 0, -2.4] })]);
-  const shaded = (o) => { o.traverse((m) => { if (m.isMesh) lit(m.geometry, m.material.userData.kitKind === 'glow' ? new THREE.Color().fromBufferAttribute(m.geometry.attributes.color, 0).getHex() : 0xffffff, { lo: 0.6, hi: 1.2 }); }); return o; };
-  const leafy = () => glowing(petal(0.24, 0.13, { th: 0.03, both: true, bend: 0.3 }), 0x4fd06a);
-  const egg = () => group([glowing(sph(0.085, 10, 6), 0xfffbef, { s: [1.2, 0.35, 1] }), glowing(sph(0.042, 8, 6), 0xffc22e, { p: [0.01, 0.02, 0] })]);
-  for (const [make, x, z, ry] of [[() => shaded(prawn()), -0.28, 0.2, 0.3], [() => shaded(prawn()), 0.24, 0.24, 2.2], [leafy, 0.02, 0.28, 0.9], [egg, 0.05, 0.02, 0], [leafy, -0.3, -0.02, 2.4], [() => shaded(prawn()), 0.34, -0.06, 1.2], [leafy, 0.44, 0.12, 4]]) wok.add(place(make(), { p: [x, 0.17 - Math.hypot(x, z) * 0.12, z], r: [-PI / 2 + 0.5, 0, ry] }));
+  const prawn = () => {
+    const pts = Array.from({ length: 8 }, (_, i) => { const a = -0.6 + (i / 7) * 4; return [Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0]; });
+    const body = sweep(pts, { rx: (t) => lerp(0.052, 0.024, t), radial: 8, tubular: 18 });
+    const p = group([glowing(body, (x, y, z, i) => (Math.floor(i / 8) % 4 === 0 ? 0xe8401e : 0xff8a5a), null, { lo: 0.62, hi: 1.12 })]);
+    for (const a of [-2.75, -2.2]) p.add(glowing(petal(0.1, 0.055, { th: 0.01, both: true, fat: 1.4 }), 0xf0401e, { p: [-0.07, -0.02, 0], r: [0, 0, a] }));
+    return p;
+  };
+  const leafy = () => { const geo = petal(0.24, 0.13, { th: 0.03, both: true, bend: 0.3, nv: 4 }); return glowing(geo, byU(geo, (u, v) => (Math.abs(v) < 0.1 ? 0xb8f08a : v > 0 ? 0x3fc05a : 0x2fa34c))); };
+  const egg = () => group([glowing(sph(0.085, 16, 8), 0xfffbef, { s: [1.2, 0.35, 1] }), glowing(sph(0.044, 12, 8), 0xffb81e, { p: [0.01, 0.02, 0] })]);
+  for (const [make, x, z, ry] of [[prawn, -0.28, 0.2, 0.3], [prawn, 0.24, 0.24, 2.2], [leafy, 0.02, 0.28, 0.9], [egg, 0.05, 0.02, 0], [leafy, -0.3, -0.02, 2.4], [prawn, 0.34, -0.06, 1.2], [leafy, 0.44, 0.12, 4]]) wok.add(place(make(), { p: [x, 0.17 - Math.hypot(x, z) * 0.12, z], r: [-PI / 2 + 0.5, 0, ry] }));
   up.add(wok);
-  for (const [make, x, y, rz, s] of [[() => shaded(prawn()), -0.44, 1.08, 0.8, 1.45], [() => shaded(prawn()), 0.42, 1.26, -0.7, 1.45], [leafy, -0.16, 1.36, 0.5, 1.25], [leafy, 0.56, 0.98, -1.1, 1.15], [() => place(egg(), { r: [1.1, 0, 0.3] }), 0.12, 1.08, 0, 1.4]]) up.add(group([make()], { p: [x, y, 0.3], r: [0, 0, rz], s }));
+  for (const [make, x, y, rz, s] of [[prawn, -0.44, 1.08, 0.8, 1.45], [prawn, 0.42, 1.26, -0.7, 1.45], [leafy, -0.16, 1.36, 0.5, 1.25], [leafy, 0.56, 0.98, -1.1, 1.15], [() => place(egg(), { r: [1.1, 0, 0.3] }), 0.12, 1.08, 0, 1.4]]) up.add(group([make()], { p: [x, y, 0.3], r: [0, 0, rz], s }));
   // bulbs round the arch, the neon outline of the fire
   const crown = [];
   for (let i = 0; i <= 20; i++) { const a = (i / 20) * PI; crown.push([Math.cos(a) * 1.075, 0.6 + Math.sin(a) * 0.94, -0.03]); }
@@ -1008,7 +1012,7 @@ function signNeon() {
   for (const s of [-1, 1]) {
     const l = group([], { p: [s * 1.42, 0.62, 0.24], s: 0.9 });
     l.add(part(paintGrad(lathe(Array.from({ length: 9 }, (_, i) => { const a = lerp(-1.25, 1.25, i / 8); return [Math.cos(a) * 0.17, -0.27 + Math.sin(a) * 0.15]; }), 14), 0xd8301c, 0xff7a44, 'y'), null, 'glow'));
-    for (const y of [-0.115, -0.425]) l.add(part(cyl(0.062, 0.062, 0.032, 12), C.gold, 'gloss', { p: [0, y, 0] }));
+    for (const y of [-0.115, -0.425]) l.add(part(cyl(0.062, 0.062, 0.032, 12), 0xffbe45, 'metal', { p: [0, y, 0] }));
     l.add(part(cyl(0.006, 0.006, 0.12, 5), P.blackIron, 'soft', { p: [0, -0.05, 0] }), part(cyl(0.012, 0.03, 0.16, 8), P.ribbon, 'matte', { p: [0, -0.52, 0] }));
     g.add(l);
     bar(s * 1.42, 0.66, s * 1.42, 0.66 + 0.001);
@@ -1091,17 +1095,17 @@ function panelRing(map, r, h, { n = 8, width = null, pics = 4, y = 0, flare = 0 
 
 // 升级: the eight-sided palace lantern: a curling roof, painted silk, a tassel from every horn.
 function lampPalace() {
-  const g = group([], null, 'lamp-1'), wood = P.rosewood, red = P.lacquer, gold = P.gilt, K = 'gloss', oct = group([], { r: [0, PI / 8, 0] });
+  const g = group([], null, 'lamp-1'), wood = P.rosewood, red = P.lacquer, gold = 0xffbe45, K = 'gloss', oct = group([], { r: [0, PI / 8, 0] });
   const ring = (prof, color, kind = K) => oct.add(part(facet(lathe(prof, 8)), color, kind));
   // hook, chain, finial
-  for (let i = 0; i < 3; i++) g.add(part(torus(0.03, 0.009, 6, 14), gold, K, { p: [0, -0.03 - i * 0.045, 0], r: [0, (i % 2) * PI / 2, 0], s: [0.75, 1, 1] }));
-  g.add(part(lathe([[0, -0.36], [0.1, -0.36], [0.11, -0.33], [0.05, -0.3], [0.045, -0.27], [0.085, -0.23], [0.075, -0.18], [0.025, -0.15], [0, -0.145]], 18), gold, K));
+  for (let i = 0; i < 3; i++) g.add(part(torus(0.03, 0.009, 6, 14), gold, 'metal', { p: [0, -0.03 - i * 0.045, 0], r: [0, (i % 2) * PI / 2, 0], s: [0.75, 1, 1] }));
+  g.add(part(lathe([[0, -0.36], [0.1, -0.36], [0.11, -0.33], [0.05, -0.3], [0.045, -0.27], [0.085, -0.23], [0.075, -0.18], [0.025, -0.15], [0, -0.145]], 18), gold, 'metal'));
   // the roof sweeps out and up into eight horns
   ring([[0.72, -0.545], [0.7, -0.515], [0.5, -0.475], [0.3, -0.42], [0.12, -0.34], [0, -0.34]], red);
   ring([[0.5, -0.56], [0.72, -0.545]], darken(red, 0.4), 'soft');
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + PI / 8, at = (d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];
-    g.add(part(sweep([at(0.13, -0.335), at(0.32, -0.42), at(0.52, -0.472), at(0.72, -0.515), at(0.83, -0.47), at(0.86, -0.39), at(0.8, -0.355), at(0.765, -0.395)], { rx: (t) => lerp(0.017, 0.026, t), radial: 7, tubular: 26 }), gold, K));
+    g.add(part(sweep([at(0.13, -0.335), at(0.32, -0.42), at(0.52, -0.472), at(0.72, -0.515), at(0.83, -0.47), at(0.86, -0.39), at(0.8, -0.355), at(0.765, -0.395)], { rx: (t) => lerp(0.017, 0.026, t), radial: 7, tubular: 26 }), gold, 'metal'));
     g.add(part(sph(0.03, 9, 7), 0xff5a3a, K, { p: at(0.79, -0.405) }));
     g.add(place(tassel(0.5, { r: 0.036, bead: P.jade }), { p: at(0.82, -0.485) }));
   }
@@ -1118,10 +1122,10 @@ function lampPalace() {
     g.add(part(rbox(0.045, h + 0.04, 0.045, 0.012, 1), wood, K, { p: [Math.sin(a) * R0, cy, Math.cos(a) * R0], r: [0, a, 0] }));
     // each panel: a thin gilt frame with fretwork across its head
     const f = group([], { p: [Math.sin((i / 8) * TAU) * (ap + 0.004), cy, Math.cos((i / 8) * TAU) * (ap + 0.004)], r: [0, (i / 8) * TAU, 0] }), fw = 0.345;
-    f.add(frameBars(fw, h - 0.02, 0.014, 0.014, gold, K));
-    f.add(part(rbox(fw, 0.012, 0.012, 0.003, 1), gold, K, { p: [0, h / 2 - 0.09, 0.006] }));
-    for (let j = -2; j <= 2; j++) f.add(part(rbox(0.01, 0.075, 0.012, 0.003, 1), gold, K, { p: [j * 0.06, h / 2 - 0.05, 0.006], r: [0, 0, (j % 2) * 0.7] }));
-    for (const k of [-1, 1]) f.add(part(plate([[0, 0], [k * 0.09, 0], [k * 0.03, 0.03], [0, 0.09]].slice(0).sort(() => 0), 0.01, 0.002), gold, K, { p: [-k * (fw / 2 - 0.01), -h / 2 + 0.02, 0.002] }));
+    f.add(frameBars(fw, h - 0.02, 0.014, 0.014, gold, 'metal'));
+    f.add(part(rbox(fw, 0.012, 0.012, 0.003, 1), gold, 'metal', { p: [0, h / 2 - 0.09, 0.006] }));
+    for (let j = -2; j <= 2; j++) f.add(part(rbox(0.01, 0.075, 0.012, 0.003, 1), gold, 'metal', { p: [j * 0.06, h / 2 - 0.05, 0.006], r: [0, 0, (j % 2) * 0.7] }));
+    for (const k of [-1, 1]) f.add(part(plate([[0, 0], [k * 0.09, 0], [k * 0.03, 0.03], [0, 0.09]].slice(0).sort(() => 0), 0.01, 0.002), gold, 'metal', { p: [-k * (fw / 2 - 0.01), -h / 2 + 0.02, 0.002] }));
     g.add(f);
   }
   // the small lower storey
@@ -1130,7 +1134,7 @@ function lampPalace() {
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * TAU; g.add(part(sweep([[Math.sin(a) * 0.345, y1, Math.cos(a) * 0.345], [Math.sin(a) * 0.275, y1 - 0.15, Math.cos(a) * 0.275]], { rx: 0.014, radial: 5, tubular: 2 }), wood, K)); }
   ring([[0.1, y1 - 0.24], [0.25, y1 - 0.19], [0.295, y1 - 0.165], [0.28, y1 - 0.14], [0, y1 - 0.14]], wood);
   ring([[0.297, y1 - 0.172], [0.3, y1 - 0.158]], gold);
-  g.add(part(lathe([[0, y1 - 0.33], [0.05, y1 - 0.31], [0.07, y1 - 0.27], [0.1, y1 - 0.235], [0, y1 - 0.23]], 16), gold, K));
+  g.add(part(lathe([[0, y1 - 0.33], [0.05, y1 - 0.31], [0.07, y1 - 0.27], [0.1, y1 - 0.235], [0, y1 - 0.23]], 16), gold, 'metal'));
   g.add(place(tassel(0.46, { r: 0.07, bead: P.jade }), { p: [0, y1 - 0.32, 0] }));
   g.add(oct);
   g.add(glow(0xffb45a, 2.6, 0.36, { p: [0, cy, 0] }));
@@ -1139,7 +1143,7 @@ function lampPalace() {
 
 // 满星: three tiers of cut crystal on gilt rings, candle lamps, and the light they scatter.
 function lampCrystal() {
-  const g = group([], null, 'lamp-2'), gold = P.gilt, K = 'gloss', R = rng(17);
+  const g = group([], null, 'lamp-2'), gold = 0xffc24d, K = 'gloss', R = rng(17);
   const cut = facet(new THREE.OctahedronGeometry(1, 0)); cut.deleteAttribute('uv');
   const tones = [0xfff6e2, 0xffe7b4, 0xffd07a, 0xfffaf0, 0xe2eeff, 0xffdf9a, 0xffe2c8];
   const crystal = (p, r, len = 1.35) => { const o = cut.clone(); o.rotateY(R() * PI); g.add(glowing(o, tones[Math.floor(R() * tones.length)], { p, s: [r, r * len, r] }, { lo: lerp(0.12, 0.42, R()), hi: lerp(0.95, 1.4, R()) })); };
@@ -1153,16 +1157,16 @@ function lampCrystal() {
     }
   };
   const hoop = (r, y, hgt, rich) => {
-    g.add(part(lathe([[r - 0.02, y - hgt / 2], [r + 0.02, y - hgt / 2 - 0.004], [r + 0.03, y - hgt / 2 + 0.012], [r + 0.012, y - hgt * 0.2], [r + 0.012, y + hgt * 0.2], [r + 0.03, y + hgt / 2 - 0.012], [r + 0.02, y + hgt / 2 + 0.004], [r - 0.02, y + hgt / 2], [r - 0.02, y - hgt / 2]], 48), gold, K));
-    for (let i = 0; i < rich; i++) { const a = ((i + 0.5) / rich) * TAU; g.add(part(sph(0.03, 9, 6), i % 2 ? P.lacquer : gold, K, { p: at(a, r + 0.014, y), r: [0, a, 0], s: [1.2, 1, 0.5] })); }
+    g.add(part(lathe([[r - 0.02, y - hgt / 2], [r + 0.02, y - hgt / 2 - 0.004], [r + 0.03, y - hgt / 2 + 0.012], [r + 0.012, y - hgt * 0.2], [r + 0.012, y + hgt * 0.2], [r + 0.03, y + hgt / 2 - 0.012], [r + 0.02, y + hgt / 2 + 0.004], [r - 0.02, y + hgt / 2], [r - 0.02, y - hgt / 2]], 48), gold, 'metal'));
+    for (let i = 0; i < rich; i++) { const a = ((i + 0.5) / rich) * TAU; g.add(part(sph(0.03, 9, 6), i % 2 ? P.lacquer : gold, 'metal', { p: at(a, r + 0.014, y), r: [0, a, 0], s: [1.2, 1, 0.5] })); }
   };
   // ceiling rose, stem
-  g.add(part(lathe([[0, -0.08], [0.06, -0.08], [0.09, -0.055], [0.2, -0.03], [0.21, 0], [0, 0]], 28), gold, K));
-  g.add(part(lathe([[0, -1.72], [0.02, -1.7], [0.035, -1.3], [0.07, -1.15], [0.03, -1.0], [0.03, -0.75], [0.08, -0.64], [0.03, -0.52], [0.03, -0.32], [0.06, -0.24], [0.02, -0.18], [0.018, -0.05]], 14), gold, K));
+  g.add(part(lathe([[0, -0.08], [0.06, -0.08], [0.09, -0.055], [0.2, -0.03], [0.21, 0], [0, 0]], 28), gold, 'metal'));
+  g.add(part(lathe([[0, -1.72], [0.02, -1.7], [0.035, -1.3], [0.07, -1.15], [0.03, -1.0], [0.03, -0.75], [0.08, -0.64], [0.03, -0.52], [0.03, -0.32], [0.06, -0.24], [0.02, -0.18], [0.018, -0.05]], 14), gold, 'metal'));
   const T = [[0.3, -0.34], [0.64, -0.72], [1.0, -1.12]];
   hoop(T[0][0], T[0][1], 0.07, 12); hoop(T[1][0], T[1][1], 0.08, 20); hoop(T[2][0], T[2][1], 0.11, 30);
   // gilt arms from the stem to each ring
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; g.add(part(sweep([at(a, 0.03, -0.62), at(a, 0.3, -0.82), at(a, 0.5, -0.76), at(a, 0.64, -0.7)], { rx: 0.014, radial: 5, tubular: 10 }), gold, K), part(sweep([at(a, 0.04, -1.02), at(a, 0.45, -1.3), at(a, 0.8, -1.22), at(a, 1.0, -1.12)], { rx: 0.016, radial: 5, tubular: 12 }), gold, K)); }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2; g.add(part(sweep([at(a, 0.03, -0.62), at(a, 0.3, -0.82), at(a, 0.5, -0.76), at(a, 0.64, -0.7)], { rx: 0.014, radial: 5, tubular: 10 }), gold, 'metal'), part(sweep([at(a, 0.04, -1.02), at(a, 0.45, -1.3), at(a, 0.8, -1.22), at(a, 1.0, -1.12)], { rx: 0.016, radial: 5, tubular: 12 }), gold, 'metal')); }
   strings(14, 0.06, -0.14, 0.3, -0.3, 4, 0.02, 0.026);
   strings(22, 0.31, -0.37, 0.63, -0.68, 7, 0.07, 0.029);
   strings(32, 0.65, -0.76, 0.99, -1.06, 7, 0.08, 0.031);
@@ -1170,14 +1174,14 @@ function lampCrystal() {
   strings(20, 0.62, -0.76, 0.2, -1.0, 6, 0.05, 0.026);
   for (const [r, y, n, len] of [[0.3, -0.385, 16, 0.085], [0.65, -0.77, 30, 0.1], [1.005, -1.185, 44, 0.13]]) for (let i = 0; i < n; i++) drop(at((i / n) * TAU, r + 0.006, y), len * (i % 2 ? 1 : 0.76));
   // the great ball at the bottom
-  g.add(part(lathe([[0, -1.8], [0.05, -1.79], [0.12, -1.735], [0.13, -1.7], [0.1, -1.68], [0, -1.68]], 20), gold, K));
+  g.add(part(lathe([[0, -1.8], [0.05, -1.79], [0.12, -1.735], [0.13, -1.7], [0.1, -1.68], [0, -1.68]], 20), gold, 'metal'));
   const ball = facet(new THREE.IcosahedronGeometry(0.095, 1)); ball.deleteAttribute('uv');
-  g.add(glowing(ball, 0xfff1d2, { p: [0, -1.87, 0] }, { lo: 0.3, hi: 1.35 }));
+  g.add(glowing(ball, 0xffdf9e, { p: [0, -1.87, 0] }, { lo: 0.3, hi: 1.35 }));
   // candle lamps on the two lower rings
   const flames = [];
   for (const [r, y, n, k] of [[0.66, -0.68, 8, 0.85], [1.04, -1.06, 14, 1]]) for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * TAU, p = at(a, r + 0.05, y);
-    g.add(part(lathe([[0, 0], [0.02, 0], [0.055, 0.028], [0.06, 0.036], [0.05, 0.038], [0, 0.02]].map(([x, yy]) => [x * k, yy * k]), 12), gold, K, { p }));
+    g.add(part(lathe([[0, 0], [0.02, 0], [0.055, 0.028], [0.06, 0.036], [0.05, 0.038], [0, 0.02]].map(([x, yy]) => [x * k, yy * k]), 12), gold, 'metal', { p }));
     g.add(part(cyl(0.02 * k, 0.02 * k, 0.09 * k, 9), 0xfff4d8, 'glow', { p: [p[0], p[1] + 0.07 * k, p[2]] }));
     g.add(part(lathe([[0, 0], [0.02, 0.018], [0.024, 0.036], [0.012, 0.07], [0, 0.095]].map(([x, yy]) => [x * k, yy * k]), 9), 0xfffbe6, 'glow', { p: [p[0], p[1] + 0.115 * k, p[2]] }));
     flames.push([p[0], p[1] + 0.155 * k, p[2]]);
@@ -1209,7 +1213,7 @@ function lilyPad(r, color = 0x3f9f58, finish = 'soft') {
 function lotus(r, { tip = 0xff6f9c, root = 0xffe6ee, finish = 'soft', gold = C.gold } = {}) {
   const S = skin(finish), g = group([], null, 'lotus');
   for (const [n, lean, len, wide, y] of [[8, 1.12, 1.0, 0.62, 0], [8, 0.72, 0.95, 0.6, 0.02], [6, 0.34, 0.82, 0.56, 0.05]]) for (let i = 0; i < n; i++) {
-    const a = ((i + (n === 8 && lean < 1 ? 0.5 : 0)) / n) * TAU, geo = petal(len * r, wide * r, { th: -0.2 * r, both: true, fat: 0.85, lean: -0.22, nu: 6 });
+    const a = ((i + (n === 8 && lean < 1 ? 0.5 : 0)) / n) * TAU, geo = petal(len * r, wide * r, { th: -0.2 * r, both: true, fat: 0.85, lean: -0.22 });
     g.add(group([S(geo, byU(geo, [root, tip]), { r: [lean, 0, 0] })], { p: [0, y * r, 0], r: [0, a, 0] }));
   }
   g.add(S(cyl(r * 0.2, r * 0.12, r * 0.22, 12), gold, { p: [0, r * 0.2, 0] }));
@@ -1280,7 +1284,7 @@ function moneyTree() {
     const hand = group([], { p: tip, r: [Math.cos(a) * 0.7 * (out / 0.42), 0, -Math.sin(a) * 0.7 * (out / 0.42)] });
     const g0 = mix(0x1c7434, 0x3f9a34, R()), n = 7, turn = R() * TAU;
     for (let i = 0; i < n; i++) {
-      const geo = petal(lerp(0.22, 0.28, R()), 0.115, { th: 0.018, both: true, fat: 1.05, lean: 0.3, nu: 6 });
+      const geo = petal(lerp(0.22, 0.28, R()), 0.115, { th: 0.018, both: true, fat: 1.05, lean: 0.3, nu: 5, nv: 4 });
       hand.add(group([part(paintFn(geo, byU(geo, (u, v) => mix(darken(g0, 0.3), lighten(g0, 0.1), clamp(u * 0.8 + (1 - Math.abs(v)) * 0.25)))), null, 'soft', { r: [-1.2, 0, 0] })], { r: [0, turn + (i / n) * TAU, 0] }));
     }
     g.add(hand);
@@ -1296,7 +1300,7 @@ function moneyTree() {
   g.add(bow);
   const coin = () => group([part(cyl(0.05, 0.05, 0.014, 22), P.gilt, 'gloss', { r: [PI / 2, 0, 0] }), part(rbox(0.028, 0.028, 0.017, 0.003, 1), P.lacquerDeep, 'soft')]);
   for (const [a, d, y, kind] of [[0.25, 0.44, 1.05, 0], [-0.55, 0.42, 1.12, 1], [0.95, 0.4, 1.16, 1], [-0.1, 0.32, 1.27, 1], [-1.25, 0.42, 1.0, 0], [1.6, 0.42, 1.02, 0]]) {
-    const h = group([part(cyl(0.007, 0.007, 0.16, 5), P.ribbon, 'soft', { p: [0, -0.06, 0] })], { p: [Math.sin(a) * d, y, Math.cos(a) * d], r: [0, a, 0] });
+    const h = group([part(cyl(0.007, 0.007, 0.16, 5), P.ribbon, 'soft', { p: [0, -0.06, 0] })], { p: [Math.sin(a) * d, y, Math.cos(a) * d], r: [0, a * 0.45, 0] });
     if (kind) h.add(place(coin(), { p: [0, -0.18, 0], s: 1.15 }));
     else h.add(part(rbox(0.105, 0.155, 0.014, 0.006, 1), P.ribbon, 'soft', { p: [0, -0.21, 0] }), part(rbox(0.105, 0.04, 0.018, 0.006, 1), darken(P.ribbon, 0.14), 'soft', { p: [0, -0.155, 0] }), place(label('福', 0.085, { color: '#ffd76a', padX: 0.05, padY: 0.02, lit: true }), { p: [0, -0.225, 0.0085] }));
     g.add(h);
@@ -1306,18 +1310,18 @@ function moneyTree() {
 
 // 升级: goldfish and lotus in a great porcelain bowl on a carved stand.
 function goldfishBowl() {
-  const g = group([], null, 'treasure-1'), wood = 0x7c3320, dk = P.rosewood, gold = P.gilt, K = 'gloss';
+  const g = group([], null, 'treasure-1'), wood = 0x7c3320, dk = P.rosewood, gold = 0xffbe45, K = 'gloss';
   // the stand: a round top on five bowed legs, joined by a ring at the floor
   g.add(part(lathe([[0, 0.47], [0.4, 0.47], [0.44, 0.48], [0.46, 0.505], [0.44, 0.53], [0.4, 0.535], [0, 0.535]], 40), wood, K));
-  g.add(part(torus(0.452, 0.009, 6, 48), gold, K, { p: [0, 0.506, 0], r: [PI / 2, 0, 0] }));
+  g.add(part(torus(0.452, 0.009, 6, 48), gold, 'metal', { p: [0, 0.506, 0], r: [PI / 2, 0, 0] }));
   g.add(part(lathe([[0.36, 0.38], [0.385, 0.38], [0.4, 0.43], [0.39, 0.475]], 40), dk, K));
   g.add(part(torus(0.36, 0.024, 8, 40), wood, K, { p: [0, 0.075, 0], r: [PI / 2, 0, 0] }));
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + PI / 5, at = (d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];
     g.add(part(sweep([at(0.38, 0.46), at(0.46, 0.38), at(0.44, 0.24), at(0.34, 0.12), at(0.36, 0.05), at(0.43, 0.025)], { rx: (t) => lerp(0.045, 0.028, Math.min(1, t * 1.3)), radial: 8, tubular: 18 }), wood, K));
-    g.add(part(sph(0.034, 9, 7), gold, K, { p: at(0.445, 0.03) }), part(sph(0.026, 9, 7), gold, K, { p: at(0.5, 0.385) }));
+    g.add(part(sph(0.034, 9, 7), gold, 'metal', { p: at(0.445, 0.03) }), part(sph(0.026, 9, 7), gold, 'metal', { p: at(0.5, 0.385) }));
     const b = a + PI / 5; // cloud carving hung between the legs
-    g.add(place(scroll(0.32, gold, K), { p: [Math.sin(b) * 0.402, 0.385, Math.cos(b) * 0.402], r: [0, b, 0] }));
+    g.add(place(scroll(0.32, gold, 'metal'), { p: [Math.sin(b) * 0.402, 0.385, Math.cos(b) * 0.402], r: [0, b, 0] }));
   }
   // porcelain bowl: white, a blue wave at the foot, lotus scrolls round the belly, gilt lip
   const W = 0xfdfbf4, B = 0x1f5fb0, L = 0x9cc6ea, y = 0.535;
@@ -1347,17 +1351,17 @@ function goldfishBowl() {
 
 // 满星: nine koi on a carved lacquer screen, rising from a lit pool with two fountains.
 function nineFishScreen() {
-  const g = group([], null, 'treasure-2'), wood = 0x7c3320, dk = P.rosewood, gold = P.gilt, K = 'gloss';
+  const g = group([], null, 'treasure-2'), wood = 0x7c3320, dk = P.rosewood, gold = 0xffbe45, K = 'gloss';
   // the pool: dark stone, a gilt lip, a belt of carved lotus petals
   const pw = 2.5, pd = 1.02, ph = 0.36, outline = (w, d, r) => roundRect(w, d, r, 7);
   const lay = (geo, y) => { geo.rotateX(-PI / 2); geo.translate(0, y, 0); return geo; };
   g.add(part(lay(plate(outline(pw + 0.12, pd + 0.12, 0.3), 0.07, 0.02), 0), 0x3a2a30, K));
   g.add(part(lay(plate(outline(pw, pd, 0.26), ph - 0.05, 0.02, [outline(pw - 0.18, pd - 0.18, 0.2)]), 0.05), 0x27424a, K));
-  g.add(part(lay(plate(outline(pw + 0.05, pd + 0.05, 0.28), 0.045, 0.016, [outline(pw - 0.2, pd - 0.2, 0.19)]), ph - 0.015), gold, K));
+  g.add(part(lay(plate(outline(pw + 0.05, pd + 0.05, 0.28), 0.045, 0.016, [outline(pw - 0.2, pd - 0.2, 0.19)]), ph - 0.015), 0xf5b02e, 'gloss'));
   const rim = outline(pw + 0.012, pd + 0.012, 0.26), curve = new THREE.CatmullRomCurve3([...rim, rim[0]].map(([x, y]) => new THREE.Vector3(x, 0, -y)), false, 'chordal'), N = 40;
   for (let i = 0; i < N; i++) {
     const t = (i + 0.5) / N, p = curve.getPointAt(t), d = curve.getTangentAt(t), a = Math.atan2(d.x, d.z) + PI / 2;
-    g.add(part(petal(0.2, 0.15, { th: 0.04, fat: 0.8, lean: 0.14 }), i % 2 ? gold : 0xd9483a, K, { p: [p.x, 0.085, p.z], r: [0, a + PI, 0] }));
+    g.add(part(petal(0.2, 0.15, { th: 0.04, fat: 0.8, lean: 0.14 }), i % 2 ? 0xf5b02e : 0xd9483a, K, { p: [p.x, 0.085, p.z], r: [0, a + PI, 0] }));
   }
   g.add(part(paintFn(lay(plate(outline(pw - 0.17, pd - 0.17, 0.2), 0.02, 0.002), 0.16), (x, y, z) => mix(0x8ff5e6, 0x1597a8, clamp(Math.abs(x) / 1.2 * 0.7 + Math.abs(z - 0.1) * 0.7))), null, 'glow'));
   const R = rng(31);
@@ -1367,21 +1371,21 @@ function nineFishScreen() {
 
   // the screen, set across the back of the pool
   const sc = group([], { p: [0, 0, -0.2] }), w = 2.12, h = 1.46, cy = 1.2;
-  sc.add(part(rbox(w + 0.3, 0.13, 0.26, 0.03, 2), wood, K, { p: [0, 0.38, 0] }), part(rbox(w + 0.32, 0.022, 0.275, 0.008, 1), gold, K, { p: [0, 0.42, 0] }));
-  sc.add(place(frameBars(w, h, 0.11, 0.12, wood, K), { p: [0, cy, -0.06] }), place(frameBars(w - 0.21, h - 0.21, 0.022, 0.05, gold, K), { p: [0, cy, 0.005] }));
+  sc.add(part(rbox(w + 0.3, 0.13, 0.26, 0.03, 2), wood, K, { p: [0, 0.38, 0] }), part(rbox(w + 0.32, 0.022, 0.275, 0.008, 1), gold, 'metal', { p: [0, 0.42, 0] }));
+  sc.add(place(frameBars(w, h, 0.11, 0.12, wood, K), { p: [0, cy, -0.06] }), place(frameBars(w - 0.21, h - 0.21, 0.022, 0.05, gold, 'metal'), { p: [0, cy, 0.005] }));
   for (const s of [-1, 1]) {
     sc.add(part(rbox(0.1, h + 0.16, 0.16, 0.03, 2), dk, K, { p: [s * (w / 2 + 0.03), cy, 0] }));
     sc.add(place(lotus(0.12, { root: P.giltDeep, tip: P.giltLight, finish: K, gold }), { p: [s * (w / 2 + 0.03), cy + h / 2 + 0.09, 0] }));
     // carved wings that prop it up on both sides
     const wing = [[0, 0], [0.21, 0], [0.2, 0.09], [0.13, 0.13], [0.14, 0.24], [0.08, 0.29], [0.08, 0.42], [0, 0.54]].map(([x, y]) => [x * s, y]);
-    sc.add(part(plate(s > 0 ? wing : wing.reverse(), 0.05, 0.012), wood, K, { p: [s * (w / 2 + 0.07), 0.44, -0.025] }), place(scroll(0.17, gold, K), { p: [s * (w / 2 + 0.15), 0.53, 0.028] }));
+    sc.add(part(plate(s > 0 ? wing : wing.reverse(), 0.05, 0.012), wood, K, { p: [s * (w / 2 + 0.07), 0.44, -0.025] }), place(scroll(0.17, gold, 'metal'), { p: [s * (w / 2 + 0.15), 0.53, 0.028] }));
   }
   // crest: gilt clouds around a red tablet
   const crest = [[-0.74, 0], [-0.66, 0.1], [-0.5, 0.1], [-0.42, 0.2], [-0.24, 0.21], [0, 0.29], [0.24, 0.21], [0.42, 0.2], [0.5, 0.1], [0.66, 0.1], [0.74, 0]].reverse();
   sc.add(part(plate(crest, 0.09, 0.02), wood, K, { p: [0, cy + h / 2 - 0.02, -0.045] }));
-  sc.add(part(rbox(0.68, 0.17, 0.04, 0.02, 2), gold, K, { p: [0, cy + h / 2 + 0.09, 0.05] }), part(rbox(0.645, 0.135, 0.042, 0.015, 1), P.lacquer, K, { p: [0, cy + h / 2 + 0.09, 0.054] }));
+  sc.add(part(rbox(0.68, 0.17, 0.04, 0.02, 2), gold, 'metal', { p: [0, cy + h / 2 + 0.09, 0.05] }), part(rbox(0.645, 0.135, 0.042, 0.015, 1), P.lacquer, K, { p: [0, cy + h / 2 + 0.09, 0.054] }));
   sc.add(place(label('年年有余', 0.135, { color: '#ffe07a', padX: 0.05, padY: 0.02 }), { p: [0, cy + h / 2 + 0.09, 0.078] }));
-  for (const s of [-1, 1]) sc.add(place(scroll(0.22, gold, K), { p: [s * 0.52, cy + h / 2 + 0.05, 0.05] }));
+  for (const s of [-1, 1]) sc.add(place(scroll(0.22, gold, 'metal'), { p: [s * 0.52, cy + h / 2 + 0.05, 0.05] }));
   // the field: deep teal lacquer, waves drawn in gold
   const field = picture('waves', 1024, 704, (x, W, H) => {
     const bg = x.createRadialGradient(W / 2, H * 0.5, 40, W / 2, H / 2, W * 0.62);
@@ -1450,7 +1454,7 @@ function shingles(g, S, curve, radius, { from = 0, to = 1, size, flat = 0.6, bac
 }
 
 // Colours of a carving: main, light, dark, belly, fin, accents, eye, and its material.
-const WOODCARVING = { kind: 'soft', main: 0xc58748, light: 0xeabb7c, dark: 0x7d4826, belly: 0xe6b678, fin: 0x9c5c2e, enamel: 0xb87a40, enamel2: 0xd49a58, mane: 0x8f5228, eye: 0x3a1c10, white: 0xf0cd98, tongue: 0x8f5228 };
+const WOODCARVING = { kind: 'soft', main: 0xd2934f, light: 0xf4c98a, dark: 0x834c27, belly: 0xefc184, fin: 0x9c5c2e, enamel: 0xb87a40, enamel2: 0xd49a58, mane: 0x8f5228, eye: 0x3a1c10, white: 0xf0cd98, tongue: 0x8f5228 };
 const GOLDCARVING = { kind: 'metal', main: 0xffb52e, light: 0xffdf80, dark: 0xb8660e, belly: 0xffe39a, fin: 0xff6a1e, enamel: 0x18b08c, enamel2: 0xf03a24, mane: 0xff8420, eye: 0x17131a, white: 0xffffff, tongue: 0xe0302a };
 
 // The head of a dragon in relief, facing +X, about 1.5 long with its mane; the neck joins at the origin.
@@ -1570,7 +1574,7 @@ function phoenix(c, { tails = null } = {}) {
 // A carved cloud, w wide: a heap of curls on a wisp, facing +Z.
 function cloud(w, c, flip = 1) {
   const g = group([], { s: [w * flip, w, w] }, 'cloud'), K = c.kind;
-  const curl = (x, y, r, dir, z) => { const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20, a = -PI / 2 - dir * t * 1.75 * TAU, q = lerp(r, r * 0.16, t); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q + (r - q) * 0.1, z]); } g.add(part(sph(r * 0.98, 14, 8), c.dark, K, { p: [x, y, z - r * 0.12], s: [1, 1, 0.22] }), part(relief(pts, (t) => r * lerp(0.2, 0.1, t), { seg: 30, radial: 5, flat: 1, color: c.light }), null, K)); };
+  const curl = (x, y, r, dir, z) => { const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20, a = -PI / 2 - dir * t * 1.75 * TAU, q = lerp(r, r * 0.16, t); pts.push([x + Math.cos(a) * q, y + Math.sin(a) * q + (r - q) * 0.1, z]); } g.add(part(sph(r * 0.98, 12, 6), c.dark, K, { p: [x, y, z - r * 0.12], s: [1, 1, 0.22] }), part(relief(pts, (t) => r * lerp(0.2, 0.1, t), { seg: 24, radial: 4, flat: 1, color: c.light }), null, K)); };
   curl(-0.22, 0.02, 0.17, 1, 0.02); curl(0.02, 0.13, 0.21, -1, 0.04); curl(0.25, 0.0, 0.15, -1, 0.02);
   for (const [y, x0, x1, k] of [[-0.13, -0.52, 0.42, 0.034], [-0.2, -0.3, 0.6, 0.026]]) g.add(part(relief([[x0, y - 0.02, 0], [(x0 + x1) / 2, y + 0.02, 0], [x1, y - 0.03, 0]], (t) => k * Math.sin(PI * clamp(t * 0.9 + 0.05)) + 0.006, { seg: 14, radial: 5, flat: 1, color: c.main }), null, K));
   return g;
@@ -1590,7 +1594,7 @@ function surf(w, r, rows, cols) {
   const g = group([], null, 'surf'), n = Math.round(w / (r * 2));
   for (let k = rows - 1; k >= 0; k--) for (let i = 0; i < n + (k % 2 ? -1 : 0); i++) {
     const x = (i - (n - 1 - (k % 2 ? 1 : 0)) / 2) * r * 2, y = k * r * 0.78;
-    [1, 0.72, 0.44].forEach((q, j) => { const o = Array.from({ length: 13 }, (_, m) => [Math.cos((m / 12) * PI) * r * q, Math.sin((m / 12) * PI) * r * q]); g.add(part(plate([...o, [-r * q, -r * 0.3], [r * q, -r * 0.3]], 0.03, 0.006), cols[j], 'gloss', { p: [x, y, (rows - k) * 0.022 + j * 0.012] })); });
+    [1, 0.72, 0.44].forEach((q, j) => { const o = Array.from({ length: 13 }, (_, m) => [Math.cos((m / 12) * PI) * r * q, Math.sin((m / 12) * PI) * r * q]); g.add(part(plate([...o, [-r * q, -r * 0.3], [r * q, -r * 0.3]], 0.03, 0), cols[j], 'gloss', { p: [x, y, (rows - k) * 0.022 + j * 0.012] })); });
   }
   return g;
 }
@@ -1629,21 +1633,22 @@ function wallCloth() {
 // pearl. kx, ky fit it to the panel.
 const COIL = [[-1.34, -0.3], [-1.12, -0.6], [-0.7, -0.66], [-0.4, -0.42], [-0.56, -0.1], [-0.96, -0.02], [-1.26, 0.2], [-1.26, 0.52], [-1.02, 0.7], [-0.76, 0.66]];
 const coiled = (kx, ky, dx = 0, dy = 0) => COIL.map(([x, y], i) => [x * kx + dx, y * ky + dy, 0.1 + (i > 6 ? 0.04 : 0)]);
-const LEGS = [[0.17, -1, -1.9, 0.8], [0.43, -1, -0.35, 0.95], [0.7, -1, -0.5, 0.85], [0.86, -1, -0.75, 1]];
+const LEGS = [ // [where, side, direction, size]
+  [0.17, -1, -1.9, 0.8], [0.43, -1, -0.35, 0.95], [0.7, -1, -0.5, 0.85], [0.86, -1, -0.75, 1]];
 
 // 升级: dragon and phoenix carved in camphor wood, in a rosewood frame.
 function wallCarved() {
-  const g = group([], null, 'wall-1'), w = 2.5, h = 1.62, c = WOODCARVING, dk = 0x5a2817, md = 0x7c3c20;
-  g.add(part(rbox(w - 0.06, h - 0.06, 0.05, 0.01, 1), 0x4a2114, 'soft', { p: [0, 0, 0.025] }));
+  const g = group([], null, 'wall-1'), w = 2.5, h = 1.62, c = WOODCARVING, md = 0x7c3c20;
+  g.add(part(rbox(w - 0.06, h - 0.06, 0.05, 0.01, 1), 0x3d1a10, 'soft', { p: [0, 0, 0.025] }));
   g.add(frameBars(w, h, 0.13, 0.15, md, 'soft'), frameBars(w - 0.24, h - 0.24, 0.028, 0.1, c.main, 'soft'), frameBars(w - 0.02, h - 0.02, 0.022, 0.162, c.fin, 'soft'));
   // fretwork corners
   const fret = (sx, sy) => { const f = group([], { p: [sx * (w / 2 - 0.145), sy * (h / 2 - 0.145), 0.05], s: [-sx, -sy, 1] }); for (const [x0, y0, x1, y1] of [[0, 0.11, 0.3, 0.11], [0.11, 0, 0.11, 0.3], [0.3, 0, 0.3, 0.11], [0, 0.3, 0.11, 0.3], [0.2, 0.11, 0.2, 0.2], [0.11, 0.2, 0.2, 0.2]]) f.add(part(box(Math.max(0.022, x1 - x0 + 0.022), Math.max(0.022, y1 - y0 + 0.022), 0.04), c.fin, 'soft', { p: [(x0 + x1) / 2, (y0 + y1) / 2, 0] })); return f; };
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.add(fret(sx, sy));
-  g.add(dragon(coiled(0.76, 0.76, 0.0, -0.02), 0.08, c, { back: 1, legs: LEGS, head: { s: 3.3, rz: -0.2 }, scale: 0.72 }));
+  g.add(dragon(coiled(0.76, 0.76, 0.0, -0.02), 0.08, c, { back: 1, legs: LEGS.slice(1), head: { s: 3.3, rz: -0.2 }, scale: 0.72 }));
   g.add(place(phoenix(c, { tails: [[[-0.4, -0.12], [-0.8, -0.4], [-0.85, -0.85], [-0.45, -1.15], [0.0, -1.12]], [[-0.36, -0.18], [-0.5, -0.5], [-0.25, -0.8], [0.25, -0.78], [0.6, -0.55]], [[-0.42, -0.02], [-0.95, -0.12], [-1.12, -0.5], [-1.02, -0.95]]] }), { p: [0.54, 0.04, 0.08], s: [-0.42, 0.42, 0.42] }));
   g.add(place(flamingPearl(0.075, c), { p: [-0.02, 0.36, 0.1] }));
   for (const [x, y, k, f] of [[0.12, -0.52, 0.36, 1], [0.03, -0.02, 0.3, -1]]) g.add(place(cloud(k, c, f), { p: [x, y, 0.07] }));
-  return bake(g);
+  return bake(fitted(g, 1.12));
 }
 
 // 满星: the great wall. Red lacquer and gold leaf, a gold dragon and phoenix around a
@@ -1661,7 +1666,7 @@ function wallGold() {
   g.add(part(rbox(w + 0.3, h + 0.3, 0.06, 0.02, 1), P.rosewoodDark, 'soft', { p: [0, 0, -0.005 + 0.0] }));
   g.children[g.children.length - 1].position.z = -0.002; g.children[g.children.length - 1].scale.z = 1; // its face lies just behind the picture
   g.add(frameBars(w + 0.3, h + 0.3, 0.17, 0.14, P.lacquerDeep, 'gloss'), frameBars(w + 0.03, h + 0.03, 0.045, 0.16, gold, K), frameBars(w + 0.33, h + 0.33, 0.04, 0.17, gold, K));
-  for (let i = 0; i < 46; i++) { const u = i / 46, per = 2 * (w + 0.15 + h + 0.15), d = u * per, W2 = w + 0.15, H2 = h + 0.15; const q = d < W2 ? [d - W2 / 2, H2 / 2] : d < W2 + H2 ? [W2 / 2, H2 / 2 - (d - W2)] : d < 2 * W2 + H2 ? [W2 / 2 - (d - W2 - H2), -H2 / 2] : [-W2 / 2, -H2 / 2 + (d - 2 * W2 - H2)]; g.add(part(sph(0.026, 9, 6), i % 2 ? gold : 0xffe7a6, K, { p: [q[0], q[1], 0.145], s: [1, 1, 0.6] })); }
+  for (let i = 0; i < 46; i++) { const u = i / 46, per = 2 * (w + 0.15 + h + 0.15), d = u * per, W2 = w + 0.15, H2 = h + 0.15; const q = d < W2 ? [d - W2 / 2, H2 / 2] : d < W2 + H2 ? [W2 / 2, H2 / 2 - (d - W2)] : d < 2 * W2 + H2 ? [W2 / 2 - (d - W2 - H2), -H2 / 2] : [-W2 / 2, -H2 / 2 + (d - 2 * W2 - H2)]; g.add(part(sph(0.026, 7, 5), i % 2 ? gold : 0xffe7a6, K, { p: [q[0], q[1], 0.145], s: [1, 1, 0.6] })); }
   // crest: gilt clouds rising to a jewel
   const crest = [[-1.0, 0], [-0.92, 0.09], [-0.7, 0.1], [-0.6, 0.19], [-0.36, 0.2], [-0.24, 0.31], [0, 0.4], [0.24, 0.31], [0.36, 0.2], [0.6, 0.19], [0.7, 0.1], [0.92, 0.09], [1.0, 0]].reverse(), ty = h / 2 + 0.13;
   g.add(part(plate(crest, 0.13, 0.03), gold, K, { p: [0, ty, 0.01] }), part(plate(crest.map(([x, y]) => [x * 0.9, y * 0.82 + 0.01]), 0.14, 0.02), P.lacquer, 'gloss', { p: [0, ty, 0.018] }));

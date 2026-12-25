@@ -64,6 +64,8 @@ vendor/three/       three.js r182 的副本
 | `node tools/simtest.cjs` | 规则测试 + 机器人玩家校准难度，几秒钟跑完 |
 | `node tools/syntaxcheck.cjs` | 把每个源文件当作模块检查一遍语法（改完代码先跑它，一秒钟） |
 | `node tools/play.cjs --level kopitiam-1 --shots <目录>` | 机器人在真实页面里从标题一路点进去玩完一关，并截图 |
+| `node tools/peek.cjs --level hawker-9 --at 14,30 --out <目录>` | 快进到某一关的某几秒，拍下当时的画面（加 `--trial 1` 看试玩版） |
+| `node tools/simtest.cjs --trial` | 同样的测试，用试玩版的规则（技能、红包、福袋、合成、不打烊）；只调不打烊用 `--endless` |
 | `node tools/shot.cjs "dev/stage.html?stage=daichow" out.png --size 390x844` | 给任意页面截图，报告页面错误 |
 | `node tools/pubcheck.cjs index.html` | 上线前彩排：只用会发布的文件、在严格的安全策略下打开页面 |
 

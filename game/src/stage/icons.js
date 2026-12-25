@@ -63,15 +63,34 @@ export function createIcons({ size = 168, data = null } = {}) {
     return url;
   }
 
+  // A picture taken with a real camera, as the object asks for (userData.photo { fov, distance,
+  // elevation }): the looks of the trial build.
+  function portrait(obj) {
+    const { renderer, scene, style, canvas } = ensure();
+    const { fov, distance, elevation } = obj.userData.photo, el = (elevation * Math.PI) / 180;
+    finishForStyle(obj, style);
+    const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 20);
+    camera.position.set(0, Math.sin(el) * distance, Math.cos(el) * distance);
+    camera.lookAt(0, 0, 0);
+    scene.add(obj);
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL('image/png');
+    scene.remove(obj);
+    obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    return url;
+  }
+
   const safe = (key, make, opts) => {
     if (cache.has(key)) return cache.get(key);
     let url = null;
-    try { url = shoot(make(), opts); } catch (e) { console.warn('[icons] ' + key + ': ' + (e && e.message)); }
+    try { url = opts?.portrait ? portrait(make()) : shoot(make(), opts); } catch (e) { console.warn('[icons] ' + key + ': ' + (e && e.message)); }
     cache.set(key, url);
     return url;
   };
 
   return {
+    // any object that carries its own camera (userData.photo), kept under `key`
+    portrait: (key, make) => safe(key, make, { portrait: true }),
     // key = recipe id plus mods joined by '+', e.g. 'ckt+egg+spicy'
     dish(key) {
       const [recipe, ...mods] = String(key).split('+');

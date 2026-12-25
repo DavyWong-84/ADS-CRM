@@ -110,6 +110,7 @@ async function start(kept) {
   await nextFrame();
 
   icons = createIcons({ data });
+  if (trial) icons.look = (id) => icons.portrait('look:' + id, () => trial.looks.lookObject(id));
   await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.55 + k * 0.35) });
   icons.release();
 
@@ -181,7 +182,8 @@ function showStall() {
   const stageId = G.venue, stageDef = data.STAGES[stageId];
   audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
-  stage.setAmbient(true);
+  // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
+  stage.setAmbient(true, G.trial ? { makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
   stage.setView('title', { immediate: G.mode === 'boot' });
 }
 
@@ -336,8 +338,9 @@ const callbacks = {
     if (res.ok) keep(null); else audio.play('error');
     return res;
   },
-  upgradeSkill: (id) => { const res = G.trial.collection.upgradeSkill(G.save, id); if (res.ok) keep('buy'); return res; },
-  craft: (id) => { const res = G.trial.collection.craft(G.save, id); if (res.ok) keep('buy'); return res; },
+  // (the sheets play the sound of these two themselves)
+  upgradeSkill: (id) => { const res = G.trial.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
+  craft: (id) => { const res = G.trial.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
   wear: (id) => {
     const res = G.trial.collection.wear(G.save, id);
     if (res.ok) { keep('buy'); if (G.mode === 'menu') showStall(); }

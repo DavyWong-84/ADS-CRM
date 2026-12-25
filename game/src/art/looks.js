@@ -1,4 +1,4 @@
-// Looks of the trial build: the four woks (锅) and the 头家 in his four outfits.
+// Looks of the trial build: the four woks (镬) and the 头家 in his four outfits.
 //
 // The cook looks down into the wok, so a wok's look lives on its rim, its two ears and the
 // upper half of its inside wall; the middle stays calm because that is where the food is.
@@ -7,7 +7,7 @@
 // is one 256 px canvas per look, drawn once and shared by everything that wears it, so a
 // wok is still a single draw call like the iron one.
 import {
-  THREE, C, getShading, material, rng, lerp, clamp, TAU, part, group, bake, dynamic, paint, place,
+  THREE, C, getShading, material, rng, lerp, clamp, TAU, part, group, bake, dynamic, paint,
   lathe, sweep, slab, sph, cyl, rbox, box, torus, disc, paintFn, mix, darken, lighten,
 } from './kit.js';
 import { D } from './dims.js';
@@ -644,7 +644,6 @@ function ingot() {
 
 /* ---------------------------------------------------------- outfit prints */
 
-const area = (ctx, a0, y0, a1, y1, color) => { ctx.fillStyle = color; ctx.fillRect(X(a0), Y(y1), X(a1) - X(a0), Y(y0) - Y(y1)); };
 const everywhere = (ctx, y0, y1, color) => { ctx.fillStyle = color; ctx.fillRect(0, Y(y1), TEX, Y(y0) - Y(y1)); };
 
 // Chequered shorts: two crossing tints and a thin light line.
@@ -1041,6 +1040,7 @@ export function boss(outfit = 'singlet') {
   const root = bake(group([rig.fig], null, 'boss-' + outfit));
   root.userData.type = 'boss';
   root.userData.outfit = outfit;
+  root.userData.seed = 0; // there is only one of him
   animate(root, rig);
   return root;
 }

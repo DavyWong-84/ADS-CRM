@@ -13,7 +13,7 @@
 //   { kind: 'look', look, isNew, skill?, count? }   a look owned already: isNew false + shards
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
 import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, BOOST_COOK_MUL, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, BAG, TARGETS, MAX_EXTRA_USES } from './powers.js';
-import { isUnlocked } from './save.js';
+import { isUnlocked, computeLoadout } from './save.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -29,6 +29,7 @@ export function reached(levelId, from, data) {
 /** Is this open to the player between levels (its first level can be played)? */
 const isOpen = (save, from, data) => isUnlocked(save, from, data);
 export const bagOpen = (save, data) => isOpen(save, BAG.from, data);
+export const regularsOpen = (save, data) => isOpen(save, REGULARS.from, data);
 export const craftOpen = (save, data) => isOpen(save, CRAFT_FROM, data);
 export const openSkills = (save, data) => SKILL_ORDER.filter((id) => isOpen(save, SKILLS[id].from, data));
 
@@ -97,9 +98,13 @@ export function craftGain(save, ingredient, data) {
   const { grade, need } = materialInfo(save, ingredient);
   if (need === null) return [];
   const better = { ...save.kit.grades, [ingredient]: grade + 1 };
+  const shopPrice = (recipe) => {      // with what the venue's own upgrades add
+    const stageId = data.STAGE_ORDER.find((id) => data.STAGES[id].recipes.includes(recipe));
+    return data.RECIPES[recipe].price + (stageId ? computeLoadout(save, stageId, data).priceAdd[recipe] ?? 0 : 0);
+  };
   return Object.keys(data.RECIPES)
     .filter((id) => data.RECIPES[id].steps.includes(ingredient))
-    .map((recipe) => ({ recipe, from: round10(data.RECIPES[recipe].price + dishBonus(save, recipe, data)), to: round10(data.RECIPES[recipe].price + dishBonus(save, recipe, data, better)) }));
+    .map((recipe) => ({ recipe, from: round10(shopPrice(recipe) + dishBonus(save, recipe, data)), to: round10(shopPrice(recipe) + dishBonus(save, recipe, data, better)) }));
 }
 
 /** Ingredients the player can find cards of: those of the venues that are open. */
@@ -149,14 +154,23 @@ function neededSkills(save, data) {
   return growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
 }
 
-function cardGift(save, data, random, count, among = openIngredients(save, data)) {
+// Cards come for the venues the player has cooked in (at first the first one), and more often
+// than not for an ingredient that was begun: spread over forty of them, three alike would take
+// for ever.
+function cardGift(save, data, random, count) {
+  const played = data.STAGE_ORDER.filter((id, i) => i === 0 || data.STAGES[id].levels.some((level) => save.stars[level.id] > 0));
+  const among = [...new Set(played.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))];
   const growing = among.filter((id) => materialInfo(save, id).need !== null);
-  return { kind: 'card', ingredient: pick(growing.length ? growing : among, random), count };
+  const begun = growing.filter((id) => save.kit.cards[id] > 0);
+  const from = begun.length && random() < BAG.sameCard ? begun : growing.length ? growing : among;
+  return { kind: 'card', ingredient: pick(from, random), count };
 }
 
 function openBag(save, data, random) {
   const due = (save.kit.sinceLook ?? 0) + 1 >= BAG.lookEvery;
-  const kind = due ? 'look' : pickWeighted(BAG.odds, random);
+  const rolled = due ? 'look' : pickWeighted(BAG.odds, random);
+  // shards nobody needs any more become cards
+  const kind = rolled === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null) ? 'card' : rolled;
   if (kind !== 'look') {
     save.kit.sinceLook = (save.kit.sinceLook ?? 0) + 1;
     return kind === 'card' ? cardGift(save, data, random, between(BAG.cards, random)) : shardGift(save, data, random, between(BAG.shards, random));
@@ -276,7 +290,7 @@ export function levelPowers(save, level, data, bought = {}) {
       ...(level.endless && { perLevel: level.endless.packets }),
       firstSure: level.id === PACKET.from,     // the level that explains packets always has one early
       shardSkills: skills.filter((id) => skillInfo(save, id).need !== null),
-      cards: reached(rulesId(level), CRAFT_FROM, data) ? growing : [],
+      cards: reached(rulesId(level), CRAFT_FROM, data) ? growing.flatMap((id) => (save.kit.cards[id] > 0 ? [id, id, id] : [id])) : [],   // those begun come more often
     } : null,
   };
 }

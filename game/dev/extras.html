@@ -25,7 +25,7 @@
 // trial build with a made-up save, over a tiny copy of the shell (ui.js). The callbacks run
 // the real rules of src/game/collection.js on that save and then redraw the open sheets at
 // once, exactly as main.js and ui.js do. dev/extras.html?view=<name>; an unknown name lists them.
-//   &pics=real     the ingredients' real 3D pictures (slow)   &pics=none  no pictures at all
+//   &pics=real     the real 3D pictures of food and looks (slow)   &pics=none  no pictures at all
 //   &looks=1       made-up pictures for the looks (icons.look), otherwise the drawn stand-ins
 //   &stir=120      redraw the open sheets every so many ms, as a save that keeps changing
 //   &at=900        ready so many ms after the view's own tap, to photograph an animation
@@ -65,6 +65,8 @@ let icons = {
 if (pics === 'real') {
   const { createIcons } = await import('../src/stage/icons.js');
   icons = createIcons({ data });
+  const { lookObject } = await import('../src/art/looks.js');
+  icons.look = (id) => icons.portrait('look:' + id, () => lookObject(id));      // as main.js does it
 }
 
 /* ------------------------------------------------------------------- saves */

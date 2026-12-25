@@ -140,7 +140,7 @@ export const BAG = {
   shards: [2, 4], cards: [1, 2],
   rarityWeights: { 1: 60, 2: 30, 3: 10 },
   lookEvery: 10,                               // at the latest the 10th bag holds a look
-  shardsForDouble: 4,                          // a look the player already has becomes shards
+  shardsForDouble: 4, sameCard: 0.7,                          // a look the player already has becomes shards
 };
 
 /* ---------------------------------------------------------------- targets */
@@ -150,22 +150,22 @@ export const BAG = {
 export const TARGETS = {
   'hawker-5': [103, 154, 172], 'hawker-6': [118, 173, 193],
   'hawker-7': [154, 228, 257], 'hawker-8': [148, 209, 233],
-  'hawker-9': [186, 262, 301], 'hawker-10': [283, 403, 475],
-  'kopitiam-1': [20, 31, 35], 'kopitiam-2': [35, 53, 59],
-  'kopitiam-3': [45, 65, 73], 'kopitiam-4': [54, 77, 86],
-  'kopitiam-5': [63, 85, 95], 'kopitiam-6': [82, 108, 120],
-  'kopitiam-7': [98, 142, 158], 'kopitiam-8': [144, 221, 271],
-  'kopitiam-9': [172, 237, 264], 'kopitiam-10': [230, 325, 381],
+  'hawker-9': [186, 262, 301], 'hawker-10': [283, 403, 478],
+  'kopitiam-1': [20, 31, 35], 'kopitiam-2': [36, 53, 59],
+  'kopitiam-3': [45, 70, 78], 'kopitiam-4': [53, 77, 86],
+  'kopitiam-5': [63, 86, 96], 'kopitiam-6': [86, 119, 133],
+  'kopitiam-7': [98, 146, 164], 'kopitiam-8': [144, 218, 275],
+  'kopitiam-9': [179, 242, 269], 'kopitiam-10': [230, 325, 386],
   'daichow-1': [85, 141, 157], 'daichow-2': [149, 248, 276],
-  'daichow-3': [191, 296, 329], 'daichow-4': [233, 391, 451],
-  'daichow-5': [299, 446, 496], 'daichow-6': [408, 633, 729],
-  'daichow-7': [453, 679, 755], 'daichow-8': [565, 836, 942],
-  'daichow-9': [640, 923, 1086], 'daichow-10': [784, 1148, 1487],
-  'restaurant-1': [261, 411, 457], 'restaurant-2': [398, 574, 638],
-  'restaurant-3': [454, 809, 906], 'restaurant-4': [497, 763, 848],
-  'restaurant-5': [627, 1030, 1246], 'restaurant-6': [744, 1210, 1460],
-  'restaurant-7': [903, 1397, 1553], 'restaurant-8': [1181, 1773, 2040],
-  'restaurant-9': [1454, 2065, 2488], 'restaurant-10': [1610, 2301, 2809],
+  'daichow-3': [191, 306, 340], 'daichow-4': [233, 391, 483],
+  'daichow-5': [299, 475, 577], 'daichow-6': [404, 631, 722],
+  'daichow-7': [448, 676, 752], 'daichow-8': [566, 817, 937],
+  'daichow-9': [639, 909, 1023], 'daichow-10': [786, 1141, 1547],
+  'restaurant-1': [261, 412, 458], 'restaurant-2': [398, 650, 723],
+  'restaurant-3': [453, 765, 850], 'restaurant-4': [516, 759, 844],
+  'restaurant-5': [637, 992, 1217], 'restaurant-6': [767, 1116, 1437],
+  'restaurant-7': [993, 1359, 1510], 'restaurant-8': [1187, 1735, 1953],
+  'restaurant-9': [1469, 2088, 2461], 'restaurant-10': [1623, 2313, 3022],
 };
 
 /* ----------------------------------------------------------------- lesson */
