@@ -124,7 +124,7 @@ function tuft(f, color, u, v, size, { lift = 0, roll = 0, ws = 8, hs = 5 } = {})
 
 // Fringe: a second, smaller cap leaning forward over the forehead. Its round lower edge
 // is the hairline; yaw turns it into a side parting.
-const fringe = (f, { tilt = 0.45, yaw = 0, reach = 0.6 } = {}) => hairCap(f, { tilt: -tilt, yaw, reach, pad: HAIR_PAD + 0.025, rings: 4, seg: 16 });
+const fringe = (f, { tilt = 0.45, yaw = 0, reach = 0.6 } = {}) => hairCap(f, { tilt: -tilt, yaw, reach, pad: HAIR_PAD + 0.014, rings: 4, seg: 16 });
 
 /* ------------------------------------------------------------------- face */
 
@@ -182,7 +182,7 @@ function buildFace(sk, spec) {
 
   const faces = {
     happy: [...brows(0.47, -0.015, 0.03), openMouth(0.058, 0.062)],
-    neutral: [...brows(0.43, -0.025, 0.02), mouthLine(0, 0.15, 0.05)],
+    neutral: [...brows(0.44, -0.045, 0.03), mouthLine(0, 0.15, 0.05)],
     impatient: [...brows(0.38, 0.04), mouthLine(0.05, 0.1, -0.035), drop],
     angry: [...brows(0.33, 0.11, -0.01, darken(spec.brow, 0.25)), openMouth(0.058, 0.056, { flip: true }), flush(-1), flush(1)],
     joy: [...brows(0.5, -0.02, 0.035), smileEye(-1), smileEye(1), openMouth(0.066, 0.078, { teeth: true })],
@@ -355,7 +355,7 @@ const TYPES = {
     const blouse = pick(R, [C.cloth[5], C.cloth[8], C.cloth[6], C.cloth[9], C.cloth[3]]);
     const pants = pick(R, [P.black, P.navy, 0x5a2f3c]), bag = pick(R, [P.bagRed, C.plasticBlue, 0xff8fb0]);
     return {
-      H: H0 - 0.06, hr: R0, skin, hair, brow: hair, browW: 0.9,
+      H: H0 - 0.1, hr: R0, skin, hair, brow: hair, browW: 0.9,
       sleeve: 'short', sleeveColor: blouse, legs: pants, shoes: 0x8a4a3a,
       torso: { belly: 0.02, bands: [[0.33, pants], [0.43, blouse], [0.955, skin]] },
       carry: { B: 0.55 },
@@ -366,7 +366,7 @@ const TYPES = {
         for (let i = 0; i < 7; i++) { const u = lerp(-1.32, 1.32, i / 6); curl(u, 0.74 - 0.3 * u * u, 0.088, 0.03); }
         for (let i = 0; i < 4; i++) curl(lerp(-1.0, 1.0, i / 3), 1.12, 0.1, 0.05);
         curl(0, 1.5, 0.1, 0.05);
-        for (const s of [-1, 1]) f.skull.add(part(sph(0.02 * f.k, 6, 4), C.gold, 'soft', { p: [s * f.sk.ax * 1.0, -0.1 * f.k, 0] }));
+        for (const s of [-1, 1]) f.skull.add(part(sph(0.02 * f.k, 6, 4), C.gold, 'soft', { p: [s * f.sk.ax, -0.1 * f.k, 0] }));
         flowerPrint(f, { petals: [0xffffff, C.cloth[4], lighten(blouse, 0.6)], heart: C.cloth[1], y0: 0.5, y1: 0.88, r: 0.038 });
         // plastic bag hanging from hand B, with spring onions sticking out
         const W = 0xffffff, bagGeo = lathe([[0, -0.36, bag], [0.12, -0.34, bag], [0.15, -0.25, bag], [0.15, -0.25, W], [0.145, -0.15, W], [0.145, -0.15, bag],
@@ -680,10 +680,11 @@ function animate(root, rig, spec, seed) {
     eyes.scale.y = lid;
   };
 
-  showFace();
-  ud.update(0, 0);
+  // measured in the build pose, before the idle starts stretching and swaying the figure
   root.updateMatrixWorld(true);
   ud.height = new THREE.Box3().setFromObject(head).max.y;
+  showFace();
+  ud.update(0, 0);
 }
 
 /* ----------------------------------------------------------------- public */
@@ -707,8 +708,8 @@ export function customer(type, seed = 1) {
 
 /* -------------------------------------------------------------------- dev */
 
-// Several customers in a row, updated together (for the viewer).
-function row(list, pitch = 0.86) {
+// Several customers in a row at the counter's spacing, updated together (for the viewer).
+function row(list, pitch = D.customerX[2] - D.customerX[1]) {
   const g = group([], null, 'customers');
   list.forEach((c, i) => { c.position.x = (i - (list.length - 1) / 2) * pitch; g.add(c); });
   g.userData.update = (t, dt) => { for (const c of list) c.userData.update(t, dt); };

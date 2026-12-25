@@ -17,16 +17,18 @@ import { D } from './dims.js';
 
 // Food colours the shared palette does not have.
 const F = {
-  prawnFresh: 0xffa58a, prawnFreshDark: 0xf2714f, prawnBelly: 0xffe1cf,
-  albumen: 0xfff8e4, yolk: 0xffab1f, omelette: 0xffe25e, omeletteLight: 0xfff0a6, omeletteCrisp: 0xd9902c,
+  prawnFresh: 0xffa58a, prawnFreshDark: 0xf2714f, prawnBelly: 0xffe1cf, prawnBellyCooked: 0xffd9c4,
+  eggRaw: 0xffffff, albumen: 0xfff8e4, albumenEdge: 0xf3e3bd, yolk: 0xffab1f, friedEggEdge: 0xe2a25a,
+  omelette: 0xffe25e, omeletteLight: 0xfff0a6, omeletteCrisp: 0xd9902c,
   eggBrown: 0xd9995f, eggBrownLight: 0xf0bd8a, carton: 0xa89a86,
   radishGold: 0xe9b866, radishBrown: 0xb9742a,
-  meeGold: 0xd9952b, soyCoat: 0x2a150b, soyShine: 0x6a3c1c,
+  wokSear: 0x8a4f22, meeGold: 0xd9952b, soyCoat: 0x2a150b, soyShine: 0x6a3c1c, soyDeep: 0x0c0603,
   oysterBelly: 0xc9cabd, oysterCooked: 0xe6e0cc, oysterFrill: 0x5e5a56, oysterFrillCooked: 0xa3957f,
-  shellOut: 0x4d4b52, shellIn: 0xf6f9ff, lemon: 0xffe14a, lemonRind: 0xf5c21c,
+  shellOut: 0x4d4b52, shellIn: 0xf6f9ff, shellShade: 0xc9d3e0,
+  lemon: 0xffe14a, lemonRind: 0xf5c21c, lemonPith: 0xfff6d0,
   ice: 0xe9f6fb, iceShade: 0x9fcfe6,
   chiveDark: 0x2c7f3c, chivePale: 0xcfe6a0, choySum: 0x4fae4a,
-  lardCrisp: 0xf0b445, chiliSauce: 0xff5a26, sambalDark: 0x8f1c10,
+  lardCrisp: 0xf0b445, chiliSauce: 0xff5a26, sambalDark: 0x8f1c10, sambalOil: 0xff742a,
   char: 0x120d0b, ember: 0xff6a14,
   melamineBlue: 0x6ec6e4, melamineJade: 0x45b592,
 };
@@ -241,8 +243,9 @@ function prawnPiece(body, stripe, belly, kind = 'gloss') {
   }
   return g;
 }
-const prawnOf = (tone) => prawnPiece(tone(F.prawnFresh, C.prawn, 0.1), tone(F.prawnFreshDark, C.prawnDark, 0.1), tone(F.prawnBelly, 0xffd9c4, 0.15), tone.kind('gloss'));
+const prawnOf = (tone) => prawnPiece(tone(F.prawnFresh, C.prawn, 0.1), tone(F.prawnFreshDark, C.prawnDark, 0.1), tone(F.prawnBelly, F.prawnBellyCooked, 0.15), tone.kind('gloss'));
 
+// A prawn for other dishes: cooked orange, or raw = as it comes from the tray.
 export function prawn({ s = 1, raw = false } = {}) {
   return place(raw ? prawnPiece(F.prawnFresh, F.prawnFreshDark, F.prawnBelly) : prawnOf(DONE), { s });
 }
@@ -344,7 +347,7 @@ function splat(r, seed, wobble = 0.14) {
 
 // Sunny-side-up egg lying on y = 0.
 export function friedEgg({ r = 0.058, seed = 1 } = {}) {
-  const white = sheet(splat(r * 1.2, seed), (x, z, f) => 0.009 - f * f * 0.003, (x, y, z, f) => mix(C.eggWhite, 0xe2a25a, Math.pow(f, 5) * 0.85), { rings: 3, seg: 20, skirt: 0.007 });
+  const white = sheet(splat(r * 1.2, seed), (x, z, f) => 0.009 - f * f * 0.003, (x, y, z, f) => mix(C.eggWhite, F.friedEggEdge, Math.pow(f, 5) * 0.85), { rings: 3, seg: 20, skirt: 0.007 });
   const yolk = part(sph(r * 0.42, 12, 6), F.yolk, 'gloss', { p: [r * 0.1, 0.009, -r * 0.06], s: [1, 0.6, 1] });
   return group([part(white, null, 'gloss'), yolk], null, 'friedEgg');
 }
@@ -424,7 +427,7 @@ const PILES = {
     // teardrop half shell: pearly inside, rough dark lip
     const shellArea = { radius: (a) => 0.06 * (1 + 0.38 * Math.cos(a) + 0.1 * Math.cos(a * 2) + 0.05 * Math.sin(a * 5)), norm: (x, z) => Math.hypot(x, z) / 0.06 };
     [[-0.27, -0.22], [0.02, -0.25], [0.28, -0.2], [-0.14, 0.2], [0.16, 0.22]].forEach(([fx, fz], i) => {
-      const shell = sheet(shellArea, (x, z, f) => 0.004 + f * f * 0.014, (x, y, z, f) => (f > 0.9 ? F.shellOut : mix(F.shellIn, 0xc9d3e0, f * f)), { rings: 4, seg: 18, skirt: 0.012 });
+      const shell = sheet(shellArea, (x, z, f) => 0.004 + f * f * 0.014, (x, y, z, f) => (f > 0.9 ? F.shellOut : mix(F.shellIn, F.shellShade, f * f)), { rings: 4, seg: 18, skirt: 0.012 });
       const one = group([part(shell, null, 'gloss'), place(oysterPiece(F.oysterBelly, F.oysterFrill, i + 1), { p: [0.012, 0.003, 0], s: 1.05 })]);
       g.add(sit(one, ice, fx * w, fz * d, { ry: (R() - 0.5) * 1.6 + (i % 2 ? Math.PI : 0), lift: 0.004 }));
     });
@@ -432,7 +435,7 @@ const PILES = {
     const lemon = sph(0.042, 12, 8), pos = lemon.attributes.position, cut = 0.01;
     for (let i = 0; i < pos.count; i++) pos.setY(i, Math.min(pos.getY(i), cut));
     lemon.computeVertexNormals();
-    paintFn(lemon, (x, y, z) => (y < cut - 1e-4 ? F.lemonRind : Math.hypot(x, z) > 0.031 ? 0xfff6d0 : F.lemon));
+    paintFn(lemon, (x, y, z) => (y < cut - 1e-4 ? F.lemonRind : Math.hypot(x, z) > 0.031 ? F.lemonPith : F.lemon));
     g.add(part(lemon, null, 'gloss', { p: [0.36 * w, ice(0.36 * w, 0.36 * d) + 0.03, 0.3 * d], r: [0.75, 0, -0.2] }));
   },
   // brown eggs standing in a paper tray
@@ -458,7 +461,7 @@ const PILES = {
       const geos = [];
       [[11, 0.05, 0.84], [8, 0.064, 0.6], [4, 0.078, 0.3]].forEach(([n, y, spread]) => {
         for (let i = 0; i < n; i++) {
-          const z = n === 1 ? 0 : lerp(-1, 1, i / (n - 1)) * d * 0.5 * spread + (R() - 0.5) * 0.006;
+          const z = lerp(-1, 1, i / (n - 1)) * d * 0.5 * spread + (R() - 0.5) * 0.006;
           const m = new THREE.Matrix4().makeRotationY((R() - 0.5) * 0.16 + (side < 0 ? Math.PI : 0)).setPosition(cx + (R() - 0.5) * 0.012, y + R() * 0.004, z);
           geos.push(chiveGeo(len, sw, 0, mix(C.chive, F.chiveDark, R() * 0.8), F.chivePale).applyMatrix4(m));
         }
@@ -471,7 +474,7 @@ const PILES = {
     const r = Math.min(w, d) * 0.4, h = 0.1;
     const pot = lathe([[0, 0], [r * 0.9, 0], [r * 0.97, 0.008], [r, h - 0.006], [r * 1.05, h], [r * 1.03, h + 0.006], [r * 0.95, h], [r * 0.94, h - 0.02]], 28);
     g.add(part(paintGrad(pot, C.steelDark, lighten(C.steel, 0.2), 'y'), null, 'metal'));
-    const sauce = paintFn(disc(r * 0.945, 24), (x, y, z) => mix(0x0c0603, C.darkSoy, Math.pow(Math.hypot(x, z) / (r * 0.945), 4)));
+    const sauce = paintFn(disc(r * 0.945, 24), (x, y, z) => mix(F.soyDeep, C.darkSoy, Math.pow(Math.hypot(x, z) / (r * 0.945), 4)));
     g.add(part(sauce, null, 'gloss', { p: [0, h - 0.018, 0] }));
     for (const side of [-1, 1]) g.add(part(torus(0.03, 0.008, 6, 10, Math.PI), C.steelDark, 'metal', { p: [side * r * 1.04, h - 0.012, 0], r: [Math.PI / 2, 0, side * Math.PI / 2] }));
     // ladle: handle rising out of the sauce and over the rim toward the cook's right, hooked end
@@ -484,7 +487,7 @@ const PILES = {
     g.add(b);
     const area = round(b.userData.foodR), y = b.userData.foodY;
     const top = (x, z, f) => y + 0.022 * (1 - f * f) + 0.004 * Math.sin(x * 70) * Math.cos(z * 60);
-    g.add(part(sheet(area, top, (x, y2, z, f) => mix(mix(C.sambal, F.sambalDark, 0.5 + 0.5 * Math.sin(x * 70) * Math.cos(z * 60)), 0xff7a2a, Math.pow(f, 6) * 0.7), { rings: 4, seg: 20, skirt: 0.004 }), null, 'gloss'));
+    g.add(part(sheet(area, top, (x, y2, z, f) => mix(mix(C.sambal, F.sambalDark, 0.5 + 0.5 * Math.sin(x * 70) * Math.cos(z * 60)), F.sambalOil, Math.pow(f, 6) * 0.7), { rings: 4, seg: 20, skirt: 0.004 }), null, 'gloss'));
     g.add(part(rbox(r * 1.0, 0.009, 0.03, 0.004, 1), C.ceramic, 'gloss', { p: [r * 0.62, y + 0.05, -r * 0.3], r: [0, 0.45, 0.32] }));
   },
 };
@@ -530,13 +533,13 @@ const BITS = {
   },
   // a cracked egg: clear white with the yolk still whole
   egg(g, seed) {
-    g.add(part(sheet(splat(0.11, seed, 0.16), (x, z, f) => 0.007 - f * f * 0.003, (x, y, z, f) => mix(F.albumen, 0xf3e3bd, f * f), { rings: 3, seg: 22, skirt: 0.004 }), null, 'gloss'));
+    g.add(part(sheet(splat(0.11, seed, 0.16), (x, z, f) => 0.007 - f * f * 0.003, (x, y, z, f) => mix(F.albumen, F.albumenEdge, f * f), { rings: 3, seg: 22, skirt: 0.004 }), null, 'gloss'));
     g.add(part(sph(0.034, 12, 6), F.yolk, 'gloss', { p: [0.008, 0.016, -0.004], s: [1, 0.45, 1] }));
   },
   sprout: (g, seed) => g.add(strew((R) => sproutGeo(lerp(0.075, 0.1, R()), (R() - 0.5) * 0.04, lighten(C.sprout, 0.4), C.sproutTip), FLAT, round(0.085), { n: 8, seed, outer: 0.7 })),
   chive: (g, seed) => g.add(strew((R) => chiveGeo(lerp(0.075, 0.095, R()), 0.018, (R() - 0.5) * 0.02, C.chive, F.chivePale), FLAT, round(0.085), { n: 7, seed, outer: 0.7 })),
   darksoy: (g, seed) => splash(g, C.darkSoy, F.soyShine, seed),
-  sambal: (g, seed) => splash(g, C.sambal, 0xff6a2a, seed),
+  sambal: (g, seed) => splash(g, C.sambal, F.sambalOil, seed),
 };
 
 // A handful of an ingredient as it lands in the wok: fits inside radius 0.12, lies on y = 0.
@@ -566,7 +569,7 @@ const IN_WOK = {
   },
   kwayteow(c) {
     const tones = [0.45, 0.2, 0].map((k) => c.tone(lighten(C.kwayteow, k), lighten(C.kwayteowFried, k * 0.7), 0.8));
-    c.g.add(noodles(c.surf, c.inner, { n: 18, w: 0.037, h: 0.009, tones, char: c.cooked > 0.3 ? c.tone(C.kwayteow, 0x8a4f22, 0.8) : null, seed: c.seed, len: 0.26, curl: 0.7, rise: 0.016, shade: 0.42, kind: c.tone.kind('gloss') }));
+    c.g.add(noodles(c.surf, c.inner, { n: 18, w: 0.037, h: 0.009, tones, char: c.cooked > 0.3 ? c.tone(C.kwayteow, F.wokSear, 0.8) : null, seed: c.seed, len: 0.26, curl: 0.7, rise: 0.016, shade: 0.42, kind: c.tone.kind('gloss') }));
   },
   yellowmee(c) {
     const tones = [[0.18, 0.9], [0, 0.6], [-0.06, 0.3]].map(([k, shine]) => c.tone.sheen(c.tone(k > 0 ? lighten(C.yellowMee, k) : darken(C.yellowMee, -k), F.meeGold, 0.92), shine));
@@ -583,7 +586,7 @@ const IN_WOK = {
     // patch that scrambles into curds as it cooks
     const r = c.noodle ? 0.13 : c.area.radius(0), cx = c.noodle ? 0.04 : 0, cz = c.noodle ? 0.035 : 0;
     const lift = (c.noodle ? 0.022 : 0.006) + c.lift;
-    const white = c.tone(0xffffff, F.omelette, 0.5), crisp = c.tone(F.albumen, F.omeletteCrisp, 0.6);
+    const white = c.tone(F.eggRaw, F.omelette, 0.5), crisp = c.tone(F.albumen, F.omeletteCrisp, 0.6);
     const set = c.noodle ? 1 - 0.45 * c.cooked : c.chunky ? 1 - 0.2 * c.cooked : 1; // scrambling shrinks the patch
     const area = splat(r * set, c.seed, 0.15);
     c.g.add(part(sheet(area, (x, z) => c.surf(x, z) + lift, (x, y, z, f) => mix(white, crisp, Math.pow(f, 4)), { rings: 4, seg: 22, skirt: 0.006, cx, cz }), null, c.tone.kind('gloss')));
@@ -675,7 +678,7 @@ function ckt(flags, seed) {
   g.add(pl, bananaLeaf({ w: 0.35, d: 0.2, turn: -0.5, surf: plateTop }));
   const col = C.kwayteowFried;
   g.add(bed(surf, area, col, { seed }));
-  g.add(noodles(surf, area, { n: 20, w: 0.028, h: 0.007, tones: [lighten(col, 0.3), lighten(col, 0.12), col], char: 0x8a4f22, seed: seed + 1, len: 0.2, curl: 0.8, rise: 0.012 }));
+  g.add(noodles(surf, area, { n: 20, w: 0.028, h: 0.007, tones: [lighten(col, 0.3), lighten(col, 0.12), col], char: F.wokSear, seed: seed + 1, len: 0.2, curl: 0.8, rise: 0.012 }));
   // three prawns, the stars of the plate
   [[0.0, 0.062, 0.2], [-0.07, -0.03, 2.3], [0.07, -0.024, 4.4]].forEach(([x, z, ry]) => g.add(sit(prawnOf(DONE), surf, x, z, { ry, s: 1.2, lift: -0.003 })));
   if (!flags.noSprout) g.add(sprouts({ n: 13, surf: (x, z) => surf(x, z) + 0.01, area, seed: seed + 5, len: 0.09 }));
@@ -693,7 +696,7 @@ function hokkien(flags, seed) {
   const tone = heat({ soy: 0.9 }), col = tone(C.yellowMee, F.meeGold, 0.95);
   g.add(pl, bed(surf, area, col, { seed }));
   g.add(noodles(surf, area, { n: 26, w: 0.024, h: 0.012, shape: 'round', tones: [F.soyShine, mix(col, F.soyShine, 0.6), mix(col, F.soyShine, 0.3)], seed: seed + 1, len: 0.22, curl: 1.1, pts: 7, seg: 12, rise: 0.014, shade: 0.5 }));
-  [[0.01, 0.055, 0.3], [-0.085, -0.02, 2.5], [0.085, -0.03, 4.2]].forEach(([x, z, ry]) => g.add(sit(prawnOf(heat()), surf, x, z, { ry, s: 1.2, lift: -0.003 })));
+  [[0.01, 0.055, 0.3], [-0.085, -0.02, 2.5], [0.085, -0.03, 4.2]].forEach(([x, z, ry]) => g.add(sit(prawnOf(DONE), surf, x, z, { ry, s: 1.2, lift: -0.003 })));
   // choy sum: bright leaves that keep their colour against the black
   g.add(strew((R) => ribbon([[-0.03, 0, 0], [0, 0.004, (R() - 0.5) * 0.02], [0.03, 0, 0]], { w: 0.034, h: 0.006, shape: 'flat', seg: 3, taper: 0.7, color: (t) => mix(C.cabbage, F.choySum, clamp(t * 1.6)) }), (x, z) => surf(x, z) + 0.008, area, { n: 6, seed: seed + 4, kind: 'gloss', outer: 0.75 }));
   // pork-lard crisps
@@ -716,9 +719,9 @@ function ohchien(flags, seed) {
   const top = (x, z) => base(x, z) + 0.004 + 0.03 * Math.pow(Math.max(0, 1 - area.norm(x - cx, z) ** 2), 0.45) + 0.005 * Math.sin(x * 55 + seed) * Math.cos(z * 60);
   const colour = (x, yy, z, f) => mix(mix(F.omelette, F.omeletteLight, 0.5 + 0.5 * Math.sin(x * 55 + seed) * Math.cos(z * 60)), F.omeletteCrisp, Math.pow(f, 3.5));
   g.add(pl, part(sheet(area, (x, z) => top(x, z), colour, { rings: 5, seg: 24, skirt: 0.006, cx }), null, 'gloss'));
-  const R = rng(seed + 2), on = { radius: (a) => area.radius(a), norm: area.norm };
-  for (const s of spots(5, on, R, { inner: 0.25, outer: 0.62, phase: 0.7 })) g.add(sit(oysterOf(DONE, Math.floor(R() * 99)), top, s.x + cx, s.z, { ry: s.ry, s: 0.92, lift: 0.002 }));
-  g.add(place(greens({ n: 12, surf: (x, z) => top(x + cx, z) + 0.008, area: on, seed: seed + 5, len: 0.05, w: 0.014 }), { p: [cx, 0, 0] }));
+  const R = rng(seed + 2);
+  for (const s of spots(5, area, R, { inner: 0.25, outer: 0.62, phase: 0.7 })) g.add(sit(oysterOf(DONE, Math.floor(R() * 99)), top, s.x + cx, s.z, { ry: s.ry, s: 0.92, lift: 0.002 }));
+  g.add(place(greens({ n: 12, surf: (x, z) => top(x + cx, z) + 0.008, area, seed: seed + 5, len: 0.05, w: 0.014 }), { p: [cx, 0, 0] }));
   // chilli dip in a little saucer at the end of the platter
   const saucer = lathe([[0, 0], [0.028, 0], [0.042, 0.014], [0.04, 0.017], [0.026, 0.006], [0, 0.005]], 16);
   const dipY = base(0.158, 0.02) + 0.002;

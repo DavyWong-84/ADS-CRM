@@ -28,9 +28,10 @@ const VIEWS = {
   // a lower, friendlier angle for the title screen and menus
   title: {
     pitch: 24, bias: 0.55,
-    points: [[-1.5, 0.5, 1.95], [1.5, 0.5, 1.95], [-1.55, 3.0, D.counterZ0], [1.55, 3.0, D.counterZ0]],
+    points: [[-1.5, 0.5, 1.95], [1.5, 0.5, 1.95], [-1.55, 3.0, D.counterZ0], [1.55, 3.0, D.counterZ0], [0, 3.16, D.counterZ0 - 1.24]],
   },
 };
+const STREET_CALM = 0.38;
 // px per world unit at the wok row on a 390 px wide phone: the UI's scale hint is 1 there
 const BASE_PX_PER_UNIT = 137;
 
@@ -115,7 +116,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       g.add(o);
       if (o.userData.update) updaters.push(o.userData.update);
     };
-    add(makeStreet({ seed: 1 }));
+    // the backdrop is toned down at night so the counter keeps the player's eye
+    add(makeStreet({ seed: 1, calm: styleName === 'night' ? STREET_CALM : 0 }));
     add(Stall.stallCounter());
     add(Stall.stallFrame({ name: stageDef.sign || stageDef.name }));
     add(Stall.gasTank && Stall.gasTank(), D.counterW / 2 + 0.42, 0, 0.9);

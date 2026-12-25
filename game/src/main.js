@@ -6,7 +6,7 @@ import { createStore, computeLoadout, applyResult, buyUpgrade, nextLevelId } fro
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
 import { createIcons } from './stage/icons.js';
-import { createUI } from './ui/ui.js';
+import { createUI, UI_INSETS } from './ui/ui.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
 
@@ -16,8 +16,6 @@ const params = new URLSearchParams(location.search);
 
 // On wide screens the game stays a phone-shaped column in the middle.
 const MAX_ASPECT = 0.72;
-// Room the HUD needs above the customers (CSS px at scale 1): top bar, then an order slip.
-const HUD_BAR = 58, SLIP = 112;
 const LONG_PRESS_MS = 520;
 const HINT_LEVELS = 3; // the next ingredient is highlighted on the counter in the first levels
 
@@ -42,16 +40,16 @@ const G = {
 
 let stage, ui, audio, icons, store;
 
-async function start() {
+// kept: what the previous version of this page handed over when it was replaced while open
+async function start(kept) {
   progress(0.08, '生火中…');
-  await fontsReady();
+  await fontsReady(Object.values(data.RECIPES).map((r) => r.name).join('') + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join(''));
   store = createStore();
-  const hot = window.claude && window.claude.hot;
-  const kept = hot && hot.state;
   G.save = (kept && kept.save) || store.load();
 
   audio = createAudio();
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
+  audio.music(true); // starts at the first tap, if the music setting allows
 
   stage = createStage({ canvas, styleName: 'night' });
   layout();
@@ -81,7 +79,7 @@ async function start() {
   bindInput();
   last = performance.now();
   requestAnimationFrame(tick);
-  if (params.has('debug')) window.__tk = { G, stage, ui, data, anchor }; // for automated play-tests
+  if (params.has('debug')) window.__tk = { G, stage, ui, data, anchor, startLevel }; // for automated play-tests
   window.__ready = true;
 }
 
@@ -100,9 +98,11 @@ function layout() {
   app.style.width = w + 'px';
   if (!stage) return;
   const inset = safeInsets();
+  // room the overlay needs: the top bar and one order slip above the customers while
+  // cooking, the name board and the start button around the stall on the title screen
   stage.resize(w, H, {
-    top: inset.top, bottom: inset.bottom, hud: HUD_BAR, slip: SLIP,
-    titleTop: H * 0.3, titleBottom: H * 0.2,
+    top: inset.top, bottom: inset.bottom, hud: UI_INSETS.hud, slip: UI_INSETS.slip,
+    titleTop: UI_INSETS.titleTop + (w > 430 ? 20 : 0), titleBottom: UI_INSETS.titleBottom,
   });
 }
 
@@ -142,7 +142,6 @@ function startLevel(levelId) {
   stage.setView('play');
   G.mode = 'play';
   ui.show('hud', { level, stage: stageDef });
-  audio.music(G.save.settings.music);
 }
 
 function toMenu(screen, screenParams) {
@@ -199,7 +198,6 @@ const callbacks = {
     G.save.settings[key] = value;
     store.save(G.save);
     audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
-    if (key === 'music') audio.music(value);
     if (key === 'hints' && G.entry) G.hintOn = value && G.entry.index < HINT_LEVELS;
   },
   tutorialTap: () => {
@@ -219,7 +217,6 @@ function act(hit) {
 
 function bindInput() {
   canvas.addEventListener('pointerdown', (e) => {
-    audio.unlock();
     if (G.mode !== 'play' || G.paused || G.ended) return;
     const step = G.tutorial && G.tutorial.current;
     if (step && step.until === 'tap') return; // the tutorial overlay takes this tap
@@ -247,7 +244,8 @@ function bindInput() {
     if (G.press && Math.hypot(e.clientX - G.press.x, e.clientY - G.press.y) > 24) G.press = null;
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('pointerdown', () => audio.unlock(), { once: true, capture: true });
+  // sound may only start from a finger-up or a click (a touch that is still down does not count)
+  for (const type of ['pointerup', 'click']) window.addEventListener(type, () => audio.unlock(), { capture: true });
 }
 
 function checkLongPress(now) {
@@ -326,9 +324,11 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-start().catch((e) => {
+const hot = window.claude && window.claude.hot;
+const begin = (kept) => start(kept || {}).catch((e) => {
   console.error('[boot] ' + ((e && e.stack) || e));
   bootText.textContent = '加载失败，请刷新页面再试';
   window.__ready = true;
   window.__failed = true;
 });
+if (hot && hot.ready) hot.ready(begin); else begin(hot && hot.data);

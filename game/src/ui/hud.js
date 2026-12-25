@@ -12,7 +12,7 @@ const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on t
 const FLOAT_LIFE_MS = 1500;                   // matches the tk-float-rise animation
 const FEVER_BANNER_MS = 1700;                 // matches the tk-banner animation
 const MAX_NEXT_ICONS = 3;                    // more would push the pill off the screen edge
-const HEAT_EDGE = 30;                         // closest the 镬气 meter's centre gets to the left edge
+const HEAT_EDGE = 34;                         // closest the 镬气 meter's centre gets to the left edge
 const HEAT_REACH = 124;                       // how far left of the first customer it stands on wide screens
 const SLIP_WIDTH = 96;                        // order chit width at scale 1; keep in step with --tk-slip-w in ui.css
 

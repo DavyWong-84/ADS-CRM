@@ -449,12 +449,18 @@ export function countTris(o) {
 export const FONT_DISPLAY = '"ZCOOL KuaiLe", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
 export const FONT_BODY = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
 
+// Every character the 3D scene paints with the display font. The web font arrives in
+// small pieces, one per group of characters: only what is asked for here gets loaded, and
+// a character that is missing when a sign is painted falls back to a system font.
+const SIGN_TEXT = '头家来一碟炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·';
+
 // Wait (briefly) for the display font so canvas-drawn signs use it. Never rejects.
-export async function fontsReady(sample = '炒粿条头家来一碟', ms = 2500) {
-  if (!document.fonts || !document.fonts.load) return;
+// extra: more text that is about to be painted (menu lines, a new stall name).
+export async function fontsReady(extra = '', ms = 2500) {
+  if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return;
   try {
     await Promise.race([
-      document.fonts.load('400 48px "ZCOOL KuaiLe"', sample),
+      document.fonts.load('400 48px "ZCOOL KuaiLe"', SIGN_TEXT + extra),
       new Promise((r) => setTimeout(r, ms)),
     ]);
   } catch { /* fall back to system fonts */ }

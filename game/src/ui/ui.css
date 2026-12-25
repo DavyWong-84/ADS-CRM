@@ -796,6 +796,7 @@
   white-space: nowrap;
 }
 .tk-combo {
+  align-self: flex-start;     /* wider than the flame: grows to the right, away from the screen edge */
   margin-top: 6px;
   padding: 0 var(--tk-sp-2);
   border: 2px solid var(--tk-ink);

@@ -86,9 +86,19 @@ function publishList(entry) {
   });
 
   await page.goto(HOST + '/', { waitUntil: 'load' });
-  try { await page.waitForFunction('window.__ready === true', null, { timeout: Number(opt.timeout || 60000) }); } catch { problems.push('never became ready'); }
-  if (await page.evaluate('window.__failed === true')) problems.push('page reported a failure');
-  if (opt.eval) { try { await page.evaluate(`(async () => { ${opt.eval} })()`); } catch (e) { problems.push('eval: ' + e.message); } }
+  // the page's policy forbids evaluating strings, so ask through the debugger instead
+  const cdp = await page.context().newCDPSession(page);
+  const evalJS = async (expression) => {
+    const r = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const deadline = Date.now() + Number(opt.timeout || 60000);
+  let ready = false;
+  while (!ready && Date.now() < deadline) { ready = await evalJS('window.__ready === true'); if (!ready) await page.waitForTimeout(250); }
+  if (!ready) problems.push('never became ready');
+  if (await evalJS('window.__failed === true')) problems.push('page reported a failure');
+  if (opt.eval) { try { await evalJS(`(async () => { ${opt.eval} })()`); } catch (e) { problems.push('eval: ' + e.message); } }
   if (opt.wait) await page.waitForTimeout(Number(opt.wait));
   if (opt.out) { const out = path.resolve(process.cwd(), opt.out); fs.mkdirSync(path.dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('[pubcheck] shot -> ' + out); }
   await browser.close();
