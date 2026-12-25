@@ -341,6 +341,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     renderer.setSize(view.w, view.h, false);
     setOutlineView(renderer);
     particles.setViewport(view.h, quality.dpr);
+    if (b) render();       // a canvas that changes its size loses its picture
   }
 
   /* --------------------------------------------------------------- food */

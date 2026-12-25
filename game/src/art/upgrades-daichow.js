@@ -221,7 +221,8 @@ function clothTable(level) {
 /* ------------------------------------------------------------------- fans */
 
 // Big fan clamped to a post: origin at the clamp on the post's axis, the head in front of it
-// and turned up to the cook. side = -1 left, 1 right. Level 2: gilt cage, red ribbons in the wind.
+// and turned up to the cook, far enough out for a customer to wave. side = -1 left, 1 right.
+// Level 2: gilt cage, red ribbons in the wind.
 function postFan(side, level) {
   const big = level > 1, r = big ? 0.205 : 0.19, cage = big ? P.gilt : lighten(C.steel, 0.3), body = P.fanBody;
   const g = group([
@@ -234,7 +235,7 @@ function postFan(side, level) {
     part(torus(r * 0.62, 0.006, 4, 22), cage, 'soft', { p: [0, 0, 0.06] }),
     part(torus(r, 0.013, 5, 24), darken(cage, 0.2), 'soft', { p: [0, 0, -0.035] }),
     part(cyl(0.045, 0.045, 0.022, 14), big ? P.ribbon : body, 'soft', { p: [0, 0, 0.066], r: [Math.PI / 2, 0, 0] }),
-  ], { p: [side * 0.07, 0.05, 0.2], r: [-0.62, -side * 0.12, 0] });
+  ], { p: [side > 0 ? 0.115 : -0.075, 0.05, 0.2], r: [-0.62, -side * 0.12, 0] });
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + 0.2;
     head.add(part(box(r, 0.008, 0.008), cage, 'soft', { p: [Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, 0.06], r: [0, 0, a] }));

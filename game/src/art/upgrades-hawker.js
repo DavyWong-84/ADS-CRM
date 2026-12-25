@@ -326,7 +326,7 @@ export const UPGRADE_LOOKS = {
   },
 
   sign(level, env) {
-    const out = [env.add(neonBoard(level), POST_X + 0.05, level >= 2 ? 2.03 : 1.93, POST_Z + 0.12)];
+    const out = [env.add(neonBoard(level), POST_X + (level >= 2 ? 0.025 : 0.05), level >= 2 ? 2.03 : 1.93, POST_Z + 0.12)];
     if (level >= 2) out.push(env.add(neonTrim(), 0, Y, POST_Z));
     return out;
   },

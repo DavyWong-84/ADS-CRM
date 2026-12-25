@@ -5,7 +5,7 @@
 // post, the hall behind the customers and the air above the canopy (the order slips are drawn
 // over that; where nobody is waiting the fans show in full).
 import {
-  THREE, C, TAU, rng, lerp, part, group, place, bake, dynamic, label, fontsReady,
+  C, TAU, rng, lerp, part, group, place, bake, dynamic, label, fontsReady,
   rbox, box, cyl, sph, torus, lathe, sweep, slab, blob, paintFn, darken, lighten,
 } from './kit.js';
 import { D } from './dims.js';
@@ -170,7 +170,7 @@ function breakfast() {
 // 大吊扇: a ceiling fan on a long rod. Origin = the middle of its blades. Level 1: three cream
 // blades. Level 2: larger, five wooden blades with brass fittings and a glass bowl.
 function ceilingFan(level, dir) {
-  const big = level >= 2, n = big ? 5 : 3, reach = big ? 0.64 : 0.5, A = big ? P.brass : C.enamelGreen, rodTop = 2.7;
+  const big = level >= 2, n = big ? 5 : 3, reach = big ? 0.64 : 0.5, A = big ? P.brass : C.enamelGreen, rodTop = 3.5; // up to where the menu picture shows the beams
   const rotor = group([part(cyl(0.1, 0.085, 0.045, 14), A, 'soft', { p: [0, -0.01, 0] })], null, 'rotor');
   for (let i = 0; i < n; i++) {
     const len = reach - 0.16, tip = big ? 0.062 : 0.075;
