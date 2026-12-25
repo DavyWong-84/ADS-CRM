@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Prize decorations, chapters 3 and 4 (dev)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #2a1719; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the prize decorations of 大炒 and 酒楼 (decor-cd.js), each on a plain backdrop.
+//   ?item=daichow-3|daichow-6|daichow-9|restaurant-3|restaurant-6|restaurant-9
+//   &v=0|1|2   one version. The camera stands at the same distance for all three versions
+//              of an item, so pictures of them compare honestly
+//   &v=all     the three side by side at equal scale (use a wide window)
+//   &zoom=1.5&az=20&el=12   look closer / from elsewhere
+//   &live=1    turn slowly
+import { THREE, fontsReady, countTris, paintFn } from '../../src/art/kit.js';
+import { applyStyle } from '../../src/art/style.js';
+import { DECOR, DECOR_TEXT } from './decor-cd.js';
+
+// backdrop colours: [wall high, wall behind the thing, floor near, floor far]
+const SETS = {
+  daichow: { style: 'night', wallTop: 0x221c3c, wall: 0x523e56, floor: 0x564653, pool: 0x9a6f66 },
+  restaurant: { style: 'hall', wallTop: 0x33101a, wall: 0x5f2c2c, floor: 0x5c3432, pool: 0x9a6a58 },
+};
+// az, el: where the camera stands (degrees); pad: air around the biggest version
+const VIEWS = {
+  'daichow-3': { az: 18, el: 19 }, 'daichow-6': { az: 16, el: 24 }, 'daichow-9': { az: 16, el: -3 },
+  'restaurant-3': { az: 0, el: -5 }, 'restaurant-6': { az: 18, el: 20 }, 'restaurant-9': { az: 14, el: 0 },
+};
+const FOV = 24;
+
+const q = new URLSearchParams(location.search);
+try {
+  await fontsReady(DECOR_TEXT);
+  const id = q.get('item') || 'daichow-3', which = q.get('v') || '0', item = DECOR[id], view = VIEWS[id], set = SETS[id.split('-')[0]];
+  if (!item) throw new Error('no such item: ' + id);
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setSize(innerWidth, innerHeight, false);
+  const scene = new THREE.Scene();
+  const style = applyStyle({ scene, renderer }, set.style, { bounds: 3, shadowSize: 2048 });
+  scene.fog = null;
+
+  // Every version is built (their common size sets the camera), the ones asked for are shown.
+  const all = item.versions.map((v) => {
+    const o = v.build();
+    o.updateMatrixWorld(true);
+    const b = new THREE.Box3();
+    o.traverse((m) => { if (m.isMesh && !m.userData.noBounds) b.expandByObject(m, false); });
+    return { v, o, b, size: b.getSize(new THREE.Vector3()), mid: b.getCenter(new THREE.Vector3()) };
+  });
+  const shown = which === 'all' ? all : [all[Number(which)]];
+  const W = Math.max(...all.map((e) => e.size.x)), H = Math.max(...all.map((e) => e.size.y)), Dp = Math.max(...all.map((e) => e.size.z));
+  let span = W, x = 0;
+  if (which === 'all') {
+    const gap = W * 0.12;
+    span = all.reduce((s, e) => s + e.size.x, 0) + gap * 2;
+    x = -span / 2;
+    for (const e of all) { e.o.position.x = x + e.size.x / 2 - e.mid.x; x += e.size.x + gap; }
+  }
+  for (const e of shown) scene.add(e.o);
+
+  // framing: each version is centred on what the eye sees of it; the camera stands as close
+  // as the biggest version of the item allows, and just as far from the other two
+  const az = THREE.MathUtils.degToRad(which === 'all' ? Number(q.get('az') ?? 0) : Number(q.get('az') ?? view.az));
+  const el = THREE.MathUtils.degToRad(Number(q.get('el') ?? view.el));
+  const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 200);
+  const fwd = new THREE.Vector3(-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el));
+  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), up = new THREE.Vector3().crossVectors(right, fwd);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / (view.pad || 1.08), tanH = tanV * camera.aspect, p = new THREE.Vector3();
+  const seen = (list) => {
+    const pts = [];
+    for (const e of list) {
+      e.o.updateMatrixWorld(true);
+      e.o.traverse((m) => {
+        if (!m.isMesh || m.userData.noBounds) return;
+        const a = m.geometry.attributes.position, step = Math.max(1, Math.floor(a.count / 4000));
+        for (let i = 0; i < a.count; i += step) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); pts.push([p.dot(right), p.dot(up), p.dot(fwd)]); }
+      });
+    }
+    // the closest camera (x, y, f along right / up / fwd) that sees all of pts
+    const lim = (k, t) => { let lo = Infinity, hi = -Infinity; for (const q0 of pts) { lo = Math.min(lo, q0[k] + q0[2] * t); hi = Math.max(hi, q0[k] - q0[2] * t); } return [lo, hi]; };
+    const [xl, xh] = lim(0, tanH), [yl, yh] = lim(1, tanV); // x - lo >= -(f0) t ...
+    const fx = (xl - xh) / (2 * tanH), fy = (yl - yh) / (2 * tanV), f = Math.min(fx, fy);
+    return { f, pts };
+  };
+  const views = which === 'all' ? [seen(all)] : all.map((e) => seen([e]));
+  const depthOf = (v) => v.pts.reduce((s, a) => s + a[2], 0) / v.pts.length;
+  const dist = Math.max(...views.map((v) => depthOf(v) - v.f)) / Number(q.get('zoom') || 1);
+  const mine = which === 'all' ? views[0] : views[Number(which)], f0 = depthOf(mine) - dist;
+  // centre it: the camera's x and y where the margins left / right and top / bottom match
+  const centre = (k) => {
+    let lo = Infinity, hi = -Infinity;
+    for (let n = 0, c0 = mine.pts[0][k]; n < 12; n++) {
+      lo = Infinity; hi = -Infinity;
+      for (const a of mine.pts) { const s = (a[k] - c0) / (a[2] - f0); lo = Math.min(lo, s); hi = Math.max(hi, s); }
+      c0 += ((lo + hi) / 2) * dist;
+      if (n === 11) return c0;
+    }
+  };
+  const cx = centre(0) + Number(q.get('dx') || 0), cy = centre(1) + Number(q.get('dy') || 0);
+  camera.position.copy(right).multiplyScalar(cx).addScaledVector(up, cy).addScaledVector(fwd, f0);
+  const at = camera.position.clone().addScaledVector(fwd, dist);
+  camera.lookAt(at);
+
+  // a seamless backdrop: floor running up into a wall in one soft curve, a pool of light
+  // behind the thing. Wall things hang on it, hanging things have no floor in the picture.
+  const flat = item.kind !== 'floor', back = item.kind === 'wall' ? -0.012 : -Dp / 2 - (flat ? 1.6 : 1.5);
+  const prof = [], R = 1.6;
+  if (flat) prof.push([-14, back], [14, back]);
+  else {
+    prof.push([0, 14], [0, back + R]);
+    for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; prof.push([R - Math.cos(a) * R, back + R - Math.sin(a) * R]); }
+    prof.push([14, back]);
+  }
+  const pts = [];
+  for (let i = 0; i < prof.length - 1; i++) { const n = Math.ceil(Math.hypot(prof[i + 1][0] - prof[i][0], prof[i + 1][1] - prof[i][1]) / 0.35); for (let k = 0; k < n; k++) pts.push([0, 1].map((c) => prof[i][c] + (prof[i + 1][c] - prof[i][c]) * k / n)); }
+  pts.push(prof[prof.length - 1]);
+  const nx = 80, half = 18, pos = [], idx = [];
+  for (const [y, z] of pts) for (let i = 0; i <= nx; i++) pos.push(-half + (2 * half * i) / nx, y, z);
+  for (let j = 0; j < pts.length - 1; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const cTop = new THREE.Color(set.wallTop), cWall = new THREE.Color(set.wall), cFloor = new THREE.Color(set.floor), cPool = new THREE.Color(set.pool), c = new THREE.Color();
+  const spread = Math.max(span, H * 1.2) * 0.62;
+  paintFn(g, (px, py, pz) => {
+    const up = THREE.MathUtils.clamp((py - at.y) / (H * 1.1), 0, 1);
+    c.copy(cFloor);
+    if (flat || py > 0.001) c.lerp(cWall, flat ? 1 : Math.min(1, py / 0.8)).lerp(cTop, up * 0.8);
+    const d = Math.hypot(px - at.x, (flat ? py - at.y : Math.max(0, py - at.y) + (py < 0.01 ? (pz - at.z) * 0.7 : 0)));
+    return c.lerp(cPool, Math.exp(-(d * d) / (spread * spread)) * (item.kind === 'wall' ? 0.3 : 0.62));
+  });
+  const wall = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  wall.receiveShadow = item.kind !== 'hanging';
+  scene.add(wall);
+  scene.background = new THREE.Color(set.wallTop);
+
+  // the key light and its shadow box follow what is shown
+  const b = Math.max(span, H, 1.5) * 0.75 + 0.4, sc = style.key.shadow.camera;
+  sc.left = -b; sc.right = b; sc.top = b; sc.bottom = -b; sc.updateProjectionMatrix();
+  for (const l of [style.key, style.fill]) { l.position.add(at); l.target.position.copy(at); }
+  if (item.kind === 'wall') style.key.position.set(at.x + 3.2, at.y + 4.6, at.z + 7.5);
+  if (item.kind === 'hanging') style.key.position.set(at.x + 3, at.y + 5, at.z + 7);
+
+  renderer.render(scene, camera);
+  for (const e of shown) {
+    let calls = 0, lights = 0; e.o.traverse((m) => { if (m.isMesh || m.isSprite || m.isPoints) calls++; if (m.isLight) lights++; });
+    console.log(`[stats] ${id} ${e.v.name}: ${e.size.x.toFixed(2)} x ${e.size.y.toFixed(2)} x ${e.size.z.toFixed(2)}, tris=${countTris(e.o)}, meshes=${calls}, lights=${lights}`);
+  }
+  if (q.get('live')) {
+    const t0 = performance.now();
+    const loop = (now) => { for (const e of shown) e.o.rotation.y = Math.sin((now - t0) / 2600) * 0.5; renderer.render(scene, camera); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  window.__ready = true;
+} catch (e) {
+  console.error('[decor-cd] ' + ((e && e.stack) || e));
+  window.__ready = true;
+  window.__failed = true;
+}
+</script>
+</body>
+</html>

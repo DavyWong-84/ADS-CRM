@@ -27,14 +27,14 @@ import { roaster, platterStand } from '../art/restoware.js';
  */
 
 // Gas burner with a wok that is tossed while it cooks.
-function wokRig({ x, add, statics }) {
+function wokRig({ x, add, statics, makeWok = wok }) {
   const z = D.wokZ;
   const bur = burner();
   bur.position.set(x, D.counterY, z);
   statics.add(bur);
   const flame = add(burnerFlame({ r: bur.userData.flameR }), x, D.counterY + bur.userData.flameY, z);
   const node = new THREE.Group();
-  const pan = wok();
+  const pan = makeWok();
   const foodHolder = new THREE.Group();
   const foodY = pan.userData.foodY - 0.014;
   foodHolder.position.y = foodY;

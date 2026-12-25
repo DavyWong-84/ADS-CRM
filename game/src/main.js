@@ -2,7 +2,8 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, buyUpgrade, upgradeState, nextLevelId, isUnlocked } from './game/save.js';
+import { createStore, computeLoadout, applyResult, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
+import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
 import { createIcons } from './stage/icons.js';
@@ -64,6 +65,9 @@ const G = {
   sim: null, tutorial: null, entry: null, ended: false,
   save: null, hintOn: false, press: null, resultTimer: 0, swallowTap: false,
   venue: null, // the stage whose shop stands behind the menus
+  seenUpgrades: {}, // trial build: per venue, the upgrades that stood in the shop when it was last shown
+  trial: null, lesson: null, gifts: [], // trial build (src/trial.js): its modules, the level's lesson, what the red packets held
+  skillRow: false, // the level in play has a row of skill buttons under the trays
   tallSlips: false, // the level in play has customers who order two dishes (taller order slips)
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
@@ -75,11 +79,21 @@ let stage, ui, audio, icons, store;
 async function start(kept) {
   progress(0.08, '生火中…');
   await fontsReady(Object.values(data.RECIPES).map((r) => r.name).join('') + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join(''));
-  store = createStore();
+  const trial = TRIAL ? await import('./trial.js') : null;
+  G.trial = trial;
+  if (trial) {
+    trial.collection.applyTargets(data);
+    for (const stageId of BUILT_STAGES) {
+      const level = trial.collection.endlessLevel(stageId, data);
+      LEVELS.set(level.id, { stageId, stageDef: data.STAGES[stageId], level, index: data.STAGES[stageId].levels.length });
+    }
+  }
+  store = createStore(undefined, trial ? TRIAL_SAVE_KEY : undefined);
   // Progress handed over by the previous version of the page goes through the same
   // checks as a stored one: its shape may be older than this code.
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
+  if (trial && trial.prepareSave(G.save)) store.save(G.save);
 
   audio = createAudio();
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
@@ -99,7 +113,7 @@ async function start(kept) {
   await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.55 + k * 0.35) });
   icons.release();
 
-  ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks, keepsProgress: store.persistent });
+  ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks, keepsProgress: store.persistent, trial });
   ui.setSave(G.save);
   await ui.ready;
   progress(1, '开档！');
@@ -154,7 +168,7 @@ function layout() {
   // room the overlay needs: the top bar and one order slip above the customers while
   // cooking, the name board and the start button around the stall on the title screen
   stage.resize(w, H, {
-    top: inset.top, bottom: inset.bottom, hud: room.hud, slip: G.tallSlips ? room.slipTall : room.slip,
+    top: inset.top, bottom: inset.bottom + (G.skillRow ? G.trial.SKILL_BAR_H : 0), hud: room.hud, slip: G.tallSlips ? room.slipTall : room.slip,
     titleTop: room.titleTop + (w > 430 ? 20 : 0), titleBottom: room.titleBottom,
   });
 }
@@ -166,7 +180,7 @@ function showStall() {
   speed.settle = 1;
   const stageId = G.venue, stageDef = data.STAGES[stageId];
   audio.music(true, stageId); // each venue has its own tune
-  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data });
+  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
   stage.setAmbient(true);
   stage.setView('title', { immediate: G.mode === 'boot' });
 }
@@ -187,22 +201,50 @@ function startLevel(levelId) {
   G.venue = entry.stageId;
   const { stageId, stageDef, level, index } = entry;
   const loadout = computeLoadout(G.save, stageId, data);
+  // the trial build: what the player owns changes the loadout, and skills come along
+  const kit = G.trial && G.trial.collection;
+  if (kit) kit.addKit(loadout, G.save, stageId, data);
+  const powers = kit ? kit.levelPowers(G.save, level, data, ui.takeBought(levelId)) : null;
+  if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
+  G.gifts = [];
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
-  G.sim = createSim({ level, stage: stageDef, data, loadout, seed });
-  const script = level.tutorial && data.TUTORIALS[level.tutorial];
-  const seenKey = 'tut:' + level.tutorial;
+  G.sim = createSim({ level, stage: stageDef, data, loadout, seed, powers });
+  G.lesson = lessonOf(level);
+  const script = G.lesson && G.lesson.script;
+  const seenKey = G.lesson && G.lesson.seenKey;
   G.tutorial = script && !G.save.seen[seenKey] ? createTutorial(script, G.sim) : null;
   G.hintOn = G.save.settings.hints && hintsFor(level, index);
   speed.settle = 1;
   const tall = level.twoItems > 0;
-  if (tall !== G.tallSlips) { G.tallSlips = tall; layout(); }
+  const row = !!powers && Object.keys(powers.skills).length > 0;
+  if (tall !== G.tallSlips || row !== G.skillRow) { G.tallSlips = tall; G.skillRow = row; layout(); }
   audio.music(true, stageId);
-  stage.load({ stageId, stageDef, level, loadout, data });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet) });
   stage.setView('play');
   G.mode = 'play';
   app.dataset.screen = 'hud';
-  ui.show('hud', { level, stage: stageDef });
+  ui.show('hud', { level, stage: stageDef, powers });
 }
+
+// The guided steps of a level: its own, or the trial build's lesson about skills.
+function lessonOf(level) {
+  if (level.tutorial) return { script: data.TUTORIALS[level.tutorial], seenKey: 'tut:' + level.tutorial };
+  const extra = G.trial && G.trial.powers.LESSON;
+  return extra && extra.level === level.id ? { script: extra.script, seenKey: 'tut:' + extra.key } : null;
+}
+
+// Trial build: the bought upgrades of a venue as things in the shop. What was bought since the
+// shop was last shown drops in, once.
+function shownUpgrades(stageId) {
+  if (!G.trial) return null;
+  const owned = { ...G.save.upgrades[stageId] };
+  const before = G.seenUpgrades[stageId] ?? owned;
+  G.seenUpgrades[stageId] = owned;
+  return { owned, fresh: Object.keys(owned).filter((id) => owned[id] > (before[id] ?? 0)), dress: G.trial.dressUpgrades };
+}
+
+// Trial build: the wok the player has chosen. undefined = the ordinary one.
+const chosenWok = () => (G.trial ? () => G.trial.looks.wokLook(G.trial.collection.worn(G.save, 'wok')) : undefined);
 
 function toMenu(screen, screenParams) {
   const wasPlaying = G.mode === 'play';
@@ -224,15 +266,15 @@ function pause() {
 function finishLevel() {
   const { level } = G.entry;
   const result = G.sim.result();
-  const reward = applyResult(G.save, level.id, result);
-  if (G.tutorial && G.tutorial.done) G.save.seen['tut:' + level.tutorial] = true;
+  const reward = level.endless ? G.trial.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
+  if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   store.save(G.save);
   ui.setSave(G.save);
   audio.setLoop('fever', 'main', false);
-  audio.play(result.stars > 0 ? 'win' : 'lose');
+  audio.play(result.stars > 0 || reward.newBest ? 'win' : 'lose');
   G.resultTimer = setTimeout(() => {
     if (G.mode !== 'play' || !G.ended) return;
-    ui.show('result', { level, result, reward });
+    ui.show('result', { level, result, reward, gifts: G.gifts });
     G.billShown = true;
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
@@ -280,6 +322,27 @@ const callbacks = {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
     store.save(G.save);
   },
+  // The trial build only: skills and packets during a level, bags and the collection between levels.
+  useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),
+  tapPacket: (uid) => extraAct({ kind: 'packet', id: 0 }, () => G.sim.tapPacket(uid)),
+  buyUse: (id) => {
+    const { price } = G.trial.powers.SKILLS[id];
+    if (G.save.coins < price) { audio.play('error'); return false; }
+    G.save.coins -= price;
+    return keep('buy');
+  },
+  openBags: (count) => {
+    const res = G.trial.collection.openBags(G.save, count, data, Math.random);
+    if (res.ok) keep(null); else audio.play('error');
+    return res;
+  },
+  upgradeSkill: (id) => { const res = G.trial.collection.upgradeSkill(G.save, id); if (res.ok) keep('buy'); return res; },
+  craft: (id) => { const res = G.trial.collection.craft(G.save, id); if (res.ok) keep('buy'); return res; },
+  wear: (id) => {
+    const res = G.trial.collection.wear(G.save, id);
+    if (res.ok) { keep('buy'); if (G.mode === 'menu') showStall(); }
+    return res;
+  },
   tutorialTap: () => {
     const step = G.tutorial && G.tutorial.current;
     if (!step || step.until !== 'tap') return;
@@ -287,6 +350,25 @@ const callbacks = {
     G.swallowTap = true; // until the next frame, see the canvas pointerdown handler
   },
 };
+
+function keep(sound) {
+  store.save(G.save);
+  ui.setSave(G.save);
+  if (sound) audio.play(sound);
+  return true;
+}
+
+// A skill button or a red packet: buttons of the overlay, so their taps do not come through
+// the canvas. The same rules hold as for a tap in the kitchen.
+function extraAct(hit, action) {
+  if (G.mode !== 'play' || G.paused || G.ended || G.swallowTap) return;
+  const step = G.tutorial && G.tutorial.current;
+  if (G.tutorial && !G.tutorial.allows(hit)) {
+    if (step) { audio.play('error'); ui.tutorial.nudge(); }
+    return;
+  }
+  if (!action().ok) audio.play('reject');
+}
 
 // A hint the player needs once: shown the first time the situation comes up.
 function tipOnce(key, text) {
@@ -302,6 +384,7 @@ function act(hit) {
   const sim = G.sim;
   if (hit.kind === 'ingredient') return sim.tapIngredient(hit.id);
   if (hit.kind === 'slot') return sim.tapSlot(hit.id);
+  if (hit.kind === 'customer') return sim.greet(hit.id);
   return sim.tapHold(hit.id);
 }
 
@@ -328,7 +411,7 @@ function bindInput() {
     }
     // Holding a finger on a station or a kept dish throws it away. Only a press that did
     // nothing else may do that: a slow tap that started the cooking must not dump the dish.
-    if (hit.kind !== 'ingredient' && !res.ok && canDump(hit)) G.press = { hit, at: performance.now(), x: e.clientX, y: e.clientY, pointer: e.pointerId };
+    if ((hit.kind === 'slot' || hit.kind === 'hold') && !res.ok && canDump(hit)) G.press = { hit, at: performance.now(), x: e.clientX, y: e.clientY, pointer: e.pointerId };
   });
   // only the finger that holds may end the hold: the other thumb is free to keep cooking
   const release = (e) => { if (G.press && e.pointerId === G.press.pointer) G.press = null; };
@@ -386,6 +469,7 @@ function stuckSlot() {
 const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
+  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;
@@ -398,6 +482,15 @@ function handle(evt) {
   else if (evt.type === 'add') audio.play(soundOf(stationOfSlot(evt.slotId)).add || 'add');
   else if (SOUND_FOR[evt.type]) audio.play(SOUND_FOR[evt.type]);
   if (evt.type === 'customerPaid') audio.play('happy');
+  if (evt.type === 'regularServed') {
+    G.trial.collection.befriend(G.save, evt.id);
+    store.save(G.save);
+  }
+  if (evt.type === 'packetTaken') {     // what lasts beyond the level is kept at once, whatever happens to the run
+    G.gifts.push(evt.gift);
+    G.trial.collection.keepGift(G.save, evt.gift);
+    store.save(G.save);
+  }
   if (evt.type === 'toHold') tipOnce('holdTip', '先放上保温架。有客人点这道菜时，点一下它就能上菜');
   if (evt.type === 'feverStart') audio.setLoop('fever', 'main', true);
   if (evt.type === 'feverEnd') audio.setLoop('fever', 'main', false);
@@ -466,8 +559,8 @@ function frame(now) {
     for (const evt of G.sim.drainEvents()) handle(evt);
     checkLongPress(now);
     // a finished lesson is not repeated, even when the player leaves before the level ends
-    if (G.tutorial && G.tutorial.done && !G.save.seen['tut:' + G.entry.level.tutorial]) {
-      G.save.seen['tut:' + G.entry.level.tutorial] = true;
+    if (G.tutorial && G.tutorial.done && !G.save.seen[G.lesson.seenKey]) {
+      G.save.seen[G.lesson.seenKey] = true;
       store.save(G.save);
     }
     const stuck = stuckSlot();

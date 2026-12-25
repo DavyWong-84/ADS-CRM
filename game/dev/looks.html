@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Looks (dev)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #cards { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; background: #f3e4c6; color: #4a2a17; font: 13px/1.3 "Noto Sans SC", "WenQuanYi Zen Hei", sans-serif; }
+  #cards figure { margin: 0; text-align: center; }
+  #cards img { display: block; background: #fff8e8; border-radius: 10px; }
+</style>
+<script>
+// Dev-only page for src/art/looks.js. Query:
+//   view=cook    woks from the cook's angle, in front of a counter. woks=iron,enamel,...
+//                food=done|raw|half|soy|burnt|none, fire=0|0.35|1
+//   view=stage   the real stage of a level, with these looks put in: wok=gold or one id per
+//                station (enamel,porcelain,gold); boss=batik puts the 头家 at the middle place;
+//                stage, level, cam=play|title, scene=busy|empty
+//   view=boss    the 头家. outfits=singlet,..., az, el, t, act=wave|cheer|walk, mood, near=0..1
+//   view=cards   lookObject() of every look, photographed as described there. px = picture size,
+//                ids=..., recheck=1 throws each model away as the stage does and builds it again:
+//                the second picture must be the same as the first
+//   view=tex     the canvas pictures themselves
+// style=night|day|hall|toon everywhere.
+const q = new URLSearchParams(location.search);
+const list = (k, d) => (q.get(k) || d).split(',').filter(Boolean);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+// The stage gets its woks and customers from modules this page must not change, so the page
+// hands the stage (and only the stage) versions of those two modules with the looks put in.
+if (q.get('view') === 'stage') {
+  const root = new URL('..', location.href).href;
+  const mod = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({ scopes: { [root + 'src/stage/']: {
+    [root + 'src/art/cookware.js']: mod(`export * from '${root}src/art/cookware.js'; import { wokLook } from '${root}src/art/looks.js';
+      const ids = ${JSON.stringify(list('wok', 'iron'))}; let n = 0; export const wok = () => wokLook(ids[n++ % ids.length]);`),
+    [root + 'src/art/people.js']: mod(`export * from '${root}src/art/people.js'; import * as People from '${root}src/art/people.js'; import * as Looks from '${root}src/art/looks.js';
+      export const customer = (type, seed) => (type === 'boss' ? Looks.boss('${q.get('boss') || 'singlet'}') : People.customer(type, seed));`),
+  } } });
+  document.head.append(map);
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+const { default: THREE } = await import('../src/three.js');
+const { applyStyle, finishForStyle, setOutlineView } = await import('../src/art/style.js');
+const { fontsReady, countTris, part, disc, group, bake, C } = await import('../src/art/kit.js');
+const { D } = await import('../src/art/dims.js');
+const Looks = await import('../src/art/looks.js');
+const DEG = Math.PI / 180;
+
+function open(size) {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setSize(size || innerWidth, size || innerHeight, false);
+  setOutlineView(renderer);
+  return { renderer, scene: new THREE.Scene() };
+}
+const stat = (name, o) => {
+  let meshes = 0;
+  o.traverse((m) => { if (m.isMesh) meshes++; });
+  const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  return `${name} tris=${countTris(o)} meshes=${meshes} size=${s.toArray().map((v) => v.toFixed(3)).join('x')}`;
+};
+const report = (renderer, stats) => console.log('[stats] ' + stats.join(' | ') + ` | drawcalls=${renderer.info.render.calls} tris=${renderer.info.render.triangles}`);
+
+const FOOD = {
+  done: [['prawn', 'kwayteow', 'sprout', 'egg'], { cooked: 1 }], half: [['prawn', 'kwayteow', 'sprout', 'egg'], { cooked: 0.5 }],
+  raw: [['kwayteow', 'egg', 'sprout'], { cooked: 0 }], soy: [['prawn', 'yellowmee', 'darksoy'], { cooked: 1 }],
+  eggs: [['egg', 'oyster'], { cooked: 0 }], burnt: [['prawn', 'kwayteow', 'sprout'], { cooked: 1, burnt: true }],
+};
+
+async function cook() {
+  const { burner } = await import('../src/art/cookware.js');
+  const { burnerFlame } = await import('../src/art/fx.js');
+  const Foods = await import('../src/art/foods.js');
+  const { renderer, scene } = open();
+  const style = applyStyle({ scene, renderer }, q.get('style') || 'night', { bounds: 3 });
+  const ids = list('woks', 'iron,enamel,porcelain,gold'), foods = list('food', 'done'), fire = num('fire', 0.35), stats = [];
+  const cols = num('cols', ids.length), rows = Math.ceil(ids.length / cols), pitch = 0.92, deep = 1.0;
+  ids.forEach((id, i) => {
+    const x = ((i % cols) - (cols - 1) / 2) * pitch, z = (Math.floor(i / cols) - (rows - 1) / 2) * deep;
+    const bur = burner(), pan = Looks.wokLook(id), node = new THREE.Group();
+    stats.push(stat(id, pan));
+    node.add(bur);
+    pan.position.y = bur.userData.wokY;
+    node.add(pan);
+    if (fire) { const f = burnerFlame({ r: bur.userData.flameR }); f.position.y = bur.userData.flameY; f.userData.setLevel(fire); for (let k = 0; k < 30; k++) f.userData.update(k / 30, 1 / 30); node.add(f); }
+    const food = FOOD[foods[i % foods.length]];
+    if (food) { const m = Foods.stationFood('hawker', 'wok', food[0], { ...food[1], seed: 5 }); m.position.y = pan.userData.foodY - 0.014; pan.add(m); }
+    node.position.set(x, 0, z);
+    scene.add(node);
+  });
+  const top = part(disc(12, 32), 0xb9b4b2, 'soft'); // the steel counter as the stage's light shows it
+  top.castShadow = false;
+  scene.add(top);
+  finishForStyle(scene, style);
+  const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.05, 60);
+  const tan = Math.tan(18 * DEG), el = num('el', 50) * DEG;
+  const dist = Math.max((cols * pitch) / 2 / (tan * camera.aspect), (rows * deep * 0.95) / 2 / tan) * 1.02 + 0.2;
+  camera.position.set(0, 0.12 + Math.sin(el) * dist, Math.cos(el) * dist);
+  camera.lookAt(0, 0.12, 0);
+  renderer.render(scene, camera);
+  report(renderer, stats);
+}
+
+async function stageView() {
+  const data = await import('../src/game/data.js');
+  const { createStage } = await import('../src/stage/stage.js');
+  const stageId = q.get('stage') || 'hawker', stageDef = data.STAGES[stageId];
+  const level = stageDef.levels.find((l) => l.id === q.get('level')) || stageDef.levels[stageDef.levels.length - 2];
+  const slots = Object.fromEntries(stageDef.stations.map((st) => [st.type, st.max]));
+  const stage = createStage({ canvas: document.getElementById('c'), styleName: q.get('style') || stageDef.style || 'night' });
+  stage.resize(innerWidth, innerHeight, { top: 0, bottom: 0, hud: 58, slip: 112, titleTop: innerHeight * 0.3, titleBottom: innerHeight * 0.2 });
+  stage.load({ stageId, stageDef, level, loadout: { slots, holds: 1 }, data, style: q.get('style') || undefined });
+  stage.setView(q.get('cam') || 'play', { immediate: true });
+  const busy = {
+    hawker: { wok0: ['cooking', ['prawn', 'kwayteow', 'sprout', 'egg'], { cookT: 0.7 }], wok1: ['done', ['prawn', 'yellowmee', 'darksoy'], { doneT: 0.2 }], wok2: ['building', ['egg', 'oyster']] },
+    daichow: { wok0: ['cooking', ['egg', 'rice', 'prawn'], { cookT: 0.6 }], wok1: ['done', ['sambal', 'kangkung'], { doneT: 0.2 }] },
+    restaurant: { wok0: ['cooking', ['butter', 'prawn', 'curryleaf'], { cookT: 0.6 }] },
+  }[stageDef.set || stageId] || {};
+  const fill = q.get('scene') === 'empty' ? {} : busy;
+  const state = { phase: 'running', time: 0, money: 0, goal: level.stars, heat: 0.4, fever: 0, combo: 0, customers: [null, null, null], slots: [], holds: [null], flags: {} };
+  for (const st of stageDef.stations) for (let i = 0; i < slots[st.type]; i++) {
+    const [s, contents, extra] = fill[st.type + i] || ['empty', [], {}];
+    state.slots.push({ id: st.type + i, station: st.type, index: i, state: s, contents, pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, match: null, next: [], dish: null, cleanT: 0, ...extra });
+  }
+  (q.get('boss') ? ['uncle', 'boss', 'auntie'] : ['uncle', 'auntie', 'student']).slice(0, level.maxWaiting).forEach((type, pos) => {
+    const c = { uid: pos + 1, type, pos, state: 'waiting', angry: false, patience: 0.9, items: [{ recipe: level.recipes[0], mods: [], key: level.recipes[0], served: false }], paid: 0 };
+    state.customers[pos] = c;
+    stage.onEvent({ type: 'customerArrive', customer: c });
+  });
+  for (let i = 0; i < num('t', 2.5) * 30; i++) stage.frame(state, 1 / 30);
+  stage.render();
+  console.log(`[stats] drawcalls=${stage.info.calls} tris=${stage.info.triangles}`);
+}
+
+function bossView() {
+  const { renderer, scene } = open();
+  const style = applyStyle({ scene, renderer }, q.get('style') || 'night', { bounds: 3 });
+  const ids = list('outfits', 'singlet,apron,batik,fortune'), stats = [], t = num('t', 0.4), act = q.get('act');
+  ids.forEach((id, i) => {
+    const b = Looks.boss(id), ud = b.userData;
+    stats.push(stat(id, b) + ' height=' + ud.height.toFixed(3));
+    if (q.get('mood')) ud.setMood(q.get('mood'));
+    if (act === 'walk') ud.walk = true;
+    for (let k = 0; k < 10; k++) ud.update(0, 0.1);
+    if (act && act !== 'walk') ud[act]();
+    for (let k = 1; k <= t * 60; k++) ud.update(k / 60, 1 / 60);
+    b.position.x = (i - (ids.length - 1) / 2) * num('pitch', 1.05);
+    b.rotation.y = num('turn', 0) * DEG;
+    scene.add(b);
+  });
+  const floor = part(disc(20, 48), style.def.ground, 'soft');
+  floor.castShadow = false;
+  scene.add(floor);
+  finishForStyle(scene, style);
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 60);
+  const el = num('el', 14) * DEG, az = num('az', 0) * DEG, near = num('near', 0), mid = 0.86 + near * 0.4;
+  const tan = Math.tan(14 * DEG), dist = Math.max((ids.length * num('pitch', 1.05)) / 2 / (tan * camera.aspect), (1.95 - near) / 2 / tan) + 0.35;
+  camera.position.set(Math.sin(az) * Math.cos(el) * dist, mid + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
+  camera.lookAt(0, mid, 0);
+  renderer.render(scene, camera);
+  report(renderer, stats);
+}
+
+// Exactly what a collection screen would do with lookObject().
+async function cards() {
+  const { LOOKS } = await import('../src/game/powers.js');
+  const px = num('px', 170), { renderer, scene } = open(px), stats = [];
+  const style = applyStyle({ scene, renderer }, q.get('style') || 'day', { shadows: false });
+  scene.background = null; scene.fog = null;
+  const box = document.createElement('div');
+  box.id = 'cards';
+  const photograph = (o) => {
+    const shot = o.userData.photo;
+    const camera = new THREE.PerspectiveCamera(shot.fov, 1, 0.1, 20), el = shot.elevation * DEG;
+    camera.position.set(0, Math.sin(el) * shot.distance, Math.cos(el) * shot.distance);
+    camera.lookAt(0, 0, 0);
+    scene.add(o);
+    finishForStyle(o, style);
+    renderer.render(scene, camera);
+    scene.remove(o);
+    return renderer.domElement.toDataURL();
+  };
+  const throwAway = (o) => o.traverse((m) => {
+    if (m.geometry) m.geometry.dispose();
+    if (m.material && !m.material.userData.kitKind) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
+  });
+  for (const id of list('ids', Object.keys(LOOKS).join(','))) {
+    const t0 = performance.now(), o = Looks.lookObject(id), t1 = performance.now(), url = photograph(o);
+    if (q.get('recheck')) {
+      throwAway(o);
+      const t2 = performance.now(), again = Looks.lookObject(id), t3 = performance.now();
+      console.log(`[recheck] ${id}: ${photograph(again) === url ? 'same picture' : 'DIFFERENT'}, built in ${(t1 - t0).toFixed(0)} ms, again in ${(t3 - t2).toFixed(0)} ms`);
+    }
+    const fig = document.createElement('figure'), img = document.createElement('img');
+    img.width = img.height = px; img.src = url;
+    fig.append(img, LOOKS[id].name);
+    box.append(fig);
+    stats.push(stat(id, o));
+  }
+  document.getElementById('c').replaceWith(box);
+  await Promise.all([...box.querySelectorAll('img')].map((img) => img.decode()));
+  report(renderer, stats);
+}
+
+function pictures() {
+  const box = document.createElement('div');
+  box.id = 'cards';
+  const seen = new Set();
+  for (const id of ['enamel', 'porcelain', 'gold', 'singlet', 'apron', 'batik', 'fortune']) {
+    const o = Looks.lookObject(id);
+    o.traverse((m) => { if (m.isMesh && m.material.map && !seen.has(m.material.map)) { seen.add(m.material.map); m.material.map.image.style.cssText = 'width:384px;height:384px;border:1px solid #888'; box.append(m.material.map.image); } });
+  }
+  document.getElementById('c').replaceWith(box);
+}
+
+try {
+  await fontsReady();
+  await { cook, stage: stageView, boss: bossView, cards, tex: pictures }[q.get('view') || 'cook']();
+} catch (e) {
+  console.error('[looks] ' + ((e && e.stack) || e));
+  window.__failed = true;
+}
+window.__ready = true;
+</script>
+</body>
+</html>

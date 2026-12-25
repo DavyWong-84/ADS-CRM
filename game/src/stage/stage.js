@@ -142,14 +142,17 @@ export function createStage({ canvas, styleName = 'night' }) {
   }
 
   // Build the stall for one level. loadout decides how many stations and warming places exist.
-  function load({ stageId, stageDef, level, loadout, data, style: wanted }) {
+  // Trial build: makeWok builds the wok the player has chosen (without it the iron one);
+  // greets: a tap on a customer counts too; upgrades = { owned, fresh, dress }: the bought upgrades
+  // of this venue shown as things, `fresh` = ids bought since the player last saw the shop.
+  function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null }) {
     unload();
     const want = wanted || stageDef.style || 'night';
     if (!style || style.name !== want) setStyle(want);
     ensureSet(stageId, stageDef);
     const world = new THREE.Group();
     b = {
-      world, stageDef, level, loadout, data, venue: stageDef.set || stageId,
+      world, stageDef, level, loadout, data, greets, venue: stageDef.set || stageId,
       trays: new Map(), trayW: D.trayW, trayHalfW: D.counterW / 10, slots: [], slotById: new Map(), holds: [],
       actors: new Map(), atPos: [], posX: customerXs(level ? level.maxWaiting : 3),
       updaters: [], dishProtos: new Map(), hint: null, hintRing: null, ambient: [],
@@ -199,7 +202,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     }
     const xs = stationLayout(stations.map((st) => st.type));
     stations.forEach(({ type, id }, i) => {
-      const rig = createRig(type, { x: xs[i], add, statics });
+      const rig = createRig(type, { x: xs[i], add, statics, makeWok });
       const slot = { id, type, rig, nodeX: rig.node.position.x, food: null, key: '', flying: 0, last: 'empty', puff: 0, level: 0.35 };
       b.slots.push(slot);
       b.slotById.set(id, slot);
@@ -214,9 +217,33 @@ export function createStage({ canvas, styleName = 'night' }) {
     world.add(bake(statics));
     // props fill whatever part of the counter the level leaves empty
     set.def.dress(add, { stations: stations.length, holds: hn, menu: menuLines() });
+    if (upgrades) {
+      const things = upgrades.dress(stageId, upgrades.owned, { add, holds: hn, play: !!level, stations: b.slots.map(({ type, rig }) => ({ type, x: rig.x, z: rig.z, rig })) });
+      upgrades.fresh.forEach((id, i) => (things[id] ?? []).forEach((obj) => dropIn(obj, 0.35 + i * 0.25)));
+    }
     finishForStyle(world, style);
     scene.add(world);
     refit(true);
+  }
+
+  // Something new in the shop: it lands with a bounce and a few sparks.
+  function dropIn(obj, delay) {
+    const y = obj.position.y, size = obj.scale.x;
+    obj.visible = false;
+    tweens.add({
+      dur: 0.55, delay, easing: ease.linear,
+      update: (e, k) => {
+        obj.visible = true;
+        const fall = k < 0.6 ? 1 - (k / 0.6) ** 2 : Math.sin(((k - 0.6) / 0.4) * Math.PI) * 0.12;
+        obj.position.y = y + fall * 0.7;
+        obj.scale.setScalar(size * (k < 0.6 ? 1 : 1 + Math.sin(((k - 0.6) / 0.4) * Math.PI) * 0.08));
+      },
+      done: () => {
+        obj.position.y = y;
+        obj.scale.setScalar(size);
+        particles.emit('sparkle', new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld), { count: 14 });
+      },
+    });
   }
 
   function menuLines() {
@@ -375,7 +402,7 @@ export function createStage({ canvas, styleName = 'night' }) {
   const HAND_MIN_Y = 0.72;
 
   function spawnCustomer(c, { ambient = false } = {}) {
-    const obj = makeCustomer(c.type, c.uid * 7 + 3);
+    const obj = makeCustomer(c.type, c.regular ? c.regular.seed : c.uid * 7 + 3);   // a regular is the same person every time
     finishForStyle(obj, style);
     const x = b.posX[c.pos] != null ? b.posX[c.pos] : 0;
     const side = x < -0.1 ? -1 : x > 0.1 ? 1 : (c.uid % 2 ? 1 : -1);
@@ -477,6 +504,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (!b) return;
     switch (evt.type) {
       case 'customerArrive': spawnCustomer(evt.customer); break;
+      case 'greet': { const a = b.actors.get(evt.uid); if (a && a.obj.userData.wave) a.obj.userData.wave(); break; }
       case 'customerPaid': { const a = b.actors.get(evt.uid); if (a) leave(a, true); break; }
       case 'customerLost': { const a = b.actors.get(evt.uid); if (a) leave(a, false); break; }
       case 'customerGone': { const a = b.actors.get(evt.uid); if (a && !a.leaving) removeActor(a); break; }
@@ -589,7 +617,8 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (set) for (const up of set.updaters) up(time, dt);
     if (b) {
       for (const up of b.updaters) up(time, dt);
-      const fever = !!(state && state.fever > 0);
+      const fever = !!(state && (state.fever > 0 || (state.skills && state.skills.on.boost > 0)));
+      const frozen = !!(state && state.skills && state.skills.on.freeze > 0);
       feverK += ((fever ? 1 : 0) - feverK) * Math.min(1, dt * 3);
       if (state) {
         for (const s of state.slots) { const v = b.slotById.get(s.id); if (v) syncSlot(v, s, fever, dt, closed); }
@@ -607,7 +636,8 @@ export function createStage({ canvas, styleName = 'night' }) {
           v.rig.animate(false, false, dt);
         }
       }
-      for (const a of b.actors.values()) if (a.obj.userData.update) a.obj.userData.update(time, dt);
+      // while time is frozen the people at the counter hold their breath; whoever is walking walks on
+      for (const a of b.actors.values()) if (a.obj.userData.update && !(frozen && !a.leaving && !a.obj.userData.walk)) a.obj.userData.update(time, dt);
       if (b.hintRing) {
         const k = 0.5 + 0.5 * Math.sin(time * 6);
         b.hintRing.material.opacity = 0.45 + 0.5 * k;
@@ -693,7 +723,17 @@ export function createStage({ canvas, styleName = 'night' }) {
         consider('ingredient', tr.id, Math.max(Math.abs(top[0] - tr.x) / halfW, Math.abs(top[1] - tr.z) / (halfD * 1.04)));
       }
     }
-    return best;
+    return best || (b.greets ? pickCustomer(clientX - rect.left, clientY - rect.top) : null);
+  }
+
+  // A customer is everything above the counter in his column: himself and the slip over his head.
+  function pickCustomer(x, y) {
+    for (const a of b.atPos) {
+      if (!a || a.leaving) continue;
+      const body = project(a.x, 0.8, D.customerZ);
+      if (Math.abs(x - body.x) < 0.3 * view.pxCustomer && y < body.y + 0.1 * view.pxCustomer) return { kind: 'customer', id: a.pos };
+    }
+    return null;
   }
 
   /* -------------------------------------------------------------- anchors */
@@ -720,6 +760,11 @@ export function createStage({ canvas, styleName = 'night' }) {
         p = project(x, h - D.customerHeadR, D.customerZ);
         p.y -= D.customerHeadR * view.pxCustomer * 1.12;
       }
+    } else if (parts[0] === 'packet') {
+      // on the customers' edge of the counter, in front of where this customer stood
+      const x = b.posX[Number(parts[1])];
+      if (x == null) return HIDDEN;
+      p = project(x + 0.2, D.counterY + 0.02, D.counterZ0 + 0.06);
     } else if (parts[0] === 'slot') {
       const s = slotById(parts[1]);
       if (!s) return HIDDEN;

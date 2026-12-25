@@ -3,6 +3,7 @@
 // touched only through the injected { getItem, setItem }.
 
 const SAVE_KEY = 'towkay.save.v1';
+export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // the trial build keeps its progress apart
 const SAVE_VERSION = 1;
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
 
@@ -19,6 +20,8 @@ export function defaultSave() {
     upgrades: {},
     settings: { sfx: true, music: true, hints: true, unlockAll: false },
     seen: {},
+    // what the trial build adds (collection.js); stays empty in the game itself
+    kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
   };
 }
 
@@ -41,6 +44,7 @@ const amount = (value) => (Number.isFinite(value) && value >= 0 ? value : undefi
 const count = (value) => (amount(value) === undefined ? undefined : Math.floor(value));
 const starCount = (value) => (count(value) === undefined ? undefined : Math.min(3, count(value)));
 const flag = (value) => (typeof value === 'boolean' ? value : undefined);
+const word = (value) => (typeof value === 'string' ? value : undefined);
 
 // Stored text can be anything (another version, a hand-edited or cut-off value): take
 // what has the right shape and fill the rest with defaults.
@@ -55,6 +59,12 @@ function readSave(text) {
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
   save.seen = cleanMap(raw.seen, flag);
+  if (isRecord(raw.kit)) {
+    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
+    save.kit.looks = cleanMap(raw.kit.looks, flag);
+    save.kit.wear = cleanMap(raw.kit.wear, word);
+    save.kit.sinceLook = count(raw.kit.sinceLook) ?? 0;
+  }
   return save;
 }
 
@@ -67,7 +77,7 @@ function browserStorage() {
  * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void, removeItem: (key: string) => void}} [storage]
  * @returns {{load: () => object, save: (save: object) => void, persistent: boolean}} Neither ever throws.
  */
-export function createStore(storage = browserStorage()) {
+export function createStore(storage = browserStorage(), key = SAVE_KEY) {
   // The last text written through this store. It is what load() returns from then on,
   // so progress survives until the page closes even when storage is missing or full.
   let written = null;
@@ -75,13 +85,13 @@ export function createStore(storage = browserStorage()) {
   let persistent = false;
   try {
     if (storage) {
-      storage.setItem(SAVE_KEY + '.probe', '1');
-      storage.removeItem(SAVE_KEY + '.probe');
+      storage.setItem(key + '.probe', '1');
+      storage.removeItem(key + '.probe');
       persistent = true;
     }
   } catch { /* stays false */ }
   const stored = () => {
-    try { return storage ? storage.getItem(SAVE_KEY) : null; } catch { return null; }
+    try { return storage ? storage.getItem(key) : null; } catch { return null; }
   };
   return {
     load() {
@@ -90,7 +100,7 @@ export function createStore(storage = browserStorage()) {
     save(save) {
       try {
         written = JSON.stringify(save);
-        if (storage) storage.setItem(SAVE_KEY, written);
+        if (storage) storage.setItem(key, written);
       } catch { persistent = false; /* the copy in `written` is all there is */ }
     },
     /** False when progress lasts only until the page is closed. */

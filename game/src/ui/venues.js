@@ -10,6 +10,9 @@ export function builtStageIds(data) {
 
 /** @returns {{stageId: string, stage: object, index: number}|null} */
 export function stageOfLevel(data, levelId) {
+  // the trial build's 不打烊 (game/collection.js endlessLevel) comes after the venue's last level
+  const endless = /^(.+)-endless$/.exec(levelId);
+  if (endless) return { stageId: endless[1], stage: data.STAGES[endless[1]], index: data.STAGES[endless[1]].levels.length };
   for (const stageId of builtStageIds(data)) {
     const stage = data.STAGES[stageId];
     const index = stage.levels.findIndex((level) => level.id === levelId);

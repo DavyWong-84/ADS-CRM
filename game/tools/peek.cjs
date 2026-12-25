@@ -6,6 +6,7 @@
 //   node tools/peek.cjs --level hawker-9 --at 12,30,55 --out <dir> [--size 390x844] [--dpr 1]
 //        [--seed 7] [--save '<json>'] [--lag 0.35] [--page index.html] [--eval '<js>']
 //
+// --trial 1: the trial build (src/flags.js); --save then fills the trial's own save.
 // --lag: game seconds between the player's actions (larger = slower player, fuller counter).
 // --eval: run in the page before every picture; its value is printed.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -22,6 +23,7 @@ const server = http.createServer((req, res) => {
   const file = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  if (opt.trial && file.endsWith(path.join('src', 'flags.js'))) { res.end('export const TRIAL = true;'); return; }
   fs.createReadStream(file).pipe(res);
 });
 server.listen(0, '127.0.0.1', async () => {
@@ -31,9 +33,10 @@ server.listen(0, '127.0.0.1', async () => {
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
-  await page.addInitScript((s) => { try { localStorage.setItem('towkay.save.v1', s); } catch (e) {} }, save);
+  await page.addInitScript(([key, s]) => { try { localStorage.setItem(key, s); } catch (e) {} }, [opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1', save]);
   await page.goto(`http://127.0.0.1:${server.address().port}/${opt.page || 'index.html'}?debug=1&seed=${opt.seed || 7}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 60000 });
+  if (!(await page.evaluate('!!window.__tk'))) { console.error('the page did not start\n' + errors.join('\n')); process.exit(1); }
   await page.evaluate((id) => window.__tk.startLevel(id), opt.level || 'hawker-1');
   for (const at of times) {
     const st = await page.evaluate(async ({ at, lag }) => {

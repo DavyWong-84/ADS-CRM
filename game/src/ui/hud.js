@@ -108,9 +108,10 @@ function spreadRow(row, width) {
 const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1 });
 
 /**
- * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean }} ctx
+ * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean, extras?: object|null }} ctx
+ *   extras  the trial build's skill row (skillbar.js), or null
  */
-export function createHud({ data, icons, on, hintsOn }) {
+export function createHud({ data, icons, on, hintsOn, extras = null }) {
   /* ---------------------------------------------------------------- top bar */
   // 镬气 lives in the bar's left corner: the one place that never covers a customer, an
   // order chit, a station or the plates waiting on the pass. Its text block shows the
@@ -146,7 +147,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   const press = { ...pressRing(), shown: false };
   const root = h('div', { class: 'tk-hud', hidden: true },
     // station pills over the name tags of kept dishes: the tag hangs into their band
-    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
+    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, extras && extras.layers, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let stage = null;              // the StageDef of the level being played (for its wording)
@@ -187,6 +188,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     floatLayer.replaceChildren(); bannerBox.replaceChildren();
     rings = new Map(); slips.length = 0; holds.length = 0; floatStacks.clear(); refusal = null;
     const [, , top] = state.goal;
+    if (extras) extras.resetTopbar(level, moneyBox);
     goalTicks.forEach((tick, i) => { tick.style.left = (state.goal[i] / top) * GOAL_BAR_SHARE * 100 + '%'; });
   }
 
@@ -213,7 +215,7 @@ export function createHud({ data, icons, on, hintsOn }) {
       shown.money = state.money;
       // four figures fill the board on a narrow phone: the cents go
       moneyValue.textContent = state.money >= 1000 ? state.money.toFixed(0) : state.money.toFixed(2);
-      const scale = clamp((state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
+      const scale = clamp(level.endless ? state.money / Math.max(level.record, 1) : (state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
       const lit = state.goal.filter((g) => state.money >= g).length;
       if (lit !== shown.starsLit) {
@@ -225,6 +227,7 @@ export function createHud({ data, icons, on, hintsOn }) {
         shown.starsLit = lit;
       }
     }
+    if (level.endless) { extras.frameLives(state, servedValue, level.endless.strikes); return; }
     const served = `${state.served}/${state.customersTotal}`;
     if (served !== shown.served) { shown.served = served; servedValue.textContent = served; }
   }
@@ -261,8 +264,8 @@ export function createHud({ data, icons, on, hintsOn }) {
     }
   }
 
-  function showBanner(text, cls, lifeMs) {
-    const banner = h('div', { class: `tk-banner ${cls}` }, text);
+  function showBanner(text, cls, lifeMs, style = null) {
+    const banner = h('div', { class: `tk-banner ${cls}`, style }, text);
     bannerBox.append(banner);
     if (lifeMs) setTimeout(() => banner.remove(), lifeMs);
   }
@@ -270,6 +273,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   /* ------------------------------------------------------------ order chits */
   function buildSlip(customer) {
     const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags);
+    if (extras) extras.dressSlip(paper, customer);
     const el = h('div', { class: 'tk-slip' }, paper);
     slipLayer.append(el);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
@@ -716,6 +720,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   }
 
   function event(evt, anchor) {
+    if (extras) extras.event(evt, anchor, { float, banner: showBanner });
     switch (evt.type) {
       case 'customerPaid': {
         const key = `customer:${evt.pos}:body`;
@@ -773,6 +778,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
     framePress(extra?.press ?? null, anchor);
+    if (extras) extras.frame(state, anchor);
     if (state.phase === 'ended' && !ended) {
       ended = true;
       root.classList.add('is-ended');
@@ -783,6 +789,7 @@ export function createHud({ data, icons, on, hintsOn }) {
   // Positions of the HUD's own tutorial targets: the stage's anchor shape plus the size
   // of the part (w, h), so the tutorial can light the whole thing.
   function anchorOf(key) {
+    if (extras && (key.startsWith('hud:skill:') || key === 'hud:packet')) return extras.anchorOf(key);
     if (!hudAnchors) {
       const base = root.getBoundingClientRect();
       const centre = (el) => {
@@ -798,8 +805,10 @@ export function createHud({ data, icons, on, hintsOn }) {
    * Called when a level starts: the next frame() rebuilds everything for the new run.
    * @param {object} stageDef  the venue being played; its wording is used in the HUD's messages
    * @param {object} levelDef  the level; its dishes and requests decide what a refused tap is told
+   * @param {object|null} play  the `powers` of the run (trial build)
    */
-  function start(stageDef, levelDef) {
+  function start(stageDef, levelDef, play = null) {
+    if (extras) extras.start(play, root);
     stage = stageDef;
     level = levelDef;
     lastState = null;

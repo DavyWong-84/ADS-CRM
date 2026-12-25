@@ -30,6 +30,16 @@ const FONT_LINKS = {
 
 // Adds ui.css (and the display font, unless the page already links it). Resolves when
 // the stylesheet is applied, or failed: the UI must never wait forever on the network.
+// One more stylesheet, resolved when it applies (or cannot be had).
+function loadSheet(href) {
+  return new Promise((done) => {
+    const link = h('link', { rel: 'stylesheet', href });
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+    document.head.append(link);
+  });
+}
+
 function loadStyles() {
   for (const [family, href] of Object.entries(FONT_LINKS)) {
     if (!document.querySelector(`link[href*="${family}"]`)) {
@@ -77,7 +87,8 @@ export function uiInsets(width, height) {
 
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
-export function createUI({ root, data, icons, audio, on, keepsProgress = true }) {
+/** `trial`: the parts only the trial build has (src/trial.js), or null. */
+export function createUI({ root, data, icons, audio, on, keepsProgress = true, trial = null }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
   let base = null;               // { name, params } of the base screen showing
@@ -90,14 +101,15 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true })
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
   root.style.visibility = 'hidden';
-  const ready = loadStyles().then(() => { root.style.visibility = ''; });
+  const ready = Promise.all([loadStyles(), ...(trial ? trial.STYLES.map(loadSheet) : [])]).then(() => { root.style.visibility = ''; });
 
-  const hud = createHud({ data, icons, on, hintsOn: () => settings.hints });
+  const extras = trial ? trial.createSkillBar({ data, on, powers: trial.powers }) : null;
+  const hud = createHud({ data, icons, on, hintsOn: () => settings.hints, extras });
   const coach = createCoach({ on, hudAnchor: hud.anchorOf });
   const toastBox = h('div', { class: 'tk-toasts', 'aria-live': 'polite' });
 
   const menus = createMenus({
-    data, icons, on, sfx,
+    data, icons, on, sfx, trial, giftLabel: extras?.giftLabel,
     getSave: () => save,
     getSettings: () => settings,
     keepsProgress,                 // false: this browser forgets the save when the page closes
@@ -113,7 +125,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true })
   });
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
-  const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
+  const sheetNames = trial ? [...SHEETS, 'bag', 'album'] : SHEETS;
+  const sheetLayer = h('div', { class: 'tk-sheets' }, sheetNames.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.map.el, menus.intro.el, menus.result.el,
     menus.pause.el, sheetLayer, coach.el, toastBox);
 
@@ -171,7 +184,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true })
   }
 
   function show(screen, params = {}) {
-    if (SHEETS.includes(screen)) {
+    if (sheetNames.includes(screen)) {
       openSheet(screen, params);
       return;
     }
@@ -194,7 +207,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true })
         el.hidden = name !== screen;
       }
       if (screen === 'hud') {
-        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level);
+        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null);
         menus.levelStarted(params.level);
       } else {
         menus[screen].render(params);
@@ -232,6 +245,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true })
       refresh();
     },
     show,
+    /** Trial build: the extra skill uses bought on a level's card, handed over when it starts. */
+    takeBought: (levelId) => (menus.extra ? menus.extra.takeBought(levelId) : {}),
     hud: { frame: hud.frame, event: hud.event },
     tutorial: { show: coach.show, hide: coach.hide, nudge: coach.nudge },
     toast,

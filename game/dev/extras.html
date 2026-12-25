@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Collection sheets harness (dev)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<link rel="stylesheet" href="../src/ui/ui.css">
+<link rel="stylesheet" href="../src/ui/extras.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1c; }
+  #ui { position: fixed; inset: 0; }
+  .x-icons { position: absolute; inset: 0; overflow: auto; pointer-events: auto; padding: 10px; background: #1B1535; }
+  .x-icons h3 { margin: 6px 0; color: #FFC832; }
+  .x-row { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 8px; }
+  .x-row.is-paper { background: #FFF4DC; color: #2A1A14; }
+  .x-row.is-black .tk-icon { filter: brightness(0); }
+  .x-cell { display: grid; justify-items: center; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="ui"></div>
+<script type="module">
+// Dev-only harness for src/ui/collection.js and src/ui/skillicons.js: the two sheets of the
+// trial build with a made-up save, over a tiny copy of the shell (ui.js). The callbacks run
+// the real rules of src/game/collection.js on that save and then redraw the open sheets at
+// once, exactly as main.js and ui.js do. dev/extras.html?view=<name>; an unknown name lists them.
+//   &pics=real     the ingredients' real 3D pictures (slow)   &pics=none  no pictures at all
+//   &looks=1       made-up pictures for the looks (icons.look), otherwise the drawn stand-ins
+//   &stir=120      redraw the open sheets every so many ms, as a save that keeps changing
+//   &at=900        ready so many ms after the view's own tap, to photograph an animation
+import * as data from '../src/game/data.js';
+import * as kit from '../src/game/collection.js';
+import { SKILL_ORDER, LOOKS } from '../src/game/powers.js';
+import { defaultSave } from '../src/game/save.js';
+import { h } from '../src/ui/dom.js';
+import { createCollection } from '../src/ui/collection.js';
+import * as art from '../src/ui/skillicons.js';
+
+const query = new URLSearchParams(location.search);
+const view = query.get('view') || 'bag';
+const root = document.getElementById('ui');
+root.className = 'tk-root';
+
+/* ---------------------------------------------------------------- pictures */
+function picture(label, hue) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = `hsl(${hue} 60% 55%)`;
+  c.beginPath(); c.ellipse(48, 50, 42, 36, 0.3, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.font = '36px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(label.slice(0, 1), 48, 52);
+  return cv.toDataURL();
+}
+const hueOf = (id) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 360, 7);
+const pics = query.get('pics');
+const cache = new Map();
+const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+let icons = {
+  ingredient: (id) => (pics === 'none' ? null : cached(id, () => picture(data.INGREDIENTS[id].name, hueOf(id)))),
+  dish: (key) => (pics === 'none' || !data.RECIPES[key] ? null : cached('d' + key, () => picture(data.RECIPES[key].name, hueOf(key)))),
+  look: (id) => (query.get('looks') === '1' ? cached('l' + id, () => picture(LOOKS[id].name, hueOf(id))) : null),
+};
+if (pics === 'real') {
+  const { createIcons } = await import('../src/stage/icons.js');
+  icons = createIcons({ data });
+}
+
+/* ------------------------------------------------------------------- saves */
+const ALL = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
+/** A save of a player who has a star on every level before `levelId`. */
+function playedTo(levelId, coins, own = {}) {
+  const save = defaultSave();
+  save.coins = coins;
+  for (const id of ALL.slice(0, ALL.indexOf(levelId))) save.stars[id] = 2;
+  for (const [key, value] of Object.entries(own)) save.kit[key] = value;
+  return save;
+}
+const everything = Object.fromEntries(Object.keys(LOOKS).map((id) => [id, true]));
+const SAVES = {
+  // the bag has just opened, nothing owned
+  first: () => playedTo('hawker-6', 130, { shards: { freeze: 2 } }),
+  poor: () => playedTo('hawker-7', 45, { shards: { freeze: 2 }, sinceLook: 3 }),
+  // some way into the coffee shop
+  mid: () => playedTo('kopitiam-6', 860, {
+    skillLv: { freeze: 2 }, shards: { freeze: 4, boost: 3, tea: 1 }, sinceLook: 7,
+    cards: { prawn: 3, kwayteow: 2, sprout: 4, egg: 6, oyster: 1, sambal: 2, kaya: 1, noodle: 2 }, grades: { prawn: 0, egg: 1, sprout: 1, yellowmee: 2 },
+    looks: { enamel: true, batik: true }, wear: { wok: 'enamel' },
+  }),
+  // everything is at its top
+  full: () => playedTo(ALL[ALL.length - 1], 5230, {
+    skillLv: { freeze: 5, boost: 5, tea: 5, double: 4, helper: 3 }, shards: { double: 16, freeze: 3 }, looks: everything, wear: { wok: 'gold', outfit: 'fortune' }, sinceLook: 9,
+    grades: Object.fromEntries(Object.keys(data.INGREDIENTS).slice(0, 12).map((id) => [id, 2])), cards: { bread: 5, kaya: 6 },
+  }),
+};
+
+/* ------------------------------------------------------------- a tiny shell */
+let save = SAVES[query.get('save')]?.() ?? SAVES.mid();
+let sheets = [];
+let forced = null;                 // gifts the next bags hold, to see a certain card
+let seed = Number(query.get('seed') || 5);
+const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const log = (...args) => console.log(...args);
+
+const shell = {
+  show(name, params = {}) {
+    log('show', name, JSON.stringify(params));
+    sheets = sheets.filter((sheet) => sheet.name !== name);
+    sheets.push({ name, params });
+    views[name].render(params);
+    views[name].el.hidden = false;
+    if (layer.lastElementChild !== views[name].el) layer.append(views[name].el);
+  },
+  closeSheet() {
+    const top = sheets.pop();
+    if (top) views[top.name].el.hidden = true;
+  },
+  toast(text) {
+    log('toast', text);
+    toasts.replaceChildren(h('div', { class: 'tk-toast' }, text));
+    clearTimeout(shell.timer);
+    shell.timer = setTimeout(() => toasts.replaceChildren(), 3000);
+  },
+  saved() {
+    for (const { name, params } of sheets) {
+      const screen = views[name], top = screen.el.querySelector('.tk-scroll').scrollTop;
+      screen.render(params);
+      if (top) screen.el.querySelector('.tk-scroll').scrollTop = top;
+    }
+  },
+};
+const booked = (result) => { if (result.ok) shell.saved(); return result; };
+const on = {
+  openBags(count) {
+    if (!forced) return booked(kit.openBags(save, count, data, random));
+    const gifts = forced;
+    forced = null;
+    save.coins -= 80;
+    gifts.forEach((gift) => kit.keepGift(save, gift));
+    return booked({ ok: true, gifts });
+  },
+  upgradeSkill: (id) => booked(kit.upgradeSkill(save, id)),
+  craft: (id) => booked(kit.craft(save, id)),
+  wear: (id) => booked(kit.wear(save, id)),
+};
+const views = createCollection({
+  data, icons, on, getSave: () => save, closeSheet: shell.closeSheet, show: shell.show, toast: shell.toast, sfx: (name) => log('sfx', name),
+});
+const layer = h('div', { class: 'tk-sheets' }, views.bag.el, views.album.el);
+const toasts = h('div', { class: 'tk-toasts is-top', style: { top: '8px' } });
+root.append(layer, toasts);
+window.__x = { get save() { return save; }, shell, views, kit, data };
+
+/* -------------------------------------------------------------------- views */
+const tap = (selector) => { const el = root.querySelector(selector); if (!el) throw new Error('nothing to tap: ' + selector); el.click(); };
+const GIFTS = {
+  shards: { kind: 'shards', skill: 'freeze', count: 3 },
+  shardsReady: { kind: 'shards', skill: 'boost', count: 4 },
+  card: { kind: 'card', ingredient: 'prawn', count: 2 },
+  cardLong: { kind: 'card', ingredient: 'sambal', count: 1 },
+  look: { kind: 'look', look: 'gold', isNew: true },
+  look2: { kind: 'look', look: 'batik', isNew: true },
+  again: { kind: 'look', look: 'enamel', isNew: false, skill: 'tea', count: 4 },
+};
+const opened = (...names) => () => {
+  forced = names.map((name) => GIFTS[name]);
+  shell.show('bag');
+  tap(names.length > 1 ? '[data-tkx="open-5"]' : '[data-tkx="open-1"]');
+};
+const album = (tab) => () => shell.show('album', { tab });
+
+function iconSheet() {
+  const all = [
+    ...SKILL_ORDER.map((id) => [id, () => art.skillIcon(id)]), ['rush', () => art.temperIcon('rush')], ['picky', () => art.temperIcon('picky')],
+    ['packet', art.packetIcon], ['bag', art.bagIcon], ['coin', art.coinIcon],
+    ...SKILL_ORDER.map((id) => ['shard ' + id, () => art.shardIcon(id)]), ...Object.keys(LOOKS).map((id) => [id, () => art.lookIcon(id)]),
+  ];
+  const row = (size, cls, names) => h('div', { class: 'x-row ' + cls, style: { '--tk-icon': size + 'px' } },
+    all.map(([name, make]) => h('div', { class: 'x-cell' }, make(), names && name)));
+  root.append(h('div', { class: 'x-icons' }, row(96, '', true), row(48, 'is-paper'), row(36, ''), row(36, 'is-paper'), row(24, 'is-paper'), row(48, 'is-paper is-black')));
+}
+
+const VIEWS = {
+  icons: iconSheet,
+  bag: () => shell.show('bag'),
+  'bag-shards': opened('shards'), 'bag-ready': opened('shardsReady'), 'bag-card': opened('card'), 'bag-look': opened('look'), 'bag-again': opened('again'),
+  'bag-five': opened('shards', 'card', 'look', 'cardLong', 'again'),
+  'bag-five-2': opened('shardsReady', 'look2', 'card', 'shardsReady', 'cardLong'),
+  skills: album('skills'), materials: album('materials'), looks: album('looks'), album: () => shell.show('album'),
+  'skill-up': () => { album('skills')(); tap('[data-tkx="up-boost"]'); },
+  craft: () => { album('materials')(); tap('[data-tkx="craft-prawn"]'); },
+  'craft-gold': () => { album('materials')(); tap('[data-tkx="craft-egg"]'); },
+};
+
+await document.fonts.load('20px "ZCOOL KuaiLe"', '福袋收藏').catch(() => {});
+await new Promise((done) => setTimeout(done, 60));
+if (VIEWS[view]) VIEWS[view]();
+else root.innerHTML = `<pre style="color:#fff;pointer-events:auto;padding:16px;font-size:15px;line-height:2">${Object.keys(VIEWS).map((v) => `<a style="color:#FFC832" href="?view=${v}">${v}</a>`).join('\n')}</pre>`;
+if (query.has('stir')) setInterval(shell.saved, Number(query.get('stir')));
+setTimeout(() => { window.__ready = true; }, Number(query.get('at') || 60));
+</script>
+</body>
+</html>

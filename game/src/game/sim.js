@@ -214,21 +214,48 @@ function planCustomers(level, data, random) {
   const queue = shuffled(orders, random);
   lessonFirst(queue, level);
   return queue.map((dishes, i) => ({
-    gap: level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]),
+    gap: (level.arrive[0] + random() * (level.arrive[1] - level.arrive[0])) * waveMul(level, i, 'gap'),
+    hurry: waveMul(level, i, 'patience'),
     type: types[i],
     dishes,
     seatRoll: random(),
   }));
 }
 
+// 不打烊 (powers.js ENDLESS): every wave of customers comes faster and waits less, down to a floor.
+function waveMul({ endless }, i, what) {
+  if (!endless) return 1;
+  return Math.max(endless[what + 'Min'], endless[what + 'Mul'] ** Math.floor(i / endless.wave));
+}
+
+// Puts regulars into the queue in the place of customers of their type (else of anyone with a
+// single dish). They order their favourite as it is; the first two places stay as planned.
+function seatRegulars(arrivals, { people, perLevel, among = Infinity }, variantByKey, random) {
+  for (const person of shuffled(people, random).slice(0, perLevel)) {
+    const free = arrivals.map((_, i) => i).filter((i) => i >= 2 && i < among && arrivals[i].dishes.length === 1 && !arrivals[i].regular);
+    const alike = free.filter((i) => arrivals[i].type === person.type);
+    const from = alike.length ? alike : free;
+    if (!from.length) return;
+    const plan = arrivals[from[Math.floor(random() * from.length)]];
+    plan.type = person.type;
+    plan.dishes = [copyDish(variantByKey.get(person.recipe))];
+    plan.regular = person;
+  }
+}
+
 /* -------------------------------------------------------------------- sim */
 
-export function createSim({ level, stage, data, loadout, seed }) {
+const CLOSING_SECONDS = 1.2;
+
+/** `powers` (trial build, see types.js Powers): skills, tempers and red packets; null = the plain game. */
+export function createSim({ level, stage, data, loadout, seed, powers = null }) {
   const variants = levelVariants(level, data);
   const variantByKey = new Map(variants.map((variant) => [variant.key, variant]));
   const roots = buildTries(stage, variants);
   const usedIngredients = new Set(variants.filter((v) => roots[v.station]).flatMap((v) => [...v.base, ...v.extras]));
   const arrivals = planCustomers(level, data, seededRandom(seed));
+  if (powers?.regulars) seatRegulars(arrivals, powers.regulars, variantByKey, seededRandom(seed * 17 + 5));
+  let closing = 0;                  // seconds since 不打烊 was lost
   const seatsInUse = Math.min(level.maxWaiting, stage.counterSlots);
 
   const state = {
@@ -249,7 +276,19 @@ export function createSim({ level, stage, data, loadout, seed }) {
     // noActions is not in types.js: the tutorial sets it while its next bubble is still to
     // come, so that nothing the player does then can get ahead of the guided steps.
     flags: { noPatience: false, noBurn: false, noSpawn: false, noActions: false },
+    // null in the plain game. on: seconds left of a running skill; uses: how often each can still be used
+    skills: powers ? {
+      uses: Object.fromEntries(Object.entries(powers.skills).map(([id, skill]) => [id, skill.uses])),
+      on: { freeze: 0, boost: 0, double: 0 },
+      helping: 0,          // portions the helper still has to do
+    } : null,
+    packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
+  // Packets have dice of their own, so that they do not change who comes and what is ordered.
+  const packetDice = seededRandom(seed * 31 + 7);
+  let packetsLeft = powers?.packet?.perLevel ?? 0;
+  let packetsMissed = 0;      // customers in a row who could have left one and did not
+  const isOn = (skill) => state.skills !== null && state.skills.on[skill] > 0;
   for (const station of stage.stations) {
     const count = loadout.slots[station.type] ?? station.base;
     for (let index = 0; index < count; index++) {
@@ -305,7 +344,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
   /* -------------------------------------------------------- customers */
 
   function tickArrivals() {
-    if (arrived === arrivals.length || state.flags.noSpawn || state.time < nextArrivalAt) return;
+    if (arrived === arrivals.length || state.flags.noSpawn || isOn('freeze') || state.time < nextArrivalAt) return;
     const free = [];
     for (let pos = 0; pos < seatsInUse; pos++) if (!state.customers[pos]) free.push(pos);
     if (free.length === 0) return;   // the queue is full: this customer comes as soon as someone leaves
@@ -316,19 +355,31 @@ export function createSim({ level, stage, data, loadout, seed }) {
       uid: arrived, type: plan.type, pos, state: 'arriving', angry: false, patience: 1,
       items: plan.dishes.map((dish) => ({ ...copyDish(dish), served: false })),
       paid: 0,
+      temper: plan.regular ? null : temperOf(plan.type),
+      regular: plan.regular ?? null,             // { id, hearts, seed } of someone who comes often
+      secret: plan.regular?.secret ?? false,     // he only says 老样子: the order is not shown
+      greeted: false,
     };
     state.customers[pos] = customer;
     seats[pos] = {
       timer: 0, bill: 0, tips: 0,
-      patienceMax: level.patience * data.CUSTOMER_TYPES[plan.type].patience * loadout.patienceMul,
+      patienceMax: level.patience * plan.hurry * data.CUSTOMER_TYPES[plan.type].patience * loadout.patienceMul
+        * (powers?.tempers[customer.temper]?.patienceMul ?? 1),
     };
     if (arrived < arrivals.length) nextArrivalAt = state.time + arrivals[arrived].gap;
+    if (level.endless && arrived > 1 && arrived % level.endless.wave === 1) emit('wave', { number: Math.floor(arrived / level.endless.wave) + 1 });
     emit('customerArrive', { customer: { ...customer, items: customer.items.map((item) => ({ ...item, mods: [...item.mods] })) } });
   }
 
+  // A type can have a temper once the level is far enough (powers.js TEMPERS); null = none.
+  function temperOf(type) {
+    return Object.keys(powers?.tempers ?? {}).find((id) => powers.tempers[id].types.includes(type)) ?? null;
+  }
+
   function losePatience(customer, seat, seconds) {
-    if (state.flags.noPatience) return;
+    if (state.flags.noPatience || isOn('freeze')) return;
     customer.patience -= seconds / seat.patienceMax;
+    if (customer.secret && customer.patience < powers.regulars.tellAt) reveal(customer);
     if (customer.patience > 0) return;
     customer.patience = 0;
     customer.angry = true;
@@ -338,6 +389,12 @@ export function createSim({ level, stage, data, loadout, seed }) {
     state.customersDone++;
     emit('customerLost', { uid: customer.uid, pos: customer.pos });
     addHeat(HEAT_LOST);
+  }
+
+  // A regular says what he wants after all.
+  function reveal(customer) {
+    customer.secret = false;
+    emit('revealed', { uid: customer.uid, pos: customer.pos });
   }
 
   function tickCustomers(dt) {
@@ -393,9 +450,10 @@ export function createSim({ level, stage, data, loadout, seed }) {
   function serve({ customer, index }, dish, perfect, from) {
     const seat = seats[customer.pos];
     const price = dishPrice(dish);
-    seat.bill += price;
+    const mul = isOn('double') ? 2 : 1;
+    seat.bill += price * mul;
     seat.tips += price * TIP_RATE * customer.patience * data.CUSTOMER_TYPES[customer.type].tip * loadout.tipMul
-      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1);
+      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
 
@@ -419,10 +477,177 @@ export function createSim({ level, stage, data, loadout, seed }) {
       state.customersDone++;
       state.money = roundMoney(state.money + amount);
       emit('customerPaid', { uid: customer.uid, pos: customer.pos, amount, tip });
+      if (customer.regular) emit('regularServed', { uid: customer.uid, pos: customer.pos, id: customer.regular.id, remembered: customer.secret });
+      leavePacket(customer, seat.bill, perfect);
     } else {
       customer.patience = Math.min(1, customer.patience + PATIENCE_BACK);
     }
     addHeat(perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE);
+  }
+
+  // A picky customer tips for the right moment only. A dish that is not cooked has no such moment.
+  function tipByTemper(customer, dish, perfect) {
+    const mul = powers?.tempers[customer.temper]?.perfectTipMul;
+    if (!mul || !stationOf(dish).heat) return 1;
+    return perfect ? mul : 0;
+  }
+
+  /* ------------------------------------------------------- red packets */
+
+  // A customer who was served in good time may leave a red packet on the counter. A regular
+  // whose 老样子 was remembered always does, and it holds more.
+  function leavePacket(customer, bill, perfect) {
+    const rules = powers?.packet;
+    if (rules && customer.secret) {
+      const gift = fillPacket(rules, bill);
+      if (gift.count) gift.count *= powers.regulars.packetTimes;
+      if (gift.amount) gift.amount *= powers.regulars.packetTimes;
+      putPacket(customer, gift, rules);
+      return;
+    }
+    if (!rules || packetsLeft === 0) return;
+    const sureFrom = powers.tempers[customer.temper]?.packetPatience;
+    const sure = sureFrom !== undefined && customer.patience >= sureFrom;
+    if (!sure) {
+      if (customer.patience < rules.minPatience) return;
+      const due = packetsMissed + 1 >= rules.every || (rules.firstSure && packetsLeft === rules.perLevel);
+      if (!due && packetDice() >= rules.chance + (perfect ? rules.perfectBonus : 0)) { packetsMissed++; return; }
+      packetsMissed = 0;
+    }
+    packetsLeft--;
+    putPacket(customer, fillPacket(rules, bill), rules);
+  }
+
+  function putPacket(customer, gift, rules) {
+    const packet = { uid: customer.uid, pos: customer.pos, gift, left: rules.seconds };
+    state.packets.push(packet);
+    emit('packet', { uid: packet.uid, pos: packet.pos });
+  }
+
+  function fillPacket(rules, bill) {
+    const options = [
+      ['use', Object.keys(powers.skills).length ? rules.inside.use : 0],
+      ['shards', rules.shardSkills.length ? rules.inside.shards : 0],
+      ['card', rules.cards.length ? rules.inside.card : 0],
+      ['money', rules.inside.money],
+    ];
+    const pick = (list) => list[Math.floor(packetDice() * list.length)];
+    let at = packetDice() * options.reduce((sum, [, weight]) => sum + weight, 0);
+    const [kind] = options.find(([, weight]) => { at -= weight; return at < 0; }) ?? options[options.length - 1];
+    if (kind === 'use') return { kind, skill: pick(Object.keys(powers.skills)) };
+    if (kind === 'shards') return { kind, skill: pick(rules.shardSkills), count: pick(rules.shards) };
+    if (kind === 'card') return { kind, ingredient: pick(rules.cards), count: 1 };
+    return { kind, amount: Math.max(1, Math.round(bill * rules.billShare)) };
+  }
+
+  function takePacket(packet) {
+    state.packets.splice(state.packets.indexOf(packet), 1);
+    const { gift } = packet;
+    if (gift.kind === 'use') state.skills.uses[gift.skill]++;
+    if (gift.kind === 'money') state.money = roundMoney(state.money + gift.amount);
+    emit('packetTaken', { uid: packet.uid, pos: packet.pos, gift });
+  }
+
+  function tickPackets(dt) {
+    for (const packet of [...state.packets]) {
+      if (isOn('freeze') || state.flags.keepPackets) continue;
+      packet.left -= dt;
+      if (packet.left > 0) continue;
+      state.packets.splice(state.packets.indexOf(packet), 1);
+      emit('packetGone', { uid: packet.uid, pos: packet.pos });
+    }
+  }
+
+  /* ------------------------------------------------------------- skills */
+
+  function tickSkills(dt) {
+    if (!state.skills) return;
+    for (const id of Object.keys(state.skills.on)) {
+      if (state.skills.on[id] === 0) continue;
+      state.skills.on[id] = Math.max(0, state.skills.on[id] - dt);
+      if (state.skills.on[id] === 0) emit('skillEnd', { id });
+    }
+    if (state.skills.helping > 0 && helpOnce()) state.skills.helping--;
+  }
+
+  // The helper finishes the ingredients of the most urgent order that has a station (or can
+  // get an empty one) and puts it on the fire. False when there is nothing to do right now.
+  function helpOnce() {
+    const { items, builds, uncovered } = planKitchen();
+    for (const item of items) {
+      const { station } = variantByKey.get(item.key);
+      const slot = builds.get(item)
+        ?? (uncovered.has(item) ? state.slots.find((s) => s.state === 'empty' && s.station === station) : null);
+      if (!slot || slot.dish) continue;
+      const steps = stepsToward(slot, item.key);
+      const heat = data.STATIONS[slot.station].heat;
+      if (!steps.length && !heat) continue;     // a mixed drink that waits for its customer
+      for (const id of steps) {
+        if (slot.state === 'building' && !isSettled(slot)) slot.pending.push(id);
+        else enter(slot, id);
+      }
+      refresh(slot);
+      emit('helped', { slotId: slot.id });
+      if (!heat && !findOutlet(item.key)) return true;
+      slot.dish = slot.match;
+      refresh(slot);
+      if (isSettled(slot)) fire(slot);
+      return true;
+    }
+    return false;
+  }
+
+  /** Why a skill cannot be used now, or null. */
+  function skillBlock(id) {
+    if (!(state.skills.uses[id] > 0)) return 'none-left';
+    if (state.skills.on[id] > 0 || (id === 'helper' && state.skills.helping > 0)) return 'running';
+    if (id === 'tea' && !state.customers.some((c) => c && c.state === 'waiting' && c.patience < 0.95)) return 'not-needed';
+    if (id === 'helper' && planKitchen().items.length === 0) return 'not-needed';
+    return null;
+  }
+
+  function useSkill(id) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (!state.skills || !powers.skills[id]) return { ok: false, reason: 'unknown' };
+    if (state.flags.noActions) return refuse('skill', id, 'locked');
+    const block = skillBlock(id);
+    if (block) return refuse('skill', id, block);
+    const { value } = powers.skills[id];
+    state.skills.uses[id]--;
+    if (id === 'tea') {
+      for (const customer of state.customers) {
+        if (customer && customer.state === 'waiting') customer.patience = Math.min(1, customer.patience + value);
+      }
+    } else if (id === 'helper') {
+      state.skills.helping = value;
+    } else {
+      state.skills.on[id] = value;
+    }
+    emit('skill', { id, value });
+    return { ok: true, action: 'skill' };
+  }
+
+  /** The 头家 calls out to a waiting customer: once each, he waits a little longer (and a regular tells his order). */
+  function greet(pos) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    const customer = state.customers[pos];
+    if (!powers?.greet || !customer || customer.state !== 'waiting') return { ok: false, reason: 'nobody' };
+    if (state.flags.noActions) return refuse('customer', pos, 'locked');
+    if (customer.greeted) return refuse('customer', pos, 'greeted');
+    customer.greeted = true;
+    customer.patience = Math.min(1, customer.patience + powers.greet);
+    emit('greet', { uid: customer.uid, pos, customerType: customer.type });
+    if (customer.secret) reveal(customer);
+    return { ok: true, action: 'greet' };
+  }
+
+  function tapPacket(uid) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (state.flags.noActions) return refuse('packet', uid, 'locked');
+    const packet = state.packets.find((entry) => entry.uid === uid);
+    if (!packet) return { ok: false, reason: 'gone' };
+    takePacket(packet);
+    return { ok: true, action: 'packet' };
   }
 
   /* ------------------------------------------------------------ slots */
@@ -506,7 +731,8 @@ export function createSim({ level, stage, data, loadout, seed }) {
     return { ok: true, action: 'trash' };
   }
 
-  const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul * (state.fever > 0 ? FEVER_COOK_MUL : 1);
+  const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul * (state.fever > 0 ? FEVER_COOK_MUL : 1)
+    * (isOn('boost') ? powers.boostCookMul : 1);
   const burnSeconds = (slot) => data.STATIONS[slot.station].doneWindow * loadout.doneWindowMul;
   const secondsToBurn = (slot) => (1 - slot.doneT) * burnSeconds(slot);
 
@@ -535,7 +761,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
         slot.state = 'done';
         slot.perfect = true;
         emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish) });
-      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn) {
+      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze')) {
         const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
         slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow;
@@ -748,6 +974,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
     // 3. commit what is complete. A dish that cooks goes on the fire at once; one that
     //    does not is handed over, so it waits until its customer has reached the counter.
     const { items, builds, uncovered } = planKitchen();
+    const secretItems = new Set(state.customers.flatMap((c) => (c && c.secret ? c.items : [])));
     for (const [item, slot] of builds) {
       const complete = slot.match && slot.match.key === item.key;
       if (complete && (data.STATIONS[slot.station].heat || servable.has(item.key))) return { kind: 'slot', id: slot.id };
@@ -760,6 +987,7 @@ export function createSim({ level, stage, data, loadout, seed }) {
         if (next) return { kind: 'ingredient', id: next };
         continue;   // complete and waiting for its customer
       }
+      if (secretItems.has(item)) continue;   // the player has to remember this one
       const variant = variantByKey.get(item.key);
       const canStart = uncovered.has(item) && state.slots.some((s) => s.state === 'empty' && s.station === variant.station);
       if (canStart) return { kind: 'ingredient', id: variant.base[0] };
@@ -806,16 +1034,23 @@ export function createSim({ level, stage, data, loadout, seed }) {
   function update(dt) {
     if (state.phase === 'ended' || !(dt > 0)) return;
     state.time += dt;
+    if (isOn('freeze')) nextArrivalAt += dt;
     tickFever(dt);
     tickCustomers(dt);
     tickArrivals();
+    tickPackets(dt);
     for (const slot of state.slots) tickSlot(slot, dt);
-    // over once the last customer has walked away, so the final payment is seen
-    if (arrived === arrivals.length && state.customers.every((customer) => !customer)) {
+    tickSkills(dt);
+    // over once the last customer has walked away, so the final payment is seen; 不打烊 is over a
+    // moment after one customer too many has walked off
+    const struck = level.endless && state.lost >= level.endless.strikes;
+    if (struck) closing += dt;
+    if (struck ? closing > CLOSING_SECONDS : arrived === arrivals.length && state.customers.every((customer) => !customer)) {
+      for (const packet of [...state.packets]) takePacket(packet);   // nothing is left lying on the counter
       state.phase = 'ended';
       emit('end', { result: result() });
     }
   }
 
-  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, hint, blocked, drainEvents: () => events.splice(0), result };
+  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, useSkill, tapPacket, greet, hint, blocked, drainEvents: () => events.splice(0), result };
 }
