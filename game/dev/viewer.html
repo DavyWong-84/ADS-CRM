@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Model viewer (dev)</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #cap { position: fixed; left: 8px; bottom: 6px; color: #fff; font: 12px/1.4 monospace; text-shadow: 0 1px 2px #000; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap"></div>
+<script type="module">
+// Dev-only model viewer. Driven by ?spec=<json>:
+// { style: 'night'|'day'|'toon',
+//   items: [{ m: 'src/art/food.js', f: 'dish', args: ['ckt'], ry: 0.4, t: 1.5 }, ...],
+//   cols: 3, az: 25, el: 38, zoom: 1, ground: true }
+// Each item calls module[f](...args) and shows the returned Object3D (or its .group).
+// If the object has userData.update(t, dt) it is called once with item.t (seconds).
+import * as THREE from '../src/three.js';
+import { applyStyle, finishForStyle, setOutlineView } from '../src/art/style.js';
+import { fontsReady, countTris, part, disc } from '../src/art/kit.js';
+
+const spec = JSON.parse(new URLSearchParams(location.search).get('spec') || '{}');
+const cap = document.getElementById('cap');
+try {
+  await fontsReady();
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  renderer.setSize(innerWidth, innerHeight, false);
+  setOutlineView(renderer);
+  const scene = new THREE.Scene();
+  const style = applyStyle({ scene, renderer }, spec.style || 'night', { bounds: spec.bounds || 3 });
+
+  const items = spec.items || [];
+  const objs = [];
+  for (const it of items) {
+    const mod = await import('../' + it.m);
+    let o = await mod[it.f](...(it.args || []));
+    if (o && !o.isObject3D && o.group) o = o.group;
+    if (!o || !o.isObject3D) throw new Error(`${it.m}#${it.f} did not return an Object3D`);
+    const holder = new THREE.Group();
+    holder.add(o);
+    if (it.ry) holder.rotation.y = it.ry;
+    if (it.t != null && o.userData.update) o.userData.update(it.t, 1 / 60);
+    objs.push({ it, o, holder });
+  }
+
+  // grid layout
+  let cell = 0;
+  for (const e of objs) {
+    e.holder.updateMatrixWorld(true);
+    e.box = new THREE.Box3().setFromObject(e.holder);
+    const s = e.box.getSize(new THREE.Vector3());
+    e.size = s;
+    cell = Math.max(cell, s.x, s.z);
+  }
+  cell = (spec.cell || cell * 1.3) || 1;
+  const cols = spec.cols || Math.ceil(Math.sqrt(objs.length)) || 1;
+  const rows = Math.ceil(objs.length / cols) || 1;
+  const all = new THREE.Box3();
+  const stats = [];
+  objs.forEach((e, i) => {
+    const cx = ((i % cols) - (cols - 1) / 2) * cell, cz = (Math.floor(i / cols) - (rows - 1) / 2) * cell;
+    const c = e.box.getCenter(new THREE.Vector3());
+    e.holder.position.set(cx - c.x, spec.keepY ? 0 : -e.box.min.y, cz - c.z);
+    scene.add(e.holder);
+    finishForStyle(e.holder, style);
+    e.holder.updateMatrixWorld(true);
+    all.union(new THREE.Box3().setFromObject(e.holder));
+    stats.push(`${e.it.f}(${(e.it.args || []).map((a) => JSON.stringify(a)).join(',')}) tris=${countTris(e.o)} size=${e.size.x.toFixed(2)}x${e.size.y.toFixed(2)}x${e.size.z.toFixed(2)}`);
+  });
+  if (objs.length === 0) all.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
+
+  if (spec.ground !== false) {
+    const g = part(disc(Math.max(cell * Math.max(cols, rows), 2) * 2.5, 48), spec.groundColor ?? style.def.ground, 'soft');
+    g.castShadow = false;
+    scene.add(g);
+  }
+
+  const center = all.getCenter(new THREE.Vector3());
+  const radius = all.getSize(new THREE.Vector3()).length() / 2 || 1;
+  const fov = 28;
+  const camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.05, 200);
+  const az = THREE.MathUtils.degToRad(spec.az ?? 20), el = THREE.MathUtils.degToRad(spec.el ?? 42);
+  const half = THREE.MathUtils.degToRad(fov / 2);
+  const fit = Math.min(half, Math.atan(Math.tan(half) * camera.aspect));
+  const dist = (radius / Math.sin(fit)) * 1.04 / (spec.zoom || 1);
+  camera.position.set(center.x + dist * Math.sin(az) * Math.cos(el), center.y + dist * Math.sin(el), center.z + dist * Math.cos(az) * Math.cos(el));
+  camera.lookAt(center);
+  // tighten the shadow box around what is shown
+  const sc = style.key.shadow.camera, b = Math.max(radius * 1.2, 1);
+  sc.left = -b; sc.right = b; sc.top = b; sc.bottom = -b; sc.updateProjectionMatrix();
+  style.key.position.set(center.x + style.def.key.pos[0], center.y + style.def.key.pos[1], center.z + style.def.key.pos[2]);
+  style.key.target.position.copy(center);
+
+  renderer.render(scene, camera);
+  const info = renderer.info.render;
+  console.log('[stats] ' + stats.join(' | '));
+  console.log(`[stats] total: drawcalls=${info.calls} tris=${info.triangles}`);
+  cap.textContent = stats.join('\n');
+  if (spec.caption === false) cap.style.display = 'none';
+  window.__ready = true;
+} catch (e) {
+  console.error('[viewer] ' + (e && e.stack || e));
+  cap.textContent = 'ERROR: ' + (e && e.message || e);
+  window.__ready = true;
+  window.__failed = true;
+}
+</script>
+</body>
+</html>
