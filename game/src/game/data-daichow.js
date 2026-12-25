@@ -1,6 +1,6 @@
 // Stage 3: 大炒 (dai chow). Same table shapes as data.js, which merges these in.
 //
-// With the coffee shop running itself, the player opens 旺记大炒: an open-air restaurant
+// With the coffee shop running itself, the player opens 一锅端大炒: an open-air restaurant
 // under a zinc roof, at night. Two big woks again, and two things that reward planning:
 //   claypot  slow and forgiving: put it on early
 //   steamer  slower still, and a steamed fish hardly ever spoils: start it first
@@ -62,7 +62,7 @@ const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tou
 
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
-  name: '大炒', sub: '夜市大炒 · 镬气十足', style: 'night', sign: '旺记大炒', set: 'daichow',
+  name: '大炒', sub: '夜市大炒 · 镬气十足', style: 'night', sign: '一锅端大炒', set: 'daichow',
   unlock: { stage: 'kopitiam', stars: 10 },
   counterSlots: 3,
   baseHolds: 1,

@@ -739,16 +739,19 @@ function drawFortune(ctx) {
 
 /* ---------------------------------------------------------------- outfits */
 
-// 旺 as raised strokes on the bib: [[x, y], [x, y]] in a box 1 wide and 1 high.
-const WANG = [
-  [[0.06, 0.1], [0.06, 0.9]], [[0.36, 0.1], [0.36, 0.9]], [[0.06, 0.9], [0.36, 0.9]], [[0.06, 0.5], [0.36, 0.5]], [[0.06, 0.1], [0.36, 0.1]], // 日
-  [[0.54, 0.9], [0.98, 0.9]], [[0.57, 0.52], [0.95, 0.52]], [[0.5, 0.1], [1.0, 0.1]], [[0.76, 0.9], [0.76, 0.1]], // 王
+// 锅 (of the shop's name 一锅端) as raised strokes on the bib: polylines in a box 1 wide and 1 high.
+const GUO = [
+  [[0.25, 1.0], [0.18, 0.84], [0.04, 0.7]], [[0.17, 0.82], [0.42, 0.82]], [[0.1, 0.6], [0.42, 0.6]], [[0.04, 0.38], [0.42, 0.38]], [[0.24, 0.6], [0.24, 0.04], [0.43, 0.16]], // 钅
+  [[0.6, 0.66], [0.6, 0.98], [0.92, 0.98], [0.92, 0.66], [0.6, 0.66]], [[0.52, 0.0], [0.52, 0.5], [1.0, 0.5], [1.0, 0.0]], [[0.76, 0.66], [0.76, 0.42], [0.63, 0.12]], [[0.77, 0.36], [0.9, 0.14]], // 呙
 ];
-function wangOn(lift, size, y0) {
+function guoOn(lift, size, y0) {
   const g = group([]);
-  for (const pts of WANG) {
-    const path = [0, 0.5, 1].map((t) => { const x = lerp(pts[0][0], pts[1][0], t) - 0.44, y = y0 + lerp(pts[0][1], pts[1][1], t) * size; return chest((x * size) / torsoR(y), y, lift); });
-    g.add(part(sweep(path, { rx: size * 0.076, ry: size * 0.055, radial: 4, tubular: 2 }), B.gold, 'soft'));
+  for (const stroke of GUO) {
+    // corners stay corners: one short bar for every pair of points
+    for (let i = 1; i < stroke.length; i++) {
+      const path = [0, 0.5, 1].map((t) => { const x = lerp(stroke[i - 1][0], stroke[i][0], t) - 0.52, y = y0 + lerp(stroke[i - 1][1], stroke[i][1], t) * size; return chest((x * size) / torsoR(y), y, lift); });
+      g.add(part(sweep(path, { rx: size * 0.05, ry: size * 0.045, radial: 4, tubular: 2 }), B.gold, 'soft'));
+    }
   }
   return g;
 }
@@ -782,7 +785,7 @@ const OUTFITS = {
     },
   },
 
-  // 红围裙: red apron with a yellow 旺 over a blue shirt, sleeves rolled up, spatula in hand
+  // 红围裙: red apron with a yellow 锅 over a blue shirt, sleeves rolled up, spatula in hand
   apron: {
     draw: drawApron, foot: () => shoe(0x2c3440, 0xd9d4c8), prop: wokSpatula, armA: { up: 0.5, fwd: -0.9 }, towel: 0.042,
     build(f) {
@@ -794,7 +797,7 @@ const OUTFITS = {
       const rim = [...edge.map(([y, a, e]) => chest(-a, y, lift + e)), ...[...edge].reverse().map(([y, a, e]) => chest(a, y, lift + e))];
       f.body.add(part(sweep(rim, { rx: 0.011, radial: 4, tubular: 30, closed: true }), trim, 'soft'));
       for (const s of [-1, 1]) f.body.add(part(sweep([chest(s * 0.62, 0.85, lift), chest(s * 0.8, 0.92, 0.014), [s * 0.1, 1.0, -0.04]], { rx: 0.018, ry: 0.008, radial: 4, tubular: 4 }), red, 'soft'));
-      f.body.add(wangOn(lift + 0.006, 0.215, 0.565));
+      f.body.add(guoOn(lift + 0.006, 0.235, 0.56));
       f.body.add(part(sweep([chest(-0.55, 0.47, lift + 0.004), chest(-0.4, 0.4, lift + 0.01), chest(0, 0.385, lift + 0.012), chest(0.4, 0.4, lift + 0.01), chest(0.55, 0.47, lift + 0.004)], { rx: 0.009, radial: 4, tubular: 7 }), trim, 'soft')); // pocket
       f.sleeves([[0.06, -0.12, 0x9cc0ea], [0.083, -0.125, 0x9cc0ea], [0.087, -0.095, 0x9cc0ea], [0.078, -0.07, 0x9cc0ea], [0.078, -0.07, 0x5d93d3], [0.08, -0.02, 0x5d93d3], [0.066, 0.045, 0x5d93d3], [0, 0.066, 0x5d93d3]]);
     },

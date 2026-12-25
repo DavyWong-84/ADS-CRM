@@ -1,4 +1,4 @@
-// Stage 3 set: 旺记大炒, the player's own open-air dai chow restaurant at night. The
+// Stage 3 set: 一锅端大炒, the player's own open-air dai chow restaurant at night. The
 // kitchen line (counter), the zinc canopy and lightbox sign above it (frame), the dining
 // yard behind the customers (yard) and the small props that dress the counter top.
 //
@@ -278,7 +278,7 @@ function menuStrip(text) {
 // sign stands on its far eave and faces the camera (+Z). Nothing hangs below y = 2.05
 // between the posts. Casts no shadows.
 // userData.update(t) sways the paper menu strips outside the posts.
-export function daichowFrame({ name = '旺记大炒' } = {}) {
+export function daichowFrame({ name = '一锅端大炒' } = {}) {
   const g = group([], null, 'daichowFrame');
   const beamY = F.top - 0.035, steel = lighten(C.steel, 0.1);
 

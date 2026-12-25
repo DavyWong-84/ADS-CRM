@@ -1,4 +1,4 @@
-// Trial build, 旺记大炒: what a bought upgrade puts into the shop (contract: upgrades.js).
+// Trial build, 一锅端大炒: what a bought upgrade puts into the shop (contract: upgrades.js).
 //
 // The cook's camera on a narrow phone leaves few free places, so each thing has its own:
 //   fire, thick   on the cooking stations themselves

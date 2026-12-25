@@ -1,6 +1,6 @@
 // Stage 4: 酒楼 (the banquet restaurant). Same table shapes as data.js, which merges these in.
 //
-// The top of the ladder: 旺记酒楼, red pillars and round tables. One wok only, because the
+// The top of the ladder: 一锅端酒楼, red pillars and round tables. One wok only, because the
 // head chef now runs four different stations at once:
 //   wok      fast, needs watching (butter prawns, kam heong crab)
 //   roaster  one spit, slow, and it burns: the station everything queues for
@@ -73,7 +73,7 @@ const MODS = ['butterprawn.noleaf', 'yeesang.nosalmon'];
 
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
-  name: '酒楼', sub: '宴席大菜 · 金玉满堂', style: 'hall', sign: '旺记酒楼', set: 'restaurant',
+  name: '酒楼', sub: '宴席大菜 · 金玉满堂', style: 'hall', sign: '一锅端酒楼', set: 'restaurant',
   unlock: { stage: 'daichow', stars: 10 },
   counterSlots: 3,
   baseHolds: 1,

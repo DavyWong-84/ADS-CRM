@@ -1,4 +1,4 @@
-// Stage 4 set: 旺记酒楼, the player's own Chinese banquet restaurant in the evening. The
+// Stage 4 set: 一锅端酒楼, the player's own Chinese banquet restaurant in the evening. The
 // kitchen pass (counter), the gate eave with the black-and-gold plaque above it (frame),
 // the banquet hall behind the customers (hall) and the small props that dress the pass.
 //
@@ -337,7 +337,7 @@ function cornerBracket(w, h) {
 // black-and-gold plaque stands on its far edge and faces the camera (+Z). Nothing hangs
 // below y = 2.05 between the pillars. Casts no shadows.
 // userData.update(t) sways the firecracker strings outside the pillars.
-export function restoFrame({ name = '旺记酒楼' } = {}) {
+export function restoFrame({ name = '一锅端酒楼' } = {}) {
   const g = group([], null, 'restoFrame');
   const beamH = 0.12, beamY = F.top - beamH / 2;
 
@@ -1091,7 +1091,7 @@ function memoryPicture(kind) {
     for (const s of [-1, 1]) block(0.07, 0.15, s * 0.13, -0.075, P.shopGreen);
     block(0.1, 0.15, 0, -0.075, C.woodDark);
     block(iw, 0.03, 0, -ih / 2 + 0.015, C.tile);
-  } else if (kind === 'daichow') { // the zinc-roofed 旺记大炒 with its lightbox sign
+  } else if (kind === 'daichow') { // the zinc-roofed 一锅端大炒 with its lightbox sign
     block(iw, ih, 0, 0, P.nightSky, 0);
     block(iw, 0.08, 0, -ih / 2 + 0.04, C.asphalt);
     block(0.34, 0.075, 0, 0.03, P.zinc);
