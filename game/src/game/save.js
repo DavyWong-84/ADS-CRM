@@ -1,0 +1,182 @@
+// Player progress (coins, stars, upgrades, settings) and what a level starts with.
+// Contract: ./types.js ("save.js"). Pure functions on a plain Save object; storage is
+// touched only through the injected { getItem, setItem }.
+
+const SAVE_KEY = 'towkay.save.v1';
+const SAVE_VERSION = 1;
+const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
+
+// How an upgrade effect value joins the loadout (see data.js UPGRADES).
+const ADDED = ['holds', 'feverTime'];
+const MULTIPLIED = ['cookMul', 'doneWindowMul', 'patienceMul', 'tipMul'];
+
+export function defaultSave() {
+  return {
+    v: SAVE_VERSION,
+    coins: 0,
+    stars: {},
+    best: {},
+    upgrades: {},
+    settings: { sfx: true, music: true, hints: true },
+    seen: {},
+  };
+}
+
+/* ---------------------------------------------------------------- storage */
+
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// Keeps the entries of a stored map whose value passes `clean` (returns undefined to drop).
+function cleanMap(value, clean) {
+  const out = {};
+  if (!isRecord(value)) return out;
+  for (const [key, entry] of Object.entries(value)) {
+    const cleaned = clean(entry);
+    if (cleaned !== undefined) out[key] = cleaned;
+  }
+  return out;
+}
+
+const amount = (value) => (Number.isFinite(value) && value >= 0 ? value : undefined);
+const count = (value) => (amount(value) === undefined ? undefined : Math.floor(value));
+const starCount = (value) => (count(value) === undefined ? undefined : Math.min(3, count(value)));
+const flag = (value) => (typeof value === 'boolean' ? value : undefined);
+
+// Stored text can be anything (another version, a hand-edited or cut-off value): take
+// what has the right shape and fill the rest with defaults.
+function readSave(text) {
+  const save = defaultSave();
+  let raw = null;
+  try { raw = JSON.parse(text); } catch { return save; }
+  if (!isRecord(raw) || raw.v !== SAVE_VERSION) return save;
+  save.coins = count(raw.coins) ?? 0;
+  save.stars = cleanMap(raw.stars, starCount);
+  save.best = cleanMap(raw.best, amount);
+  save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
+  Object.assign(save.settings, cleanMap(raw.settings, flag));
+  save.seen = cleanMap(raw.seen, flag);
+  return save;
+}
+
+// In a sandboxed frame even reading window.localStorage can throw.
+function browserStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+
+/**
+ * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void}} [storage]
+ * @returns {{load: () => object, save: (save: object) => void}} Neither ever throws.
+ */
+export function createStore(storage = browserStorage()) {
+  // The last text written through this store. It is what load() returns from then on,
+  // so progress survives until the page closes even when storage is missing or full.
+  let written = null;
+  const stored = () => {
+    try { return storage ? storage.getItem(SAVE_KEY) : null; } catch { return null; }
+  };
+  return {
+    load() {
+      return readSave(written ?? stored());
+    },
+    save(save) {
+      try {
+        written = JSON.stringify(save);
+        if (storage) storage.setItem(SAVE_KEY, written);
+      } catch { /* the copy in `written` is all there is */ }
+    },
+  };
+}
+
+/* ---------------------------------------------------------------- loadout */
+
+const boughtLevels = (save, stageId, upgrade) =>
+  Math.min(save.upgrades[stageId]?.[upgrade.id] ?? 0, upgrade.levels.length);
+
+function applyEffect(loadout, effect) {
+  for (const [key, value] of Object.entries(effect)) {
+    if (key === 'slots') {
+      for (const [type, extra] of Object.entries(value)) loadout.slots[type] = (loadout.slots[type] ?? 0) + extra;
+    } else if (key === 'priceAdd') {
+      for (const [recipe, rm] of Object.entries(value)) loadout.priceAdd[recipe] = (loadout.priceAdd[recipe] ?? 0) + rm;
+    } else if (ADDED.includes(key)) {
+      loadout[key] += value;
+    } else if (MULTIPLIED.includes(key)) {
+      loadout[key] *= value;
+    }
+  }
+}
+
+export function computeLoadout(save, stageId, data) {
+  const stage = data.STAGES[stageId];
+  const loadout = {
+    slots: Object.fromEntries(stage.stations.map((station) => [station.type, station.base])),
+    holds: stage.baseHolds,
+    cookMul: 1,
+    doneWindowMul: 1,
+    patienceMul: 1,
+    tipMul: 1,
+    priceAdd: {},
+    feverTime: BASE_FEVER_TIME,
+  };
+  for (const upgrade of data.UPGRADES[stageId] ?? []) {
+    const bought = boughtLevels(save, stageId, upgrade);
+    for (let i = 0; i < bought; i++) applyEffect(loadout, upgrade.levels[i].effect);
+  }
+  // the stall only has room for so many burners, whatever the upgrade table says
+  for (const station of stage.stations) loadout.slots[station.type] = Math.min(loadout.slots[station.type], station.max);
+  return loadout;
+}
+
+/* --------------------------------------------------------------- upgrades */
+
+export function upgradeState(save, stageId, upgradeId, data) {
+  const upgrade = (data.UPGRADES[stageId] ?? []).find((entry) => entry.id === upgradeId);
+  if (!upgrade) return { level: 0, max: 0, nextCost: null, affordable: false };
+  const level = boughtLevels(save, stageId, upgrade);
+  const nextCost = level < upgrade.levels.length ? upgrade.levels[level].cost : null;
+  return { level, max: upgrade.levels.length, nextCost, affordable: nextCost !== null && save.coins >= nextCost };
+}
+
+export function buyUpgrade(save, stageId, upgradeId, data) {
+  const { level, nextCost, affordable } = upgradeState(save, stageId, upgradeId, data);
+  if (nextCost === null) return { ok: false, reason: 'max' };
+  if (!affordable) return { ok: false, reason: 'coins' };
+  save.coins -= nextCost;
+  save.upgrades[stageId] = { ...save.upgrades[stageId], [upgradeId]: level + 1 };
+  return { ok: true };
+}
+
+/* ----------------------------------------------------------------- levels */
+
+// Every level of the stages that are built, in the order they are played.
+const levelIds = (data) => data.STAGE_ORDER
+  .filter((stageId) => data.STAGES[stageId])
+  .flatMap((stageId) => data.STAGES[stageId].levels.map((level) => level.id));
+
+export function isUnlocked(save, levelId, data) {
+  const ids = levelIds(data);
+  const at = ids.indexOf(levelId);
+  if (at <= 0) return at === 0;
+  return (save.stars[ids[at - 1]] ?? 0) >= 1;
+}
+
+export function nextLevelId(levelId, data) {
+  const ids = levelIds(data);
+  const at = ids.indexOf(levelId);
+  return at >= 0 && at + 1 < ids.length ? ids[at + 1] : null;
+}
+
+/**
+ * Books a finished level into the save. Every run pays its money as coins, replays
+ * included; stars and best money only ever go up.
+ * @param {{money: number, stars: number}} result  sim.result()
+ */
+export function applyResult(save, levelId, result) {
+  const coins = Math.round(result.money);
+  const starsBefore = save.stars[levelId] ?? 0;
+  const newBest = result.money > (save.best[levelId] ?? 0);
+  save.coins += coins;
+  save.stars[levelId] = Math.max(starsBefore, result.stars);
+  if (newBest) save.best[levelId] = result.money;
+  return { coins, stars: result.stars, newBest, firstClear: starsBefore === 0 && result.stars > 0 };
+}

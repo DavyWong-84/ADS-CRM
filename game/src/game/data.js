@@ -82,7 +82,7 @@ export const CUSTOMER_TYPES = {
 // they are calibrated with the test bot (tools/simtest.cjs) and written back here.
 export const STAGES = {
   hawker: {
-    name: '路边炒档', sub: '夜市 · 从一口镬开始', style: 'night',
+    name: '路边炒档', sub: '夜市 · 从一口镬开始', style: 'night', sign: '炒粿条',
     counterSlots: 3,
     baseHolds: 1,
     stations: [{ type: 'wok', base: 1, max: 3 }],

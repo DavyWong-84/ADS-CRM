@@ -1,0 +1,80 @@
+// Step machine for guided levels. Contract: ./types.js ("tutorial.js"). Pure logic: it
+// is told about sim events, taps and frames, and answers which step to show and which
+// game action the player may take. The scripts live in data.js (TUTORIALS).
+
+// Scripts may name the moment a dish reaches a customer 'serve'; the sim event for it
+// is 'itemServed'.
+const EVENT_NAMES = { serve: 'itemServed' };
+
+// True when the event has the pattern's type and every other field of the pattern.
+function matches(evt, pattern) {
+  return Object.entries(pattern).every(([field, value]) =>
+    evt[field] === (field === 'type' ? EVENT_NAMES[value] ?? value : value));
+}
+
+/**
+ * @param {{flags?: object, steps: object[], after?: object}} script  a TUTORIALS entry
+ * @param {{state: {flags: object}}} sim  the level being guided
+ */
+export function createTutorial(script, sim) {
+  const { steps } = script;
+  let index = 0;         // the step being shown or waited for; steps.length once finished
+  let shown = false;     // false while that step still waits for its `waitFor` event
+  let ticking = false;   // update() has been called at least once
+  let quiet = false;     // a bubble was just tapped away (see onTap)
+
+  const isDone = () => index >= steps.length;
+
+  function enterStep() {
+    if (isDone()) Object.assign(sim.state.flags, script.after);
+    else shown = !steps[index].waitFor;
+  }
+
+  function onEvent(evt) {
+    if (isDone()) return;
+    const step = steps[index];
+    if (!shown) {
+      shown = matches(evt, step.waitFor);
+    } else if (step.until !== 'tap' && matches(evt, step.until)) {
+      index++;
+      enterStep();
+    }
+  }
+
+  // A tap anywhere on the screen. The same tap usually also lands on something in the
+  // game, and must not act there as well: actions stay blocked until the next frame.
+  // That only works for a caller that reports frames, hence `ticking`.
+  function onTap() {
+    if (isDone() || !shown || steps[index].until !== 'tap') return;
+    index++;
+    enterStep();
+    quiet = ticking;
+  }
+
+  function allows({ kind, id }) {
+    if (quiet) return false;
+    if (isDone()) return true;
+    if (!shown) return false;   // nothing may get ahead of a step that is about to appear
+    const { until, allow } = steps[index];
+    if (allow === undefined) return until !== 'tap';
+    return allow !== null && allow.kind === kind && allow.id === id;
+  }
+
+  // Called once per frame; the machine needs the frame boundary, not the time.
+  function update() {
+    ticking = true;
+    quiet = false;
+  }
+
+  Object.assign(sim.state.flags, script.flags);
+  enterStep();
+
+  return {
+    get current() { return isDone() || !shown ? null : steps[index]; },
+    get done() { return isDone(); },
+    onEvent,
+    onTap,
+    allows,
+    update,
+  };
+}

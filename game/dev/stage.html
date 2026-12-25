@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Stage harness (dev)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #marks { position: absolute; inset: 0; pointer-events: none; }
+  .mark { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid #0ff; box-sizing: border-box; }
+  .slip { position: absolute; width: 104px; height: 112px; margin-left: -52px; border: 1px dashed #ff0; box-sizing: border-box; transform-origin: 50% 100%; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; height: 58px; border-bottom: 1px dashed #f0f; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="marks"></div>
+<script type="module">
+// Dev-only: the real stage with a hand-made game state, to judge composition and
+// animation without the rules engine. Query: level, woks, holds, view (play|title),
+// style, t (seconds to simulate before the shot), marks=1 (draw anchors), scene (see below).
+import * as data from '../src/game/data.js';
+import { createStage } from '../src/stage/stage.js';
+import { fontsReady } from '../src/art/kit.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+try {
+  await fontsReady();
+  const stageId = 'hawker', stageDef = data.STAGES[stageId];
+  const level = stageDef.levels.find((l) => l.id === (q.get('level') || 'hawker-9'));
+  const loadout = { slots: { wok: num('woks', 3) }, holds: num('holds', 1), cookMul: 1, doneWindowMul: 1, patienceMul: 1, tipMul: 1, priceAdd: {}, feverTime: 8 };
+  const stage = createStage({ canvas: document.getElementById('c'), styleName: q.get('style') || 'night' });
+  const fit = () => stage.resize(innerWidth, innerHeight, { top: 0, bottom: 0, hud: 58, slip: 112, titleTop: innerHeight * 0.3, titleBottom: innerHeight * 0.2 });
+  fit();
+  stage.load({ stageId, stageDef, level, loadout, data, style: q.get('style') || undefined });
+  const viewName = q.get('view') || 'play';
+  stage.setView(viewName, { immediate: true });
+
+  const dish = (recipe, ...mods) => ({ recipe, mods: mods.sort(), key: [recipe, ...mods.sort()].join('+') });
+  const slot = (i, state, contents = [], extra = {}) => ({ id: 'wok' + i, station: 'wok', index: i, state, contents, pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, match: null, next: [], dish: null, cleanT: 0, ...extra });
+  const n = loadout.slots.wok;
+  const scenes = {
+    // a busy moment: every wok in a different state
+    busy: [
+      slot(0, 'cooking', ['prawn', 'kwayteow', 'sprout', 'egg'], { cookT: 0.6 }),
+      slot(1, 'done', ['prawn', 'yellowmee', 'darksoy'], { doneT: 0.2 }),
+      slot(2, 'building', ['egg', 'oyster']),
+    ],
+    empty: [slot(0, 'empty'), slot(1, 'empty'), slot(2, 'empty')],
+    burnt: [slot(0, 'burnt', ['radishcake', 'egg', 'sprout']), slot(1, 'cooking', ['egg', 'oyster', 'chive'], { cookT: 0.95 }), slot(2, 'done', ['radishcake', 'egg', 'sprout', 'darksoy'], { doneT: 0.8 })],
+  };
+  const state = {
+    phase: 'running', time: 0, money: 0, goal: level.stars, heat: 0.4, fever: q.get('fever') ? 5 : 0, combo: 0,
+    customers: [null, null, null], slots: (scenes[q.get('scene') || 'busy']).slice(0, n), holds: Array(loadout.holds).fill(null),
+    flags: {},
+  };
+
+  if (viewName === 'title') stage.setAmbient(true);
+  else if (q.get('customers') !== '0') {
+    const types = (q.get('types') || 'uncle,auntie,student').split(',');
+    types.slice(0, level.maxWaiting).forEach((type, pos) => {
+      const c = { uid: pos + 1, type, pos, state: 'waiting', angry: false, patience: [0.9, 0.4, 0.12][pos], items: [{ ...dish('ckt'), served: false }], paid: 0 };
+      state.customers[pos] = c;
+      stage.onEvent({ type: 'customerArrive', customer: c });
+    });
+    if (loadout.holds > 0 && q.get('hold') !== '0') stage.onEvent({ type: 'toHold', slotId: 'wok0', hold: 0, dish: dish('carrotcake', 'black') });
+    if (q.get('serve') !== '0') setTimeout(() => stage.onEvent({ type: 'itemServed', uid: 1, pos: 0, index: 0, dish: dish('ckt', 'egg'), perfect: true, from: 'wok1' }), 0);
+  }
+  if (q.get('hint')) stage.setHint({ kind: 'ingredient', id: q.get('hint') });
+
+  // simulate t seconds so walk-ins, flames and particles have settled
+  const steps = Math.round(num('t', 2.5) * 30);
+  for (let i = 0; i < steps; i++) stage.frame(viewName === 'title' ? null : state, 1 / 30);
+  stage.render();
+  const info = stage.info;
+  console.log(`[stats] drawcalls=${info.calls} tris=${info.triangles} scale=${stage.scale.toFixed(2)}`);
+
+  if (q.get('marks')) {
+    const marks = document.getElementById('marks');
+    const bar = document.createElement('div'); bar.id = 'bar'; marks.append(bar);
+    const keys = ['customer:0', 'customer:1', 'customer:2', 'customer:0:body', 'slot:wok0', 'slot:wok1', 'slot:wok2', 'hold:0', ...stageDef.trays.map((t) => 'ingredient:' + t)];
+    for (const key of keys) {
+      const a = stage.anchor(key);
+      if (!a.visible) continue;
+      const m = document.createElement('div');
+      m.className = 'mark'; m.style.left = a.x + 'px'; m.style.top = a.y + 'px';
+      marks.append(m);
+      if (/^customer:\d$/.test(key)) {
+        const s = document.createElement('div');
+        s.className = 'slip'; s.style.left = a.x + 'px'; s.style.top = (a.y - 112) + 'px'; s.style.transform = `scale(${a.s})`;
+        marks.append(s);
+      }
+    }
+  }
+  if (q.get('live')) {
+    let last = performance.now();
+    addEventListener('resize', fit);
+    addEventListener('pointerdown', (e) => console.log('[pick]', JSON.stringify(stage.pick(e.clientX, e.clientY))));
+    const loop = (now) => { const dt = Math.min(0.1, (now - last) / 1000); last = now; state.slots.forEach((s) => { if (s.state === 'cooking') s.cookT = (s.cookT + dt * 0.2) % 1; }); stage.frame(state, dt); stage.render(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  window.__stage = stage;
+  window.__ready = true;
+} catch (e) {
+  console.error('[stage harness] ' + ((e && e.stack) || e));
+  window.__ready = true;
+  window.__failed = true;
+}
+</script>
+</body>
+</html>

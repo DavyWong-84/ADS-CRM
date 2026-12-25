@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>头家来一碟 · 画风样张</title>
+<meta name="claude:search" content="《头家来一碟》游戏画风样张：同一个路边炒档场景的三种画风（黏土玩具夜市、黏土玩具白天、卡通描边），可切换、可换视角。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1535">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --night: #1b1535; --deep: #0d0a1c; --paper: #fff4dc; --ink: #2a1a14;
+    --red: #e5342b; --yellow: #ffc832; --jade: #1fa67a;
+    --display: "ZCOOL KuaiLe", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--deep); color: var(--paper); font-family: var(--body);
+    -webkit-tap-highlight-color: transparent; }
+  /* phone-shaped column, centred on wide screens (the script sets its width) */
+  #app { position: relative; height: 100%; margin: 0 auto; overflow: hidden; background: var(--night); }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .head { position: absolute; left: 0; right: 0; top: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 22px;
+    background: linear-gradient(180deg, rgba(13, 10, 28, .92) 0%, rgba(13, 10, 28, .6) 62%, rgba(13, 10, 28, 0) 100%); pointer-events: none; }
+  .head h1 { margin: 0; font: 400 26px/1.15 var(--display); color: var(--yellow); letter-spacing: .04em; text-shadow: 0 2px 0 #9c231c; }
+  .head p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: rgba(255, 244, 220, .86); text-wrap: pretty; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 8px;
+    padding: 26px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(0deg, rgba(13, 10, 28, .95) 0%, rgba(13, 10, 28, .78) 70%, rgba(13, 10, 28, 0) 100%); }
+  .note { margin: 0; min-height: 2.9em; font-size: 13px; line-height: 1.45; color: rgba(255, 244, 220, .9); text-wrap: pretty; }
+  .note b { color: var(--yellow); font-weight: 700; }
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  button { min-height: 48px; padding: 6px 8px; border: 2px solid rgba(255, 244, 220, .28); border-radius: 12px; cursor: pointer;
+    background: rgba(27, 21, 53, .82); color: var(--paper); font: 400 16px/1.2 var(--display); letter-spacing: .02em;
+    transition: transform .12s ease, background .2s ease, border-color .2s ease; }
+  button small { display: block; margin-top: 2px; font: 500 11px/1.2 var(--body); color: rgba(255, 244, 220, .7); letter-spacing: 0; }
+  button:active { transform: scale(.96); }
+  button[aria-pressed="true"] { background: var(--red); border-color: var(--yellow); color: #fff; box-shadow: 0 4px 0 #8f1d17; }
+  button[aria-pressed="true"] small { color: #ffe9b0; }
+  button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .row--view button { min-height: 44px; font-size: 15px; }
+  .row--view button[aria-pressed="true"] { background: var(--jade); border-color: #b9f3dc; box-shadow: 0 4px 0 #116248; }
+
+  #veil { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: var(--night);
+    font: 400 20px var(--display); color: var(--yellow); transition: opacity .35s ease; }
+  #veil.gone { opacity: 0; pointer-events: none; }
+  #veil small { font: 500 13px var(--body); color: rgba(255, 244, 220, .75); }
+  @media (prefers-reduced-motion: reduce) { button, #veil { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="游戏三维场景预览"></canvas>
+  <div class="head">
+    <h1>头家来一碟 · 画风样张</h1>
+    <p>同一个档口，三种画风。点下面的按钮切换，看看你喜欢哪一种。</p>
+  </div>
+  <div class="dock">
+    <p class="note" id="note"></p>
+    <div class="row" id="styles" role="group" aria-label="画风">
+      <button data-style="night" aria-pressed="true">黏土 · 夜市<small>推荐</small></button>
+      <button data-style="day" aria-pressed="false">黏土 · 白天<small>清爽</small></button>
+      <button data-style="toon" aria-pressed="false">卡通描边<small>漫画感</small></button>
+    </div>
+    <div class="row row--view" id="views" role="group" aria-label="视角">
+      <button data-view="play" aria-pressed="true">煮菜视角</button>
+      <button data-view="title" aria-pressed="false">档口全景</button>
+    </div>
+  </div>
+  <div id="veil">备料中…<small>第一次打开需要几秒</small></div>
+</div>
+<script type="module">
+import * as data from './src/game/data.js';
+import { createStage } from './src/stage/stage.js';
+import { demoScene, DEMO_LOADOUT } from './src/stage/demo.js';
+import { fontsReady } from './src/art/kit.js';
+
+const NOTES = {
+  night: '<b>黏土玩具 · 夜市</b>：像手作玩具摆出来的夜市，灯笼和炉火最出彩。目前游戏用的就是这一种。',
+  day: '<b>黏土玩具 · 白天</b>：同样的玩具质感，换成白天光线，更清爽明亮，适合茶室这类早市店型。',
+  toon: '<b>卡通描边</b>：平涂上色加黑色勾线，像漫画，颜色最鲜艳，但质感比较平。',
+};
+const $ = (id) => document.getElementById(id);
+const app = $('app'), veil = $('veil'), note = $('note');
+const stageId = 'hawker', stageDef = data.STAGES[stageId];
+const level = stageDef.levels[stageDef.levels.length - 2];
+let stage = null, state = null, styleName = 'night', viewName = 'play', last = 0;
+
+function size() {
+  const w = Math.min(innerWidth, Math.round(innerHeight * 0.72));
+  app.style.width = w + 'px';
+  const dock = document.querySelector('.dock').offsetHeight, head = document.querySelector('.head').offsetHeight;
+  if (stage) stage.resize(w, innerHeight, { top: head - 60, bottom: dock - 30, hud: 0, slip: 0, titleTop: head, titleBottom: dock });
+}
+
+function build() {
+  stage.load({ stageId, stageDef, level, loadout: DEMO_LOADOUT, data, style: styleName });
+  stage.setView(viewName, { immediate: true });
+  state = demoScene(stage);
+}
+
+function press(group, key, value) {
+  for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[key] === value));
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  // keep the demo alive: the cooking wok loops, patience stays put
+  const s0 = state.slots[0];
+  s0.cookT = (s0.cookT + dt * 0.12) % 1;
+  stage.frame(state, dt);
+  stage.render();
+  requestAnimationFrame(tick);
+}
+
+try {
+  await fontsReady();
+  stage = createStage({ canvas: $('scene'), styleName });
+  size();
+  note.innerHTML = NOTES[styleName];
+  build();
+  for (let i = 0; i < 40; i++) stage.frame(state, 1 / 30); // let customers walk in before the first picture
+  stage.render();
+  veil.classList.add('gone');
+  addEventListener('resize', size);
+  $('styles').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.style === styleName) return;
+    styleName = b.dataset.style;
+    press($('styles'), 'style', styleName);
+    note.innerHTML = NOTES[styleName];
+    build();
+    for (let i = 0; i < 40; i++) stage.frame(state, 1 / 30);
+  });
+  $('views').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.dataset.view === viewName) return;
+    viewName = b.dataset.view;
+    press($('views'), 'view', viewName);
+    stage.setView(viewName);
+  });
+  last = performance.now();
+  requestAnimationFrame(tick);
+  window.__ready = true;
+} catch (e) {
+  console.error('[style sample] ' + ((e && e.stack) || e));
+  veil.innerHTML = '加载失败<small>请刷新页面再试</small>';
+  window.__ready = true;
+  window.__failed = true;
+}
+</script>
+</body>
+</html>

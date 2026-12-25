@@ -1,0 +1,720 @@
+// The rules of one level: customers, orders, cooking slots, 保温架, money and 镬气.
+// Contract: ./types.js ("sim.js"). PURE LOGIC: no DOM, no three.js, no timers, no
+// Math.random, no Date. The same seed with the same sequence of update(dt) and actions
+// always gives the same run.
+
+/* ----------------------------------------------------------- rule numbers */
+
+const ARRIVE_SECONDS = 0.8;       // walking up to the counter: the order is known, patience is not running yet
+const LEAVE_SECONDS = 1.0;        // walking away: the counter position is still taken
+const FIRST_ARRIVAL_AT = 1.0;     // seconds into the level
+const SECOND_DISH_ROLLS = 8;      // tries at finding a second dish that differs from the first
+const PATIENCE_BACK = 0.2;        // share of the maximum given back when one dish of a two-dish order lands
+
+const TIP_RATE = 0.3;             // tip per dish = price x TIP_RATE x patience left x customer type x upgrades ...
+const TIP_PERFECT_MUL = 1.3;      // ... x this when the dish left the fire inside the perfect window
+const TIP_FEVER_MUL = 2;          // ... x this during 镬气全开
+
+const HEAT_PERFECT_SERVE = 0.16;
+const HEAT_SERVE = 0.07;
+const HEAT_BURN = -0.3;
+const HEAT_LOST = -0.2;
+const FEVER_COOK_MUL = 0.6;       // cooking time multiplier during 镬气全开
+
+/* ----------------------------------------------------------------- dishes */
+
+function makeDish(recipe, mods) {
+  const sorted = [...mods].sort();
+  return { recipe, mods: sorted, key: [recipe, ...sorted].join('+') };
+}
+
+const copyDish = (dish) => ({ recipe: dish.recipe, mods: [...dish.mods], key: dish.key });
+
+// Base steps (in order, without the skipped ones) and extras of a dish.
+function dishParts(dish, data) {
+  const recipe = data.RECIPES[dish.recipe];
+  const skipped = new Set();
+  const extras = [];
+  for (const id of dish.mods) {
+    const mod = recipe.mods[id];
+    if (mod.skip) skipped.add(mod.skip);
+    if (mod.add) extras.push(mod.add);
+  }
+  return { base: recipe.steps.filter((step) => !skipped.has(step)), extras };
+}
+
+/**
+ * Ingredients of a dish in the order the game suggests them: base steps, then extras.
+ * @param {{recipe: string, mods: string[]}} dish
+ * @returns {string[]}
+ */
+export function dishIngredients(dish, data) {
+  const { base, extras } = dishParts(dish, data);
+  return [...base, ...extras];
+}
+
+const modsAllowed = (level, recipeId, data) =>
+  Object.keys(data.RECIPES[recipeId].mods).filter((mod) => level.mods.includes(`${recipeId}.${mod}`));
+
+/**
+ * Every dish a slot may hold in this level: each enabled recipe with each subset of the
+ * mods the level allows for it.
+ * @returns {{recipe: string, mods: string[], key: string, station: string, base: string[], extras: string[]}[]}
+ */
+export function levelVariants(level, data) {
+  const variants = [];
+  for (const recipeId of level.recipes) {
+    const allowed = modsAllowed(level, recipeId, data);
+    for (let mask = 0; mask < 1 << allowed.length; mask++) {
+      const dish = makeDish(recipeId, allowed.filter((_, i) => mask & (1 << i)));
+      const parts = dishParts(dish, data);
+      if (parts.base.length) variants.push({ ...dish, station: data.RECIPES[recipeId].station, ...parts });
+    }
+  }
+  return variants;
+}
+
+/**
+ * All orders in which a variant's ingredients may go in: base steps keep their order,
+ * extras fit anywhere after the first base ingredient.
+ * @returns {string[][]}
+ */
+export function variantSequences({ base, extras }) {
+  const sequences = [];
+  const walk = (sequence, baseIn, extrasLeft) => {
+    if (baseIn === base.length && extrasLeft.length === 0) { sequences.push(sequence); return; }
+    if (baseIn < base.length) walk([...sequence, base[baseIn]], baseIn + 1, extrasLeft);
+    if (baseIn > 0) {
+      extrasLeft.forEach((extra, i) => walk([...sequence, extra], baseIn, extrasLeft.filter((_, j) => j !== i)));
+    }
+  };
+  walk([], 0, extras);
+  return sequences;
+}
+
+// One trie per station type over every allowed ingredient order. A slot's contents are
+// always a path from the root: `children` are the ingredients it accepts next, `dish`
+// is set where a variant is complete, `leadsTo` holds the keys of the variants that can
+// still be reached from here.
+function buildTries(stage, variants) {
+  const newNode = () => ({ children: new Map(), leadsTo: new Set(), dish: null });
+  const roots = Object.fromEntries(stage.stations.map((station) => [station.type, newNode()]));
+  for (const variant of variants) {
+    if (!roots[variant.station]) continue;
+    for (const sequence of variantSequences(variant)) {
+      let node = roots[variant.station];
+      for (const ingredient of sequence) {
+        if (!node.children.has(ingredient)) node.children.set(ingredient, newNode());
+        node = node.children.get(ingredient);
+        node.leadsTo.add(variant.key);
+      }
+      // tools/simtest.cjs checks that no two variants of a level share an ingredient
+      // list; should content ever break that, the first variant keeps the spot.
+      node.dish ??= makeDish(variant.recipe, variant.mods);
+    }
+  }
+  return roots;
+}
+
+/* -------------------------------------------------------------- utilities */
+
+// Small seeded generator (mulberry32): the only source of randomness in a level.
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const roundMoney = (rm) => Math.round(rm * 10) / 10;
+const roundHeat = (value) => Math.round(value * 100) / 100;
+
+// Who comes, when, and what they order. Everything random is decided here, before the
+// level starts, so the same seed brings the same customers however the player plays.
+function planCustomers(level, data, random) {
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const rollDish = () => {
+    const recipe = pick(level.recipes);
+    return makeDish(recipe, modsAllowed(level, recipe, data).filter(() => random() < level.modChance));
+  };
+  const plans = [];
+  for (let i = 0; i < level.customers; i++) {
+    const gap = level.arrive[0] + random() * (level.arrive[1] - level.arrive[0]);
+    const type = pick(level.types);
+    const dishes = [rollDish()];
+    if (random() < level.twoItems) {
+      for (let roll = 0; roll < SECOND_DISH_ROLLS; roll++) {
+        const second = rollDish();
+        if (second.key !== dishes[0].key) { dishes.push(second); break; }
+      }
+    }
+    plans.push({ gap, type, dishes, seatRoll: random() });
+  }
+  return plans;
+}
+
+/* -------------------------------------------------------------------- sim */
+
+export function createSim({ level, stage, data, loadout, seed }) {
+  const variants = levelVariants(level, data);
+  const variantByKey = new Map(variants.map((variant) => [variant.key, variant]));
+  const roots = buildTries(stage, variants);
+  const usedIngredients = new Set(variants.filter((v) => roots[v.station]).flatMap((v) => [...v.base, ...v.extras]));
+  const arrivals = planCustomers(level, data, seededRandom(seed));
+  const seatsInUse = Math.min(level.maxWaiting, stage.counterSlots);
+
+  const state = {
+    phase: 'running',
+    time: 0,
+    money: 0,
+    goal: [...level.stars],
+    customersTotal: level.customers,
+    customersDone: 0,
+    served: 0,
+    lost: 0,
+    heat: 0,
+    fever: 0,
+    combo: 0,
+    customers: new Array(stage.counterSlots).fill(null),
+    slots: [],
+    holds: new Array(loadout.holds).fill(null),
+    flags: { noPatience: false, noBurn: false, noSpawn: false },
+  };
+  for (const station of stage.stations) {
+    const count = loadout.slots[station.type] ?? station.base;
+    for (let index = 0; index < count; index++) {
+      state.slots.push({
+        id: station.type + index, station: station.type, index, state: 'empty',
+        contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false,
+        match: null, next: [...roots[station.type].children.keys()], dish: null, cleanT: 0,
+      });
+    }
+  }
+
+  // Bookkeeping per counter position that is not part of the public Customer:
+  // { timer: seconds in the current state, patienceMax, bill, tips }.
+  const seats = new Array(stage.counterSlots).fill(null);
+  const events = [];
+  let arrived = 0;
+  let nextArrivalAt = FIRST_ARRIVAL_AT;
+  let perfects = 0;
+  let burnt = 0;
+  let bestCombo = 0;
+
+  const emit = (type, fields) => { events.push({ type, ...fields }); };
+
+  // Every refused action is also an event, so the stage and the HUD can react to it.
+  function refuse(kind, id, reason, extra) {
+    emit('reject', { kind, id, reason, ...extra });
+    return { ok: false, reason, ...extra };
+  }
+
+  /* ------------------------------------------------------------- 镬气 */
+
+  function addHeat(delta) {
+    if (state.fever > 0) return;   // the meter is spent by the fever itself
+    const value = Math.min(1, Math.max(0, roundHeat(state.heat + delta)));
+    if (value === state.heat) return;
+    emit('heat', { value, delta: roundHeat(value - state.heat) });
+    state.heat = value;
+    if (value === 1) {
+      state.fever = loadout.feverTime;
+      emit('feverStart', {});
+    }
+  }
+
+  function tickFever(dt) {
+    if (state.fever === 0) return;
+    state.fever = Math.max(0, state.fever - dt);
+    if (state.fever > 0) return;
+    emit('feverEnd', {});
+    emit('heat', { value: 0, delta: -state.heat });
+    state.heat = 0;
+  }
+
+  /* -------------------------------------------------------- customers */
+
+  function tickArrivals() {
+    if (arrived === arrivals.length || state.flags.noSpawn || state.time < nextArrivalAt) return;
+    const free = [];
+    for (let pos = 0; pos < seatsInUse; pos++) if (!state.customers[pos]) free.push(pos);
+    if (free.length === 0) return;   // the queue is full: this customer comes as soon as someone leaves
+
+    const plan = arrivals[arrived++];
+    const pos = free[Math.floor(plan.seatRoll * free.length)];
+    const customer = {
+      uid: arrived, type: plan.type, pos, state: 'arriving', angry: false, patience: 1,
+      items: plan.dishes.map((dish) => ({ ...copyDish(dish), served: false })),
+      paid: 0,
+    };
+    state.customers[pos] = customer;
+    seats[pos] = {
+      timer: 0, bill: 0, tips: 0,
+      patienceMax: level.patience * data.CUSTOMER_TYPES[plan.type].patience * loadout.patienceMul,
+    };
+    if (arrived < arrivals.length) nextArrivalAt = state.time + arrivals[arrived].gap;
+    emit('customerArrive', { customer: { ...customer, items: customer.items.map((item) => ({ ...item, mods: [...item.mods] })) } });
+  }
+
+  function losePatience(customer, seat, seconds) {
+    if (state.flags.noPatience) return;
+    customer.patience -= seconds / seat.patienceMax;
+    if (customer.patience > 0) return;
+    customer.patience = 0;
+    customer.angry = true;
+    customer.state = 'leaving';
+    seat.timer = 0;
+    state.lost++;
+    state.customersDone++;
+    emit('customerLost', { uid: customer.uid, pos: customer.pos });
+    addHeat(HEAT_LOST);
+  }
+
+  function tickCustomers(dt) {
+    for (let pos = 0; pos < state.customers.length; pos++) {
+      const customer = state.customers[pos];
+      if (!customer) continue;
+      const seat = seats[pos];
+      seat.timer += dt;
+      if (customer.state === 'arriving') {
+        if (seat.timer < ARRIVE_SECONDS) continue;
+        customer.state = 'waiting';
+        losePatience(customer, seat, seat.timer - ARRIVE_SECONDS);
+        seat.timer = 0;
+      } else if (customer.state === 'waiting') {
+        losePatience(customer, seat, dt);
+      } else if (seat.timer >= LEAVE_SECONDS) {
+        state.customers[pos] = null;
+        seats[pos] = null;
+        emit('customerGone', { uid: customer.uid, pos });
+      }
+    }
+  }
+
+  // Unserved order items of everyone at the counter or walking up, most urgent first.
+  function openItems() {
+    const present = state.customers.filter((customer) => customer && customer.state !== 'leaving');
+    present.sort((a, b) => a.patience - b.patience || a.uid - b.uid);
+    return present.flatMap((customer) => customer.items.filter((item) => !item.served));
+  }
+
+  // The waiting customer who gets a dish: ordered exactly this, least patience left.
+  function findTaker(key) {
+    let taker = null;
+    for (const customer of state.customers) {
+      if (!customer || customer.state !== 'waiting') continue;
+      const index = customer.items.findIndex((item) => !item.served && item.key === key);
+      if (index < 0) continue;
+      const sooner = !taker || customer.patience < taker.customer.patience
+        || (customer.patience === taker.customer.patience && customer.uid < taker.customer.uid);
+      if (sooner) taker = { customer, index };
+    }
+    return taker;
+  }
+
+  function dishPrice(dish) {
+    const recipe = data.RECIPES[dish.recipe];
+    const modsPrice = dish.mods.reduce((sum, mod) => sum + (recipe.mods[mod].price || 0), 0);
+    return recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice;
+  }
+
+  function serve({ customer, index }, dish, perfect, from) {
+    const seat = seats[customer.pos];
+    const price = dishPrice(dish);
+    seat.bill += price;
+    seat.tips += price * TIP_RATE * customer.patience * data.CUSTOMER_TYPES[customer.type].tip * loadout.tipMul
+      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1);
+    customer.items[index].served = true;
+    emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
+
+    if (perfect) {
+      perfects++;
+      state.combo++;
+      bestCombo = Math.max(bestCombo, state.combo);
+    } else {
+      state.combo = 0;
+    }
+
+    if (customer.items.every((item) => item.served)) {
+      const tip = roundMoney(seat.tips);
+      const amount = roundMoney(seat.bill + tip);
+      customer.paid = amount;
+      customer.state = 'leaving';
+      seat.timer = 0;
+      state.served++;
+      state.customersDone++;
+      state.money = roundMoney(state.money + amount);
+      emit('customerPaid', { uid: customer.uid, pos: customer.pos, amount, tip });
+    } else {
+      customer.patience = Math.min(1, customer.patience + PATIENCE_BACK);
+    }
+    addHeat(perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE);
+  }
+
+  /* ------------------------------------------------------------ slots */
+
+  const slotById = (id) => state.slots.find((slot) => slot.id === id);
+  const isOpen = (slot) => (slot.state === 'empty' || slot.state === 'building') && !slot.dish;
+  const isSettled = (slot) => slot.addT >= 1 && slot.pending.length === 0;
+
+  // Trie node for what the slot holds once its queued taps have landed.
+  function nodeOf(slot) {
+    let node = roots[slot.station];
+    for (const ingredient of slot.contents) node = node.children.get(ingredient);
+    for (const ingredient of slot.pending) node = node.children.get(ingredient);
+    return node;
+  }
+
+  // `match` and `next` describe the slot including queued taps, and go blank once the
+  // dish is committed: from then on the slot takes no more ingredients.
+  function refresh(slot) {
+    const open = isOpen(slot);
+    const node = open ? nodeOf(slot) : null;
+    slot.match = open && node.dish ? copyDish(node.dish) : null;
+    slot.next = open ? [...node.children.keys()] : [];
+  }
+
+  function reset(slot, toState) {
+    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0 });
+    refresh(slot);
+  }
+
+  function enter(slot, ingredient) {
+    slot.state = 'building';
+    slot.contents.push(ingredient);
+    slot.addT = 0;
+    emit('add', { slotId: slot.id, ingredient, index: slot.contents.length - 1 });
+  }
+
+  // A committed dish whose last ingredient has settled: heat stations start cooking,
+  // cold stations hand the dish out at once.
+  function fire(slot) {
+    if (data.STATIONS[slot.station].heat) {
+      slot.state = 'cooking';
+      slot.cookT = 0;
+      emit('cookStart', { slotId: slot.id, dish: copyDish(slot.dish) });
+    } else if (!sendOut(slot, slot.dish, false)) {
+      // whoever wanted it left while the ingredients were settling: keep the build
+      slot.dish = null;
+      refresh(slot);
+      emit('reject', { kind: 'slot', id: slot.id, reason: 'no-taker' });
+    }
+  }
+
+  // Where a finished dish can go: a waiting customer, else a free 保温架 place.
+  function findOutlet(key) {
+    const taker = findTaker(key);
+    if (taker) return { taker };
+    const hold = state.holds.indexOf(null);
+    return hold >= 0 ? { hold } : null;
+  }
+
+  const outletResult = (outlet) => (outlet.taker
+    ? { ok: true, action: 'serve', uid: outlet.taker.customer.uid }
+    : { ok: true, action: 'hold', hold: outlet.hold });
+
+  function sendOut(slot, dish, perfect) {
+    const outlet = findOutlet(dish.key);
+    if (!outlet) return null;
+    if (outlet.taker) {
+      serve(outlet.taker, dish, perfect, slot.id);
+    } else {
+      state.holds[outlet.hold] = { ...copyDish(dish), perfect };
+      emit('toHold', { slotId: slot.id, hold: outlet.hold, dish: copyDish(dish) });
+    }
+    reset(slot, 'empty');
+    return outletResult(outlet);
+  }
+
+  function trash(slot) {
+    emit('trash', { slotId: slot.id });
+    reset(slot, data.STATIONS[slot.station].cleanTime > 0 ? 'cleaning' : 'empty');
+    return { ok: true, action: 'trash' };
+  }
+
+  const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul * (state.fever > 0 ? FEVER_COOK_MUL : 1);
+
+  // Moves a 0..1 progress field forward by up to `seconds` of a phase that lasts
+  // `duration`; returns the seconds left over, so a frame that crosses a phase boundary
+  // carries the rest into the next phase and timings do not depend on the frame rate.
+  function advance(slot, field, duration, seconds) {
+    const needed = (1 - slot[field]) * duration;
+    if (seconds >= needed) { slot[field] = 1; return seconds - needed; }
+    slot[field] += seconds / duration;
+    return 0;
+  }
+
+  function tickSlot(slot, dt) {
+    const station = data.STATIONS[slot.station];
+    let left = dt;
+    while (left > 0) {
+      if (slot.state === 'building' && slot.addT < 1) {
+        left = advance(slot, 'addT', station.addTime, left);
+        if (slot.addT < 1) break;
+        if (slot.pending.length) enter(slot, slot.pending.shift());
+        else if (slot.dish) fire(slot);
+      } else if (slot.state === 'cooking') {
+        left = advance(slot, 'cookT', cookSeconds(slot.dish), left);
+        if (slot.cookT < 1) break;
+        slot.state = 'done';
+        slot.perfect = true;
+        emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish) });
+      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn) {
+        const window = station.doneWindow * loadout.doneWindowMul;
+        left = advance(slot, 'doneT', window, left);
+        slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow;
+        if (slot.doneT < 1) break;
+        slot.state = 'burnt';
+        slot.dish = null;
+        burnt++;
+        emit('burn', { slotId: slot.id });
+        addHeat(HEAT_BURN);
+      } else if (slot.state === 'cleaning') {
+        left = advance(slot, 'cleanT', station.cleanTime, left);
+        if (slot.cleanT < 1) break;
+        reset(slot, 'empty');
+      } else {
+        break;
+      }
+    }
+  }
+
+  /* --------------------------------------------- orders versus the kitchen */
+
+  // Matches what is wanted with what is on its way. Orders are taken most urgent first;
+  // each claims a kept dish, else a committed one, else the open slot that is furthest
+  // along and can still become that dish. Returns
+  //   items      open order items, most urgent first
+  //   builds     item -> the open slot being built for it
+  //   targets    that slot -> the item
+  //   uncovered  items nothing is on its way for
+  function planKitchen() {
+    const items = openItems();
+    const claimed = new Set();
+    const builds = new Map();
+    const targets = new Map();
+    const uncovered = new Set();
+    for (const item of items) {
+      const hold = state.holds.findIndex((held, i) => held && held.key === item.key && !claimed.has(i));
+      if (hold >= 0) { claimed.add(hold); continue; }
+      const committed = state.slots.find((slot) => slot.dish && slot.dish.key === item.key && !claimed.has(slot));
+      if (committed) { claimed.add(committed); continue; }
+
+      let best = null;
+      let bestLength = 0;
+      for (const slot of state.slots) {
+        if (slot.state !== 'building' || !isOpen(slot) || claimed.has(slot)) continue;
+        const length = slot.contents.length + slot.pending.length;
+        if (length > bestLength && nodeOf(slot).leadsTo.has(item.key)) { best = slot; bestLength = length; }
+      }
+      if (best) {
+        claimed.add(best);
+        builds.set(item, best);
+        targets.set(best, item);
+      } else {
+        uncovered.add(item);
+      }
+    }
+    return { items, builds, targets, uncovered };
+  }
+
+  // The slot a tapped ingredient goes to. Best first: a slot whose order needs it, an
+  // empty slot when it starts a dish somebody is waiting for, any other slot under way,
+  // an empty slot. Ties go to the slot that is furthest along, then the lower index.
+  function routeIngredient(ingredient) {
+    const { targets, uncovered } = planKitchen();
+    const startsOrder = (stationType) => [...uncovered].some((item) => {
+      const variant = variantByKey.get(item.key);
+      return variant.station === stationType && variant.base[0] === ingredient;
+    });
+    let best = null;
+    let bestRank = 0;
+    let bestLength = -1;
+    for (const slot of state.slots) {
+      if (!isOpen(slot)) continue;
+      const node = nodeOf(slot).children.get(ingredient);
+      if (!node) continue;
+      const target = targets.get(slot);
+      const rank = slot.state === 'building'
+        ? (target && node.leadsTo.has(target.key) ? 4 : 2)
+        : (startsOrder(slot.station) ? 3 : 1);
+      const length = slot.contents.length + slot.pending.length;
+      if (rank > bestRank || (rank === bestRank && length > bestLength)) { best = slot; bestRank = rank; bestLength = length; }
+    }
+    return best;
+  }
+
+  // Ingredients a slot still needs to become the dish `key`, base steps before extras.
+  function stepsToward(slot, key) {
+    const order = dishIngredients(variantByKey.get(key), data);
+    const steps = [];
+    let node = nodeOf(slot);
+    while (!(node.dish && node.dish.key === key)) {
+      const next = order.find((ingredient) => node.children.get(ingredient)?.leadsTo.has(key));
+      if (next === undefined) break;   // only when two variants share an ingredient list (see buildTries)
+      steps.push(next);
+      node = node.children.get(next);
+    }
+    return steps;
+  }
+
+  // For the "incomplete" refusal: what the slot still needs for the order it is being
+  // built for, or, when nobody ordered such a dish, for the dish it is closest to.
+  function missingFor(slot) {
+    const target = planKitchen().targets.get(slot);
+    if (target) return stepsToward(slot, target.key);
+    let frontier = [{ node: nodeOf(slot), steps: [] }];
+    while (frontier.length) {
+      const deeper = [];
+      for (const { node, steps } of frontier) {
+        if (node.dish) return steps;
+        for (const [ingredient, child] of node.children) deeper.push({ node: child, steps: [...steps, ingredient] });
+      }
+      frontier = deeper;
+    }
+    return [];
+  }
+
+  /* ---------------------------------------------------------- actions */
+
+  function tapIngredient(id) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (!usedIngredients.has(id)) return refuse('ingredient', id, 'not-used');
+    const slot = routeIngredient(id);
+    if (!slot) return refuse('ingredient', id, 'no-slot');
+    const queued = slot.state === 'building' && !isSettled(slot);
+    if (queued) slot.pending.push(id);
+    else enter(slot, id);
+    refresh(slot);
+    return { ok: true, slotId: slot.id, queued };
+  }
+
+  function tapSlot(slotId) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    const slot = slotById(slotId);
+    if (!slot || slot.state === 'empty') return refuse('slot', slotId, 'empty');
+    if (slot.state === 'cleaning') return refuse('slot', slotId, 'cleaning');
+    if (slot.state === 'burnt') return trash(slot);
+    if (slot.state === 'done') return sendOut(slot, slot.dish, slot.perfect) ?? refuse('slot', slotId, 'no-taker');
+    // committed dishes wait for their last ingredients to settle, then cook: both are "not ready yet"
+    if (slot.state === 'cooking' || slot.dish) return refuse('slot', slotId, 'cooking');
+    if (!slot.match) return refuse('slot', slotId, 'incomplete', { missing: missingFor(slot) });
+
+    // Commit. The tap is accepted even while ingredients are still settling; the dish
+    // fires when the last one is in, like any other queued tap.
+    const heat = data.STATIONS[slot.station].heat;
+    const outlet = heat ? null : findOutlet(slot.match.key);
+    if (!heat && !outlet) return refuse('slot', slotId, 'no-taker');
+    slot.dish = slot.match;
+    refresh(slot);
+    if (isSettled(slot)) fire(slot);
+    return heat ? { ok: true, action: 'cook' } : outletResult(outlet);
+  }
+
+  function tapHold(i) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    const held = state.holds[i];
+    if (!held) return refuse('hold', i, 'empty');
+    const taker = findTaker(held.key);
+    if (!taker) return refuse('hold', i, 'no-taker');
+    state.holds[i] = null;
+    serve(taker, held, held.perfect, 'hold:' + i);
+    return { ok: true, action: 'serve', uid: taker.customer.uid };
+  }
+
+  function dump(slotId) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    const slot = slotById(slotId);
+    if (!slot || slot.state === 'empty') return refuse('slot', slotId, 'empty');
+    if (slot.state === 'cleaning') return refuse('slot', slotId, 'cleaning');
+    return trash(slot);
+  }
+
+  function dumpHold(i) {
+    if (state.phase === 'ended') return { ok: false, reason: 'ended' };
+    if (!state.holds[i]) return refuse('hold', i, 'empty');
+    state.holds[i] = null;
+    emit('trash', { hold: i });
+    return { ok: true };
+  }
+
+  function hint() {
+    if (state.phase === 'ended') return null;
+    const servable = new Set();   // dishes a customer at the counter can take right now
+    const wanted = new Set();     // ... plus those of customers still walking up
+    for (const customer of state.customers) {
+      if (!customer || customer.state === 'leaving') continue;
+      for (const item of customer.items) {
+        if (item.served) continue;
+        wanted.add(item.key);
+        if (customer.state === 'waiting') servable.add(item.key);
+      }
+    }
+
+    // 1. hand out what is ready, the dish closest to burning first
+    let ready = null;
+    for (const slot of state.slots) {
+      if (slot.state === 'done' && servable.has(slot.dish.key) && (!ready || slot.doneT > ready.doneT)) ready = slot;
+    }
+    if (ready) return { kind: 'slot', id: ready.id };
+    const held = state.holds.findIndex((dish) => dish && servable.has(dish.key));
+    if (held >= 0) return { kind: 'hold', id: held };
+
+    // 2. a burnt slot is useless until it is emptied
+    const burntSlot = state.slots.find((slot) => slot.state === 'burnt');
+    if (burntSlot) return { kind: 'slot', id: burntSlot.id };
+
+    // 3. start cooking what is complete, 4. then keep building, most urgent order first
+    const { items, builds, uncovered } = planKitchen();
+    for (const [item, slot] of builds) {
+      if (slot.match && slot.match.key === item.key) return { kind: 'slot', id: slot.id };
+    }
+    for (const item of items) {
+      const slot = builds.get(item);
+      if (slot) return { kind: 'ingredient', id: stepsToward(slot, item.key)[0] };
+      const variant = variantByKey.get(item.key);
+      const canStart = uncovered.has(item) && state.slots.some((s) => s.state === 'empty' && s.station === variant.station);
+      if (canStart) return { kind: 'ingredient', id: variant.base[0] };
+    }
+
+    // 5. a finished dish nobody is here for: move it to the 保温架 so the slot is free and it cannot burn
+    const spare = state.slots.find((slot) => slot.state === 'done' && !wanted.has(slot.dish.key));
+    if (spare && state.holds.includes(null)) return { kind: 'slot', id: spare.id };
+    return null;
+  }
+
+  /* ------------------------------------------------------- the level */
+
+  function result() {
+    return {
+      money: state.money,
+      stars: state.goal.filter((needed) => state.money >= needed).length,
+      served: state.served,
+      lost: state.lost,
+      perfects,
+      burnt,
+      bestCombo,
+      time: Math.round(state.time * 10) / 10,
+    };
+  }
+
+  function update(dt) {
+    if (state.phase === 'ended' || !(dt > 0)) return;
+    state.time += dt;
+    tickFever(dt);
+    tickCustomers(dt);
+    tickArrivals();
+    for (const slot of state.slots) tickSlot(slot, dt);
+    // over once the last customer has walked away, so the final payment is seen
+    if (arrived === arrivals.length && state.customers.every((customer) => !customer)) {
+      state.phase = 'ended';
+      emit('end', { result: result() });
+    }
+  }
+
+  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, hint, drainEvents: () => events.splice(0), result };
+}

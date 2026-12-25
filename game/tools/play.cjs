@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// Play-test the real game in headless Chromium: clicks through the menus, then plays a
+// level by tapping the screen where the rules engine's hint says the next move is.
+//
+//   node tools/play.cjs [--level hawker-1] [--size 390x844] [--shots dev/shots/play] [--every 4]
+//        [--react 350] [--max 240] [--save '<json>'] [--speed 1]
+//
+// --every N: screenshot every N seconds of play. --react: ms between bot actions.
+// --save: a save object to start from (written to localStorage before the game boots).
+// Prints what happened and exits 1 on page errors or if the level never ends.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
+const serve = () => new Promise((resolve) => {
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0]);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = path.join(ROOT, p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(res);
+  });
+  srv.listen(0, '127.0.0.1', () => resolve(srv));
+});
+
+(async () => {
+  const argv = process.argv.slice(2), opt = {};
+  for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[++i];
+  const [w, h] = (opt.size || '390x844').split('x').map(Number);
+  const shots = path.resolve(process.cwd(), opt.shots || 'dev/shots/play');
+  fs.mkdirSync(shots, { recursive: true });
+  const levelId = opt.level || 'hawker-1';
+  const react = Number(opt.react || 350), every = Number(opt.every || 4) * 1000, maxMs = Number(opt.max || 240) * 1000;
+
+  const srv = await serve();
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errors.push(t); else if (!/GPU stall/.test(t) && opt.verbose) console.log('[console] ' + t); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  if (opt.save) await context.addInitScript((save) => { try { localStorage.setItem('towkay.save.v1', save); } catch (e) {} }, opt.save);
+
+  await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&q=high&seed=${opt.seed || 7}`);
+  await page.waitForFunction('window.__ready === true', null, { timeout: 120000 });
+  let n = 0;
+  const shot = async (name) => { const f = path.join(shots, `${String(n++).padStart(2, '0')}-${name}.png`); await page.screenshot({ path: f }); console.log('[shot] ' + path.relative(process.cwd(), f)); };
+  const clickText = async (text) => { await page.getByRole('button', { name: text }).first().click(); await page.waitForTimeout(700); };
+
+  await page.waitForTimeout(900);
+  await shot('title');
+  await clickText('开档');
+  await shot('map');
+  // open the level from the map: its plate carries the level's name
+  const levelName = await page.evaluate((id) => { for (const s of Object.values(window.__tk.data.STAGES)) for (const l of s.levels) if (l.id === id) return l.name; return null; }, levelId);
+  await page.getByText(levelName, { exact: false }).first().click();
+  await page.waitForTimeout(700);
+  await shot('intro');
+  await clickText('开档');
+  await page.waitForTimeout(1500);
+  await shot('start');
+
+  const t0 = Date.now();
+  let lastShot = Date.now(), ended = false, taps = 0, tutTaps = 0, lastStep = null;
+  while (Date.now() - t0 < maxMs) {
+    const st = await page.evaluate(() => {
+      const { G, anchor } = window.__tk;
+      if (!G.sim) return { gone: true };
+      const s = G.sim.state, step = G.tutorial && !G.tutorial.done ? G.tutorial.current : null;
+      const hint = G.sim.hint();
+      const key = hint ? (hint.kind === 'ingredient' ? 'ingredient:' + hint.id : hint.kind === 'slot' ? 'slot:' + hint.id : 'hold:' + hint.id) : null;
+      return {
+        phase: s.phase, ended: G.ended, time: s.time, money: s.money, served: s.served, lost: s.lost, heat: s.heat, fever: s.fever,
+        step: step ? { id: step.id, until: step.until, text: step.text } : null, hint, at: key ? anchor(key) : null,
+      };
+    });
+    if (st.gone || st.ended || st.phase === 'ended') { ended = true; break; }
+    if (st.step && st.step.id !== lastStep) { lastStep = st.step.id; console.log(`[tutorial] ${st.step.id}: ${st.step.text}`); if (opt.tutshots !== '0') { await page.waitForTimeout(250); await shot('tut-' + st.step.id); } }
+    if (st.step && st.step.until === 'tap') { await page.mouse.click(w / 2, h * 0.5); tutTaps++; await page.waitForTimeout(650); continue; }
+    if (st.at && st.at.visible) { await page.mouse.click(st.at.x, st.at.y); taps++; }
+    if (Date.now() - lastShot > every) { lastShot = Date.now(); await shot(`t${Math.round(st.time)}`); }
+    await page.waitForTimeout(react);
+  }
+  await page.waitForTimeout(700);
+  await shot('end-banner');
+  await page.waitForTimeout(2600);
+  await shot('result');
+  const final = await page.evaluate(() => { const { G } = window.__tk; return { result: G.sim ? G.sim.result() : null, coins: G.save.coins, stars: G.save.stars }; });
+  console.log('[play] ' + JSON.stringify({ level: levelId, ended, taps, tutTaps, seconds: Math.round((Date.now() - t0) / 1000), ...final }));
+  for (const e of errors) console.error('[error] ' + e);
+  await browser.close();
+  srv.close();
+  process.exit(errors.length || !ended ? 1 : 0);
+})();

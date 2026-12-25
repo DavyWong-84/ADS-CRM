@@ -6,8 +6,7 @@
 // vertices, bake() can merge a whole prop into one mesh per kind, so a finished dish
 // or a whole stall costs only a few draw calls on a phone. Switching the rendering
 // style (clay / toon) just swaps those few shared materials.
-import * as THREE from '../three.js';
-import { mergeGeometries } from '../../vendor/three/BufferGeometryUtils.js';
+import THREE from '../three.js';
 
 export { THREE };
 
@@ -356,9 +355,34 @@ function flipWinding(g) {
   for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; }
 }
 
+// Concatenate normalized geometries (indexed; position, normal and colour only).
+function mergeGeometries(geos) {
+  let vCount = 0, iCount = 0;
+  for (const g of geos) { vCount += g.attributes.position.count; iCount += g.index.count; }
+  if (!vCount) return null;
+  const arrays = { position: new Float32Array(vCount * 3), normal: new Float32Array(vCount * 3), color: new Float32Array(vCount * 3) };
+  const index = new (vCount > 65535 ? Uint32Array : Uint16Array)(iCount);
+  let vo = 0, io = 0;
+  for (const g of geos) {
+    const n = g.attributes.position.count;
+    for (const name of Object.keys(arrays)) {
+      const a = g.attributes[name], out = arrays[name];
+      if (a.itemSize === 3 && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array) out.set(a.array.subarray(0, n * 3), vo * 3);
+      else for (let i = 0; i < n; i++) { out[(vo + i) * 3] = a.getX(i); out[(vo + i) * 3 + 1] = a.getY(i); out[(vo + i) * 3 + 2] = a.getZ(i); }
+    }
+    const src = g.index.array;
+    for (let k = 0; k < src.length; k++) index[io + k] = src[k] + vo;
+    vo += n; io += src.length;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(arrays)) out.setAttribute(name, new THREE.BufferAttribute(arrays[name], 3));
+  out.setIndex(new THREE.BufferAttribute(index, 1));
+  return out;
+}
+
 // Merge several painted geometries into one (all must be painted first).
 export function merge(geos) {
-  return mergeGeometries(geos.map((g) => normalizeGeo(g)), false);
+  return mergeGeometries(geos.map((g) => normalizeGeo(g)));
 }
 
 /* ------------------------------------------------------------------- bake */
@@ -398,7 +422,7 @@ export function bake(root) {
   for (const b of buckets.values()) for (const m of b.src) m.geometry.dispose();
   root.clear();
   for (const b of buckets.values()) {
-    const geo = mergeGeometries(b.geos, false);
+    const geo = mergeGeometries(b.geos);
     for (const g of b.geos) g.dispose();
     if (!geo) continue;
     const m = new THREE.Mesh(geo, material(b.kind));

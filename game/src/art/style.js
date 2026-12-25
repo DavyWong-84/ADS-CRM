@@ -1,6 +1,6 @@
 // Rendering styles: one call sets shading model, tone mapping, sky, fog, lights and
 // reflections for a scene. The same models render in every style.
-import * as THREE from '../three.js';
+import THREE from '../three.js';
 import { setShading } from './kit.js';
 
 // lamps (used only for reflections): [color, x, y, z, strength, radius]

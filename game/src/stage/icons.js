@@ -1,0 +1,102 @@
+// Small pictures of dishes and ingredients for the DOM overlay (order slips, recipe
+// book), rendered from the same 3D models the game uses so they always match.
+// A tiny second renderer draws each one once; the result is cached as a PNG data URL.
+import THREE from '../three.js';
+import { applyStyle, finishForStyle } from '../art/style.js';
+import { getShading, contactShadow } from '../art/kit.js';
+import * as Food from '../art/food.js';
+
+export function createIcons({ size = 168 } = {}) {
+  const cache = new Map();
+  let gl = null; // { renderer, scene, camera, style } created on first use
+
+  function ensure() {
+    if (gl) return gl;
+    const canvas = document.createElement('canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(size, size, false);
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    // bright, even light: icons must read on paper. Never switch the shading model here,
+    // that would invalidate the main scene's materials.
+    const style = applyStyle({ scene, renderer }, getShading() === 'toon' ? 'toon' : 'day', { shadows: false });
+    scene.background = null;
+    scene.fog = null;
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+    gl = { renderer, scene, camera, style, canvas };
+    return gl;
+  }
+
+  function shoot(obj, { elevation = 58, pad = 1.06, shadow = true } = {}) {
+    const { renderer, scene, camera, style, canvas } = ensure();
+    const holder = new THREE.Group();
+    holder.add(obj);
+    finishForStyle(holder, style);
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(holder);
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+    if (shadow) {
+      const sh = contactShadow(s.x * 0.55, s.z * 0.55, 0.3);
+      sh.position.set(c.x, box.min.y + 0.002, c.z);
+      holder.add(sh);
+    }
+    scene.add(holder);
+    const el = (elevation * Math.PI) / 180;
+    // half-extent of the object as seen from the camera (width, and depth/height foreshortened)
+    const half = Math.max(s.x / 2, (s.z * Math.sin(el) + s.y * Math.cos(el)) / 2) * pad;
+    camera.left = -half; camera.right = half; camera.top = half; camera.bottom = -half;
+    camera.updateProjectionMatrix();
+    camera.position.set(c.x, c.y + Math.sin(el) * 5, c.z + Math.cos(el) * 5);
+    camera.lookAt(c);
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL('image/png');
+    scene.remove(holder);
+    holder.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    return url;
+  }
+
+  const safe = (key, make, opts) => {
+    if (cache.has(key)) return cache.get(key);
+    let url = null;
+    try { url = shoot(make(), opts); } catch (e) { console.warn('[icons] ' + key + ': ' + (e && e.message)); }
+    cache.set(key, url);
+    return url;
+  };
+
+  return {
+    // key = recipe id plus mods joined by '+', e.g. 'ckt+egg+spicy'
+    dish(key) {
+      const [recipe, ...mods] = String(key).split('+');
+      const norm = [recipe, ...mods.sort()].join('+');
+      return safe('dish:' + norm, () => Food.dish(recipe, Object.fromEntries(mods.map((m) => [m, true])), 7));
+    },
+    ingredient(id) {
+      return safe('ing:' + id, () => Food.pile(id), { elevation: 52, pad: 1.1 });
+    },
+    // Draw everything a stage can show up front (in small batches so the page stays alive).
+    async warm({ data, stageDef, onProgress }) {
+      const keys = [];
+      for (const rid of stageDef.recipes) {
+        const mods = Object.keys(data.RECIPES[rid].mods || {});
+        for (let mask = 0; mask < 1 << mods.length; mask++) {
+          keys.push(['dish', [rid, ...mods.filter((_, i) => mask & (1 << i))].join('+')]);
+        }
+      }
+      for (const id of stageDef.trays) keys.push(['ingredient', id]);
+      for (let i = 0; i < keys.length; i++) {
+        this[keys[i][0]](keys[i][1]);
+        if (onProgress) onProgress((i + 1) / keys.length);
+        if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+      }
+    },
+    // Free the extra WebGL context once everything needed has been drawn.
+    release() {
+      if (!gl) return;
+      gl.style.dispose();
+      gl.renderer.dispose();
+      gl.renderer.forceContextLoss();
+      gl = null;
+    },
+  };
+}

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UI harness (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1c; }
+  /* Stand-in for the 3D scene: a night gradient with rough blobs where the stall's
+     customers, woks and trays would be, so overlap and contrast can be judged. */
+  #scene { position: fixed; inset: 0; background: linear-gradient(180deg, #0b0e2c 0%, #231a48 38%, #5c3350 58%, #3b2a2a 59%, #2a1d1c 100%); }
+  #scene i { position: absolute; border-radius: 50%; translate: -50% -50%; }
+  #ui { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="ui"></div>
+<script type="module">
+// Dev-only harness for src/ui. dev/ui.html?view=<name> mounts the real UI over a mock
+// scene with mock sim states. Options: &icons=none (missing-art fallbacks), &live=1
+// (animate the mock HUD state), &hints=0. Unknown view names list the valid ones.
+import * as data from '../src/game/data.js';
+import { createUI } from '../src/ui/ui.js';
+
+const query = new URLSearchParams(location.search);
+const view = query.get('view') || 'title';
+const stage = data.STAGES.hawker;
+const levelById = (id) => stage.levels.find((l) => l.id === id);
+
+/* ------------------------------------------------------------ mock anchors */
+function anchor(key) {
+  const w = innerWidth, h = innerHeight, cx = w / 2;
+  const s = Math.min(w / 390, h / 844);
+  const [kind, id, part] = key.split(':');
+  if (kind === 'customer') return { x: cx + (Number(id) - 1) * 100 * s, y: h * 0.3 + (part === 'body' ? 74 * s : 0), s, visible: true };
+  if (kind === 'slot') return { x: cx + (Number(id.replace('wok', '')) - 1) * 118 * s, y: h * 0.56, s, visible: true };
+  if (kind === 'hold') return { x: cx + (136 - Number(id) * 70) * s, y: h * 0.445, s, visible: true };
+  if (kind === 'ingredient') {
+    const i = stage.trays.indexOf(id);
+    return { x: cx + ((i % 5) - 2) * 70 * s, y: h * (0.735 + Math.floor(i / 5) * 0.095), s, visible: i >= 0 };
+  }
+  return { x: 0, y: 0, s, visible: false };
+}
+
+function drawScene() {
+  const scene = document.getElementById('scene');
+  scene.replaceChildren();
+  const blob = (key, size, color, dy = 0) => {
+    const a = anchor(key);
+    const el = document.createElement('i');
+    el.style.cssText = `left:${a.x}px;top:${a.y + dy * a.s}px;width:${size * a.s}px;height:${size * a.s}px;background:${color}`;
+    scene.append(el);
+  };
+  for (let p = 0; p < 3; p++) { blob(`customer:${p}`, 56, '#d9a06b', 30); blob(`customer:${p}`, 72, '#4d6fa8', 92); }
+  for (let i = 0; i < 3; i++) blob(`slot:wok${i}`, 92, '#1d1614');
+  for (let i = 0; i < 2; i++) blob(`hold:${i}`, 44, '#c9c2b4');
+  for (const id of stage.trays) blob(`ingredient:${id}`, 54, '#7b848f');
+}
+drawScene();
+addEventListener('resize', drawScene);
+
+/* -------------------------------------------------------------- mock icons */
+// Placeholder pictures drawn on a canvas (data: URLs, like the real rendered icons will be).
+function picture(label, hue, plate) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const c = cv.getContext('2d');
+  if (plate) { c.fillStyle = '#fff'; c.beginPath(); c.arc(48, 48, 46, 0, 7); c.fill(); c.strokeStyle = '#3a79c9'; c.lineWidth = 4; c.beginPath(); c.arc(48, 48, 41, 0, 7); c.stroke(); }
+  c.fillStyle = `hsl(${hue} 65% ${plate ? 45 : 55}%)`;
+  c.beginPath(); c.ellipse(48, 50, plate ? 30 : 40, plate ? 26 : 34, 0.3, 0, 7); c.fill();
+  c.fillStyle = '#fff'; c.font = '36px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(label.slice(0, 1), 48, 52);
+  return cv.toDataURL();
+}
+const hue = (id) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 360, 7);
+const noIcons = query.get('icons') === 'none';
+const cache = new Map();
+const cached = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
+const icons = {
+  ingredient: (id) => (noIcons || !data.INGREDIENTS[id] ? null : cached('i' + id, () => picture(data.INGREDIENTS[id].name, hue(id), false))),
+  // only plain recipes have a picture, so the variant -> recipe fallback is exercised too
+  dish: (key) => (noIcons || !data.RECIPES[key] ? null : cached('d' + key, () => picture(data.RECIPES[key].name, hue(key), true))),
+};
+
+/* -------------------------------------------------------------- mock saves */
+const settings = { sfx: true, music: false, hints: query.get('hints') !== '0' };
+const SAVES = {
+  fresh: { v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings, seen: {} },
+  mid: {
+    v: 1, coins: 185, settings, seen: {},
+    stars: { 'hawker-1': 3, 'hawker-2': 3, 'hawker-3': 2, 'hawker-4': 2, 'hawker-5': 1, 'hawker-6': 1 },
+    best: {},
+    upgrades: { hawker: { wok: 1, rack: 2, fire: 1, prawns: 1 } },
+  },
+  done: {
+    v: 1, coins: 1240, settings, seen: {},
+    stars: Object.fromEntries(stage.levels.map((l) => [l.id, 3])),
+    best: {},
+    upgrades: { hawker: Object.fromEntries(data.UPGRADES.hawker.map((u) => [u.id, u.levels.length])) },
+  },
+};
+
+/* ------------------------------------------------------------- mock states */
+const dish = (recipe, ...mods) => ({ recipe, mods: mods.sort(), key: [recipe, ...mods.sort()].join('+') });
+const customer = (uid, pos, patience, items, state = 'waiting') => ({ uid, type: 'uncle', pos, state, angry: false, patience, paid: 0, items });
+const want = (d, served = false) => ({ ...d, served });
+const slot = (index, state, extra = {}) => ({
+  id: 'wok' + index, station: 'wok', index, state, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0,
+  perfect: false, match: null, next: [], dish: null, cleanT: 0, ...extra,
+});
+const state = (level, extra) => ({
+  phase: 'running', time: 30, money: 0, goal: level.stars, customersTotal: level.customers, customersDone: 0,
+  served: 0, lost: 0, heat: 0, fever: 0, combo: 0, customers: [null, null, null], slots: [slot(0, 'empty')], holds: [null],
+  flags: { noPatience: false, noBurn: false, noSpawn: false }, ...extra,
+});
+
+const L1 = levelById('hawker-1'), L10 = levelById('hawker-10');
+const calm = () => state(L1, {
+  money: 8.5, served: 1, heat: 0.25,
+  customers: [customer(2, 0, 0.82, [want(dish('ckt'))]), null, null],
+  slots: [slot(0, 'building', { contents: ['prawn'], next: ['kwayteow'] })],
+});
+const busy = () => state(L10, {
+  money: 163.5, served: 9, customersDone: 10, lost: 1, heat: 0.72, combo: 3,
+  customers: [
+    customer(11, 0, 0.14, [want(dish('ckt', 'egg', 'spicy'))]),
+    customer(12, 1, 0.42, [want(dish('hokkien'), true), want(dish('carrotcake', 'black'))]),
+    customer(13, 2, 0.93, [want(dish('ohchien'))], 'arriving'),
+  ],
+  slots: [
+    slot(0, 'building', { contents: ['prawn', 'kwayteow', 'sprout'], match: dish('ckt'), next: ['egg', 'sambal'] }),
+    slot(1, 'cooking', { contents: ['radishcake', 'egg', 'sprout', 'darksoy'], cookT: 0.62, dish: dish('carrotcake', 'black') }),
+    slot(2, 'done', { contents: ['egg', 'oyster', 'chive'], cookT: 1, doneT: 0.1, perfect: true, dish: dish('ohchien') }),
+  ],
+  holds: [{ ...dish('ckt', 'noSprout'), perfect: true }, null],
+});
+const STATES = {
+  'hud-calm': calm,
+  'hud-busy': busy,
+  'hud-fever': () => ({ ...busy(), heat: 1, fever: 5.2 }),
+  'hud-end': () => ({ ...busy(), phase: 'ended', customers: [null, null, null], slots: [slot(0, 'empty'), slot(1, 'empty'), slot(2, 'empty')], holds: [null, null] }),
+  'hud-events': busy,
+  // the slot states hud-busy does not cover
+  'hud-states': () => state(L10, {
+    money: 40, served: 3, heat: 0.4,
+    customers: [customer(21, 0, 0.6, [want(dish('ckt'))]), null, customer(22, 2, 0.3, [want(dish('hokkien', 'spicy'))])],
+    slots: [
+      slot(0, 'building', { contents: ['prawn'], pending: ['kwayteow', 'sprout'], next: ['kwayteow', 'yellowmee', 'egg', 'sambal'] }),
+      slot(1, 'done', { doneT: 0.86, dish: dish('ckt') }),
+      slot(2, 'burnt'),
+    ],
+    holds: [null, { ...dish('hokkien'), perfect: false }],
+  }),
+  'hud-states2': () => state(L10, {
+    money: 228, served: 14, heat: 0.05,
+    customers: [null, customer(31, 1, 0.5, [want(dish('carrotcake', 'black', 'spicy')), want(dish('ckt', 'noSprout'))]), null],
+    slots: [slot(0, 'done', { doneT: 0.5, dish: dish('ckt') }), slot(1, 'cleaning', { cleanT: 0.4 }), slot(2, 'empty')],
+    holds: [null, null],
+  }),
+};
+const EVENTS = [
+  { type: 'itemServed', uid: 13, pos: 2, index: 0, dish: dish('ohchien'), perfect: true, from: 'wok2' },
+  { type: 'customerPaid', uid: 13, pos: 2, amount: 12.5, tip: 2.5 },
+  { type: 'customerLost', uid: 11, pos: 0 },
+  { type: 'burn', slotId: 'wok1' },
+  { type: 'reject', kind: 'slot', id: 'wok0', reason: 'incomplete', missing: ['egg', 'sambal'] },
+  { type: 'reject', kind: 'ingredient', id: 'oyster', reason: 'no-slot' },
+  { type: 'toHold', slotId: 'wok2', hold: 1, dish: dish('ohchien') },
+  { type: 'heat', value: 0.8, delta: 0.1 },
+];
+
+const TUTORIAL_STEPS = {
+  'tut-customer': ['basics', 'hello'], 'tut-ingredient': ['basics', 'prawn'], 'tut-slot': ['basics', 'cook'],
+  'tut-money': ['basics', 'paid'], 'tut-none': ['basics', 'go'], 'tut-heat': ['timing', 'heat'], 'tut-egg': ['mods', 'mod'],
+};
+
+const RESULT = (stars, money) => ({ money, stars, served: 9, lost: stars === 3 ? 0 : 3, perfects: stars * 3, burnt: 3 - stars, bestCombo: stars * 2, time: 71.4 });
+
+/* -------------------------------------------------------------------- run */
+const log = (name) => (...args) => console.log('on.' + name, ...args);
+let hudState = null;        // set while a HUD view is showing; drives the frame loop
+let tutorialStep = null;
+
+const on = {
+  play: (levelId) => { log('play')(levelId); startHud('hud-busy', levelById(levelId)); },
+  retry: () => { log('retry')(); startHud('hud-busy', L10); },
+  next: log('next'),
+  toMap: () => { log('toMap')(); hudState = null; ui.show('map'); },
+  toTitle: () => { log('toTitle')(); ui.show('title'); },
+  openShop: () => { log('openShop')(); ui.show('shop', { stageId: 'hawker' }); },
+  openRecipes: () => { log('openRecipes')(); ui.show('recipes', { stageId: 'hawker' }); },
+  buy: (stageId, upgradeId) => { log('buy')(stageId, upgradeId); ui.toast('（示范）买了 ' + upgradeId); },
+  pause: () => { log('pause')(); ui.show('pause'); },
+  resume: log('resume'),
+  setting: log('setting'),
+  tutorialTap: log('tutorialTap'),
+};
+
+const ui = createUI({ root: document.getElementById('ui'), data, icons, audio: { play: (name) => console.log('audio.play', name) }, on });
+window.__ui = ui;
+
+function startHud(name, level) {
+  hudState = STATES[name]();
+  ui.show('hud', { level, stage });
+}
+
+const VIEWS = {
+  title: () => ui.show('title'),
+  map: () => ui.show('map'),
+  'map-new': () => { ui.setSave(SAVES.fresh); ui.show('map'); },
+  'map-done': () => { ui.setSave(SAVES.done); ui.show('map'); },
+  'intro-plain': () => ui.show('intro', { level: L1 }),
+  'intro-dish': () => ui.show('intro', { level: levelById('hawker-3') }),
+  'intro-mod': () => ui.show('intro', { level: levelById('hawker-4') }),
+  'intro-skip': () => ui.show('intro', { level: levelById('hawker-9') }),
+  pause: () => { startHud('hud-busy', L10); ui.show('pause'); },
+  'result-3': () => ui.show('result', { level: levelById('hawker-3'), result: RESULT(3, 96.5), reward: { coins: 97, stars: 3, newBest: true, firstClear: true } }),
+  'result-2': () => ui.show('result', { level: levelById('hawker-6'), result: RESULT(2, 124), reward: { coins: 124, stars: 2, newBest: false, firstClear: false } }),
+  'result-0': () => ui.show('result', { level: levelById('hawker-7'), result: RESULT(0, 61.5), reward: { coins: 62, stars: 0, newBest: false, firstClear: false } }),
+  shop: () => { ui.show('map'); ui.show('shop', { stageId: 'hawker' }); },
+  'shop-done': () => { ui.setSave(SAVES.done); ui.show('map'); ui.show('shop', { stageId: 'hawker' }); },
+  recipes: () => { ui.show('map'); ui.show('recipes', { stageId: 'hawker' }); },
+  'recipes-all': () => { ui.setSave(SAVES.done); ui.show('map'); ui.show('recipes', { stageId: 'hawker' }); },
+  settings: () => { ui.show('map'); ui.show('settings'); },
+  toast: () => { ui.show('map'); ui.toast('先在上一关拿到一颗星'); },
+};
+for (const name of Object.keys(STATES)) VIEWS[name] = () => startHud(name, name === 'hud-calm' ? L1 : L10);
+for (const [name, [script, stepId]] of Object.entries(TUTORIAL_STEPS)) {
+  VIEWS[name] = () => { startHud('hud-calm', L1); tutorialStep = data.TUTORIALS[script].steps.find((s) => s.id === stepId); };
+}
+
+ui.setSave(SAVES.mid);
+await ui.ready;
+await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+if (!VIEWS[view]) {
+  document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;margin:0;padding:16px;color:#fff;background:#0d0a1c;overflow:auto;z-index:9">Unknown view "${view}". Views:\n${Object.keys(VIEWS).map((v) => `  <a style="color:#FFC832" href="?view=${v}">${v}</a>`).join('\n')}</pre>`);
+} else {
+  VIEWS[view]();
+}
+
+let eventsSent = view !== 'hud-events';
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+  if (hudState) {
+    if (query.get('live') === '1') animate(hudState, dt);
+    ui.hud.frame(hudState, anchor);
+    if (!eventsSent) { eventsSent = true; for (const evt of EVENTS) ui.hud.event(evt, anchor); }
+    if (tutorialStep) ui.tutorial.show(tutorialStep, anchor);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Just enough motion to watch bars, rings and the fever countdown move.
+function animate(s, dt) {
+  s.money = Math.round((s.money + dt * 3) * 10) / 10;
+  s.heat = (s.heat + dt * 0.08) % 1;
+  if (s.fever > 0) s.fever = Math.max(0, s.fever - dt);
+  for (const c of s.customers) if (c) c.patience = c.patience > 0 ? c.patience - dt * 0.03 : 1;
+  for (const sl of s.slots) {
+    if (sl.state === 'cooking') { sl.cookT += dt / 3; if (sl.cookT >= 1) { sl.state = 'done'; sl.doneT = 0; sl.perfect = true; } }
+    else if (sl.state === 'done') { sl.doneT += dt / 6.5; sl.perfect = sl.doneT < 0.28; if (sl.doneT >= 1) sl.state = 'burnt'; }
+  }
+}
+requestAnimationFrame((t) => { loop(t); requestAnimationFrame(() => { window.__ready = true; }); });
+</script>
+</body>
+</html>
