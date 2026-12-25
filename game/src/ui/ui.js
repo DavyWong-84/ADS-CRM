@@ -166,6 +166,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     menus[name].render(params);
     el.hidden = false;
     if (sheetLayer.lastElementChild !== el) sheetLayer.append(el);
+    menus[name].opened?.();
   }
 
   /** Closes the sheet on top and returns to what is underneath. */
@@ -173,13 +174,14 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     const top = sheets.pop();
     if (!top) return;
     menus[top.name].el.hidden = true;
+    menus[top.name].closed?.();
     // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
     // return to: the map is the natural home.
     if (!sheets.length && !base) on.toMap();
   }
 
   function closeAllSheets() {
-    for (const sheet of sheets) menus[sheet.name].el.hidden = true;
+    for (const sheet of sheets) { menus[sheet.name].el.hidden = true; menus[sheet.name].closed?.(); }
     sheets = [];
   }
 
@@ -245,8 +247,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
       refresh();
     },
     show,
-    /** Trial build: the extra skill uses bought on a level's card, handed over when it starts. */
-    takeBought: (levelId) => (menus.extra ? menus.extra.takeBought(levelId) : {}),
+    /** Trial build: the extra skill uses chosen on a level's card and their price, handed over when it starts. */
+    takeBought: (levelId) => menus.extra.takeBought(levelId),
     hud: { frame: hud.frame, event: hud.event },
     tutorial: { show: coach.show, hide: coach.hide, nudge: coach.nudge },
     toast,

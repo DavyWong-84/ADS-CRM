@@ -71,6 +71,7 @@ const G = {
   tallSlips: false, // the level in play has customers who order two dishes (taller order slips)
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
+  looking: null,   // trial build: the shop page is open; gives the rectangle its window leaves free
 };
 
 let stage, ui, audio, icons, store;
@@ -160,6 +161,14 @@ function safeInsets() {
 const sideways = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
 
 function layout() {
+  // Trial build: while the shop page is open the stall is framed in the window it leaves free.
+  const hole = G.looking && G.looking();
+  if (hole && stage) {
+    const { width, height } = app.getBoundingClientRect();
+    stage.setView('shop', { immediate: true });
+    stage.resize(width, height, { titleTop: hole.top, titleBottom: height - hole.bottom });
+    return;
+  }
   const W = window.innerWidth, H = window.innerHeight;
   if (sideways.matches) pause();
   const w = Math.min(W, Math.round(H * MAX_ASPECT));
@@ -184,7 +193,7 @@ function showStall() {
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
   // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
   stage.setAmbient(true, G.trial ? { makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
-  stage.setView('title', { immediate: G.mode === 'boot' });
+  stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
 }
 
 function stopLevel() {
@@ -206,7 +215,12 @@ function startLevel(levelId) {
   // the trial build: what the player owns changes the loadout, and skills come along
   const kit = G.trial && G.trial.collection;
   if (kit) kit.addKit(loadout, G.save, stageId, data);
-  const powers = kit ? kit.levelPowers(G.save, level, data, ui.takeBought(levelId)) : null;
+  let powers = null;
+  if (kit) {
+    const bought = ui.takeBought(levelId);
+    if (bought.price > 0 && bought.price <= G.save.coins) { G.save.coins -= bought.price; keep(null); } else bought.uses = {};
+    powers = kit.levelPowers(G.save, level, data, bought.uses);
+  }
   if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
@@ -307,6 +321,17 @@ const callbacks = {
     // the new burner / shelf appears right away, in the shop it was bought for
     if (G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
   },
+  // Trial build: the shop page (whereAt gives the rectangle of its window), or null when it closes.
+  look: (stageId, whereAt = null) => {
+    G.looking = whereAt;
+    app.classList.toggle('is-looking', !!whereAt);
+    if (whereAt) {
+      const fromBill = G.mode === 'play';
+      if (fromBill) { stopLevel(); G.mode = 'menu'; app.dataset.screen = 'result'; }     // the bill stays, its kitchen is cleared
+      if (fromBill || G.venue !== stageId) { G.venue = stageId; showStall(); }
+    } else stage.setView('title', { immediate: true });
+    layout();
+  },
   pause,
   resume: () => {
     G.paused = false;
@@ -327,12 +352,6 @@ const callbacks = {
   // The trial build only: skills and packets during a level, bags and the collection between levels.
   useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),
   tapPacket: (uid) => extraAct({ kind: 'packet', id: 0 }, () => G.sim.tapPacket(uid)),
-  buyUse: (id) => {
-    const { price } = G.trial.powers.SKILLS[id];
-    if (G.save.coins < price) { audio.play('error'); return false; }
-    G.save.coins -= price;
-    return keep('buy');
-  },
   openBags: (count) => {
     const res = G.trial.collection.openBags(G.save, count, data, Math.random);
     if (res.ok) keep(null); else audio.play('error');
@@ -580,7 +599,7 @@ function frame(now) {
   // Behind the map, a level's intro and the bill the scene is almost blacked out: draw it
   // only every few frames there, which spares the phone's battery while the player reads.
   // A paused scene stands still, so it gets the same treatment.
-  const covered = (G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused;
+  const covered = !G.looking && ((G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused);
   const sceneDt = G.paused ? 0 : dt;
   dimmed.dt += sceneDt;
   if (!covered || ++dimmed.skipped >= DIMMED_EVERY) {

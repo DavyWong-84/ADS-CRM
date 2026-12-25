@@ -4,8 +4,8 @@
 // on the two posts, along the edge of the awning, on the street behind the customers (between
 // two of them and beside the posts) and in one gap of the warming shelf's row.
 import {
-  THREE, C, TAU, rng, lerp, part, group, place, bake, label, merge, paint, fontsReady,
-  rbox, box, cyl, cone, sph, torus, disc, lathe, sweep, slab, paintFn, mix, darken, lighten,
+  THREE, C, TAU, rng, lerp, part, group, place, bake, label, merge, fontsReady,
+  rbox, box, cyl, cone, sph, torus, disc, lathe, sweep, slab, paintFn, darken, lighten,
 } from './kit.js';
 import { D } from './dims.js';
 
@@ -89,9 +89,9 @@ function fireCrown(level) {
   g.add(part(lathe([[0.4, 0, I], [0.412, 0.006, I], [0.412, 0.03, I], [0.402, 0.042, E], [0.362, 0.046, E], [0.352, 0.036, I], [0.345, 0, I]], 32), null, 'iron'));
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * TAU + Math.PI / 2, x = Math.cos(a), z = Math.sin(a);
-    g.add(part(rbox(0.05, 0.062, 0.036, 0.011, 1), big ? P.brass : E, 'iron', { p: [x * 0.383, 0.058, z * 0.383], r: [0, -a, 0] }));
+    g.add(part(cyl(0.017, 0.027, 0.075, 6), big ? P.brass : E, 'iron', { p: [x * 0.383, 0.066, z * 0.383] }));
     const b = (i / n) * TAU + Math.PI / 2, bx = Math.cos(b), bz = Math.sin(b);
-    spots.push({ x: bx * 0.388, y: 0.03, z: bz * 0.388, h: big ? 0.16 : 0.12, r: big ? 0.031 : 0.027, dx: bx * 0.045, dz: bz * 0.045 });
+    spots.push({ x: bx * 0.388, y: 0.03, z: bz * 0.388, h: big ? 0.2 : 0.15, r: big ? 0.035 : 0.032, dx: bx * 0.04, dz: bz * 0.04 });
   }
   if (big) {
     // only toward the cook: beside the neighbouring wok there is no room for it
@@ -100,7 +100,7 @@ function fireCrown(level) {
     g.add(part(sweep(ring, { rx: 0.018, radial: 6, tubular: 18 }), P.brass, 'iron'));
     for (let i = 0; i < m; i++) {
       const a = from + ((i + 0.5) / m) * arc, x = Math.cos(a), z = Math.sin(a);
-      spots.push({ x: x * R0, y: 0.03, z: z * R0, h: 0.085, r: 0.02, dx: x * 0.02, dz: z * 0.02 });
+      spots.push({ x: x * R0, y: 0.03, z: z * R0, h: 0.1, r: 0.022, dx: x * 0.02, dz: z * 0.02 });
     }
   }
   const fire = flames(spots);
@@ -116,16 +116,16 @@ function fireCrown(level) {
 // cookware.wok(), and it hangs on the station so that it moves along when the wok is tossed.
 function heavyLip(level) {
   const big = level >= 2, out = big ? 0.408 : 0.396, A = big ? P.copper : P.steelLip, B = big ? P.copperLight : 0xffffff, U = darken(A, 0.35);
-  const g = group([
-    part(lathe([[0.35, 0.128, U], [out - 0.012, 0.132, U], [out, 0.145, A], [out, 0.17, A], [out - 0.008, 0.184, B], [0.372, 0.187, B], [0.364, 0.178, A], [0.362, 0.16, A]], 40), null, big ? 'soft' : 'iron'),
+  const kind = big ? 'soft' : 'iron', g = group([
+    part(lathe([[0.35, 0.128, U], [out - 0.012, 0.132, U], [out, 0.145, A], [out, 0.17, A], [out - 0.008, 0.184, B], [0.372, 0.187, B], [0.364, 0.178, A], [0.362, 0.16, A]], 36), null, kind),
   ], null, 'heavyLip');
   const rivets = big ? 12 : 6;
   for (let i = 0; i < rivets; i++) {
     const a = ((i + 0.5) / rivets) * TAU;
-    g.add(part(sph(0.0125, 7, 4), big ? P.brass : C.steelDark, 'soft', { p: [Math.cos(a) * 0.387, 0.185, Math.sin(a) * 0.387], s: [1, 0.7, 1] }));
+    g.add(part(sph(0.0135, 6, 3), big ? P.brass : C.steelDark, kind, { p: [Math.cos(a) * 0.387, 0.185, Math.sin(a) * 0.387], s: [1, 0.7, 1] }));
   }
   // level 2: the two ears are wrapped in red cloth
-  if (big) for (const sx of [-1, 1]) g.add(part(torus(0.062, 0.023, 7, 14, Math.PI), P.wrap, 'soft', { p: [sx * 0.356, 0.17, 0], r: [0, Math.PI / 2, 0] }));
+  if (big) for (const sx of [-1, 1]) g.add(part(torus(0.062, 0.023, 6, 10, Math.PI), P.wrap, 'soft', { p: [sx * 0.356, 0.17, 0], r: [0, Math.PI / 2, 0] }));
   g.traverse((o) => { o.castShadow = false; });
   return bake(g);
 }
@@ -133,17 +133,17 @@ function heavyLip(level) {
 /* ----------------------------------------------------------------- stools */
 
 // Red plastic stool, 0.45 high: four splayed legs under a rounded seat with a grip hole.
-function stool(y = 0) {
+function stool(y = 0, legs = true) {
   const g = group([
-    part(rbox(0.32, 0.055, 0.32, 0.026, 1), P.stool, 'soft', { p: [0, 0.425, 0] }),
-    part(rbox(0.285, 0.05, 0.285, 0.02, 1), P.stoolLeg, 'soft', { p: [0, 0.385, 0] }),
-    part(torus(0.034, 0.009, 5, 12), lighten(P.stool, 0.25), 'soft', { p: [0, 0.453, 0], r: [Math.PI / 2, 0, 0] }),
-    part(disc(0.032, 10), 0x5a0f0a, 'matte', { p: [0, 0.4545, 0] }),
-  ]);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    g.add(part(rbox(0.058, 0.42, 0.058, 0.018, 1), P.stoolLeg, 'soft', { p: [sx * 0.14, 0.2, sz * 0.14], r: [sz * -0.09, 0, sx * 0.09] }));
+    part(rbox(0.32, 0.06, 0.32, 0.026, 1), P.stool, 'soft', { p: [0, 0.42, 0] }),
+    part(cyl(0.2, 0.213, 0.05, 4), P.stoolLeg, 'soft', { p: [0, 0.37, 0], r: [0, Math.PI / 4, 0] }),
+    part(torus(0.034, 0.009, 4, 10), lighten(P.stool, 0.25), 'soft', { p: [0, 0.451, 0], r: [Math.PI / 2, 0, 0] }),
+    part(disc(0.032, 10), 0x5a0f0a, 'soft', { p: [0, 0.4525, 0] }),
+  ], { p: [0, y, 0] });
+  if (legs) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    g.add(part(cyl(0.042, 0.036, 0.42, 4), P.stoolLeg, 'soft', { p: [sx * 0.142, 0.2, sz * 0.142], r: [sz * -0.09, 0, sx * 0.09] }));
   }
-  return place(g, { p: [0, y, 0] });
+  return g;
 }
 
 // Folding table with a round top, 0.72 high, supper for two on it.
@@ -170,14 +170,14 @@ function supperTable(seed) {
 /* ------------------------------------------------------------------- sign */
 
 // A bent neon tube through `points`.
-const tube = (points, color, r = 0.013, tubular) => part(sweep(points, { rx: r, radial: 5, tubular }), color, 'glow');
+const tube = (points, color, r = 0.013, tubular) => part(sweep(points, { rx: r, radial: 4, tubular }), color, 'glow');
 // Outline of a rounded rectangle in the XY plane, as points for a closed tube.
 function frameTube(w, h, r, color, radius = 0.013) {
   const pts = [], n = 3;
   [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, q]) => {
     for (let i = 0; i <= n; i++) { const a = (q + i / n) * Math.PI / 2; pts.push([sx * (w / 2 - r) + Math.cos(a) * r, sy * (h / 2 - r) + Math.sin(a) * r, 0]); }
   });
-  return part(sweep(pts, { rx: radius, radial: 5, tubular: 52, closed: true }), color, 'glow');
+  return part(sweep(pts, { rx: radius, radial: 4, tubular: 44, closed: true }), color, 'glow');
 }
 
 // 霓虹招牌: a standing neon board 小炒 on the right-hand post. Origin = its upper bracket.
@@ -200,8 +200,8 @@ function neonBoard(level) {
   for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) at.push([sx * bw / 2, cy - bh / 2 + (i + 0.5) * (bh / 8), i + (sx > 0 ? 0 : 1)]);
   for (let i = 0; i < 3; i++) for (const sy of [-1, 1]) at.push([(i - 1) * (bw / 3), cy + sy * bh / 2, i + (sy > 0 ? 1 : 0)]);
   for (const [x, y, i] of at) {
-    g.add(part(sph(0.012, 6, 4), P.bulbOff, 'soft', { p: [x, y, 0.024] }));
-    lit[i % 2].add(part(sph(0.017, 6, 5), 0xffe9a0, 'glow', { p: [x, y, 0.026] }));
+    g.add(part(sph(0.012, 5, 3), P.bulbOff, 'soft', { p: [x, y, 0.024] }));
+    lit[i % 2].add(part(sph(0.017, 5, 4), 0xffe9a0, 'glow', { p: [x, y, 0.026] }));
   }
   g.add(...lit);
   bake(g);
@@ -232,41 +232,43 @@ function neonTrim() {
 
 /* ----------------------------------------------------------------- prawns */
 
-// One big-headed river prawn along +X (head end): banded tail, blue claws, long feelers.
+// One big-headed river prawn curled on its side, 0.13 across: banded body, tail fan, two long
+// blue claws and feelers. It lies on y = 0 and looks toward -X, its back toward -Z.
 function bigPrawn() {
-  const T = 9, radial = 7, body = sweep([[-0.085, 0.012, 0.03], [-0.07, 0.03, 0.008], [-0.03, 0.042, 0], [0.02, 0.036, 0], [0.045, 0.034, 0]], { rx: (t) => lerp(0.014, 0.027, t), radial, tubular: T });
+  const R0 = 0.04, T = 10, radial = 7, pts = [];
+  for (let i = 0; i <= 8; i++) { const a = Math.PI * 1.12 + (i / 8) * 3.7; pts.push([Math.cos(a) * R0, 0.022, Math.sin(a) * R0]); }
+  const body = sweep(pts, { rx: (t) => lerp(0.026, 0.011, t), radial, tubular: T }), tail = pts[8];
   paintFn(body, (x, y, z, i) => (Math.floor(i / radial) % 2 ? P.prawnStripe : P.prawn));
   const g = group([
     part(body, null, 'gloss'),
-    part(sph(0.032, 9, 7), P.prawnHead, 'gloss', { p: [0.062, 0.038, 0], s: [1.35, 0.95, 0.95] }),
-    part(cone(0.012, 0.05, 6), P.prawnStripe, 'gloss', { p: [0.115, 0.056, 0], r: [0, 0, -Math.PI / 2 + 0.25] }),
+    part(sph(0.037, 9, 6), P.prawnHead, 'gloss', { p: [-0.047, 0.03, 0.026], r: [0, 0.35, 0], s: [0.95, 0.9, 1.4] }),
+    part(sph(0.012, 6, 4), 0xffffff, 'gloss', { p: [-0.05, 0.06, 0.046] }),
+    part(sph(0.0085, 5, 4), C.charcoal, 'gloss', { p: [-0.049, 0.069, 0.05] }),
   ]);
   for (const s of [-1, 1]) {
-    g.add(part(slab([[0, 0], [-0.03, 0.02], [-0.05, 0.004], [-0.03, -0.006]], 0.006, 0, 1), P.prawnStripe, 'gloss', { p: [-0.082, 0.01, 0.034], r: [0, s * 0.5 + 0.5, 0] }));
-    g.add(part(sph(0.009, 6, 5), C.charcoal, 'gloss', { p: [0.086, 0.062, s * 0.02] }));
-    g.add(part(sweep([[0.07, 0.03, s * 0.022], [0.1, 0.05, s * 0.05], [0.135, 0.04, s * 0.052]], { rx: 0.0075, radial: 5, tubular: 5 }), P.claw, 'gloss'));
-    g.add(part(sph(0.013, 6, 5), P.claw, 'gloss', { p: [0.148, 0.038, s * 0.05], s: [1.6, 0.8, 0.8] }));
-    g.add(part(sweep([[0.1, 0.055, s * 0.008], [0.12, 0.11, s * 0.035], [0.09, 0.15, s * 0.075]], { rx: (t) => lerp(0.0042, 0.002, t), radial: 4, tubular: 6 }), P.prawnHead, 'gloss'));
+    g.add(part(slab([[-0.008, 0], [0.012, -0.012], [0.036, -0.008], [0.036, 0.008], [0.012, 0.012]], 0.008, 0, 1), P.prawnStripe, 'gloss', { p: [tail[0], 0.014, tail[2]], r: [0, 2.5 + s * 0.5, 0] }));
+  }
+  for (const [x1, z1, x2, z2] of [[-0.09, 0.09, -0.065, 0.15], [-0.03, 0.095, -0.005, 0.14]]) {
+    g.add(part(sweep([[-0.05, 0.022, 0.05], [x1, 0.032, z1], [x2, 0.026, z2]], { rx: (t) => lerp(0.0075, 0.012, t), radial: 5, tubular: 6 }), P.claw, 'gloss'));
   }
   return g;
 }
 
-// 大头虾: a blue enamel basin of crushed ice with three big prawns on it. 0.29 across.
-function prawnBasin() {
-  const W = 0xf4f8fb, B = P.basin, g = group([
-    part(lathe([[0, 0, B], [0.095, 0, B], [0.125, 0.05, B], [0.138, 0.078, B], [0.146, 0.08, W], [0.146, 0.088, W], [0.132, 0.086, W], [0.12, 0.06, W], [0, 0.06, W]], 22), null, 'gloss'),
-    part(sph(0.122, 14, 8), P.ice, 'gloss', { p: [0, 0.062, 0], s: [1, 0.42, 1] }),
-  ], null, 'prawnBasin');
+// 大头虾: a blue tub of crushed ice with three big prawns on it. 0.29 across, 0.17 high.
+function prawnTub() {
+  const W = 0xf4f8fb, B = P.basin, U = darken(P.basin, 0.25), g = group([
+    part(lathe([[0, 0, U], [0.112, 0, U], [0.118, 0.01, B], [0.136, 0.088, B], [0.146, 0.09, W], [0.146, 0.102, W], [0.132, 0.1, W], [0.126, 0.08, W], [0, 0.08, W]], 20), null, 'gloss'),
+    part(sph(0.13, 12, 5), P.ice, 'gloss', { p: [0, 0.075, 0], s: [1, 0.42, 1] }),
+  ], null, 'prawnTub');
   const R = rng(8);
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * TAU + R(), d = lerp(0.075, 0.115, R());
-    g.add(part(rbox(0.036, 0.03, 0.032, 0.007, 1), i % 3 ? P.ice : P.iceShade, 'gloss', { p: [Math.cos(a) * d, 0.1 - d * 0.16, Math.sin(a) * d], r: [R() * 2, R() * 3, R() * 2] }));
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + R(), d = lerp(0.08, 0.115, R());
+    g.add(part(box(0.036, 0.03, 0.032), i % 3 ? P.ice : P.iceShade, 'gloss', { p: [Math.cos(a) * d, 0.117 - d * 0.14, Math.sin(a) * d], r: [R() * 2, R() * 3, R() * 2] }));
   }
-  for (const [a, y, tilt] of [[Math.PI * 0.72, 0.092, 0.06], [Math.PI * 0.22, 0.092, 0.06], [-Math.PI * 0.42, 0.1, 0.12]]) {
-    g.add(place(group([place(bigPrawn(), { r: [0, 0, tilt], s: 1.12 })]), { p: [Math.cos(a) * 0.028, y, Math.sin(a) * 0.028], r: [0, -a, 0] }));
+  // two in front with their claws over the rim, one behind
+  for (const [x, z, y, ry, s] of [[-0.052, 0.022, 0.115, -0.3, 1.12], [0.066, 0.026, 0.115, 0.5, 1.12], [0.01, -0.066, 0.124, -1.1, 1.12]]) {
+    g.add(place(bigPrawn(), { p: [x, y, z], r: [0.12, ry, 0], s }));
   }
-  // half a lime and a sprig of green
-  g.add(part(sph(0.03, 9, 5), 0x9bd14a, 'gloss', { p: [0.0, 0.118, 0.012], s: [1, 0.7, 1] }));
   return bake(g);
 }
 
@@ -275,23 +277,23 @@ function prawnBasin() {
 // 镬气心得: the hand-written scroll of the old master, hanging on the left-hand post with a
 // gold flame medal on top. Origin = the nail it hangs from.
 function flameScroll() {
-  const w = 0.2, h = 0.4, y = -0.1 - h / 2, g = group([
+  const w = 0.205, h = 0.4, y = -0.11 - h / 2, g = group([
     part(rbox(w, h, 0.012, 0.005, 1), P.silk, 'soft', { p: [0, y, 0] }),
-    part(rbox(w - 0.05, h - 0.06, 0.016, 0.005, 1), P.paper, 'matte', { p: [0, y, 0.002] }),
-    label('镬气', 0.29, { vertical: true, color: '#2a1512', stroke: '#2a1512', strokeW: 0.05, padX: 0.05, padY: 0.02, lit: true, t: { p: [0, y - 0.008, 0.013] } }),
+    part(rbox(w - 0.035, h - 0.05, 0.016, 0.005, 1), P.paper, 'soft', { p: [0, y, 0.002] }),
+    label('镬气', 0.32, { vertical: true, color: '#2a1512', padX: 0.03, padY: 0.02, t: { p: [0, y - 0.008, 0.013] } }),
   ], null, 'flameScroll');
   for (const [dy, r] of [[h / 2, 0.015], [-h / 2, 0.018]]) {
     g.add(part(cyl(r, r, w + 0.03, 8), P.roller, 'soft', { p: [0, y + dy, 0.004], r: [0, 0, Math.PI / 2] }));
-    for (const sx of [-1, 1]) g.add(part(sph(r * 1.35, 7, 5), C.gold, 'gloss', { p: [sx * (w / 2 + 0.018), y + dy, 0.004] }));
+    for (const sx of [-1, 1]) g.add(part(sph(r * 1.35, 6, 4), C.gold, 'soft', { p: [sx * (w / 2 + 0.018), y + dy, 0.004] }));
   }
   // medal: a flame cut out of gold on a red disc
   const flame = [[0, 0.05], [-0.034, 0.03], [-0.038, -0.002], [-0.02, -0.026], [-0.014, -0.012], [0.004, -0.056], [0.024, -0.022], [0.038, 0.006], [0.03, 0.034]];
-  g.add(part(cyl(0.066, 0.066, 0.018, 20), C.gold, 'gloss', { p: [0, -0.045, 0.016], r: [Math.PI / 2, 0, 0] }));
-  g.add(part(cyl(0.055, 0.055, 0.022, 20), P.silk, 'soft', { p: [0, -0.045, 0.017], r: [Math.PI / 2, 0, 0] }));
-  g.add(part(slab(flame, 0.014, 0.003, 2), C.flame, 'soft', { p: [0, -0.045, 0.026], r: [Math.PI / 2, 0, 0], s: [0.86, 1, 0.86] }));
-  g.add(part(sph(0.014, 7, 5), C.flameCore, 'soft', { p: [0, -0.03, 0.04], s: [1, 1.3, 0.5] }));
+  g.add(part(cyl(0.074, 0.074, 0.018, 20), C.gold, 'soft', { p: [0, -0.045, 0.016], r: [Math.PI / 2, 0, 0] }));
+  g.add(part(cyl(0.062, 0.062, 0.022, 20), P.silk, 'soft', { p: [0, -0.045, 0.017], r: [Math.PI / 2, 0, 0] }));
+  g.add(part(slab(flame, 0.014, 0.003, 2), C.flame, 'soft', { p: [0, -0.045, 0.026], r: [Math.PI / 2, 0, 0] }));
+  g.add(part(slab(flame, 0.014, 0.003, 2), C.flameCore, 'soft', { p: [0.001, -0.056, 0.032], r: [Math.PI / 2, 0, 0], s: [0.45, 1, 0.45] }));
   // tassel
-  g.add(part(sph(0.015, 7, 5), C.gold, 'gloss', { p: [0, y - h / 2 - 0.035, 0.004] }));
+  g.add(part(sph(0.015, 6, 4), C.gold, 'soft', { p: [0, y - h / 2 - 0.035, 0.004] }));
   g.add(part(cone(0.022, 0.09, 8), P.silk, 'soft', { p: [0, y - h / 2 - 0.085, 0.004] }));
   g.traverse((o) => { o.castShadow = false; });
   return bake(g);
@@ -305,12 +307,20 @@ export const UPGRADE_LOOKS = {
   thick: (level, env) => env.stations.map(({ rig }) => { const lip = heavyLip(level); rig.node.add(lip); return lip; }),
 
   stools(level, env) {
-    const out = [], put = (o, x, z, ry) => out.push(env.add(bake(group([o], null, 'seat')), x, 0, z, ry));
+    const out = [], put = (things, x, z) => out.push(env.add(bake(group(things, null, 'seats')), x, 0, z));
     for (const sx of [-1, 1]) {
-      put(stool(), sx * 0.56, -1.52, sx * 0.25);
-      if (level < 2) { put(stool(), sx * 1.5, -1.78, sx * -0.3); continue; }
-      put(group([stool(), stool(0.1), stool(0.2), stool(0.3)]), sx * 1.52, -1.78, sx * -0.2); // spare ones, stacked
-      put(group([supperTable(sx), place(stool(), { p: [sx * 0.52, 0, -0.1], r: [0, 0.5, 0] }), place(stool(), { p: [-sx * 0.1, 0, -0.55], r: [0, 0.2, 0] })]), sx * 0.6, -2.2, 0);
+      const near = [sx * 0.56, -1.52], edge = [sx * 1.5, -1.78]; // seen between two customers, and beside the post
+      if (level < 2) {
+        put([place(stool(), { r: [0, sx * 0.25, 0] })], ...near);
+        put([place(stool(), { r: [0, sx * -0.3, 0] })], ...edge);
+        continue;
+      }
+      // a table for supper with three stools, and a stack of spare ones
+      const x = sx * 0.6, z = -2.2, at = (px, pz, ry, o) => place(group([o]), { p: [px - x, 0, pz - z], r: [0, ry, 0] });
+      put([
+        supperTable(sx), at(...near, sx * 0.25, stool()), at(sx * 1.12, z - 0.1, 0.5, stool()), at(sx * 0.5, z - 0.55, 0.2, stool()),
+        at(...edge, sx * -0.2, group([stool(), stool(0.1, false), stool(0.2, false), stool(0.3, false)])),
+      ], x, z);
     }
     return out;
   },
@@ -324,7 +334,7 @@ export const UPGRADE_LOOKS = {
   prawns(level, env) {
     // beside the only place of the shelf, between its two or in the right-hand gap of three
     const [x, y] = env.holds === 2 ? [0, 0.02] : env.holds >= 3 ? [0.43, 0.02] : [0.43, 0];
-    return [env.add(prawnBasin(), x, Y + y, D.passZ - 0.06)];
+    return [env.add(prawnTub(), x, Y + y, D.passZ - 0.06)];
   },
 
   hei: (level, env) => [env.add(flameScroll(), -POST_X - 0.02, 1.86, POST_Z + 0.1)],

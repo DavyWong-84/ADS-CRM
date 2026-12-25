@@ -5,10 +5,12 @@ import { h, glyph, rm } from './dom.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
 
-export function createTrialMenus({ data, on, getSave, show, toast, giftLabel, trial }) {
+export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabel, trial }) {
   const { SKILLS, TEMPERS, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = trial.powers;
   const { newIn, levelSkills, skillInfo, bagOpen, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
-  let shelfLevel = null, bought = {};         // extra uses bought for the level whose card is open
+  // extra uses chosen on the card of a level; paid for when that level starts (main.js)
+  let shelfLevel = null, bought = {};
+  const owing = () => Object.entries(bought).reduce((sum, [id, count]) => sum + count * SKILLS[id].price, 0);
 
   const heart = () => h('i', { class: 'tks-heart' });
   const titleBadge = () => h('p', { class: 'tks-trial' }, '试玩版');
@@ -108,18 +110,19 @@ export function createTrialMenus({ data, on, getSave, show, toast, giftLabel, tr
     const ids = levelSkills(level.like ?? level.id, data);
     if (!ids.length) return null;
     if (shelfLevel !== level.id) { shelfLevel = level.id; bought = {}; }
-    const save = getSave();
+    const left = getSave().coins - owing();
     return h('div', { class: 'tks-shelf' },
-      h('div', { class: 'tks-shelf__head' }, h('b', null, '带去的技能'), coins(save.coins)),
+      h('div', { class: 'tks-shelf__head' }, h('b', null, '带去的技能'), coins(left)),
       h('ul', { class: 'tks-shelf__row' }, ids.map((id) => {
         const extra = bought[id] ?? 0;
         return h('li', { class: 'tks-shelf__item' },
           h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${1 + extra}`)),
           h('span', { class: 'tks-shelf__name' }, SKILLS[id].short),
           extra < MAX_EXTRA_USES
-            ? h('button', { class: 'tks-shelf__buy tk-on' + (save.coins < SKILLS[id].price ? ' is-poor' : ''), type: 'button', 'aria-label': `多带一次${SKILLS[id].name}，${SKILLS[id].price} 金币`,
+            ? h('button', { class: 'tks-shelf__buy tk-on' + (left < SKILLS[id].price ? ' is-poor' : ''), type: 'button', 'aria-label': `多带一次${SKILLS[id].name}，${SKILLS[id].price} 金币`,
               onclick: () => {
-                if (!on.buyUse(id)) { toast(`金币不够，还差 ${SKILLS[id].price - getSave().coins}`); return; }
+                if (left < SKILLS[id].price) { sfx('error'); toast(`金币不够，还差 ${SKILLS[id].price - left}`); return; }
+                sfx('buy');
                 bought[id] = extra + 1;
                 rerender();
               } }, '+1 ', coinIcon(), String(SKILLS[id].price))
@@ -127,9 +130,10 @@ export function createTrialMenus({ data, on, getSave, show, toast, giftLabel, tr
       })));
   }
 
-  /** The extra uses bought on the card of this level; asked for once, when the level starts. */
+  /** The extra uses chosen on the card of this level, and their price; asked for once, when the level starts. */
   function takeBought(levelId) {
-    const taken = shelfLevel === levelId ? bought : {};
+    if (shelfLevel !== levelId) bought = {};
+    const taken = { uses: bought, price: owing() };
     shelfLevel = null;
     bought = {};
     return taken;

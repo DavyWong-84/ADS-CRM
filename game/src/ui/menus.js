@@ -558,15 +558,20 @@ export function createMenus(ctx) {
             next && h('p', { class: 'tk-upgrade__tags' }, effectTags(next.effect).map((tag) => h('span', { class: 'tk-tag' }, tag)))),
           price);
       });
+      // Trial build: a window on the shop itself, where what was bought drops in.
+      this.lookAt = extra && !midLevel ? id : null;
+      this.el.classList.toggle('has-window', this.lookAt !== null);
       this.el.replaceChildren(
         sheetBar('升级店面', () => ctx.closeSheet(), coins(save.coins)),
-        ...[sheetTabs('shop', id)].filter(Boolean),   // no tabs while a single venue is open
+        ...[sheetTabs('shop', id), this.lookAt && h('div', { class: 'tks-window' })].filter(Boolean),   // no tabs while a single venue is open
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           h('p', { class: 'tk-sheet__lead' }, `赚到的钱会换成金币，拿来给「${data.STAGES[id].name}」添家当。`,
             // the level in play keeps the counter it started with
             midLevel && h('b', { class: 'tk-nowrap' }, '现在买的，下次开档就用得上。')),
           h('ul', { class: 'tk-upgrades' }, rows))));
     },
+    opened() { if (this.lookAt) on.look(this.lookAt, () => this.el.querySelector('.tks-window')?.getBoundingClientRect()); },
+    closed() { if (this.lookAt) on.look(null); this.lookAt = null; },
   };
 
   /* ---------------------------------------------------------------- recipes */

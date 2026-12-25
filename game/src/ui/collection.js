@@ -146,6 +146,8 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   let waiting = [];
   const drawSoon = () => requestAnimationFrame(() => setTimeout(drawNext));     // the page is painted first
   function drawNext() {
+    waiting = waiting.filter((one) => one.hole.isConnected);      // of a page left meanwhile
+    if (!waiting.length) { icons.release?.(); return; }
     const { key, make } = waiting[0], same = waiting.filter((one) => one.key === key);
     waiting = waiting.filter((one) => one.key !== key);
     drawn.add(key);

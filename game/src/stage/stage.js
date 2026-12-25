@@ -31,6 +31,11 @@ const VIEWS = {
     pitch: 24, bias: 0.55,
     points: [[-1.5, 0.5, 1.95], [1.5, 0.5, 1.95], [-1.55, 3.0, D.counterZ0], [1.55, 3.0, D.counterZ0], [0, 3.16, D.counterZ0 - 1.24]],
   },
+  // closer, for the wide and low window of the shop page
+  shop: {
+    pitch: 27, bias: 0.5,
+    points: [[-1.5, 0.8, 1.95], [1.5, 0.8, 1.95], [-1.5, 2.7, D.counterZ0], [1.5, 2.7, D.counterZ0]],
+  },
 };
 // px per world unit at the wok row on a 390 px wide phone: the UI's scale hint is 1 there
 const BASE_PX_PER_UNIT = 137;
