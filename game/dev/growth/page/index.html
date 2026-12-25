@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>一家店长成酒楼</title>
+<meta name="claude:search" content="游戏《头家来一碟》的成长设计图：同一家「旺记」从路边炒档、茶室、大炒一路长成酒楼。左右滑动看十个阶段的画面，下面是每三关一件装饰品，按星星分三种款式。暖色三维画面配深紫夜色底。Concept pictures of one growing restaurant in a cooking game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@400;700&display=swap">
+<style>
+:root{--night:#1b1535;--deep:#120d26;--paper:#fff3da;--ink:#2a1a14;--red:#e5342b;--yellow:#ffc933;--soft:#c9bfe0}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}
+body{margin:0;background:var(--night);color:#fff;font:16px/1.6 'Noto Sans SC',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,b.d{font-family:'ZCOOL KuaiLe','Noto Sans SC',sans-serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,8vw,50px);color:var(--yellow)}
+h2{font-size:clamp(26px,6vw,36px)}
+h3{font-size:22px}
+p{margin:0}
+.w{max-width:1120px;margin:auto;padding:0 16px}
+header.w{padding-top:24px;padding-bottom:16px}
+header p{margin-top:8px;max-width:34em}
+
+.walk{background:var(--deep);padding:0 0 20px}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px max(16px,calc((100vw - 1120px)/2));scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail figure{margin:0;flex:none;width:min(80vw,390px);scroll-snap-align:center;background:var(--paper);color:var(--ink);border-radius:16px;overflow:hidden}
+.rail img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#3a2d60}
+figcaption{padding:12px 16px 16px}
+figcaption small{display:block;color:#a3261f;font-size:14px;font-weight:700}
+.nav{display:flex;align-items:center;justify-content:center;gap:16px}
+button{font:inherit;min-width:56px;min-height:48px;border:0;border-radius:14px;background:var(--yellow);color:var(--ink);font-weight:700;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,.rail:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#at{min-width:5em;text-align:center;font-variant-numeric:tabular-nums}
+
+section{padding:44px 0}
+.rule{background:var(--red)}
+.bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.bands figure{margin:0}
+.bands img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px}
+.bands b.d{display:block;font-size:clamp(20px,5vw,26px);margin-top:10px;color:#fff}
+.bands span{font-size:15px}
+.rule li{margin-top:6px}
+.rule ul{margin:20px 0 0;padding-left:1.2em;max-width:44em}
+
+.shop{padding-top:8px;padding-bottom:28px}
+.shop>div:first-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.shop>div:first-child p{color:var(--soft)}
+.prizes{display:grid;gap:14px}
+@media(min-width:860px){.prizes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.prize{background:var(--paper);color:var(--ink);border-radius:16px;padding:12px}
+.prize h3 small{font:400 15px/1 'Noto Sans SC',sans-serif;color:#7a5b45;margin-left:8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.three figure{margin:0;text-align:center;font-size:14px;line-height:1.35}
+.three img{display:block;width:100%;aspect-ratio:6/5;object-fit:cover;border-radius:10px;margin-bottom:4px}
+.ask{background:var(--paper);color:var(--ink)}
+.ask ol{margin:16px 0 0;padding-left:1.3em;max-width:44em}
+.ask li{margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.rail{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="w">
+<h1>一家「旺记」，长成酒楼</h1>
+<p>不再是换四个场景，而是同一家店、同一位头家、同一块招牌，40 关里一路变大。这些只是图，游戏还没有改。</p>
+</header>
+
+<div class="walk">
+<div class="rail" id="rail" tabindex="0" aria-label="十个阶段的画面，左右滑动"></div>
+<div class="nav"><button id="prev" aria-label="上一张">←</button><span id="at">1 / 8</span><button id="next" aria-label="下一张">→</button></div>
+</div>
+
+<section class="rule"><div class="w">
+<h2>星星越多，装饰越漂亮</h2>
+<div class="bands" id="bands"></div>
+<ul>
+<li>每一关还是 3 颗星。每三关算一次总数，最多 9 颗。</li>
+<li>第 3、6、9 关打完，各送一件装饰；第 10 关打完，整家店大装修。</li>
+<li>拿到普通款也照样往前走。回头补星，旧款自动换成新款。</li>
+</ul>
+</div></section>
+
+<section><div class="w"><h2>12 件装饰，每件三款</h2></div><div id="shops"></div></section>
+
+<section class="ask"><div class="w">
+<h2>看完想听你三句话</h2>
+<ol>
+<li>左右滑一遍，像不像「同一家店在长大」？哪一步不像？</li>
+<li>三款装饰，差别够不够明显？满星款会不会让人想回头补星？</li>
+<li>名字「旺记」可以吗？要换成你想的名字也行。</li>
+</ol>
+</div></section>
+
+<script>
+{
+const steps=[
+['s0','第 1 关','一口镬，一盏灯，后面是间空屋'],
+['s3','第 3 关后','挂上招牌'],
+['s6','第 6 关后','有位子坐了'],
+['s9','第 9 关后','灯亮起来，开始排队'],
+['k0','第 10 关后 · 大装修','租下那间空屋，变成茶室'],
+['k9','第 19 关后','茶室坐满早市客人'],
+['d9','第 29 关后','大炒开到路边，桌桌满座'],
+['r9','第 39 关后','盖成酒楼，旧档口还留在门口'],
+];
+const bands=[['s9-plain','普通款','三关共 3–5 颗星'],['s9','升级款','6–8 颗星'],['s9-best','满星款','9 颗全拿']];
+const shops=[
+['路边炒档','第 1–10 关',[['hawker-3','招牌',['手写木牌','灯箱','霓虹灯']],['hawker-6','座位',['矮桌塑胶凳','折桌红凳','大伞圆桌']],['hawker-9','灯饰',['两颗灯泡','彩色灯串','红灯笼']]]],
+['茶室','第 11–20 关',[['kopitiam-3','墙面',['旧月历','搪瓷招牌','老街壁画']],['kopitiam-6','风扇',['小壁扇','木叶吊扇','黄铜灯扇']],['kopitiam-9','饼柜',['一排饼罐','玻璃饼柜','亮灯大糕柜']]]],
+['大炒','第 21–30 关',[['daichow-3','海鲜',['塑胶桶','玻璃鱼缸','三层水族墙']],['daichow-6','桌椅',['折桌塑胶凳','红布圆桌','转盘木椅']],['daichow-9','大招牌',['布条','灯箱','双层霓虹']]]],
+['酒楼','第 31–40 关',[['restaurant-3','吊灯',['纸灯笼','八角宫灯','水晶大灯']],['restaurant-6','镇店之宝',['摇钱树','金鱼缸','九鱼屏风']],['restaurant-9','主墙',['双喜红布','木雕龙凤','金漆龙凤']]]],
+];
+const $=(id)=>document.getElementById(id);
+const rail=$('rail');
+rail.innerHTML=steps.map(([id,when,what],i)=>`<figure><img src="moment-${id}.jpg" alt="${when}：${what}" ${i>1?'loading="lazy"':''}><figcaption><small>${when}</small><h3>${what}</h3></figcaption></figure>`).join('');
+$('bands').innerHTML=bands.map(([id,name,stars])=>`<figure><img src="moment-${id}.jpg" alt="${name}的路边档" loading="lazy"><b class="d">${name}</b><span>${stars}</span></figure>`).join('');
+$('shops').innerHTML=shops.map(([name,levels,prizes],s)=>`<div class="w shop"><div><h3>${name}</h3><p>${levels}</p></div><div class="prizes">${prizes.map(([id,what,names])=>`<div class="prize"><h3>${what}<small>第 ${s*10+Number(id.split('-')[1])} 关后</small></h3><div class="three">${names.map((n,v)=>`<figure><img src="${id}-v${v}.jpg" alt="${what}：${n}" loading="lazy">${n}</figure>`).join('')}</div></div>`).join('')}</div></div>`).join('');
+const cards=[...rail.children];
+let now=0;
+const show=()=>{$('at').textContent=`${now+1} / ${cards.length}`;$('prev').disabled=now===0;$('next').disabled=now===cards.length-1};
+const go=(n)=>{now=Math.max(0,Math.min(cards.length-1,n));rail.scrollTo({left:cards[now].offsetLeft-(rail.clientWidth-cards[now].clientWidth)/2});show()};
+$('prev').onclick=()=>go(now-1);
+$('next').onclick=()=>go(now+1);
+rail.addEventListener('keydown',(e)=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(now+(e.key==='ArrowRight'?1:-1))}});
+let timer;
+rail.addEventListener('scroll',()=>{clearTimeout(timer);timer=setTimeout(()=>{const mid=rail.scrollLeft+rail.clientWidth/2;let best=0,gap=1e9;cards.forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.clientWidth/2-mid);if(d<gap){gap=d;best=i}});if(rail.scrollLeft>=rail.scrollWidth-rail.clientWidth-2)best=cards.length-1;if(rail.scrollLeft<=2)best=0;now=best;show()},120)});
+show();
+}
+</script>
+</body>
+</html>
