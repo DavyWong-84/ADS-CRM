@@ -120,14 +120,14 @@ export const TUTORIALS = {
   claypot: {
     flags: {},
     steps: [
-      { id: 'claypot', text: '新菜：肉骨茶。排骨和药材汤下瓦煲，点一下瓦煲上炉。它煲得慢，客人一点就先煲上。', target: 'slot:claypot0', until: 'tap' },
+      { id: 'claypot', text: '新菜：肉骨茶。排骨和药材汤下瓦煲，点一下瓦煲上炉。它煲得慢，客人一点就先煲上。', target: 'slot:claypot0', until: 'tap', waitFor: { type: 'customerArrive' } },
       { id: 'woks', text: '瓦煲在煲的时候，两口镬可以同时炒别的菜。', target: 'slot:wok1', until: 'tap' },
     ],
   },
   steamer: {
     flags: {},
     steps: [
-      { id: 'steamer', text: '清蒸鱼最贵也最慢：鲜鱼加姜葱，点一下蒸笼开蒸。蒸好以后可以放很久，不怕老。', target: 'slot:steamer0', until: 'tap' },
+      { id: 'steamer', text: '清蒸鱼最贵也最慢：鲜鱼加姜葱，点一下蒸笼开蒸。蒸好以后可以放很久，不怕老。', target: 'slot:steamer0', until: 'tap', waitFor: { type: 'customerArrive' } },
     ],
   },
 };

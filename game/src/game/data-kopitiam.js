@@ -135,21 +135,21 @@ export const TUTORIALS = {
   grill: {
     flags: {},
     steps: [
-      { id: 'grill', text: '搬进茶室啦！招牌是炭烤咖椰吐司：先放面包，再抹咖椰，然后点一下炭炉开烤。', target: 'slot:grill0', until: 'tap' },
+      { id: 'grill', text: '搬进茶室啦！招牌是炭烤咖椰吐司：先放面包，再抹咖椰，然后点一下炭炉开烤。', target: 'slot:grill0', until: 'tap', waitFor: { type: 'customerArrive' } },
       { id: 'fast', text: '炭火很猛：烤到金黄就要马上上碟，慢了会烤焦。', target: 'slot:grill0', until: 'tap' },
     ],
   },
   bar: {
     flags: {},
     steps: [
-      { id: 'bar', text: '饮料不用煮：下咖啡，再下炼奶，点一下杯子就直接上桌。', target: 'slot:bar0', until: 'tap' },
+      { id: 'bar', text: '饮料不用煮：下咖啡，再下炼奶，点一下杯子就直接上桌。', target: 'slot:bar0', until: 'tap', waitFor: { type: 'customerArrive' } },
       { id: 'two', text: '有的客人会点两样，两样都上齐才收钱。先上其中一样，他会愿意多等一会儿。', target: null, until: 'tap' },
     ],
   },
   pot: {
     flags: {},
     steps: [
-      { id: 'pot', text: '汤锅用来煮蛋和面。生熟蛋最简单：下一粒蛋，点一下汤锅，熟了就捞起。', target: 'slot:pot0', until: 'tap' },
+      { id: 'pot', text: '汤锅用来煮蛋和面。生熟蛋最简单：下一粒蛋，点一下汤锅，熟了就捞起。', target: 'slot:pot0', until: 'tap', waitFor: { type: 'customerArrive' } },
     ],
   },
 };

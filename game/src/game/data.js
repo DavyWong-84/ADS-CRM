@@ -113,7 +113,7 @@ export const STAGES = {
         stars: [83, 130, 139], intro: { mod: 'ckt.egg' }, tutorial: 'mods' },
       { id: 'hawker-5', name: '两口镬', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.35, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
-        stars: [102, 158, 170] },
+        stars: [102, 158, 170], intro: { tip: '客人越来越多，一口镬快不够用了。到「升级」加炉头，就能两碟一起炒。' } },
       { id: 'hawker-6', name: '蚝煎香', recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg'], modChance: 0.3, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
         stars: [116, 175, 193], intro: { dish: 'ohchien' } },
@@ -154,8 +154,8 @@ export const UPGRADES = {
     { id: 'wok', name: '加炉头', desc: '多一口镬，同时多炒一碟', levels: [{ cost: 60, effect: { slots: { wok: 1 } } }, { cost: 240, effect: { slots: { wok: 1 } } }] },
     { id: 'fire', name: '猛火炉', desc: '火更猛，炒得更快', levels: [{ cost: 80, effect: { cookMul: 0.85 } }, { cost: 200, effect: { cookMul: 0.85 } }] },
     { id: 'thick', name: '厚底镬', desc: '起锅慢一点也不容易烧焦', levels: [{ cost: 70, effect: { doneWindowMul: 1.3 } }, { cost: 170, effect: { doneWindowMul: 1.25 } }] },
-    { id: 'rack', name: '保温架', desc: '炒好的菜可以先放着等客人', levels: [{ cost: 50, effect: { holds: 1 } }, { cost: 140, effect: { holds: 1 } }] },
-    { id: 'stools', name: '红色塑料凳', desc: '客人有得坐，等得更久', levels: [{ cost: 60, effect: { patienceMul: 1.15 } }, { cost: 160, effect: { patienceMul: 1.15 } }] },
+    { id: 'rack', name: '保温架', desc: '炒好的菜可以先放着等客人', levels: [{ cost: 70, effect: { holds: 1 } }, { cost: 140, effect: { holds: 1 } }] },
+    { id: 'stools', name: '红色塑胶凳', desc: '客人有得坐，等得更久', levels: [{ cost: 60, effect: { patienceMul: 1.15 } }, { cost: 160, effect: { patienceMul: 1.15 } }] },
     { id: 'sign', name: '霓虹招牌', desc: '档口够亮，小费更多', levels: [{ cost: 90, effect: { tipMul: 1.25 } }, { cost: 220, effect: { tipMul: 1.2 } }] },
     { id: 'prawns', name: '大头虾', desc: '用料升级，炒粿条和福建面各加 RM2', levels: [{ cost: 120, effect: { priceAdd: { ckt: 2, hokkien: 2 } } }] },
     { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', levels: [{ cost: 110, effect: { feverTime: 3 } }] },
@@ -172,7 +172,7 @@ export const TUTORIALS = {
   basics: {
     flags: { noBurn: true, noPatience: true },
     steps: [
-      { id: 'hello', text: '头家，开档啦！第一位客人来了，他想吃一碟炒粿条。', target: 'customer:0', until: 'tap', waitFor: { type: 'customerArrive' } },
+      { id: 'hello', text: '头家，开档啦！第一位客人来了，想吃一碟炒粿条。', target: 'customer:0', until: 'tap', waitFor: { type: 'customerArrive' } },
       { id: 'prawn', text: '照着菜谱来：先下虾。点一下「虾」。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' } },
       { id: 'kwayteow', text: '再下粿条。', target: 'ingredient:kwayteow', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
       { id: 'sprout', text: '最后是豆芽。', target: 'ingredient:sprout', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
@@ -184,17 +184,18 @@ export const TUTORIALS = {
     ],
     after: { noBurn: false, noPatience: false },
   },
+  // Both bubbles wait for the thing they talk about (`free`: the kitchen stays open meanwhile).
   timing: {
     flags: {},
     steps: [
-      { id: 'burn', text: '小心：熟了以后放太久会烧焦。烧焦要点一下镬倒掉，白白浪费。', target: 'slot:wok0', until: 'tap' },
-      { id: 'heat', text: '起锅起得准，左边的「镬气」会涨。涨满就会镬气全开：炒得更快，小费加倍！', target: 'hud:heat', until: 'tap' },
+      { id: 'burn', text: '熟了！圈是绿色的时候起锅最好。放太久会烧焦，烧焦只能倒掉，白白浪费。', target: 'slot:wok0', until: 'tap', waitFor: { type: 'cookDone' }, free: true },
+      { id: 'heat', text: '起锅起得准，左上角的「镬气」会涨。涨满就会镬气全开：炒得更快，小费加倍！', target: 'hud:heat', until: 'tap', waitFor: { type: 'heat' }, free: true },
     ],
   },
   mods: {
     flags: {},
     steps: [
-      { id: 'mod', text: '有些客人会加料。单子上写「加蛋」，就在起锅前多放一个鸡蛋。', target: 'ingredient:egg', until: 'tap' },
+      { id: 'mod', text: '有些客人会加料。单子上写「加蛋」，就在开炒之前多放一个鸡蛋。', target: 'ingredient:egg', until: 'tap', waitFor: { type: 'customerArrive' } },
     ],
   },
   ...kopitiam.TUTORIALS,

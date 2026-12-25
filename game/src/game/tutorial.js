@@ -28,9 +28,12 @@ export function createTutorial(script, sim) {
   // While a step waits for its `waitFor` event the kitchen is closed (a sim flag, so it
   // holds whoever forwards the taps): a player who cooks ahead of the first bubble would
   // leave the guided steps asking for ingredients the wok can no longer take.
+  // A step marked `free` waits with the kitchen open: its bubble comments on something
+  // the player does (the first finished dish), so the player has to be able to do it.
+  const waitsFreely = () => !isDone() && !shown && steps[index].free === true;
   function setShown(value) {
     shown = value;
-    sim.state.flags.noActions = !shown;
+    sim.state.flags.noActions = !shown && !waitsFreely();
   }
 
   function enterStep() {
@@ -62,7 +65,7 @@ export function createTutorial(script, sim) {
   function allows({ kind, id }) {
     if (quiet) return false;
     if (isDone()) return true;
-    if (!shown) return false;   // the kitchen is closed, see setShown
+    if (!shown) return waitsFreely();   // the kitchen is closed, see setShown
     const { until, allow } = steps[index];
     if (allow === undefined) return until !== 'tap';
     return allow !== null && allow.kind === kind && allow.id === id;

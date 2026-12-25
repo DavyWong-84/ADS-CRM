@@ -33,6 +33,22 @@ export const STYLES = {
     },
     ground: 0xa49c92,
   },
+  // indoors under chandeliers: the banquet hall of stage 4. The set brings the red and
+  // gold; the light itself stays close to white so that food keeps its colours.
+  hall: {
+    label: '黏土玩具 · 酒楼',
+    shading: 'clay', tone: 'neutral', exposure: 1.0,
+    sky: ['#2a0c10', '#5a1a16', '#a8482a'],
+    fog: { color: 0x4a1a16, near: 13, far: 36 },
+    hemi: { sky: 0xfff1dc, ground: 0x7a4a3a, intensity: 0.4 },
+    key: { color: 0xfff0d6, intensity: 3.2, pos: [3.0, 8.0, 3.5] },
+    fill: { color: 0xc9c4ff, intensity: 0.6, pos: [-4.5, 4.5, -5.5] },
+    env: {
+      top: 0x8a6a58, horizon: 0xd9b48a, ground: 0x4a2620, intensity: 0.85,
+      lamps: [[0xfff4dc, 2.5, 7, 3, 5.0, 3.4], [0xffc98a, -5, 3, 2, 1.4, 2.2], [0xffe6b0, 5, 4, -4, 1.4, 2.2]],
+    },
+    ground: 0x5a2420,
+  },
   toon: {
     label: '卡通描边',
     shading: 'toon', tone: 'none', exposure: 1.0,

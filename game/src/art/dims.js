@@ -60,6 +60,13 @@ export const D = {
   claypotFoodR: 0.15, // what cooks inside stays within this radius
   steamerR: 0.255, // outer radius of the bamboo steamer basket
   steamerFoodR: 0.19, // the plate inside the basket
+
+  // ---- stage 4 (酒楼): one wok, a charcoal roaster with a turning spit, the bamboo steamer
+  // and a cold platter stand. The two new stations fit the same 0.56 x 0.62 footprint.
+  roastR: 0.095, // what roasts on the spit stays within this radius around the spit's axis (the x axis)
+  roastHalfL: 0.18, // and within this distance left and right of the station centre
+  platterR: 0.25, // outer radius of the round serving platter on the cold stand
+  platterFoodR: 0.2, // what is arranged on it stays within this radius
 };
 
 // x centres of n cooking stations in the cooking row (n = 1..4)
@@ -71,7 +78,7 @@ export function stationColumns(n) {
 }
 
 // Width a station of each type takes in the cooking row.
-export const STATION_WIDTH = { wok: 0.72, pot: 0.6, grill: 0.6, bar: 0.6, claypot: 0.56, steamer: 0.56 };
+export const STATION_WIDTH = { wok: 0.72, pot: 0.6, grill: 0.6, bar: 0.6, claypot: 0.56, steamer: 0.56, roaster: 0.56, platter: 0.56 };
 
 // x centres for a row of stations given by type, left to right. Up to three stand at
 // stationColumns; four are packed by their widths so that wide woks and narrow stoves fit.

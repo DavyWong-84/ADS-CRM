@@ -36,7 +36,9 @@ const VIEWS = {
 const BASE_PX_PER_UNIT = 137;
 
 const spread = (n, pitch) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch);
-const customerXs = (n) => (n >= 3 ? D.customerX : spread(n, 1.0));
+// Where customers stand. Two of them take the outer places: the lamps hang between the
+// three places, and a pair standing closer together would have them in their hair.
+const customerXs = (n) => (n >= 3 ? D.customerX : n === 2 ? [D.customerX[0], D.customerX[2]] : spread(n, 1.0));
 const flagsOf = (dish) => Object.fromEntries((dish.mods || []).map((m) => [m, true]));
 const HIDDEN = Object.freeze({ x: -9999, y: -9999, s: 1, visible: false });
 
@@ -622,26 +624,37 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   /* ---------------------------------------------------------------- hints */
 
-  // Pulse a frame around the ingredient tray the player should tap next (null = none).
+  // Pulse a frame around what the player should tap next: an ingredient tray, or a kept
+  // dish that a customer is waiting for (null = none). Stations show their own prompt in the overlay.
   function setHint(hint) {
     if (!b) return;
-    const id = hint && hint.kind === 'ingredient' ? hint.id : null;
-    if (id === b.hint) return;
-    b.hint = id;
+    const kind = hint && (hint.kind === 'ingredient' || hint.kind === 'hold') ? hint.kind : null;
+    const key = kind ? kind + ':' + hint.id : null;
+    if (key === b.hint) return;
+    b.hint = key;
     if (b.hintRing) { b.world.remove(b.hintRing); b.hintRing.geometry.dispose(); b.hintRing.material.dispose(); b.hintRing = null; }
-    const tr = id && b.trays.get(id);
-    if (!tr) return;
-    const w = b.trayW + 0.03, d = D.trayD + 0.03, t = 0.026;
-    const shape = new THREE.Shape();
-    const rr = (s, hw, hd, r) => { s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r); s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd); s.lineTo(-hw + r, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - r); s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd); };
-    rr(shape, w / 2, d / 2, 0.05);
-    const hole = new THREE.Path();
-    rr(hole, w / 2 - t, d / 2 - t, 0.035);
-    shape.holes.push(hole);
-    const geo = new THREE.ShapeGeometry(shape, 6);
+    let geo = null, at = null;
+    if (kind === 'ingredient') {
+      const tr = b.trays.get(hint.id);
+      if (!tr) return;
+      const w = b.trayW + 0.03, d = D.trayD + 0.03, t = 0.026;
+      const shape = new THREE.Shape();
+      const rr = (s, hw, hd, r) => { s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r); s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd); s.lineTo(-hw + r, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - r); s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd); };
+      rr(shape, w / 2, d / 2, 0.05);
+      const hole = new THREE.Path();
+      rr(hole, w / 2 - t, d / 2 - t, 0.035);
+      shape.holes.push(hole);
+      geo = new THREE.ShapeGeometry(shape, 6);
+      at = [tr.x, D.counterY + D.trayH + 0.012, tr.z];
+    } else if (kind === 'hold') {
+      const h = b.holds[hint.id];
+      if (!h) return;
+      geo = new THREE.RingGeometry(D.plateR * 1.12, D.plateR * 1.3, 40);
+      at = [h.x, h.y + 0.012, D.passZ];
+    } else return;
     geo.rotateX(-Math.PI / 2);
     const ring = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, fog: false }));
-    ring.position.set(tr.x, D.counterY + D.trayH + 0.012, tr.z);
+    ring.position.set(at[0], at[1], at[2]);
     ring.renderOrder = 4;
     b.hintRing = ring;
     b.world.add(ring);
@@ -673,8 +686,8 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (top) {
       b.holds.forEach((h, i) => consider('hold', i, Math.hypot(top[0] - h.x, top[1] - D.passZ) / (D.plateR * 1.35)));
       const halfW = b.trayHalfW, halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
+      // covered trays count too: the rules answer that tap with "not used today"
       for (const tr of b.trays.values()) {
-        if (!tr.active) continue;
         consider('ingredient', tr.id, Math.max(Math.abs(top[0] - tr.x) / halfW, Math.abs(top[1] - tr.z) / (halfD * 1.04)));
       }
     }

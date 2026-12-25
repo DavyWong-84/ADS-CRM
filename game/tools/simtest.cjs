@@ -1471,23 +1471,48 @@ function tutorialTests() {
     }
   });
 
-  test('tutorial "timing" and "mods": tap-through cards before the level starts', () => {
-    for (const levelId of ['hawker-2', 'hawker-4']) {
-      const game = guided(levelId);
-      const { sim, tutorial } = game;
-      const steps = data.TUTORIALS[allLevels().find((entry) => entry.level.id === levelId).level.tutorial].steps;
-      for (const step of steps) {
-        assert.equal(game.stepId(), step.id);
-        for (let i = 0; i < 20; i++) game.frame();
-        assert.equal(sim.state.time, 0);
-        assert.equal(game.tryAction('ingredient', 'prawn'), null);
-        tutorial.onTap();
-      }
-      assert.equal(tutorial.done, true);
-      game.frame();
-      assert.ok(sim.state.time > 0);
-      assert.ok(game.tryAction('ingredient', 'prawn').ok);
-    }
+  // The level-2 lessons comment on what the player has just done, so they wait with the
+  // kitchen open (`free`); the level-4 lesson waits for the first customer, kitchen closed.
+  test('tutorial "timing": each card waits for the thing it explains, and the player can cook meanwhile', () => {
+    const game = guided('hawker-2');
+    const { sim, tutorial } = game;
+    const followHint = () => { const hint = sim.hint(); if (hint) game.tryAction(hint.kind, hint.id); };
+    const playUntil = (stepId) => game.until(() => { if (game.stepId() !== stepId) followHint(); return game.stepId() === stepId; });
+
+    assert.equal(game.stepId(), null, 'nothing is shown at second 0');
+    assert.equal(sim.state.flags.noActions, false, 'the kitchen is open while the first card waits');
+    playUntil('burn');
+    assert.ok(sim.state.slots.some((slot) => slot.state === 'done'), 'the burn card comes with the first finished dish');
+    const shownAt = sim.state.time;
+    for (let i = 0; i < 20; i++) game.frame();
+    assert.equal(sim.state.time, shownAt, 'time stands still while the card is up');
+    assert.equal(game.tryAction('slot', 'wok0'), null, 'and the game takes no action');
+    tutorial.onTap();
+    game.frame();
+    assert.equal(game.stepId(), null);
+    playUntil('heat');
+    assert.ok(sim.state.served >= 1, 'the 镬气 card comes after the first dish is served');
+    tutorial.onTap();
+    assert.equal(tutorial.done, true);
+    game.frame();
+    assert.ok(sim.state.time > shownAt);
+  });
+
+  test('tutorial "mods": one card when the first customer stands at the counter', () => {
+    const game = guided('hawker-4');
+    const { sim, tutorial } = game;
+    assert.equal(game.stepId(), null);
+    assert.equal(game.tryAction('ingredient', 'prawn'), null, 'the kitchen is closed until the card has been read');
+    game.until(() => game.stepId() === 'mod');
+    assert.ok(sim.state.customers.some((customer) => customer), 'a customer is there');
+    const shownAt = sim.state.time;
+    for (let i = 0; i < 20; i++) game.frame();
+    assert.equal(sim.state.time, shownAt);
+    tutorial.onTap();
+    assert.equal(tutorial.done, true);
+    game.frame();
+    assert.ok(sim.state.time > shownAt);
+    assert.ok(game.tryAction('ingredient', 'prawn').ok);
   });
 
   test('tutorial: allow rules, waitFor, flags and callers that never report frames', () => {
