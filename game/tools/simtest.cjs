@@ -1631,6 +1631,8 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes })
   let idle = false;
   let botched = null;             // slot that took a wrong ingredient
   let refused = 0;
+  let falseAlarms = 0;            // sim.blocked() named a station although nothing was in the way
+  let missedBlocks = 0;           // a half-built dish was in the way and sim.blocked() said nothing
 
   while (sim.state.phase === 'running') {
     sim.update(BOT_DT);
@@ -1648,9 +1650,14 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes })
     const hint = sim.hint();
     if (!hint) {
       const blocker = blockingSlot(sim, ways);
+      // the game's own detector (it tells the player to empty a station) against this bot's rule
+      const named = sim.blocked();
+      if (named && !blocker) falseAlarms++;
+      if (!named && blocker && blocker.state === 'building') missedBlocks++;
       if (blocker) { sim.dump(blocker.id); readyAt = now + delay; } else { idle = true; }
       continue;
     }
+    if (sim.blocked()) falseAlarms++;   // never while there is something useful to do
     if (idle) {   // noticing that there is something to do takes a moment
       idle = false;
       readyAt = now + delay;
@@ -1677,7 +1684,7 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes })
     }
     readyAt = now + delay;
   }
-  return { ...sim.result(), refused };
+  return { ...sim.result(), refused, falseAlarms, missedBlocks };
 }
 
 /* ------------------------------------------------- careers and calibration */
@@ -1801,6 +1808,15 @@ function suggestStars(careers) {
 function calibrationTests(careers) {
   test('bot: a player who follows the hints without mistakes is never refused', () => {
     careers[0].forEach((row) => assert.equal(row.runs.reduce((sum, run) => sum + run.refused, 0), 0, row.level.id));
+  });
+
+  test('blocked(): a station is named as in the way only when it is, for every kind of player', () => {
+    for (const career of careers) {
+      for (const row of career) {
+        assert.equal(row.runs.reduce((sum, run) => sum + run.falseAlarms, 0), 0, `${row.level.id}: false alarms`);
+        assert.equal(row.runs.reduce((sum, run) => sum + run.missedBlocks, 0), 0, `${row.level.id}: missed blocks`);
+      }
+    }
   });
 
   test('calibration: the guided first level cannot be failed', () => {

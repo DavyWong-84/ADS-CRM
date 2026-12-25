@@ -1,9 +1,9 @@
 // Synthesized sound for the whole game: no audio files, only WebAudio nodes.
 //
 // The file has two halves:
-//   1. Voice builders (playSfx, startLoop, scheduleMusicBar, createBus). They only need a
-//      BaseAudioContext and a start time, so dev/audio.html can render the very same
-//      sounds through an OfflineAudioContext and measure them.
+//   1. Voice builders (playSfx, startLoop, scheduleMusicBar, createMusicTrack, createBus).
+//      They only need a BaseAudioContext and a start time, so dev/audio.html can render
+//      the very same sounds through an OfflineAudioContext and measure them.
 //   2. createAudio(): the live engine the game talks to (see "audio.js" in game/types.js).
 //
 // Levels: every recipe below is written so that one sound peaks around 0.3-0.6 at the
@@ -189,6 +189,43 @@ function rattleNoise(ctx) {
 const STRING_SECONDS = 1.5;
 const STRING_LEVEL = 0.27; // RMS of a string's attack at gain 1 (its peak is then a little above 1)
 
+// The pluck that sets a string going: one period of softened noise...
+function drawPluck(data, period, seed) {
+  const rand = seededRandom(seed);
+  let smooth = 0, mean = 0;
+  for (let i = 0; i < period; i++) {
+    smooth += 0.5 * (rand() * 2 - 1 - smooth);
+    data[i] = smooth;
+    mean += smooth / period;
+  }
+  for (let i = 0; i < period; i++) data[i] -= mean;
+  // ...picked close to the bridge, which hollows out some harmonics: the nasal,
+  // bright colour of a guzheng rather than a harp.
+  const pick = Math.max(1, Math.round(period * 0.18));
+  for (let i = period - 1; i >= pick; i--) data[i] -= data[i - pick];
+}
+
+// Whether one period of a pluck would be heard as a higher note than its own. Going by
+// harmonics 1 to 6, which carry the pitch: when the wave they make very nearly repeats
+// after half the period (the energy sits on harmonics 2, 4, 6), the ear hears a note an
+// octave up; after a third of it (harmonics 3, 6), a twelfth up.
+function soundsHigher(data, period) {
+  const energy = [];
+  for (let harmonic = 1; harmonic <= 6; harmonic++) {
+    let re = 0, im = 0;
+    for (let i = 0; i < period; i++) {
+      const angle = 2 * Math.PI * harmonic * i / period;
+      re += data[i] * Math.cos(angle);
+      im += data[i] * Math.sin(angle);
+    }
+    energy.push(re * re + im * im);
+  }
+  const total = energy.reduce((sum, e) => sum + e, 0);
+  // how alike the wave and itself moved on by period / parts are: 1 = the same
+  const likeness = (parts) => energy.reduce((sum, e, i) => sum + e * Math.cos(2 * Math.PI * (i + 1) / parts), 0) / total;
+  return likeness(2) > 0.6 || likeness(3) > 0.6;
+}
+
 // A plucked string (Karplus-Strong), rendered once per pitch. A feedback delay built
 // from nodes cannot be shorter than one render block (about 3 ms, i.e. below 344 Hz),
 // so the string is computed into a buffer instead.
@@ -201,20 +238,15 @@ function stringBuffer(ctx, freq) {
   const sr = ctx.sampleRate;
   const period = Math.max(2, Math.round(sr / freq));
   const data = new Float32Array(Math.floor(sr * STRING_SECONDS));
-  const rand = seededRandom(period);
 
-  // The pluck: one period of softened noise...
-  let smooth = 0, mean = 0;
-  for (let i = 0; i < period; i++) {
-    smooth += 0.5 * (rand() * 2 - 1 - smooth);
-    data[i] = smooth;
-    mean += smooth / period;
+  // Noise has a random spectrum: about one pluck in seven comes out sounding like a
+  // higher note (C#5 was heard an octave up at 44.1 kHz). Such a pluck is thrown away
+  // and another drawn.
+  let seed = period;
+  drawPluck(data, period, seed);
+  for (let redraws = 0; redraws < 8 && soundsHigher(data, period); redraws++) {
+    drawPluck(data, period, seed += 1000);
   }
-  for (let i = 0; i < period; i++) data[i] -= mean;
-  // ...picked close to the bridge, which hollows out some harmonics: the nasal,
-  // bright colour of a guzheng rather than a harp.
-  const pick = Math.max(1, Math.round(period * 0.18));
-  for (let i = period - 1; i >= pick; i--) data[i] -= data[i - pick];
 
   // The string: each trip around loses a little, the highs first. `damping` is how
   // much of the neighbouring sample is mixed in: more = duller, shorter ring.
@@ -714,7 +746,8 @@ export function startLoop(ctx, dest, name, when, phase = 0) {
 //   chords   one name per bar; 'C,D' is two chords sharing the bar
 //   bass     what the bass plays in a bar, as notes
 //   parts    the band: each part schedules its share of one bar
-// Every tune runs A A' B A'' and changes colour in B, so that it does not grate on a
+//   inB      whether a bar belongs to the B section
+// Every tune runs A A' B A and changes colour in B, so that it does not grate on a
 // player who hears it for ten minutes.
 // Lead and bass are data on purpose. leadNotes() and theme.bass() feed the instruments
 // and also musicScore(), so the notes dev/audio.html checks against the key are the
@@ -771,11 +804,13 @@ function walkingBassNote(k, at, freq, dur, gain) {
   tone(k, { at, type: 'sawtooth', freq, dur, gain, attack: 0.008, filter: closing });
 }
 
-// Accordion: two reeds a few cents apart, beating slowly against each other.
+// Accordion: two reeds ten cents apart beat slowly against each other. The second is
+// much the weaker: at equal strength the note itself drops out on every beat (measured),
+// a wobble where a shimmer is wanted.
 function reedNote(k, at, freq, dur, gain) {
   const mellow = { type: 'lowpass', freq: 1900 };
-  for (const reed of [0.997, 1.003]) {
-    tone(k, { at, type: 'sawtooth', freq: freq * reed, dur, gain: gain / 2, fade: [0.04, 0.09], filter: mellow });
+  for (const [tuning, share] of [[1, 0.8], [1.006, 0.2]]) {
+    tone(k, { at, type: 'sawtooth', freq: freq * tuning, dur, gain: gain * share, fade: [0.04, 0.09], filter: mellow });
   }
 }
 
@@ -810,7 +845,7 @@ function drum(k, at, gain) {
 // Small cymbals (镲) clashed together, with a small gong ringing under them.
 function crash(k, at, gain) {
   noise(k, { at, dur: 0.5, gain, attack: 0.003, filter: { type: 'bandpass', freq: 5200, q: 0.9 } });
-  bell(k, { at, freq: 494, ratio: 1.48, index: 1.6, dur: 0.9, gain: gain * 0.8, attack: 0.004 });
+  bell(k, { at, freq: 330, ratio: 1.48, index: 1.6, dur: 0.9, gain: gain * 0.8, attack: 0.004 });
 }
 
 /* 路边炒档: a night-market groove in D major pentatonic (the usual guzheng tuning).
@@ -826,12 +861,12 @@ const HAWKER = {
   ],
   chords: ['D', 'Bm', 'G', 'A', 'D', 'Bm', 'G', 'A', 'G', 'D', 'G', 'A', 'D', 'Bm', 'G', 'D'],
   roots: { D: notes('D3 A3'), Bm: notes('B2 F#3'), G: notes('G2 D3'), A: notes('A2 E3') }, // [root, fifth]
-  thin: (bar) => bar >= 8 && bar < 12, // section B
+  inB: (bar) => bar >= 8 && bar < 12,
 
   // Long root, a push before beat 3, the fifth on 3 (just root and fifth in B).
   bass(bar) {
     const [root, fifth] = HAWKER.roots[HAWKER.chords[bar]];
-    const busy = !HAWKER.thin(bar);
+    const busy = !HAWKER.inB(bar);
     return [
       { at: 0, len: 1.4, freq: root, gain: 0.4 },
       busy && { at: 1.5, len: 0.45, freq: root, gain: 0.27 },
@@ -864,7 +899,7 @@ const HAWKER = {
     },
     // Wood blocks per sixteenth note (h = high, l = low), and a whisper of shaker.
     percussion(k, bar) {
-      const wood = HAWKER.thin(bar) ? '----h-------h---' : bar % 4 === 3 ? '--l-h--l--l-h-hh' : '--l-h--l--l-h---';
+      const wood = HAWKER.inB(bar) ? '----h-------h---' : bar % 4 === 3 ? '--l-h--l--l-h-hh' : '--l-h--l--l-h---';
       [...wood].forEach((char, slot) => {
         if (char === 'h') woodBlock(k, beatTime(HAWKER, slot / 4), 1150, 0.42);
         if (char === 'l') woodBlock(k, beatTime(HAWKER, slot / 4), 820, 0.3);
@@ -895,7 +930,7 @@ const KOPITIAM = {
   ],
   roots: { G: notes('G2 D3'), Em: notes('E3 B2'), C: notes('C3 G2'), D: notes('D3 A2'), Am: notes('A2 E3') }, // [root, fifth]
   voicings: { G: notes('B3 D4 G4'), Em: notes('B3 E4 G4'), C: notes('C4 E4 G4'), D: notes('A3 D4 F#4'), Am: notes('A3 C4 E4') },
-  plucked: (bar) => bar >= 16 && bar < 24, // section B
+  inB: (bar) => bar >= 16 && bar < 24,
 
   // Two in a bar: the root, then the fifth (or the root of the bar's second chord).
   bass(bar) {
@@ -907,20 +942,21 @@ const KOPITIAM = {
   },
 
   parts: {
+    // The accordion plays each note for its written length, less a breath before the next.
     lead(k, bar) {
       for (const note of leadNotes(KOPITIAM, bar)) {
         const at = beatTime(KOPITIAM, note.at);
-        if (KOPITIAM.plucked(bar)) pluck(k, { at, freq: note.freq, dur: 1.2, gain: 0.8, bend: note.len >= 2 ? 0.97 : 0 });
-        else reedNote(k, at, note.freq, beatTime(KOPITIAM, note.at + note.len) - at - 0.03, 0.36);
+        if (KOPITIAM.inB(bar)) pluck(k, { at, freq: note.freq, dur: 1.2, gain: 0.8, bend: note.len >= 2 ? 0.97 : 0 });
+        else reedNote(k, at, note.freq, beatTime(KOPITIAM, note.at + note.len) - at - 0.03, 0.32);
       }
     },
-    // Chords on two and four; in B the accordion holds them under the plucked tune.
+    // Strummed on two and four. In B the accordion holds them instead, half a bar each.
     chords(k, bar) {
-      for (const pos of [1, 3]) {
-        const strings = KOPITIAM.voicings[chordAt(KOPITIAM, bar, pos)];
-        const at = beatTime(KOPITIAM, pos - 1);
-        if (!KOPITIAM.plucked(bar)) strum(k, beatTime(KOPITIAM, pos), strings, 0.7, 0.2);
-        else for (const freq of strings.slice(1)) reedNote(k, at, freq, beatTime(KOPITIAM, pos + 1) - at - 0.03, 0.1);
+      for (const beat of [1, 3]) {
+        const chord = KOPITIAM.voicings[chordAt(KOPITIAM, bar, beat)];
+        if (!KOPITIAM.inB(bar)) { strum(k, beatTime(KOPITIAM, beat), chord, 0.7, 0.2); continue; }
+        const from = beatTime(KOPITIAM, beat - 1), to = beatTime(KOPITIAM, beat + 1);
+        for (const freq of chord.slice(1)) reedNote(k, from, freq, to - from - 0.03, 0.09);
       }
     },
     bass(k, bar) {
@@ -929,9 +965,9 @@ const KOPITIAM = {
     // A sweep on every beat, a tap on two and four, a ghost of a tap before one and three.
     brushes(k, bar) {
       for (let beat = 0; beat < 4; beat++) {
-        brush(k, beatTime(KOPITIAM, beat), 0.5, 0.07);
-        if (beat % 2 === 1) brush(k, beatTime(KOPITIAM, beat), 0.07, 0.2);
-        else if (bar % 2 === 1 || beat === 2) brush(k, beatTime(KOPITIAM, beat + 1.5), 0.05, 0.09);
+        brush(k, beatTime(KOPITIAM, beat), 0.5, 0.11);
+        if (beat % 2 === 1) brush(k, beatTime(KOPITIAM, beat), 0.07, 0.32);
+        else if (bar % 2 === 1 || beat === 2) brush(k, beatTime(KOPITIAM, beat + 1.5), 0.05, 0.14);
       }
     },
   },
@@ -942,7 +978,7 @@ const KOPITIAM = {
    the bass walks, a stick rides on a small cymbal, and drum and cymbals mark the end
    of every eight-bar section. B is the bridge: longer notes over D, A, Bm, E. */
 const DAICHOW = {
-  key: 'A', bpm: 112, swing: 0.62,
+  key: 'A', bpm: 108, swing: 0.62,
   strings: notes('E4 F#4 A4 B4 C#5 E5 F#5 A5 B5 C#6 E6'),
   lead: [
     '4-56-54-', '2--42---', '3-45-43-', '3--53---', '4-56-54-', '7--67---', '6-54-34-', '2-----..',
@@ -963,10 +999,10 @@ const DAICHOW = {
   walk: [
     '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a757',
     '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a7a3',
-    '68a8', '6789', 'a975', '3575', '4568', '4868', '789b', '7b97',
+    '68a8', '6787', 'a975', '3575', '4568', '4868', '789b', '7b97',
     '3579', '8753', '4686', '79b9', 'a757', '8753', '4679', 'a757',
   ],
-  bridge: (bar) => bar >= 16 && bar < 24, // section B
+  inB: (bar) => bar >= 16 && bar < 24,
 
   bass(bar) {
     return [...DAICHOW.walk[bar]].map((char, beat) => (
@@ -983,9 +1019,9 @@ const DAICHOW = {
         if (note.at % 2 === 0) bell(k, { at, freq: note.freq * 2, index: 0.5, dur: 0.4, gain: 0.1, attack: 0.003 });
       }
     },
-    // Short chords: on one and the "and" of two in the A sections, on two and four in the bridge.
+    // Short chords: on one and the "and" of two in the A sections, on two and four in B.
     chords(k, bar) {
-      for (const pos of DAICHOW.bridge(bar) ? [1, 3] : [0, 1.5]) {
+      for (const pos of DAICHOW.inB(bar) ? [1, 3] : [0, 1.5]) {
         strum(k, beatTime(DAICHOW, pos), DAICHOW.voicings[chordAt(DAICHOW, bar, pos)], 0.4, 0.2);
       }
     },
@@ -1005,21 +1041,85 @@ const DAICHOW = {
   },
 };
 
-const THEMES = { hawker: HAWKER, kopitiam: KOPITIAM, daichow: DAICHOW };
+/* 酒楼: a banquet hall in the evening, red and gold, in C major pentatonic. Slower and
+   warmer than the dai chow: the strings sing in long notes, doubled an octave below,
+   over rolled chords; a soft gong opens every eight-bar section and wood blocks mark
+   two and four. In B the tune sinks into the middle strings and the blocks rest. */
+const RESTAURANT = {
+  key: 'C', bpm: 80, swing: 0.5,
+  strings: notes('C4 D4 E4 G4 A4 C5 D5 E5 G5 A5 C6'),
+  lead: [
+    '7-8-765-', '4--54-3-', '4-5-654-', '6---3---', '7-8-987-', '5--76-5-', '6-4-3-6-', '5-----..',
+    '7-8-765-', '4--54-3-', '4-5-654-', '6---3-67', '8-7-898-', '7--87-6-', '4-6-6-3-', '5---3-..',
+    '4---5-4-', '3---2-3-', '4-6-5-4-', '6-----34', '5--45-7-', '5-6-4---', '6---4-6-', '3-4-6-78',
+    '7-8-765-', '4--54-3-', '4-5-654-', '6---3---', '7-8-987-', '5--76-5-', '6-4-3-6-', '5-----..',
+  ],
+  chords: [
+    'C', 'Am', 'F', 'G', 'C', 'Am', 'Dm,G', 'C',
+    'C', 'Am', 'F', 'G', 'C', 'Am', 'Dm,G', 'C',
+    'F', 'C', 'F', 'G', 'Am', 'F', 'Dm', 'G',
+    'C', 'Am', 'F', 'G', 'C', 'Am', 'Dm,G', 'C',
+  ],
+  roots: { C: notes('C3 G2'), Am: notes('A2 E3'), F: notes('F3 C3'), G: notes('G2 D3'), Dm: notes('D3 A2') }, // [root, fifth]
+  voicings: { C: notes('C4 E4 G4'), Am: notes('A3 C4 E4'), F: notes('A3 C4 F4'), G: notes('B3 D4 G4'), Dm: notes('A3 D4 F4') },
+  inB: (bar) => bar >= 16 && bar < 24,
+
+  // Two in a bar, unhurried: the root, then the fifth (or the root of the bar's second chord).
+  bass(bar) {
+    const [first, second] = RESTAURANT.chords[bar].split(',').map((name) => RESTAURANT.roots[name]);
+    return [
+      { at: 0, len: 1.8, freq: first[0], gain: 0.38 },
+      { at: 2, len: 1.6, freq: second ? second[0] : first[1], gain: 0.3 },
+    ];
+  },
+
+  parts: {
+    // Notes of a beat or longer are doubled an octave below: that is what makes the
+    // tune sound grand. The longest slide up into pitch.
+    lead(k, bar) {
+      for (const note of leadNotes(RESTAURANT, bar)) {
+        const at = beatTime(RESTAURANT, note.at);
+        pluck(k, { at, freq: note.freq, dur: 1.5, gain: note.at % 1 === 0 ? 0.8 : 0.62, bend: note.len >= 2 ? 0.97 : 0 });
+        if (note.len >= 1) pluck(k, { at, freq: note.freq / 2, dur: 1.5, gain: 0.3 });
+      }
+    },
+    // A chord rolled across the strings on one, and on three where the harmony moves.
+    chords(k, bar) {
+      const twice = RESTAURANT.inB(bar) || RESTAURANT.chords[bar].includes(',');
+      for (const beat of twice ? [0, 2] : [0]) {
+        strum(k, beatTime(RESTAURANT, beat), RESTAURANT.voicings[chordAt(RESTAURANT, bar, beat)], 1.6, 0.22);
+      }
+    },
+    bass(k, bar) {
+      for (const note of RESTAURANT.bass(bar)) bassNote(k, beatTime(RESTAURANT, note.at), note.freq, note.len * 60 / RESTAURANT.bpm, note.gain);
+    },
+    // A soft gong opens every section; wood blocks on two and four, resting in B.
+    percussion(k, bar) {
+      if (bar % 8 === 0) bell(k, { freq: 196, ratio: 1.48, index: 1.4, dur: 2.4, gain: 0.3, attack: 0.008 });
+      if (RESTAURANT.inB(bar)) return;
+      woodBlock(k, beatTime(RESTAURANT, 1), 820, 0.2);
+      woodBlock(k, beatTime(RESTAURANT, 3), 620, 0.16);
+    },
+  },
+};
+
+const THEMES = { hawker: HAWKER, kopitiam: KOPITIAM, daichow: DAICHOW, restaurant: RESTAURANT };
 
 export const MUSIC_THEMES = Object.keys(THEMES);
 
-// What a theme is made of, for dev/audio.html: key, tempo, length, and bar by bar
-// the chords, the lead and the bass (notes as { at, len, freq }, in beats and Hz).
+// What a theme is made of, for dev/audio.html: key, tempo, length, and bar by bar the
+// chords, the lead and the bass. A note is { at, len, freq, time }: `at` and `len` in
+// beats, `time` in seconds after the bar line (the swing is in it).
 export function musicScore(name) {
   const theme = THEMES[name];
   const bars = theme.lead.map((_, bar) => bar);
+  const timed = (note) => ({ at: note.at, len: note.len, freq: note.freq, time: beatTime(theme, note.at) });
   return {
     key: theme.key, bpm: theme.bpm, swing: theme.swing, bars: bars.length, barSeconds: 240 / theme.bpm,
     parts: Object.keys(theme.parts),
     chords: theme.chords,
-    lead: bars.map((bar) => leadNotes(theme, bar)),
-    bass: bars.map((bar) => theme.bass(bar)),
+    lead: bars.map((bar) => leadNotes(theme, bar).map(timed)),
+    bass: bars.map((bar) => theme.bass(bar).map(timed)),
   };
 }
 
@@ -1046,7 +1146,9 @@ export function createMusicTrack(ctx, dest, when) {
   // another tune is playing it finishes its bar first: the change comes on the bar
   // line, the old tune's last notes ringing out under the first bar of the new one.
   // `from` is the present: bars that should have started before it are not played late.
+  // Returns the bars it scheduled, as { theme, bar, when }.
   function fill(from, until, wanted) {
+    const scheduled = [];
     if (next < from) next = from + 0.05;
     while (next < until) {
       if (theme && theme !== wanted) {
@@ -1059,12 +1161,13 @@ export function createMusicTrack(ctx, dest, when) {
       theme = wanted;
       // Move on before scheduling: if a bar fails half-way it must not be retried
       // on every call, stacking copies of its first notes.
-      const start = next, playing = bar;
-      const score = THEMES[theme];
-      bar = (bar + 1) % score.lead.length;
-      next += 240 / score.bpm;
-      scheduleMusicBar(ctx, decks[live], theme, playing, start);
+      const playing = { theme, bar, when: next };
+      bar = (bar + 1) % THEMES[theme].lead.length;
+      next += 240 / THEMES[theme].bpm;
+      scheduled.push(playing);
+      scheduleMusicBar(ctx, decks[live], playing.theme, playing.bar, playing.when);
     }
+    return scheduled;
   }
   return { fill };
 }
@@ -1242,7 +1345,7 @@ export function createAudio() {
   // `theme` is optional and remembered: music(true) alone plays the last one asked for
   // (the night market at first). A name that is not a theme changes nothing.
   function music(on, theme) {
-    if (THEMES[theme]) themeWanted = theme;
+    if (MUSIC_THEMES.includes(theme)) themeWanted = theme;
     if (musicWanted === !!on) return;
     musicWanted = !!on;
     sync();

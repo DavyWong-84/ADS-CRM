@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { button, stars, sheetBar } from './parts.js';
-import { slipPaper, ringNode, ringOffset, flameMeter, burnText } from './hudparts.js';
+import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
 
 /**
  * @param {{ data: object, icons: object, closeSheet: () => void, stageIdOr: (stageId?: string) => string }} ctx
@@ -33,6 +33,15 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
     ring.arc.setAttribute('stroke-dashoffset', ringOffset(fraction));
     ring.pips.replaceChildren(...Array.from({ length: pips }, () => h('i', { class: 'tk-pip' })));
     return h('div', { class: 'tk-help__pan' + (view === 'burnt' ? ' is-burnt' : '') }, dishIcon(data, icons, dish), ring.inner);
+  }
+
+  // A kept dish somebody has just ordered: the plate with its tag and the pill that serves it.
+  function holdPicture(dish, name) {
+    const tag = holdTag();
+    tag.label.textContent = name;
+    tag.el.hidden = false;
+    tag.el.classList.add('is-wanted');
+    return h('div', { class: 'tk-help__hold' }, dishIcon(data, icons, dish), tag.el);
   }
 
   function render({ stageId } = {}) {
@@ -72,7 +81,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr }) {
         text: '点一下倒掉。做错了？长按它，或保温架上的菜，随时能倒掉。',
       },
       {
-        picture: h('div', { class: 'tk-help__hold' }, dishIcon(data, icons, dish), h('div', { class: 'tk-hold__label' }, recipe.name)),
+        picture: holdPicture(dish, recipe.name),
         title: '没人等的，先放保温架',
         text: '做好了却没人点，会自动放上保温架；有客人点它，再点一下就上菜。',
       },

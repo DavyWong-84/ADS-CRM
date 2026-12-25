@@ -1,6 +1,6 @@
 // Small DOM toolkit shared by every UI module: element builder, the glyph set (inline
 // SVG, so nothing is fetched and nothing depends on an emoji font), icon nodes with a
-// fallback for missing art, and money formatting.
+// fallback for missing art, money formatting and the one-off shake.
 
 /**
  * h('div', { class: 'a b', onclick: fn, style: { left: '4px' }, 'aria-label': 'x' }, child, 'text', [more])
@@ -117,4 +117,15 @@ export function rm(amount, decimals = 2) {
 
 export function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+/** True when the player asked the system for less motion: one-off animations are left out. */
+export const prefersLessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One-off shake that can be re-triggered at any time without touching classes or layout. */
+export function shake(el) {
+  if (prefersLessMotion() || !el.animate) return;
+  el.animate(
+    [{ translate: '0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '3px 0' }, { translate: '0' }],
+    { duration: 320, easing: 'ease-out' });
 }

@@ -32,7 +32,7 @@
   /* type: display for names, numbers and buttons; body for sentences and small print */
   --tk-font-display: 'ZCOOL KuaiLe', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'WenQuanYi Zen Hei', sans-serif;
   --tk-font-body: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'WenQuanYi Zen Hei', system-ui, sans-serif;
-  --tk-fs-1: 11px;            /* small print */
+  --tk-fs-1: 12px;            /* small print: nothing on a phone is set smaller than this */
   --tk-fs-2: 13px;            /* body, stamps */
   --tk-fs-3: 15px;            /* strong body, chit dish names */
   --tk-fs-4: 19px;            /* buttons, counters */
@@ -175,6 +175,7 @@
 .tk-btn {
   --face: var(--tk-paper);
   --edge: var(--tk-paper-edge);
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -206,6 +207,19 @@
 .tk-btn--small { min-height: 44px; padding: 0 var(--tk-sp-3); font-size: var(--tk-fs-3); gap: var(--tk-sp-1); }
 .tk-btn:disabled { opacity: 0.5; cursor: default; }
 .tk-btn span { white-space: nowrap; }
+/* A red dot on the corner: something behind this button is new (parts.js button `dot`). */
+.tk-btn__dot {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid var(--tk-ink);
+  border-radius: 50%;
+  background: var(--tk-red);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  animation: tk-pulse 0.7s ease-in-out infinite alternate;
+}
 /* The map's top bar holds five things; on the narrowest phones the two text buttons drop their glyphs. */
 @media (max-width: 379px) {
   .tk-bar .tk-btn--small .tk-glyph { display: none; }
@@ -227,7 +241,14 @@
 }
 .tk-iconbtn:active { background: var(--tk-night-up); }
 .tk-toggle[aria-pressed="false"] { color: rgba(255, 244, 220, 0.45); }
-.tk-toggle[aria-pressed="false"]::after {        /* the "off" bar */
+/* A toggle with its name under the round face (menus.js settingToggle with a caption):
+   one button, so a tap on the name counts too. */
+.tk-toggle--named { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 60px; padding: 0; border: 0; background: none; }
+.tk-toggle--named .tk-iconbtn { color: inherit; }
+.tk-toggle--named:active .tk-iconbtn { background: var(--tk-night-up); }
+.tk-toggle__name { color: rgba(255, 244, 220, 0.85); font-size: var(--tk-fs-2); line-height: 1.3; }
+.tk-iconbtn.tk-toggle[aria-pressed="false"]::after,
+.tk-toggle--named[aria-pressed="false"] .tk-iconbtn::after {        /* the "off" bar */
   content: '';
   position: absolute;
   width: 30px;
@@ -614,9 +635,16 @@
   font: 400 var(--tk-fs-3)/1.5 var(--tk-font-display);
   rotate: -5deg;
 }
+.tk-note__tag .tk-glyph { display: inline-block; margin-right: 3px; vertical-align: -0.12em; }
 .tk-note__head { display: flex; align-items: center; gap: var(--tk-sp-3); --tk-icon: 60px; }
+.tk-note__head > .tk-stamp { flex: none; }
 .tk-note__name { font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); }
 .tk-note__sub { color: rgba(42, 26, 20, 0.7); }
+.tk-note__text { text-wrap: pretty; }           /* no last line of one or two characters */
+/* A word of advice (level.intro.tip): the same paper, a yellow tag, larger running text. */
+.tk-note--tip { rotate: -0.6deg; }
+.tk-note--tip .tk-note__tag { background: var(--tk-yellow); color: var(--tk-ink); rotate: 3deg; }
+.tk-note--tip .tk-note__text { font-size: var(--tk-fs-3); line-height: 1.55; }
 
 /* Recipe steps: ingredients left to right with a chevron between them; extras get a "+". */
 .tk-steps { display: flex; flex-wrap: wrap; gap: var(--tk-sp-2) 26px; --tk-icon: 42px; }
@@ -664,6 +692,29 @@
 .tk-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--tk-sp-3); width: 100%; max-width: 340px; margin: var(--tk-sp-2) auto 0; }
 .tk-actions__row { display: flex; gap: var(--tk-sp-2); }
 .tk-actions__row .tk-btn { flex: 1; gap: var(--tk-sp-1); padding: 0 var(--tk-sp-2); font-size: var(--tk-fs-3); }
+
+/* Short phones: board and note are packed tighter, so that the note of a new dish still
+   fits between the board and the buttons. */
+@media (max-height: 700px) {
+  .tk-intro .tk-col { gap: var(--tk-sp-3); padding-bottom: var(--tk-sp-4); }
+  .tk-board { padding: var(--tk-sp-2) var(--tk-sp-4) var(--tk-sp-3); }
+  .tk-board__goals { gap: 2px; margin: var(--tk-sp-2) auto; }
+  .tk-note { gap: 6px; padding: var(--tk-sp-4) var(--tk-sp-4) var(--tk-sp-3); }
+  .tk-note__head { --tk-icon: 48px; }
+  .tk-intro .tk-btn--big { min-height: 56px; }
+}
+
+/* An intro taller than the screen (menus.js intro.fit): its buttons stay at the foot of
+   the screen, on a backdrop that fades the notes scrolling under them. */
+.tk-intro.is-long .tk-actions { position: sticky; bottom: 0; z-index: 1; padding-bottom: var(--tk-sp-3); }
+.tk-intro.is-long .tk-actions::before {
+  content: '';
+  position: absolute;
+  inset: -22px calc(-1 * var(--tk-sp-4)) -40px;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(17, 12, 36, 0), rgb(17, 12, 36) 22px);
+  pointer-events: none;
+}
 
 /* --------------------------------------------------------- pause / settings */
 
@@ -765,6 +816,10 @@
 }
 .tk-starstamp.is-stamped:nth-child(2) { rotate: 4deg; }
 .tk-starstamp.is-stamped:nth-child(3) { rotate: 11deg; }
+/* what the next star takes, right under the stars */
+.tk-bill__next { margin-bottom: 2px; color: rgba(42, 26, 20, 0.78); font-size: var(--tk-fs-2); line-height: 28px; text-align: center; }
+.tk-bill__next .tk-glyph { display: inline-block; margin-right: 3px; color: var(--tk-red); vertical-align: -0.12em; }
+.tk-bill__next b { color: var(--tk-red); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
 .tk-bill__verdict { font: 400 var(--tk-fs-4)/1.4 var(--tk-font-display); text-align: center; }
 .tk-bill__lines { margin: var(--tk-sp-2) 0; }
 .tk-bill__line { display: flex; align-items: baseline; gap: 6px; font-size: var(--tk-fs-3); line-height: 28px; }
@@ -775,6 +830,14 @@
 .tk-bill__coins { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: var(--tk-fs-3); }
 .tk-bill__coins b { font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); }
 .tk-bill__best { margin-left: auto; rotate: 7deg; animation: tk-stamp 0.3s 1.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+
+/* Short phones: the stars stand closer, so that a bill with every line on it (the next
+   star, the best combo) and the buttons under it still fit without scrolling. */
+@media (max-height: 700px) {
+  .tk-result .tk-col { gap: var(--tk-sp-3); padding-bottom: var(--tk-sp-4); }
+  .tk-bill__stars { margin: var(--tk-sp-2) 0 var(--tk-sp-1); }
+  .tk-starstamp { width: 58px; height: 58px; font-size: 30px; }
+}
 
 /* A venue this result has opened: announced on an enamel plate under the bill. */
 .tk-opened {
@@ -935,8 +998,11 @@
 .tk-help__pan .tk-icon { position: relative; }
 .tk-help__pan .tk-ring__inner { top: 0; left: 0; }
 .tk-help__pan.is-burnt .tk-icon { filter: grayscale(1) brightness(0.35); }
-.tk-help__hold { display: flex; flex-direction: column; align-items: center; gap: 2px; --tk-icon: 48px; }
+.tk-help__hold { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 12px; --tk-icon: 44px; }
+/* the tag as it hangs under a kept dish in the game, laid out as part of the picture */
+.tk-help__hold .tk-hold { display: contents; }
 .tk-help__hold .tk-hold__label { position: static; translate: none; }
+.tk-help__hold .tk-hold__serve { top: -3px; left: 50%; scale: 0.8; animation: none; }
 .tk-help__heat { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .tk-help__heat .tk-heat__flame { width: 34px; height: 48px; }
 .tk-help__heat .tk-heat__rim { stroke: var(--tk-yellow); }
@@ -1076,7 +1142,7 @@
 
 /* Anchored things: the outer element is moved and scaled by hud.js every frame, the
    inner one is aligned to that point and carries the look and the animations. */
-.tk-slip, .tk-ring, .tk-hold, .tk-float {
+.tk-slip, .tk-ring, .tk-hold, .tk-press, .tk-float {
   position: absolute;
   top: 0;
   left: 0;
@@ -1194,7 +1260,7 @@
 .tk-slip__paper--duo .tk-item__mods { justify-content: center; gap: 3px 2px; padding-left: 0; }
 .tk-slip__paper--duo .tk-stamp { font-size: 12px; padding: 0 3px; }
 /* several requests in a narrow column: a size down, so two short stamps share a line */
-.tk-slip__paper--duo .tk-item__mods.is-many .tk-stamp { font-size: 11px; padding: 0 2px; }
+.tk-slip__paper--duo .tk-item__mods.is-many .tk-stamp { font-size: var(--tk-fs-1); padding: 0 1px; }
 .tk-slip__paper--duo .tk-item__hints { justify-content: center; gap: 3px 2px; --tk-icon: 17px; }
 .tk-slip__paper--duo .tk-item__done { left: 50%; margin-left: -25px; }
 
@@ -1256,6 +1322,54 @@
 [data-view="burnt"] .tk-ring__prompt { display: block; border-color: rgba(255, 244, 220, 0.7); background: var(--tk-ink); color: var(--tk-paper); }
 /* a station that does not cook: its one prompt already serves, so it wears the serving colour */
 [data-heat="0"][data-view="ready"] .tk-ring__prompt { background: var(--tk-jade); color: #fff; }
+/* Two pills that are not buttons (hud.js promptOf). "short": the dish is complete, but its
+   customer wants something more in it; a paper note names what, wrapping between the names. */
+.tk-ring__inner[data-call="short"] .tk-ring__prompt {
+  width: max-content;        /* else it shrinks to its longest word: it hangs from the ring's middle */
+  max-width: min(8em, var(--tk-room, 8em));    /* --tk-room: the gap to the next slot (hud.js) */
+  padding: 2px 8px;
+  border-width: 2px;
+  border-radius: 13px;
+  background: var(--tk-paper);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  color: var(--tk-ink);
+  font-size: var(--tk-fs-3);  /* the ring shrinks with the scene (to 0.8): still 12 px then */
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+  animation: none;
+}
+/* "idle": finished, nobody is here for it and the 保温架 is full; grey, because a tap does nothing */
+.tk-ring__inner[data-call="idle"] .tk-ring__prompt {
+  background: #56506F;
+  box-shadow: none;
+  color: rgba(255, 244, 220, 0.9);
+  font-size: var(--tk-fs-3);
+  animation: none;
+}
+
+/* What is in the slot is of no use to anyone (main.js says which slot): where the next
+   ingredients would be shown, a pill says how to throw it away. One call at a time: the
+   button under it stops pulsing meanwhile. */
+.tk-ring__dump {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  display: none;
+  padding: 1px var(--tk-sp-3);
+  border: 2.5px solid var(--tk-ink);
+  border-radius: var(--tk-r-pill);
+  background: var(--tk-red);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+  color: var(--tk-paper);
+  font: 400 var(--tk-fs-3)/1.4 var(--tk-font-display);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.tk-ring__inner[data-dump="1"] .tk-ring__dump { display: block; animation: tk-pulse 0.6s ease-in-out infinite alternate; }
+.tk-ring__inner[data-dump="1"] .tk-ring__build { display: none; }
+.tk-ring__inner[data-dump="1"] .tk-ring__prompt { background: var(--tk-paper); color: var(--tk-ink); animation: none; }
 
 .tk-ring__spin {
   position: absolute;
@@ -1289,6 +1403,29 @@
   white-space: nowrap;
   translate: -50% 0;
 }
+
+/* A kept dish that somebody at the counter is waiting for: the plate wears the serving pill. */
+.tk-hold__serve {
+  position: absolute;
+  top: -27px;
+  left: 0;
+  display: none;
+  padding: 0 10px;
+  border: 2.5px solid var(--tk-ink);
+  border-radius: var(--tk-r-pill);
+  background: var(--tk-jade);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font: 400 var(--tk-fs-3)/1.45 var(--tk-font-display);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.tk-hold.is-wanted .tk-hold__serve { display: block; animation: tk-pulse 0.6s ease-in-out infinite alternate; }
+
+/* Long press: a ring closes around the finger; when it is full, the thing is thrown away. */
+.tk-press__svg { position: absolute; top: -32px; left: -32px; width: 64px; height: 64px; overflow: visible; rotate: -90deg; }
+.tk-press__track { fill: rgba(20, 12, 10, 0.3); stroke: rgba(20, 12, 10, 0.65); stroke-width: 10; }
+.tk-press__arc { fill: none; stroke: #F4581F; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(244, 88, 31, 0.9)); }
 
 /* Floating feedback. */
 .tk-float__in {
@@ -1334,6 +1471,15 @@
   border: 3px solid rgba(255, 200, 50, 0.9);
   border-radius: inherit;
   animation: tk-spot 1.1s ease-out infinite;
+}
+/* Lights up when a tap was refused (coach.js nudge): the ring of the spotlight, thick and bright. */
+.tk-coach__flash {
+  position: absolute;
+  inset: -3px;
+  border: 6px solid var(--tk-yellow);
+  border-radius: inherit;
+  box-shadow: 0 0 18px 6px rgba(255, 200, 50, 0.75), inset 0 0 14px 2px rgba(255, 200, 50, 0.55);
+  opacity: 0;
 }
 .tk-coach__hand { position: absolute; top: 0; left: 0; width: 46px; height: 46px; color: var(--tk-paper); font-size: 46px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.45)); }
 .tk-coach__hand.is-down .tk-coach__finger { rotate: 180deg; }
@@ -1384,6 +1530,8 @@
 /* ------------------------------------------------------------------ toast */
 
 .tk-toasts { position: absolute; left: 0; right: 0; bottom: calc(var(--tk-safe-b) + 96px); display: grid; place-items: center; padding: 0 var(--tk-sp-4); }
+/* during a level and on the bill: at the top (ui.js sets `top`), clear of trays and buttons */
+.tk-toasts.is-top { bottom: auto; }
 .tk-toast {
   max-width: 320px;
   padding: var(--tk-sp-2) var(--tk-sp-4);
@@ -1392,6 +1540,7 @@
   background: var(--tk-ink);
   color: var(--tk-paper);
   text-align: center;
+  text-wrap: balance;        /* a tip of two lines does not end on a lone word */
   animation: tk-toast 0.2s ease-out both;
 }
 

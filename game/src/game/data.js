@@ -6,6 +6,7 @@
 
 import * as kopitiam from './data-kopitiam.js';
 import * as daichow from './data-daichow.js';
+import * as restaurant from './data-restaurant.js';
 
 export const CURRENCY = 'RM';
 
@@ -24,6 +25,7 @@ export const INGREDIENTS = {
   sambal: { name: '参巴辣椒' },
   ...kopitiam.INGREDIENTS,
   ...daichow.INGREDIENTS,
+  ...restaurant.INGREDIENTS,
 };
 
 /* --------------------------------------------------------------- stations */
@@ -36,6 +38,7 @@ export const STATIONS = {
   wok: { name: '炒镬', heat: true, addTime: 0.45, doneWindow: 6.5, perfectWindow: 1.8, cleanTime: 0.9, cookVerb: '开炒', serveVerb: '起锅' },
   ...kopitiam.STATIONS,
   ...daichow.STATIONS,
+  ...restaurant.STATIONS,
 };
 
 /* ---------------------------------------------------------------- recipes */
@@ -69,6 +72,7 @@ export const RECIPES = {
   },
   ...kopitiam.RECIPES,
   ...daichow.RECIPES,
+  ...restaurant.RECIPES,
 };
 
 /* -------------------------------------------------------------- customers */
@@ -133,13 +137,13 @@ export const STAGES = {
   },
   kopitiam: kopitiam.STAGE,
   daichow: daichow.STAGE,
+  restaurant: restaurant.STAGE,
 };
 
 export const STAGE_ORDER = ['hawker', 'kopitiam', 'daichow', 'restaurant'];
-// Stages that are announced but not built yet show as "即将开张".
-export const COMING_SOON = {
-  restaurant: { name: '酒楼', sub: '清蒸鱼 · 甘香蟹 · 捞生' },
-};
+// Stages that are announced but not built yet show as "即将开张": { id: { name, sub } }.
+// Every stage of STAGE_ORDER is built now.
+export const COMING_SOON = {};
 
 /* --------------------------------------------------------------- upgrades */
 
@@ -162,6 +166,7 @@ export const UPGRADES = {
   ],
   kopitiam: kopitiam.UPGRADES,
   daichow: daichow.UPGRADES,
+  restaurant: restaurant.UPGRADES,
 };
 
 /* -------------------------------------------------------------- tutorials */
@@ -200,4 +205,5 @@ export const TUTORIALS = {
   },
   ...kopitiam.TUTORIALS,
   ...daichow.TUTORIALS,
+  ...restaurant.TUTORIALS,
 };

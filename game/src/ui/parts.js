@@ -1,9 +1,14 @@
 // Small building blocks shared by the menu screens and the sheets.
 import { h, glyph } from './dom.js';
 
-export function button(label, { variant = 'paper', icon = null, onclick, disabled = false, cls = '' } = {}) {
+/**
+ * `dot`: a short text for a red dot on the button's corner ("there is something new behind
+ * this"); the text is what a screen reader says for it. null = no dot.
+ */
+export function button(label, { variant = 'paper', icon = null, onclick, disabled = false, cls = '', dot = null } = {}) {
   return h('button', { class: `tk-btn tk-btn--${variant} ${cls} tk-on`, type: 'button', onclick, disabled },
-    icon && glyph(icon), h('span', null, label));
+    icon && glyph(icon), h('span', null, label),
+    dot && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': dot }));
 }
 
 export function iconButton(icon, label, onclick, cls = '') {

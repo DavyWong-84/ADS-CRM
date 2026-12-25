@@ -1,6 +1,6 @@
 // What the UI needs to know about dishes, derived from the data tables: the ingredient
-// list of a dish variant (the same rule as "Adding" in game/types.js), which order items
-// are already being cooked, and what a half-built slot still needs.
+// list of a dish variant (the same rule as "Adding" in game/types.js), which order each
+// cooking slot is being filled for, and what a slot still needs.
 import { iconNode } from './dom.js';
 
 /**
@@ -41,67 +41,122 @@ export function plainDish(recipeId) {
   return { recipe: recipeId, mods: [], key: recipeId };
 }
 
-// True when everything in `contents` belongs to the dish (counting duplicates).
-function fitsDish(contents, ingredients) {
-  const left = ingredients.map((i) => i.id);
-  for (const id of contents) {
-    const at = left.indexOf(id);
-    if (at < 0) return false;
-    left.splice(at, 1);
-  }
-  return true;
+/**
+ * The recipes of a level that an ingredient goes into: as a step, or as the extra of a
+ * request the level has switched on.
+ * @returns {object[]} RecipeDefs
+ */
+export function recipesTaking(data, level, id) {
+  return level.recipes.filter((recipeId) => {
+    const recipe = data.RECIPES[recipeId];
+    return recipe.steps.includes(id)
+      || Object.keys(recipe.mods).some((mod) => recipe.mods[mod].add === id && level.mods.includes(`${recipeId}.${mod}`));
+  }).map((recipeId) => data.RECIPES[recipeId]);
 }
 
 /**
- * For the recipe hints on the order chits: which ingredients of each unserved order item
- * are already in a slot (or the whole dish is cooking / done / on the 保温架).
- * Each slot or hold backs one item only, the most urgent customer first, mirroring how
- * the sim hands dishes out.
- * @returns {Map<string, string[]>}  '<customer uid>:<item index>' -> ingredient ids already in
+ * What a slot holding `contents` still needs to become a dish, or null when it cannot
+ * become that dish any more. The "Adding" rule of game/types.js: base ingredients go in in
+ * the recipe's order, extras anywhere after the first of them.
+ * @param {string[]} contents     ingredient ids in the order they went in
+ * @param {{id: string, extra: boolean}[]} ingredients  variantIngredients() of the dish
+ * @returns {string[]|null}  ids still to go in, base steps before extras ([] = complete)
  */
-export function progressByItem(data, state) {
-  const waiting = state.customers
-    .filter((c) => c && c.state !== 'leaving')
-    .sort((a, b) => a.patience - b.patience);
-  const usedSlots = new Set();
-  const usedHolds = new Set();
-  const progress = new Map();
+export function stillNeeded(contents, ingredients) {
+  const base = ingredients.filter((ing) => !ing.extra).map((ing) => ing.id);
+  const extras = ingredients.filter((ing) => ing.extra).map((ing) => ing.id);
+  let baseIn = 0;
+  for (const id of contents) {
+    if (base[baseIn] === id) { baseIn++; continue; }
+    const at = baseIn > 0 ? extras.indexOf(id) : -1;
+    if (at < 0) return null;
+    extras.splice(at, 1);
+  }
+  return base.slice(baseIn).concat(extras);
+}
 
-  for (const customer of waiting) {
+/**
+ * Matches what is wanted with what is on its way, the way the sim does when it routes
+ * ingredients and gives hints (game/sim.js planKitchen): orders are taken most urgent
+ * first; each claims a kept dish, else a committed one, else the open slot that is furthest
+ * along and can still become that dish. Each slot or 保温架 place backs one order only.
+ * @returns {{have: Map<string, string[]>, targets: Map<string, {key: string, missing: string[]}>,
+ *            toMake: object[], uncovered: object[], wanted: Set<string>, servable: Set<string>, freeHold: boolean}}
+ *   have       '<customer uid>:<item index>' -> ingredient ids already in for that order item
+ *   targets    slot id -> the order an open slot is being filled for, and what it still needs
+ *   toMake     order items no finished or committed dish exists for yet, most urgent first
+ *   uncovered  those of them that no slot is being filled for either
+ *   wanted     keys of the dishes somebody at the counter, or walking up to it, still waits for
+ *   servable   keys of those a customer can take right now (walking up does not count)
+ *   freeHold   a 保温架 place is empty
+ */
+export function kitchenPlan(data, state) {
+  const present = state.customers.filter((c) => c && c.state !== 'leaving');
+  present.sort((a, b) => a.patience - b.patience || a.uid - b.uid);
+  const usedHolds = new Set(), usedSlots = new Set();
+  const plan = {
+    have: new Map(), targets: new Map(), toMake: [], uncovered: [],
+    wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
+  };
+
+  for (const customer of present) {
     for (const [index, item] of customer.items.entries()) {
       if (item.served) continue;
+      plan.wanted.add(item.key);
+      if (customer.state === 'waiting') plan.servable.add(item.key);
       const key = `${customer.uid}:${index}`;
       const ingredients = variantIngredients(data, item);
+      const everything = () => ingredients.map((ing) => ing.id);
 
-      const holdAt = state.holds.findIndex((held, i) => held && held.key === item.key && !usedHolds.has(i));
-      if (holdAt >= 0) {
-        usedHolds.add(holdAt);
-        progress.set(key, ingredients.map((i) => i.id));
+      const hold = state.holds.findIndex((held, i) => held && held.key === item.key && !usedHolds.has(i));
+      if (hold >= 0) {
+        usedHolds.add(hold);
+        plan.have.set(key, everything());
+        continue;
+      }
+      const committed = state.slots.find((slot) => slot.dish && slot.dish.key === item.key && !usedSlots.has(slot.id));
+      if (committed) {
+        usedSlots.add(committed.id);
+        // a committed dish whose last ingredients are still settling shows what is really in
+        plan.have.set(key, committed.state === 'building' ? committed.contents : everything());
         continue;
       }
 
+      plan.toMake.push(item);
       let best = null;
       for (const slot of state.slots) {
-        if (usedSlots.has(slot.id)) continue;
-        const committed = (slot.state === 'cooking' || slot.state === 'done') && slot.dish?.key === item.key;
-        const building = slot.state === 'building' && slot.contents.length > 0 && fitsDish(slot.contents, ingredients);
-        if (!committed && !building) continue;
-        const have = committed ? ingredients.map((i) => i.id) : slot.contents;
-        if (!best || have.length > best.have.length) best = { slot, have };
+        if (slot.state !== 'building' || slot.dish || usedSlots.has(slot.id)) continue;
+        const queued = slot.contents.concat(slot.pending);   // what it holds once queued taps have landed
+        const missing = stillNeeded(queued, ingredients);
+        if (missing && (!best || queued.length > best.length)) best = { slot, missing, length: queued.length };
       }
-      if (best) {
-        usedSlots.add(best.slot.id);
-        progress.set(key, best.have);
-      }
+      if (!best) { plan.uncovered.push(item); continue; }
+      usedSlots.add(best.slot.id);
+      plan.have.set(key, best.slot.contents);
+      plan.targets.set(best.slot.id, { key: item.key, missing: best.missing });
     }
   }
-  return progress;
+  return plan;
+}
+
+/**
+ * For a slot whose contents already make a complete dish (slot.match): the extras it
+ * should still get before it is committed. That is the case when nobody waits for the
+ * dish as it is, while the order the slot is being filled for is the same thing with more
+ * in it ("加蛋"). Empty when the dish can go as it is.
+ * @returns {string[]} ingredient ids
+ */
+export function extrasWanted(plan, slot) {
+  const target = plan.targets.get(slot.id);
+  if (!target || !slot.match || target.key === slot.match.key) return [];
+  if (plan.toMake.some((item) => item.key === slot.match.key)) return [];
+  return target.missing;
 }
 
 /**
  * What a half-built slot still needs for the order it is closest to finishing. Used when
  * a reject event does not carry the sim's own `missing` list.
- * @returns {string[]} ingredient ids (empty if no waiting order fits the contents)
+ * @returns {string[]} ingredient ids (empty if the contents fit no waiting order)
  */
 export function missingForSlot(data, state, slot) {
   let best = null;
@@ -109,11 +164,8 @@ export function missingForSlot(data, state, slot) {
     if (!customer || customer.state === 'leaving') continue;
     for (const item of customer.items) {
       if (item.served) continue;
-      const ingredients = variantIngredients(data, item);
-      if (!fitsDish(slot.contents, ingredients)) continue;
-      const left = ingredients.map((i) => i.id);
-      for (const id of slot.contents) left.splice(left.indexOf(id), 1);
-      if (!best || left.length < best.length) best = left;
+      const left = stillNeeded(slot.contents, variantIngredients(data, item));
+      if (left && (!best || left.length < best.length)) best = left;
     }
   }
   return best ?? [];

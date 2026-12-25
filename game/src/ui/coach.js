@@ -1,8 +1,9 @@
 // Tutorial overlay: dims the screen around a soft spotlight on the step's target, points
-// at it with a bouncing hand and shows the step text in a speech bubble placed on the
-// side of the target that has room. The whole layer ignores pointer events so a tap on
-// the spotlighted thing still reaches the 3D scene; taps are observed on the window.
-import { h, glyph, clamp } from './dom.js';
+// at it with a bouncing hand (when the step wants a tap there) and shows the step text in
+// a speech bubble placed on the side of the target that has room. The whole layer ignores
+// pointer events so a tap on the spotlighted thing still reaches the 3D scene; taps are
+// observed on the window.
+import { h, glyph, clamp, shake, prefersLessMotion } from './dom.js';
 
 // Spotlight radius (CSS px at scale 1) by the kind of thing pointed at.
 // The UI's own targets ('hud:*') come with a size and get a rounded window of that size instead.
@@ -12,12 +13,14 @@ const HAND_SIZE = 46;
 const EDGE = 12;               // minimum distance between the bubble and the screen edge
 const MIN_READ_MS = 450;       // taps sooner than this after a step appears are ignored,
                                // so a quick double tap cannot skip a text unread
+const FLASH_MS = 520;          // how long the spotlight lights up after a refused tap
 
 /**
  * @param {{ on: object, hudAnchor: (key: string) => object|null }} ctx
  */
 export function createCoach({ on, hudAnchor }) {
-  const hole = h('div', { class: 'tk-coach__hole' });
+  const flash = h('i', { class: 'tk-coach__flash' });
+  const hole = h('div', { class: 'tk-coach__hole' }, flash);
   const hand = h('div', { class: 'tk-coach__hand' }, h('div', { class: 'tk-coach__finger' }, glyph('hand')));
   const text = h('p', { class: 'tk-coach__text' });
   const more = h('p', { class: 'tk-coach__more' }, '点任意处继续');
@@ -31,7 +34,10 @@ export function createCoach({ on, hudAnchor }) {
 
   new ResizeObserver(() => { box = null; }).observe(root);
 
-  function onPointerDown() {
+  // A tap anywhere moves a "tap to continue" step on. A tap on one of the overlay's own
+  // buttons (the pause button) has its own job and must not skip the text as well.
+  function onPointerDown(e) {
+    if (e.target instanceof Element && e.target.closest('.tk-root button')) return;
     if (performance.now() - shownAt >= MIN_READ_MS) on.tutorialTap();
   }
 
@@ -42,6 +48,9 @@ export function createCoach({ on, hudAnchor }) {
       shownAt = performance.now();
       text.textContent = step.text;
       more.hidden = step.until !== 'tap';
+      // a step the player can only wait through (allow: null) lights its target without
+      // asking for a tap there
+      hand.hidden = step.allow === null;
       root.hidden = false;
       box = null;
       last = '';
@@ -99,5 +108,16 @@ export function createCoach({ on, hudAnchor }) {
     window.removeEventListener('pointerdown', onPointerDown, true);
   }
 
-  return { el: root, show, hide };
+  /**
+   * The player tapped something the step does not allow: the bubble shakes and the
+   * spotlight lights up, to pull the eye back to what the step asks for. With reduced
+   * motion the bubble stays still. Does nothing while no step is showing.
+   */
+  function nudge() {
+    if (stepId === null) return;
+    shake(bubble);
+    if (flash.animate) flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: prefersLessMotion() ? FLASH_MS * 1.5 : FLASH_MS });
+  }
+
+  return { el: root, show, hide, nudge };
 }

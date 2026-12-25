@@ -746,6 +746,23 @@ export function createSim({ level, stage, data, loadout, seed }) {
     return null;
   }
 
+  // The station that is in the way, or null. An open order has nothing under way and no
+  // station of its kind is free or about to be, because one of them holds ingredients
+  // that lead to no open order (a wrong tap, or the customer has left). Only emptying
+  // that station helps. A complete cold dish that waits for its customer is not in the way.
+  function blocked() {
+    if (state.phase === 'ended' || hint()) return null;
+    const { targets, uncovered } = planKitchen();
+    for (const item of uncovered) {
+      const { station } = variantByKey.get(item.key);
+      const there = state.slots.filter((slot) => slot.station === station);
+      if (there.some((slot) => slot.state === 'empty' || slot.state === 'cleaning')) continue;
+      const useless = there.find((slot) => slot.state === 'building' && isOpen(slot) && !targets.has(slot));
+      if (useless) return useless.id;
+    }
+    return null;
+  }
+
   /* ------------------------------------------------------- the level */
 
   function result() {
@@ -775,5 +792,5 @@ export function createSim({ level, stage, data, loadout, seed }) {
     }
   }
 
-  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, hint, drainEvents: () => events.splice(0), result };
+  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, hint, blocked, drainEvents: () => events.splice(0), result };
 }

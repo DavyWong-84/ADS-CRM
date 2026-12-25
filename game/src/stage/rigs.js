@@ -7,6 +7,7 @@ import { wok, burner, spatula } from '../art/cookware.js';
 import { burnerFlame } from '../art/fx.js';
 import { soupPot, toastGrill, drinkBar } from '../art/kopiware.js';
 import { claypotStove, steamer } from '../art/daiware.js';
+import { roaster, platterStand } from '../art/restoware.js';
 
 /**
  * @typedef {object} Rig
@@ -201,7 +202,70 @@ function steamerRig({ x, add }) {
   };
 }
 
-const RIGS = { wok: wokRig, pot: potRig, grill: grillRig, bar: barRig, claypot: claypotRig, steamer: steamerRig };
+const TURN = Math.PI * 2;
+
+// Charcoal roaster: the meat turns on a spit over the coals while it roasts.
+function roasterRig({ x, add }) {
+  const z = D.wokZ;
+  const unit = roaster();
+  const info = unit.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.spitY;
+  const node = new THREE.Group();
+  node.add(unit, foodHolder);
+  add(node, x, D.counterY, z);
+  let t = 0, spin = 0;
+  const axis = D.counterY + info.spitY;
+  return {
+    x, z, inY: axis + D.roastR + 0.03, topY: axis + D.roastR + 0.08, node, foodHolder,
+    zone: { x, z, y: axis, hw: D.smallStationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: { start: 'sizzle', tick: 'ember', every: 0.4 },
+    fire: (level) => info.setLevel(level),
+    animate(cooking, fever, dt) {
+      t += dt;
+      // the spit turns while it roasts and comes to rest with the roast's best side up
+      if (cooking) spin += dt * (fever ? 2.6 : 1.7);
+      else spin += (Math.round(spin / TURN) * TURN - spin) * Math.min(1, dt * 8);
+      foodHolder.rotation.x = spin;
+      info.setSpin(spin);
+      info.update(t, dt);
+    },
+    rest() { spin = 0; foodHolder.rotation.x = 0; info.setSpin(0); },
+  };
+}
+
+// Cold platter stand: nothing cooks here. The platter turns slowly while a dish is being
+// arranged on it, which also shows the player that this station is in use.
+function platterRig({ x, add }) {
+  const stand = platterStand();
+  const info = stand.userData;
+  const foodHolder = new THREE.Group();
+  foodHolder.position.y = info.foodY;
+  const node = new THREE.Group();
+  node.add(stand, foodHolder);
+  add(node, x, D.counterY, D.wokZ);
+  let t = 0, spin = 0;
+  const top = D.counterY + info.foodY;
+  return {
+    x, z: D.wokZ, inY: top + 0.1, topY: top + 0.18, node, foodHolder,
+    zone: { x, z: D.wokZ, y: top + 0.04, hw: D.smallStationW / 2 + 0.02, hd: D.stationD / 2 + 0.04 },
+    fx: null,
+    fire() {},
+    animate(cooking, fever, dt) {
+      t += dt;
+      if (foodHolder.children.length) spin += dt * 0.4;
+      foodHolder.rotation.y = spin;
+      info.setSpin(spin);
+      if (info.update) info.update(t, dt);
+    },
+    rest() {},
+  };
+}
+
+const RIGS = {
+  wok: wokRig, pot: potRig, grill: grillRig, bar: barRig, claypot: claypotRig, steamer: steamerRig,
+  roaster: roasterRig, platter: platterRig,
+};
 
 /**
  * Build one station.

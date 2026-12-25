@@ -454,7 +454,8 @@ export const FONT_BODY = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Wen
 // a character that is missing when a sign is painted falls back to a system font.
 const SIGN_TEXT = '头家来一碟炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·'
   + '福生意兴隆拉椰吐司云吞喱熟蛋鸳鸯'       // 茶室: sign, wall mirror and price boards
-  + '旺清蒸鱼肉骨咕噜参巴虾马风饭光';        // 大炒: lightbox, menu boards and paper strips
+  + '旺清蒸鱼肉骨咕噜参巴虾马风饭光'         // 大炒: lightbox, menu boards and paper strips
+  + '奶油甘香蟹烧鸭蜜汁叉双拼寿桃包捞生';   // 酒楼: plaque and menu card
 
 // Wait (briefly) for the display font so canvas-drawn signs use it. Never rejects.
 // extra: more text that is about to be painted (menu lines, a new stall name).

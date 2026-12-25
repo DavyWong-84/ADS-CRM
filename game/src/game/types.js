@@ -66,7 +66,8 @@
  * @property {string[]} types        customer type ids that may appear
  * @property {[number, number, number]} stars  money needed for 1 / 2 / 3 stars
  * @property {string} [tutorial]     TUTORIALS key
- * @property {{dish?: string, mod?: string}} [intro]  what the pre-level card introduces
+ * @property {{dish?: string, mod?: string, tip?: string}} [intro]  what the pre-level card introduces:
+ *           a new dish (recipe id), a new request (mod id) and / or a line of advice
  *
  * @typedef {Object} Loadout         what the player's upgrades give this level (save.js computeLoadout)
  * @property {Object<string, number>} slots   cooking slots per station type, e.g. { wok: 2 }
@@ -149,6 +150,8 @@
  *   dump(slotId)       -> { ok: true, action: 'trash' } | { ok: false, reason }   throw away whatever is in the slot
  *   dumpHold(i)        -> { ok: true } | { ok: false, reason }
  *   hint()             -> { kind: 'ingredient'|'slot'|'hold', id } | null   best next action for the most urgent order
+ *   blocked()          -> slotId | null   a station that holds something no open order can use while an order of
+ *                      its kind cannot be started: it has to be emptied (dump). null while hint() has an answer
  *   drainEvents()      -> SimEvent[]   everything that happened since the last call, in order
  *   result()           -> { money, stars: 0..3, served, lost, perfects, burnt, bestCombo, time }
  *
@@ -237,18 +240,24 @@
  *   setSave(save)                         menus read coins / stars / upgrades from it
  *   show(screen, params?)                 'title' | 'map' | 'intro' {level} | 'hud' {level, stage} | 'pause' |
  *                                         'result' {level, result, reward} | 'shop' {stageId} | 'recipes' {stageId}
- *   hud.frame(state, anchor)              every frame during a level
+ *   hud.frame(state, anchor, extra?)      every frame during a level. extra: { dump: slotId|null, press: {key, k}|null }:
+ *                                         dump = the station that is in the way (sim.blocked()), shown as 长按倒掉;
+ *                                         press = a long press under way on anchor `key` ('slot:<id>' | 'hold:<i>'), k = 0..1
  *   hud.event(evt, anchor)                every sim event (floating text, banners, shakes)
  *   tutorial.show(step, anchor) / tutorial.hide()   call show every frame while a step is current
+ *   tutorial.nudge()                      the player tapped something the current step does not allow: shake the bubble
  *   toast(text)
  */
 
 /* ----------------------------------------------------------------- audio.js */
 /**
- * createAudio() -> { unlock(), play(name, opts?), setLoop(name, key, on), music(on), setEnabled({sfx, music}) }
+ * createAudio() -> { unlock(), play(name, opts?), setLoop(name, key, on), music(on, theme?), setEnabled({sfx, music}) }
  *   play names: tap add reject toss serve coin perfect burn trash arrive happy angry fever feverEnd
- *               star win lose click buy error
- *   loops: 'sizzle' (one per cooking slot, key = slotId), 'fever'
+ *               star win lose click buy error pour plop clink lid
+ *   loops: 'sizzle' 'boil' 'coals' 'steam' (one per cooking slot, key = slotId), 'fever'
+ *   music themes: one per stage id ('hawker' | 'kopitiam' | 'daichow' | 'restaurant'); the last one asked for is
+ *               remembered, and a change comes in on the next bar line
+ *   Names the engine does not know are ignored.
  *   Everything is synthesized with WebAudio: no audio files. unlock() must be called from a user gesture.
  */
 export {};

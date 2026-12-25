@@ -5,18 +5,21 @@ import * as KopiRaw from './kopiraw.js';
 import * as KopiDish from './kopidish.js';
 import * as DaiRaw from './dairaw.js';
 import * as DaiDish from './daidish.js';
+import * as RestoRaw from './restoraw.js';
+import * as RestoDish from './restodish.js';
 
 // modules that draw raw ingredients: pile(id, { w, d }), bits(id, seed), INGREDIENT_IDS.
 // An ingredient shared by several venues is drawn by the first module that knows it.
-const RAW = [Hawker, KopiRaw, DaiRaw];
+const RAW = [Hawker, KopiRaw, DaiRaw, RestoRaw];
 // modules that draw finished dishes: dish(id, flags, seed), DISH_IDS
-const PLATED = [Hawker, KopiDish, DaiDish];
+const PLATED = [Hawker, KopiDish, DaiDish, RestoDish];
 // what is cooking in each kind of station, per venue (two venues have woks with different
 // food in them): fn(ingredients, { cooked, burnt, seed })
 const COOKING = {
   hawker: { wok: Hawker.wokFood },
   kopitiam: KopiDish.STATION_FOOD,
   daichow: DaiDish.STATION_FOOD,
+  restaurant: RestoDish.STATION_FOOD,
 };
 
 function owner(modules, list, id, what) {

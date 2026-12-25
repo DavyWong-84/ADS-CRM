@@ -6,11 +6,13 @@ import * as Stall from '../art/stall.js';
 import { street } from '../art/street.js';
 import * as Kopi from '../art/kopitiam.js';
 import * as Dai from '../art/daichow.js';
+import * as Resto from '../art/resto.js';
 
 // How far each backdrop is toned down so the counter keeps the player's eye.
 const STREET_CALM = 0.38;
 const HALL_CALM = 0.3;
 const YARD_CALM = 0.38;
+const BANQUET_CALM = 0.25;
 
 const Y = D.counterY;
 const EDGE = D.counterW / 2;
@@ -86,6 +88,25 @@ export const SETS = {
       if (holds <= 1) {
         add(Dai.chilliSaucer(), -0.66, Y, D.passZ);
         add(Dai.orderPad(), 0.62, Y, D.passZ + 0.02);
+      }
+    },
+  },
+
+  // 酒楼: the kitchen pass of the player's banquet restaurant, in the evening
+  restaurant: {
+    backdrop: () => Resto.restoHall({ seed: 1, calm: BANQUET_CALM }),
+    counter: () => Resto.restoCounter(),
+    frame: (name) => Resto.restoFrame({ name }),
+    fixtures() {},
+    dress(add, { holds }) {
+      if (holds <= 2) {
+        add(Resto.napkinStack(), -EDGE + 0.24, Y, D.passZ + 0.02);
+        add(Resto.teaCups(), EDGE - 0.26, Y, D.passZ + 0.02);
+      }
+      if (holds <= 1) {
+        add(Resto.orchidPot(), -0.66, Y, D.passZ);
+        add(Resto.serviceBell(), 0.4, Y, D.passZ + 0.04);
+        add(Resto.menuStand(), 0.64, Y, D.passZ);
       }
     },
   },

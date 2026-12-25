@@ -1,7 +1,7 @@
-// Which venues (stages) and levels the player may enter, worked out from the save and the
-// data tables. The same rules as game/save.js, kept here because the overlay is only given
-// `data` and the save object. `unlockAll` is the review switch in the settings: when it is
-// on, everything counts as open.
+// Which venues (stages) and levels the player may enter and whether the coins buy an
+// upgrade there, worked out from the save and the data tables. The same rules as
+// game/save.js, kept here because the overlay is only given `data` and the save object.
+// `unlockAll` is the review switch in the settings: when it is on, everything counts as open.
 
 /** Stage ids that exist in the data tables, in the order the player meets them. */
 export function builtStageIds(data) {
@@ -42,7 +42,19 @@ export function levelOpen(save, unlockAll, stage, index) {
   return unlockAll || index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
 }
 
-/** How texts refer to one session of trade: the wok stall opens at night, the coffee shop by day. */
+/** True when the coins are enough for the next step of at least one of the venue's upgrades. */
+export function canAffordUpgrade(data, save, stageId) {
+  const bought = save.upgrades[stageId] ?? {};
+  return (data.UPGRADES[stageId] ?? []).some((upgrade) => {
+    const next = upgrade.levels[bought[upgrade.id] ?? 0];
+    return next !== undefined && save.coins >= next.cost;
+  });
+}
+
+/**
+ * How texts refer to one session of trade. Only the coffee shop (style 'day') trades by
+ * day; the wok stalls ('night') and the restaurant ('hall') open in the evening.
+ */
 export function shiftWord(stage) {
-  return stage.style === 'night' ? '今晚' : '今天';
+  return stage.style === 'day' ? '今天' : '今晚';
 }

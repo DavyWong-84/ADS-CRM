@@ -1,16 +1,29 @@
 // The in-level HUD: top bar (镬气 meter, money, customers, pause), order chits, cooking
-// rings, 保温架 labels and floating feedback. Everything is rebuilt from sim.state each
-// frame, but DOM writes only happen when a value actually changed, and anything that
-// follows a 3D anchor moves with a transform (no layout work per frame).
-import { h, glyph, rm, clamp } from './dom.js';
-import { modLabels, ingredientName, ingredientIcon, progressByItem, missingForSlot } from './dishes.js';
-import { slipPaper, ringNode, ringOffset, flameMeter, burnText } from './hudparts.js';
+// rings with their pills, 保温架 tags, the long-press ring and floating feedback.
+// Everything is rebuilt from sim.state each frame, but DOM writes only happen when a value
+// actually changed, and anything that follows a 3D anchor moves with a transform (no
+// layout work per frame).
+import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
+import { modLabels, ingredientName, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
+import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
 const FLOAT_LIFE_MS = 1500;                   // matches the tk-float-rise animation
+const FLOAT_STACK = 30;                       // px (at scale 1) between two texts at the same spot
+const FLOAT_STAGGER = 26;                     // every other counter position floats its texts this much higher
+// The lowest row (counted up from the anchor) a text may start on. What a customer pays
+// starts on the same rows whether a "刚刚好！" came before it or not, so that the amounts of
+// two neighbours never end up on one line.
+const FLOAT_ROW = { 'tk-float--money': 1, 'tk-float--tip': 2 };
+const FLOAT_GAP = 6;                          // px kept free between the texts of two neighbours at the counter
+const FLOAT_MIN_PX = 12;                      // a text shrunk to fit between its neighbours keeps this font size
 const FEVER_BANNER_MS = 1700;                 // matches the tk-banner animation
 const HEAT_NAME = '镬气';
+const HOLD_NAME = '保温架';
+const SEP = ' · ';                            // between the "why" and the "what to do" of a message
+const SHORT_TEXT = '还差';                    // ... then the names of what is missing
+const NOBODY_TEXT = '没人点';
 const SLIP_BOOST = 1.1;                       // order chits are drawn a little larger than the scene's scale: they are the text players read most
 const SLIP_GAP = 3;                           // px kept between neighbouring chits
 const SLIP_EDGE = 4;                          // and between a chit and the screen edge
@@ -19,6 +32,7 @@ const SLIP_TAIL_INSET = 14;                   // the corner pointing at the cust
 const SLIP_CLEAR = 10;                        // px between the top bar and the top of a chit
 // The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
 const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
+const NOTE_GAP = 6;                           // px kept free between the "还差…" notes of two neighbouring slots
 
 // The top bar is laid out for a 390 x 760 px phone and grows with larger screens, so on a
 // tablet it keeps its size next to the scene. Also used for the camera insets (ui.js).
@@ -27,18 +41,8 @@ export function hudScale(width, height) {
   return clamp(Math.min(width / BAR_BASE_W, height / BAR_BASE_H), 1, BAR_MAX_SCALE);
 }
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-// One-off shake that can be re-triggered at any time without touching classes or layout.
-function shake(el) {
-  if (reducedMotion.matches || !el.animate) return;
-  el.animate(
-    [{ translate: '0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '3px 0' }, { translate: '0' }],
-    { duration: 320, easing: 'ease-out' });
-}
-
 function bump(el) {
-  if (reducedMotion.matches || !el.animate) return;
+  if (prefersLessMotion() || !el.animate) return;
   el.animate([{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
 }
 
@@ -61,6 +65,16 @@ const scaleOf = (a) => clamp(a.s ?? 1, 0.8, 1.7);
 
 // Slot ids are the station type plus an index ('wok0', 'pot1').
 const stationTypeOf = (slotId) => slotId.replace(/\d+$/, '');
+
+// How many customers are given a dish before this one (the sim's rule: least patience first).
+function placeInQueue(customers, customer) {
+  let ahead = 0;
+  for (const other of customers) {
+    if (!other || other.state === 'leaving') continue;
+    if (other.patience < customer.patience || (other.patience === customer.patience && other.uid < customer.uid)) ahead++;
+  }
+  return ahead;
+}
 
 /**
  * Moves the chits of one frame apart so that none overlaps its neighbour or leaves the
@@ -126,22 +140,28 @@ export function createHud({ data, icons, on, hintsOn }) {
   const floatLayer = h('div', { class: 'tk-layer' });
   const feverEdge = h('div', { class: 'tk-fever-edge' });
   const bannerBox = h('div', { class: 'tk-banner-box' });
+  // the ring of a long press: one for the whole HUD, moved to whatever the finger is on
+  const press = { ...pressRing(), shown: false };
   const root = h('div', { class: 'tk-hud', hidden: true },
-    feverEdge, ringLayer, holdLayer, slipLayer, topbar, floatLayer, bannerBox);
+    feverEdge, ringLayer, holdLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let stage = null;              // the StageDef of the level being played (for its wording)
+  let level = null;              // its LevelDef (which dishes and requests are on, for the messages)
   let lastState = null;          // the sim state seen last frame; null = a new run starts with the next frame
   let lastTime = 0;              // its time, to notice a restarted sim (time jumps back)
   let size = null;               // { w, h, top } of the HUD; null = measure on the next frame
   let hudAnchors = null;         // cached positions of 'hud:money' / 'hud:heat'
   let shown = nothingShown();    // what the DOM currently displays, to skip writes that change nothing
   let feverOn = false, feverMax = 0, ended = false;
-  let hintsShown = null, hintSig = '';
+  let hintsShown = null;
+  let kitchen = null, kitchenSig = '';   // which order each slot and kept dish is for (dishes.js kitchenPlan)
+  let tickedFor = null;          // the kitchen plan the chits' ticks were last worked out from
   const slips = [];              // per counter position
   let rings = new Map();         // slot id -> ring record
   const holds = [];              // per 保温架 place
   const floatStacks = new Map(); // anchor key -> { until, n } so texts at one spot do not overlap
+  let refusal = null;            // { el, key } of the "you cannot do that" text on screen, if any
 
   new ResizeObserver(() => { size = null; hudAnchors = null; }).observe(root);
 
@@ -153,13 +173,14 @@ export function createHud({ data, icons, on, hintsOn }) {
 
   function resetRun(state) {
     shown = nothingShown();
-    feverOn = false; feverMax = 0; ended = false; hintSig = '';
+    feverOn = false; feverMax = 0; ended = false;
+    kitchen = null; kitchenSig = ''; tickedFor = null;
     root.classList.remove('is-fever', 'is-ended');
     heatLabel.textContent = HEAT_NAME;
     comboBox.hidden = true;
     ringLayer.replaceChildren(); holdLayer.replaceChildren(); slipLayer.replaceChildren();
     floatLayer.replaceChildren(); bannerBox.replaceChildren();
-    rings = new Map(); slips.length = 0; holds.length = 0; floatStacks.clear();
+    rings = new Map(); slips.length = 0; holds.length = 0; floatStacks.clear(); refusal = null;
     const [, , top] = state.goal;
     goalTicks.forEach((tick, i) => { tick.style.left = (state.goal[i] / top) * GOAL_BAR_SHARE * 100 + '%'; });
   }
@@ -194,21 +215,21 @@ export function createHud({ data, icons, on, hintsOn }) {
       root.classList.toggle('is-fever', fever);
       if (fever) {
         feverMax = state.fever;
-        showBanner(`${HEAT_NAME}全开!`, 'tk-banner--fever', FEVER_BANNER_MS);
+        showBanner(`${HEAT_NAME}全开！`, 'tk-banner--fever', FEVER_BANNER_MS);
       } else {
         heatLabel.textContent = HEAT_NAME;
         shown.feverSecs = -1;
       }
     }
-    let level = state.heat;
+    let fill = state.heat;
     if (fever) {
       // During fever the flame becomes the countdown: it drains as the seconds run out.
       feverMax = Math.max(feverMax, state.fever);
-      level = state.fever / feverMax;
+      fill = state.fever / feverMax;
       const secs = Math.ceil(state.fever);
       if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = `全开 ${secs}`; }
     }
-    flame.fillTo(level);
+    flame.fillTo(fill);
 
     const combo = state.combo >= 2 ? state.combo : 0;
     if (combo !== shown.combo) {
@@ -241,19 +262,17 @@ export function createHud({ data, icons, on, hintsOn }) {
     slip.paper.style.setProperty('--tk-dx', dx + 'px');
   }
 
-  function frameSlips(state, anchor) {
+  function frameSlips(state, anchor, plan) {
     const hints = hintsOn();
     if (hints !== hintsShown) {
       hintsShown = hints;
       slipLayer.classList.toggle('is-hintless', !hints);
       for (const slip of slips) if (slip) slip.height = 0;   // chits change height with the hint row
-      hintSig = '';                                          // and the ticks are worked out afresh
+      tickedFor = null;                                      // and the ticks are worked out afresh
     }
-    let progress = null;
-    if (hints) {
-      const sig = hintSignature(state);
-      if (sig !== hintSig) { hintSig = sig; progress = progressByItem(data, state); }
-    }
+    // the ticks only change when the kitchen plan does
+    const progress = hints && plan !== tickedFor ? plan.have : null;
+    if (progress) tickedFor = plan;
 
     const row = [];                // the chits on screen this frame
     for (let pos = 0; pos < state.customers.length; pos++) {
@@ -319,19 +338,33 @@ export function createHud({ data, icons, on, hintsOn }) {
     }
   }
 
-  // Everything the hint ticks depend on, as one cheap string: recomputing the matching
-  // only when this changes keeps the per-frame cost flat.
-  function hintSignature(state) {
+  /* ------------------------------------------------ orders versus the kitchen */
+  // Everything the matching of orders and kitchen depends on, as one cheap string:
+  // recomputing the matching only when this changes keeps the per-frame cost flat.
+  function kitchenSignature(state) {
     let sig = '';
-    for (const slot of state.slots) sig += slot.state + ':' + slot.contents.join() + (slot.dish ? '=' + slot.dish.key : '') + '|';
+    for (const slot of state.slots) {
+      sig += slot.state + ':' + slot.contents.join() + '+' + slot.pending.join()
+        + (slot.match ? '~' + slot.match.key : '') + (slot.dish ? '=' + slot.dish.key : '') + '|';
+    }
     for (const held of state.holds) sig += (held ? held.key : '') + '|';
     for (const customer of state.customers) {
       if (!customer) { sig += '-|'; continue; }
       sig += customer.uid + customer.state;
       for (const item of customer.items) sig += item.served ? '1' : '0';
+      // the more urgent customer is served first: the place in that queue is part of the plan
+      if (customer.state !== 'leaving') sig += '#' + placeInQueue(state.customers, customer);
       sig += '|';
     }
     return sig;
+  }
+
+  // The plan the pills on the slots, the 上菜 pills and the chits' ticks are all read from,
+  // so they never contradict each other.
+  function planKitchen(state) {
+    const sig = kitchenSignature(state);
+    if (sig !== kitchenSig || !kitchen) { kitchenSig = sig; kitchen = kitchenPlan(data, state); }
+    return kitchen;
   }
 
   /* ---------------------------------------------------------- cooking rings */
@@ -343,6 +376,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     return {
       ...parts, el, shown: true, heat: station.heat,
       view: '', pipSig: '', nextSig: '', offset: -1, phase: '',
+      call: '', say: '', kitchen: null, dumping: false, noteRoom: 0,
       // Share of the done window that still counts as perfect. Starts from the data table and
       // is corrected the first time the sim's own `perfect` flag drops (upgrades stretch the window).
       perfectShare: station.heat ? station.perfectWindow / station.doneWindow : 1,
@@ -355,19 +389,54 @@ export function createHud({ data, icons, on, hintsOn }) {
     if (offset !== ring.offset) { ring.offset = offset; ring.arc.setAttribute('stroke-dashoffset', offset); }
   }
 
+  // What the pill under a slot says, as [call, text]. Usually it is the station's verb for
+  // the view (call ''). Two calls tell the player that a tap is not what is needed:
+  //   short  the dish is complete, but the order it is for wants something more in it
+  //   idle   a finished dish (or a mixed drink) nobody is here for, and no free 保温架 place
+  function promptOf(ring, slot, view, plan) {
+    const canLeave = (dish) => plan.wanted.has(dish.key) || plan.freeHold;
+    if (view === 'ready' && slot.match) {
+      const extras = extrasWanted(plan, slot);
+      if (extras.length) return ['short', `${SHORT_TEXT} ${extras.map((id) => ingredientName(data, id)).join('、')}`];
+      if (!ring.heat && !canLeave(slot.match)) return ['idle', NOBODY_TEXT];
+    } else if (view === 'done' && slot.dish && !canLeave(slot.dish)) {
+      return ['idle', NOBODY_TEXT];
+    }
+    return ['', ring.prompts[view] ?? ''];
+  }
+
+  function setPrompt(ring, call, text) {
+    if (call !== ring.call) { ring.call = call; ring.inner.dataset.call = call; }
+    if (text !== ring.say) { ring.say = text; ring.prompt.textContent = text; }
+  }
+
   // `room`: px (at scale 1) to the nearest neighbouring slot, which the pill must not exceed.
-  function frameRing(ring, slot, room) {
+  // `dump`: main.js says that nobody can use what is in this slot.
+  function frameRing(ring, slot, room, plan, dump) {
     // A station that does not cook only ever asks for its finished drink to be served,
     // also in the moment between the tap and the last ingredient settling.
     const ready = slot.state === 'building' && (slot.match != null || (!ring.heat && slot.dish != null));
     const view = ready ? 'ready' : slot.state;
+    // the pill's words depend on the view and on who is waiting for what
+    if (view !== ring.view || plan !== ring.kitchen) {
+      ring.kitchen = plan;
+      setPrompt(ring, ...promptOf(ring, slot, view, plan));
+    }
     if (view !== ring.view) {
       ring.view = view;
       ring.inner.dataset.view = view;
-      ring.prompt.textContent = ring.prompts[view] ?? '';
       ring.sawPerfect = false;
       if (view !== 'done') setPhase(ring, '');
     }
+    // the "还差…" note may be as wide as the gap to the next slot (CSS wraps it between the names)
+    const noteRoom = ring.call === 'short' && room < Infinity ? Math.floor(room) - NOTE_GAP : 0;
+    if (noteRoom !== ring.noteRoom) {
+      ring.noteRoom = noteRoom;
+      if (noteRoom) ring.prompt.style.setProperty('--tk-room', noteRoom + 'px'); else ring.prompt.style.removeProperty('--tk-room');
+    }
+    // 长按倒掉 takes the place of the next-ingredient pill; a burnt dish already says 倒掉
+    const dumping = dump && (slot.state === 'building' || slot.state === 'cooking' || slot.state === 'done');
+    if (dumping !== ring.dumping) { ring.dumping = dumping; ring.inner.dataset.dump = dumping ? '1' : '0'; }
 
     if (slot.state === 'building') {
       const pipCount = slot.contents.length + slot.pending.length;
@@ -409,7 +478,7 @@ export function createHud({ data, icons, on, hintsOn }) {
     ring.inner.dataset.phase = phase;
   }
 
-  function frameRings(state, anchor) {
+  function frameRings(state, anchor, plan, dumpId) {
     const spots = state.slots.map((slot) => anchor('slot:' + slot.id));
     state.slots.forEach((slot, i) => {
       let ring = rings.get(slot.id);
@@ -420,76 +489,185 @@ export function createHud({ data, icons, on, hintsOn }) {
       for (const other of spots) {
         if (other !== a && other.visible) room = Math.min(room, Math.abs(other.x - a.x) / s);
       }
-      frameRing(ring, slot, room);
+      frameRing(ring, slot, room, plan, slot.id === dumpId);
       setShown(ring, a.visible && slot.state !== 'empty');
       if (ring.shown) place(ring, a.x, a.y, s);
     });
   }
 
   /* ---------------------------------------------------------------- 保温架 */
-  function frameHolds(state, anchor) {
+  function frameHolds(state, anchor, plan) {
     for (let i = 0; i < state.holds.length; i++) {
       const held = state.holds[i];
       let rec = holds[i];
       if (!rec) {
-        rec = holds[i] = { el: h('div', { class: 'tk-hold', hidden: true }, h('div', { class: 'tk-hold__label' })), key: '', shown: false };
+        rec = holds[i] = { ...holdTag(), key: '', wanted: false, shown: false };
         holdLayer.append(rec.el);
       }
       const key = held ? held.key : '';
       if (key !== rec.key) {
         rec.key = key;
         if (held) {
-          rec.el.firstChild.replaceChildren(
+          rec.label.replaceChildren(
             h('span', { class: 'tk-hold__name' }, data.RECIPES[held.recipe].name),
             ...modLabels(data, held).map((label) => h('span', { class: 'tk-stamp tk-stamp--small' }, label)));
         }
       }
+      // somebody at the counter waits for exactly this: the plate asks to be tapped
+      const wanted = !!held && plan.servable.has(held.key);
+      if (wanted !== rec.wanted) { rec.wanted = wanted; rec.el.classList.toggle('is-wanted', wanted); }
       const a = anchor('hold:' + i);
       setShown(rec, !!held && a.visible);
       if (rec.shown) place(rec, a.x, a.y, scaleOf(a));
     }
   }
 
+  /* ------------------------------------------------------------ long press */
+  // `held`: { key, k } while a finger rests on a slot or a kept dish (k = 0..1 of the time
+  // it takes to throw the thing away), else null.
+  function framePress(held, anchor) {
+    const a = held ? anchor(held.key) : null;
+    setShown(press, !!a && a.visible);
+    if (!press.shown) return;
+    place(press, a.x, a.y, scaleOf(a));
+    press.fillTo(held.k);
+  }
+
   /* ----------------------------------------------------- floating feedback */
   // Texts at the same anchor within a short time stack upward instead of overlapping.
-  function stackOffset(key) {
+  // `from`: the lowest row this text may take.
+  function stackOffset(key, from) {
     const now = performance.now();
     const stack = floatStacks.get(key);
-    if (stack && stack.until > now) { stack.n += 1; stack.until = now + 700; return stack.n * 30; }
-    floatStacks.set(key, { until: now + 700, n: 0 });
-    return 0;
+    const n = stack && stack.until > now ? Math.max(stack.n + 1, from) : from;
+    floatStacks.set(key, { until: now + 700, n });
+    return n * FLOAT_STACK;
   }
 
+  // How wide a text at `key` may be: over a customer, the distance to the next place at the
+  // counter. (Texts at the stations come one at a time, see the 'reject' event.)
+  function floatRoom(key, anchor, a) {
+    const [kind, pos, part] = key.split(':');
+    if (kind !== 'customer') return Infinity;
+    let room = Infinity;
+    for (const step of [-1, 1]) {
+      const next = anchor(`customer:${Number(pos) + step}${part ? ':' + part : ''}`);
+      if (next.visible) room = Math.min(room, Math.abs(next.x - a.x) - FLOAT_GAP);
+    }
+    return room;
+  }
+
+  // Returns the text's element, or null when its anchor is off screen.
   function float(key, anchor, cls, ...content) {
     const a = anchor(key);
-    if (!a.visible || !size) return;
-    const el = h('div', { class: 'tk-float' }, h('div', { class: `tk-float__in ${cls}` }, content));
+    if (!a.visible || !size) return null;
+    const inner = h('div', { class: `tk-float__in ${cls}` }, content);
+    const el = h('div', { class: 'tk-float' }, inner);
     floatLayer.append(el);
     // Texts never get smaller than on a phone, and grow with the scene on larger screens.
-    const s = Math.max(1, scaleOf(a));
-    // One layout read per text (texts are rare, unlike frames) keeps long ones on screen.
-    const half = el.firstChild.offsetWidth * s / 2 + 6;
+    const full = Math.max(1, scaleOf(a));
+    // One layout read per text (texts are rare, unlike frames) for the two rules below.
+    const width = inner.offsetWidth * full;
+    // Neighbours at the counter often pay within the same second, and an amount is wider than
+    // the gap between two of them. So a text is shrunk until it fits into that gap (two
+    // neighbours' texts can then never run into each other, whatever lines they are on) ...
+    const least = FLOAT_MIN_PX / (parseFloat(getComputedStyle(inner).fontSize) * full);
+    const s = full * clamp(floatRoom(key, anchor, a) / width, Math.min(least, 1), 1);
+    // ... and every other position floats its texts a little higher, which keeps two
+    // neighbours' amounts from reading as one line.
+    const lift = key.startsWith('customer:') && Number(key.split(':')[1]) % 2 === 1 ? FLOAT_STAGGER : 0;
+    const half = inner.offsetWidth * s / 2 + 6;       // long texts stay on screen
     const x = clamp(a.x, half, size.w - half);
-    const y = Math.max(a.y - stackOffset(key) * s, size.top + 30);
+    const y = Math.max(a.y - (stackOffset(key, FLOAT_ROW[cls] ?? 0) + lift) * full, size.top + 30);
     el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
     setTimeout(() => el.remove(), FLOAT_LIFE_MS);
+    return el;
   }
 
-  // Why a tap was refused, in the words of the station it happened at.
+  // Only the latest refusal is shown: the answer to an older tap is out of date, and two of
+  // them at neighbouring trays would cover each other.
+  function refuse(key, anchor, text) {
+    if (refusal) {
+      refusal.el.remove();
+      floatStacks.delete(refusal.key);
+    }
+    const el = float(key, anchor, 'tk-float--reject', text);
+    refusal = el ? { el, key } : null;
+  }
+
+  // What frees a station soonest, for the "…没空" message.
+  function howToFree(slots, plan) {
+    const done = slots.find((slot) => slot.state === 'done' && (plan.wanted.has(slot.dish.key) || plan.freeHold));
+    if (done) return `先${data.STATIONS[done.station].serveVerb}`;
+    if (slots.some((slot) => slot.state === 'burnt')) return '先倒掉';
+    if (slots.some((slot) => slot.state === 'building' && !slot.dish)) return '先做完这一份';
+    return slots.some((slot) => slot.state === 'done') ? '长按倒掉' : '等一下';
+  }
+
+  // An ingredient no station can take right now: why, and what to do about it. The reason
+  // is read off the stations it could go to (the sim only says "no slot"):
+  //   1. it belongs in a dish that is under way, but another ingredient goes in first
+  //   2. it would start a new dish, or nothing is open, and no station is free
+  //   3. it does not go with what is in the station
+  //   4. a station is empty, but no dish starts with this
+  function noSlotText(id) {
+    const recipes = level ? recipesTaking(data, level, id) : [];
+    const types = new Set(recipes.map((recipe) => recipe.station));
+    const slots = lastState ? lastState.slots.filter((slot) => types.has(slot.station)) : [];
+    if (!slots.length) return '现在不能下这个';
+    const plan = planKitchen(lastState);
+    const then = (next) => `${SEP}先下${ingredientName(data, next)}`;
+    const open = slots.filter((slot) => slot.state === 'building' && !slot.dish);
+
+    const early = open.find((slot) => plan.targets.get(slot.id)?.missing.includes(id));
+    if (early) return '顺序不对' + then(plan.targets.get(early.id).missing[0]);
+
+    const startsDish = recipes.some((recipe) => recipe.steps[0] === id);
+    const isFree = slots.some((slot) => slot.state === 'empty');
+    if (!isFree && (startsDish || !open.length)) return `${data.STATIONS[slots[0].station].name}没空${SEP}${howToFree(slots, plan)}`;
+
+    // an order these stations could make, with nothing on its way: the most urgent one
+    const unmade = plan.uncovered.find((item) => types.has(data.RECIPES[item.recipe].station));
+    if (open.length) {
+      const slot = open.find((candidate) => plan.targets.has(candidate.id)) ?? open[0];
+      const station = data.STATIONS[slot.station];
+      const target = plan.targets.get(slot.id);
+      // what is in there fits no waiting order, and somebody waits for something else
+      if (!target && unmade) return `料不对${SEP}长按${station.name}倒掉`;
+      const [next] = target ? target.missing : (slot.match ? [] : slot.next);
+      return next ? '料不对' + then(next) : `料齐了${SEP}先${station.heat ? station.cookVerb : station.serveVerb}`;
+    }
+    // the dish it is most likely meant for: one somebody waits for, if there is one
+    const ordered = plan.uncovered.map((item) => data.RECIPES[item.recipe]).find((recipe) => recipes.includes(recipe));
+    return '顺序不对' + then((ordered ?? recipes[0]).steps[0]);
+  }
+
+  // A finished dish (or a kept one, or a drink about to be poured) that cannot be handed to anybody.
+  function noTakerText(evt) {
+    const slot = evt.kind === 'slot' ? lastState?.slots.find((candidate) => candidate.id === evt.id) : null;
+    const dish = slot ? slot.dish ?? slot.match : lastState?.holds[evt.id];
+    // its customer is still walking up to the counter
+    if (dish && planKitchen(lastState).wanted.has(dish.key)) return `客人还没到${SEP}等一下`;
+    if (evt.kind === 'hold') return `还${NOBODY_TEXT}${SEP}长按可倒掉`;
+    // nobody is waiting for it and it cannot be kept either
+    return (lastState?.holds.length ? `${HOLD_NAME}满了` : `${NOBODY_TEXT}这个`) + `${SEP}长按倒掉`;
+  }
+
+  // Why a tap was refused and what to do instead, in the words of the station it happened at.
   function rejectText(evt) {
     if (evt.kind === 'ingredient') {
-      if (evt.reason === 'no-slot') return '现在不能下这个';
+      if (evt.reason === 'no-slot') return noSlotText(evt.id);
       if (evt.reason === 'not-used') return `${stage ? shiftWord(stage) : ''}用不到这个`;
       return null;
     }
-    if (evt.reason === 'no-taker') return '没有人点这个';
+    if (evt.reason === 'no-taker') return noTakerText(evt);
     if (evt.kind !== 'slot') return null;
     const station = data.STATIONS[stationTypeOf(String(evt.id))];
     switch (evt.reason) {
       case 'incomplete': {
         const slot = lastState?.slots.find((s) => s.id === evt.id);
         const missing = evt.missing ?? (slot ? missingForSlot(data, lastState, slot) : []);
-        return missing.length ? '还差: ' + missing.map((id) => ingredientName(data, id)).join('、') : '料还没下完';
+        return missing.length ? `${SHORT_TEXT}：` + missing.map((id) => ingredientName(data, id)).join('、') : '料还没下完';
       }
       case 'empty': return station ? `${station.name}还是空的` : null;
       case 'cooking': return '还没好';
@@ -507,10 +685,10 @@ export function createHud({ data, icons, on, hintsOn }) {
         break;
       }
       case 'itemServed':
-        if (evt.perfect) float(`customer:${evt.pos}:body`, anchor, 'tk-float--perfect', '刚刚好!');
+        if (evt.perfect) float(`customer:${evt.pos}:body`, anchor, 'tk-float--perfect', '刚刚好！');
         break;
       case 'customerLost':
-        float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), '不等了!');
+        float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), '不等了！');
         break;
       case 'burn': {
         const station = data.STATIONS[stationTypeOf(evt.slotId)];
@@ -519,12 +697,12 @@ export function createHud({ data, icons, on, hintsOn }) {
         break;
       }
       case 'toHold':
-        float('hold:' + evt.hold, anchor, 'tk-float--note', '先放保温架');
+        float('hold:' + evt.hold, anchor, 'tk-float--note', `先放${HOLD_NAME}`);
         break;
       case 'reject': {
         const text = rejectText(evt);
         if (evt.kind === 'slot' && rings.has(evt.id)) shake(rings.get(evt.id).inner);
-        if (text) float(`${evt.kind}:${evt.id}`, anchor, 'tk-float--reject', text);
+        if (text) refuse(`${evt.kind}:${evt.id}`, anchor, text);
         break;
       }
       case 'heat':
@@ -536,16 +714,25 @@ export function createHud({ data, icons, on, hintsOn }) {
   }
 
   /* ------------------------------------------------------------------ frame */
-  function frame(state, anchor) {
+  /**
+   * @param {object} state    sim.state
+   * @param {(key: string) => object} anchor
+   * @param {{dump?: string|null, press?: {key: string, k: number}|null}} [extra]  from main.js:
+   *   dump   id of a slot whose contents no waiting customer can use (it gets the 长按倒掉 pill)
+   *   press  a finger is resting on the thing at anchor `key`; k = 0..1 of the long press
+   */
+  function frame(state, anchor, extra) {
     if (!lastState || state.time < lastTime) resetRun(state);
     lastState = state;
     lastTime = state.time;
     if (!size) measure();
+    const plan = planKitchen(state);
     frameTopbar(state);
     frameHeat(state);
-    frameRings(state, anchor);
-    frameHolds(state, anchor);
-    frameSlips(state, anchor);
+    frameRings(state, anchor, plan, extra?.dump ?? null);
+    frameHolds(state, anchor, plan);
+    frameSlips(state, anchor, plan);
+    framePress(extra?.press ?? null, anchor);
     if (state.phase === 'ended' && !ended) {
       ended = true;
       root.classList.add('is-ended');
@@ -570,9 +757,11 @@ export function createHud({ data, icons, on, hintsOn }) {
   /**
    * Called when a level starts: the next frame() rebuilds everything for the new run.
    * @param {object} stageDef  the venue being played; its wording is used in the HUD's messages
+   * @param {object} levelDef  the level; its dishes and requests decide what a refused tap is told
    */
-  function start(stageDef) {
+  function start(stageDef, levelDef) {
     stage = stageDef;
+    level = levelDef;
     lastState = null;
     hudAnchors = null;
     size = null;

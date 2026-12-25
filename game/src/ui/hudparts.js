@@ -1,6 +1,7 @@
-// The HUD's drawn parts as plain DOM builders: the order chit, the cooking ring and the
-// 镬气 flame. hud.js moves and animates them over the scene; help.js shows the same parts
-// as still pictures, so the guide always looks like the game.
+// The HUD's drawn parts as plain DOM builders: the order chit, the cooking ring, the tag
+// of a kept dish, the long-press ring and the 镬气 flame. hud.js moves and animates them
+// over the scene; help.js shows the same parts as still pictures, so the guide always
+// looks like the game.
 import { h, glyph, svgEl, clamp } from './dom.js';
 import { variantIngredients, modLabels, ingredientIcon, dishIcon } from './dishes.js';
 
@@ -49,6 +50,8 @@ export function slipPaper(data, icons, orderItems, tilt = 0) {
 const RING_RADIUS = 40;                       // in the ring's 100 x 100 viewBox
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const DEFAULT_BURN_TEXT = '烧焦了！';
+const DUMP_TEXT = '长按倒掉';
+const SERVE_TEXT = '上菜';
 
 /** What the game says when a dish is left too long on this station. */
 export function burnText(station) {
@@ -58,7 +61,8 @@ export function burnText(station) {
 /**
  * The parts drawn over one cooking slot. A station that does not cook (heat: false) gets
  * no timer ring at all: its only call to action is to serve the finished drink.
- * `prompts` maps the ring's view to the word on its button.
+ * `prompts` maps the ring's view to the word on its button. `dump` is the pill that takes
+ * the place of the next-ingredient pill when the slot's contents are of no use to anyone.
  */
 export function ringNode(station) {
   let arc = null, svg = null;
@@ -70,10 +74,11 @@ export function ringNode(station) {
   const pips = h('div', { class: 'tk-ring__pips' });
   const nextBox = h('div', { class: 'tk-ring__next' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
+  const dump = h('div', { class: 'tk-ring__dump' }, DUMP_TEXT);
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
-    svg, h('div', { class: 'tk-ring__build' }, pips, nextBox), prompt, h('i', { class: 'tk-ring__spin' }));
+    svg, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, h('i', { class: 'tk-ring__spin' }));
   return {
-    inner, arc, pips, nextBox, prompt,
+    inner, arc, pips, nextBox, prompt, dump,
     prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: '倒掉' },
   };
 }
@@ -81,6 +86,47 @@ export function ringNode(station) {
 /** Dash offset that shows `fraction` (0..1) of the ring, rounded so tiny changes write nothing. */
 export function ringOffset(fraction) {
   return Math.round(RING_LENGTH * (1 - clamp(fraction, 0, 1)) * 2) / 2;
+}
+
+/* ------------------------------------------------------------- 保温架 tag */
+
+/**
+ * What is drawn over one 保温架 place: a tag under the plate that names the kept dish and,
+ * over the plate, the pill that asks for it to be served (shown by hud.js while somebody
+ * at the counter waits for this dish).
+ * @returns {{el: HTMLElement, label: HTMLElement}}  fill `label` with the dish's name and requests
+ */
+export function holdTag() {
+  const label = h('div', { class: 'tk-hold__label' });
+  const el = h('div', { class: 'tk-hold', hidden: true }, h('div', { class: 'tk-hold__serve' }, SERVE_TEXT), label);
+  return { el, label };
+}
+
+/* ------------------------------------------------------------ long press */
+
+const PRESS_SIZE = 64;                        // px at scale 1; the ring is drawn around the finger
+const PRESS_RADIUS = 26;
+const PRESS_LENGTH = 2 * Math.PI * PRESS_RADIUS;
+
+/**
+ * The ring that closes while a finger is held on a station or on a kept dish: when it is
+ * full, the thing is thrown away.
+ * @returns {{el: HTMLElement, fillTo: (k: number) => void}}  fillTo(0..1) may be called every frame
+ */
+export function pressRing() {
+  const arc = svgEl('circle', { class: 'tk-press__arc', cx: PRESS_SIZE / 2, cy: PRESS_SIZE / 2, r: PRESS_RADIUS, 'stroke-dasharray': PRESS_LENGTH, 'stroke-dashoffset': PRESS_LENGTH });
+  const svg = svgEl('svg', { class: 'tk-press__svg', viewBox: `0 0 ${PRESS_SIZE} ${PRESS_SIZE}`, 'aria-hidden': 'true' });
+  svg.append(svgEl('circle', { class: 'tk-press__track', cx: PRESS_SIZE / 2, cy: PRESS_SIZE / 2, r: PRESS_RADIUS }), arc);
+  let shownOffset = PRESS_LENGTH;
+  return {
+    el: h('div', { class: 'tk-press', hidden: true }, svg),
+    fillTo(k) {
+      const offset = Math.round(PRESS_LENGTH * (1 - clamp(k, 0, 1)) * 2) / 2;
+      if (offset === shownOffset) return;
+      shownOffset = offset;
+      arc.setAttribute('stroke-dashoffset', offset);
+    },
+  };
 }
 
 /* ------------------------------------------------------------ 镬气 flame */

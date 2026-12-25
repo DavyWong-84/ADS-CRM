@@ -32,6 +32,8 @@ const STATION_SOUND = {
   claypot: { loop: 'boil', start: 'lid', add: 'plop' },
   steamer: { loop: 'steam', start: 'lid' },
   bar: { add: 'pour', serve: 'clink' },
+  roaster: { loop: 'coals', start: 'tap' },
+  platter: { serve: 'clink' },
 };
 const soundOf = (station) => STATION_SOUND[station] || {};
 // every cooking loop of the level, on or off: what a slot does decides
@@ -382,29 +384,12 @@ function dumpTip(text) {
   ui.toast(text);
 }
 
-// The id of a station that holds something no waiting customer can use while an order is
-// still open and nothing else can be done for it: the player put in a wrong ingredient
-// and has to throw it away. null when the kitchen is not blocked.
+// The id of a station that is in the way: it holds something no open order can use while
+// an order of its kind cannot be started (game/sim.js blocked()). The player put in a wrong
+// ingredient and has to throw it away. null when the kitchen is not blocked.
 function stuckSlot() {
-  const sim = G.sim, state = sim.state;
-  if (G.ended || (G.tutorial && !G.tutorial.done) || sim.hint()) return null;
-  // dishes on the way: committed, cooking or finished in a station, or kept on the shelf
-  const onTheWay = [];
-  for (const s of state.slots) if (s.dish) onTheWay.push(s.dish.key);
-  for (const h of state.holds) if (h) onTheWay.push((h.dish || h).key);
-  for (const c of state.customers) {
-    if (!c || c.state === 'leaving') continue;
-    for (const item of c.items) {
-      if (item.served) continue;
-      const at = onTheWay.indexOf(item.key);
-      if (at >= 0) { onTheWay.splice(at, 1); continue; }
-      // nothing is being made for this order: a half-filled station of its kind is in the way
-      const station = data.RECIPES[item.recipe].station;
-      const blocked = state.slots.find((s) => s.station === station && s.state === 'building' && !s.dish && s.contents.length);
-      if (blocked) return blocked.id;
-    }
-  }
-  return null;
+  if (G.ended || (G.tutorial && !G.tutorial.done)) return null;
+  return G.sim.blocked();
 }
 
 /* ------------------------------------------------------------------ loop */
@@ -497,7 +482,10 @@ function frame(now) {
       store.save(G.save);
     }
     const stuck = stuckSlot();
-    if (stuck && stuck !== G.stuck) dumpTip('料放错了？长按灶台可以倒掉重来');
+    if (stuck && stuck !== G.stuck) {
+      const station = data.STATIONS[stationOfSlot(stuck)];
+      dumpTip(`料放错了？长按${(station && station.name) || '灶台'}可以倒掉重来`);
+    }
     G.stuck = stuck;
     // once the level is over the kitchen falls silent, whatever was still on the fire
     cookingLoops(!G.ended);

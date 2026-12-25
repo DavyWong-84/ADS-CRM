@@ -61,6 +61,11 @@ try {
       burnt: { wok0: ['burnt', ['sambal', 'kangkung']], wok1: ['building', ['sambal', 'prawn']], claypot0: ['burnt', ['ribs', 'herbs']], steamer0: ['cooking', ['fish', 'ginger'], { cookT: 0.4 }] },
       order: dish('friedrice'), served: dish('kangkung'), held: dish('bkt'),
     },
+    restaurant: {
+      busy: { wok0: ['cooking', ['butter', 'prawn', 'curryleaf'], { cookT: 0.6 }], roaster0: ['cooking', ['duck', 'glaze'], { cookT: 0.5 }], steamer0: ['done', ['buns'], { doneT: 0.2 }], platter0: ['building', ['veg', 'salmon']] },
+      burnt: { wok0: ['burnt', ['crab', 'kamheong']], roaster0: ['burnt', ['porkstrip', 'glaze']], steamer0: ['cooking', ['buns'], { cookT: 0.4 }], platter0: ['building', ['veg']] },
+      order: dish('butterprawn'), served: dish('roastduck'), held: dish('yeesang'),
+    },
   };
   const scene = SCENES[stageDef.set || stageId];
   const fill = (q.get('scene') || 'busy') === 'empty' ? {} : scene[q.get('scene') || 'busy'];

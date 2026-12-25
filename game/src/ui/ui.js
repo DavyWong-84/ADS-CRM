@@ -20,7 +20,8 @@ import { stageOfLevel } from './venues.js';
 
 const BASE_SCREENS = ['title', 'map', 'intro', 'result', 'hud'];
 const SHEETS = ['shop', 'recipes', 'help', 'settings'];
-const TOAST_MS = 2200;
+const TOAST_MS = 3800;         // long enough to read two lines while cooking
+const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
 const FONT_LINKS = {
   'ZCOOL+KuaiLe': 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap',
@@ -127,9 +128,11 @@ export function createUI({ root, data, icons, audio, on }) {
   }
 
   // Redraw what is showing after the save or a setting changed. The result bill is left
-  // alone: it shows one finished run and re-rendering would replay its stamps.
+  // alone: it shows one finished run and re-rendering would replay its stamps (it only
+  // updates the dot on its 升级 button).
   function refresh() {
     if (base && (base.name === 'title' || base.name === 'map')) rerender(menus[base.name], base.params);
+    if (base && base.name === 'result') menus.result.saveChanged();
     if (paused) menus.pause.render();
     for (const sheet of sheets) rerender(menus[sheet.name], sheet.params);
   }
@@ -183,12 +186,14 @@ export function createUI({ root, data, icons, audio, on }) {
     // with a level it starts a fresh HUD for a new run.
     const resumeHud = screen === 'hud' && !params.level && base?.name === 'hud';
     if (!resumeHud) {
+      // a screen with timers of its own (the bill stamps its stars one by one) stops them
+      if (base && menus[base.name]?.leave) menus[base.name].leave();
       for (const name of BASE_SCREENS) {
         const el = name === 'hud' ? hud.el : menus[name].el;
         el.hidden = name !== screen;
       }
       if (screen === 'hud') {
-        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage);
+        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level);
         menus.levelStarted(params.level);
       } else {
         menus[screen].render(params);
@@ -198,8 +203,20 @@ export function createUI({ root, data, icons, audio, on }) {
     if (screen !== 'hud') coach.hide();
   }
 
+  // On the menus a toast sits near the foot of the screen. Two screens have their busiest
+  // place there, so on them it goes to the top instead (px below the safe area): during a
+  // level, right under the HUD's top bar and clear of the ingredient trays; on the bill,
+  // above the paper and clear of the buttons (the tip about 升级 must not cover that button).
+  function toastTop() {
+    if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
+    return base?.name === 'result' ? TOAST_GAP : null;
+  }
+
   function toast(text) {
     clearTimeout(toastTimer);
+    const top = toastTop();
+    toastBox.classList.toggle('is-top', top !== null);
+    toastBox.style.top = top === null ? '' : `calc(var(--tk-safe-t) + ${top}px)`;
     toastBox.replaceChildren(h('div', { class: 'tk-toast' }, text));
     toastTimer = setTimeout(() => toastBox.replaceChildren(), TOAST_MS);
   }
@@ -214,7 +231,7 @@ export function createUI({ root, data, icons, audio, on }) {
     },
     show,
     hud: { frame: hud.frame, event: hud.event },
-    tutorial: { show: coach.show, hide: coach.hide },
+    tutorial: { show: coach.show, hide: coach.hide, nudge: coach.nudge },
     toast,
     /** The UI's own tutorial targets ('hud:money', 'hud:heat') in the stage's anchor shape, or null. */
     anchor: hud.anchorOf,

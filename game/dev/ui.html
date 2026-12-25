@@ -23,6 +23,7 @@
 // scene with mock sim states. An unknown view name lists the valid ones. Options:
 //   &icons=none   missing-art fallbacks          &hints=0     recipe hints off
 //   &live=1       animate the mock HUD state     &venues=4    pretend four venues are built
+//   &nudge=1      (tut-* views) keep calling ui.tutorial.nudge(), as after refused taps
 // The 茶室 views need the stage-2 tables merged into game/data.js.
 import * as tables from '../src/game/data.js';
 import { createUI } from '../src/ui/ui.js';
@@ -226,6 +227,7 @@ const STATES = {
   'kopi-busy': kopiBusy,
   'kopi-fever': () => ({ ...kopiBusy(), heat: 1, fever: 7.4 }),
   'kopi-events': kopiBusy,
+  'kopi-events2': kopiBusy,
   // the grill / bar / pot states kopi-busy does not cover
   'kopi-states': () => state(K10, {
     money: 52, served: 4, heat: 0.3,
@@ -250,6 +252,111 @@ const STATES = {
     holds: [null, null],
   }),
 };
+// The pills that are not plain buttons, the 上菜 pill of a kept dish and the long-press ring.
+Object.assign(STATES, {
+  'hud-pills': () => state(L10, {
+    money: 60, served: 4, heat: 0.3,
+    customers: [customer(61, 0, 0.5, [want(dish('ckt', 'egg', 'spicy'))]), customer(62, 1, 0.7, [want(dish('ohchien'))]), null],
+    slots: [
+      // a complete plain 炒粿条, but the only order for it wants egg and sambal: 还差…
+      slot('wok0', 'building', { contents: ['prawn', 'kwayteow', 'sprout'], match: dish('ckt'), next: ['egg', 'sambal'] }),
+      // finished, nobody ordered it and both 保温架 places are taken: 没人点
+      slot('wok1', 'done', { contents: ['prawn', 'yellowmee', 'darksoy'], cookT: 1, doneT: 0.5, dish: dish('hokkien') }),
+      // nobody can use this (main.js passes it as `dump`): 长按倒掉
+      slot('wok2', 'building', { contents: ['radishcake', 'egg'], next: ['sprout', 'darksoy'] }),
+    ],
+    // the first kept dish is what customer 62 waits for (上菜); a finger rests on the second
+    holds: [{ ...dish('ohchien'), perfect: true }, { ...dish('carrotcake', 'black'), perfect: false }],
+  }),
+  // when a complete dish keeps its normal button, and when it does not
+  'hud-extras': () => state(L10, {
+    money: 60, served: 4, heat: 0.3,
+    customers: [customer(63, 0, 0.3, [want(dish('ckt', 'egg'))]), customer(64, 1, 0.8, [want(dish('ckt'))]), customer(65, 2, 0.6, [want(dish('hokkien', 'spicy'))])],
+    slots: [
+      // 加蛋 is the more urgent order, but somebody also waits for the plain one: 开炒 stays
+      slot('wok0', 'building', { contents: ['prawn', 'kwayteow', 'sprout'], match: dish('ckt'), next: ['egg', 'sambal'] }),
+      // only the 加辣 one is wanted: 还差 参巴辣椒
+      slot('wok1', 'building', { contents: ['prawn', 'yellowmee', 'darksoy'], match: dish('hokkien'), next: ['sambal'] }),
+      // nobody wants it, plain or with more: 开炒 stays (it can go to the 保温架)
+      slot('wok2', 'building', { contents: ['egg', 'oyster', 'chive'], match: dish('ohchien'), next: ['sambal'] }),
+    ],
+    holds: [null, null],
+  }),
+  // a station that does not cook: one ingredient in already makes a 咖啡乌, but the order is a 咖啡
+  'kopi-pills': () => state(K10, {
+    money: 52, served: 4, heat: 0.3,
+    customers: [customer(66, 0, 0.5, [want(dish('kopi'))]), customer(67, 1, 0.75, [want(dish('toast'))]), null],
+    slots: [
+      slot('grill0', 'building', { contents: ['bread', 'kaya'], match: dish('toast'), next: ['butter'] }),
+      slot('bar0', 'building', { contents: ['kopi'], match: dish('kopi', 'o'), next: ['milk', 'teh'] }),
+      slot('pot0', 'done', { contents: ['noodle', 'wonton', 'charsiu'], cookT: 1, doneT: 0.3, dish: dish('wantan') }),
+      slot('pot1', 'building', { contents: ['noodle', 'curry'], next: ['taupok', 'charsiu'] }),
+    ],
+    holds: [{ ...dish('eggs'), perfect: false }],
+  }),
+  // ...and a mixed drink nobody ordered, with the 保温架 full
+  'kopi-pills2': () => state(K10, {
+    money: 52, served: 4, heat: 0.3,
+    customers: [customer(68, 0, 0.5, [want(dish('toast', 'butter'))]), null, null],
+    slots: [
+      slot('grill0', 'building', { contents: ['bread', 'kaya'], match: dish('toast'), next: ['butter'] }),
+      slot('bar0', 'building', { contents: ['kopi', 'teh', 'milk'], match: dish('cham') }),
+      slot('pot0', 'empty'), slot('pot1', 'empty'),
+    ],
+    holds: [{ ...dish('teh'), perfect: false }],
+  }),
+  // main.js flags a complete dish nobody ordered while a customer waits for something else
+  'hud-dump': () => state(L10, {
+    money: 60, served: 4, heat: 0.3,
+    customers: [customer(69, 0, 0.5, [want(dish('ckt'))]), null, null],
+    slots: [slot('wok0', 'building', { contents: ['prawn', 'yellowmee', 'darksoy'], match: dish('hokkien'), next: ['sambal'] }), slot('wok1', 'cooking', { cookT: 0.5, dish: dish('ohchien') })],
+    holds: [null],
+  }),
+  // three customers pay within the same moment
+  'hud-floats': () => ({ ...busy(), customers: [null, null, null] }),
+  'hud-floats2': () => ({ ...busy(), customers: [null, null, null] }),
+});
+// The third argument of hud.frame() for a view: what main.js adds to the sim state.
+const EXTRAS = {
+  'hud-dump': { dump: 'wok0', press: null },
+  'hud-pills': { dump: 'wok2', press: { key: 'hold:1', k: 0.65 } },
+  'kopi-pills': { dump: 'pot1', press: { key: 'slot:pot1', k: 0.3 } },
+};
+
+// Refused taps: one view per reason, each with the state that gives it its wording.
+const oneWok = (slotState, customers, holds = [null]) => state(L10, { money: 40, served: 3, heat: 0.4, customers, slots: [slotState], holds });
+const cktOrder = (arrival = 'waiting') => [customer(71, 0, 0.6, [want(dish('ckt'))], arrival), null, null];
+const tapped = (id) => ({ kind: 'ingredient', id, reason: 'no-slot' });
+const REJECTS = {
+  // a dish for a waiting order is under way and the tapped ingredient is not its next step
+  'rej-order': [() => oneWok(slot('wok0', 'building', { contents: ['prawn'], next: ['kwayteow', 'yellowmee'] }), cktOrder()), tapped('sprout')],
+  // ...or does not belong in it at all
+  'rej-other': [() => oneWok(slot('wok0', 'building', { contents: ['prawn', 'kwayteow'], next: ['sprout'] }), cktOrder()), tapped('chive')],
+  // the dish is complete and waits to be cooked: an ingredient that goes with nothing, and one that would start the next dish
+  'rej-ready': [() => oneWok(slot('wok0', 'building', { contents: ['prawn', 'kwayteow', 'sprout'], match: dish('ckt'), next: ['egg'] }), cktOrder()),
+    tapped('chive'), tapped('prawn')],
+  // what is in the wok fits no waiting order
+  'rej-wrong': [() => oneWok(slot('wok0', 'building', { contents: ['prawn', 'yellowmee'], next: ['darksoy'] }), cktOrder()), tapped('kwayteow')],
+  // an empty wok, and this is not what a dish starts with
+  'rej-first': [() => oneWok(slot('wok0', 'empty'), cktOrder()), tapped('sprout')],
+  'rej-cooking': [() => oneWok(slot('wok0', 'cooking', { cookT: 0.4, dish: dish('ckt') }), cktOrder()), tapped('prawn')],
+  'rej-done': [() => oneWok(slot('wok0', 'done', { doneT: 0.2, perfect: true, dish: dish('ckt') }), cktOrder()), tapped('prawn')],
+  'rej-burnt': [() => oneWok(slot('wok0', 'burnt'), cktOrder()), tapped('prawn')],
+  // a finished dish nobody is here for, and no free 保温架 place: tapping the wok, the kept dish, then an ingredient
+  'rej-full': [() => oneWok(slot('wok0', 'done', { doneT: 0.6, dish: dish('hokkien') }), cktOrder(), [{ ...dish('ohchien'), perfect: false }]),
+    { kind: 'slot', id: 'wok0', reason: 'no-taker' }, { kind: 'hold', id: 0, reason: 'no-taker' }, tapped('prawn')],
+  // the same, but its customer is still walking up to the counter
+  'rej-early': [() => oneWok(slot('wok0', 'done', { doneT: 0.3, dish: dish('ckt') }), cktOrder('arriving'), [{ ...dish('ohchien'), perfect: false }]),
+    { kind: 'slot', id: 'wok0', reason: 'no-taker' }],
+  'rej-missing': [() => oneWok(slot('wok0', 'building', { contents: ['prawn'], next: ['kwayteow', 'yellowmee'] }), cktOrder()),
+    { kind: 'slot', id: 'wok0', reason: 'incomplete', missing: ['kwayteow', 'sprout'] }],
+};
+// The HUD shows one refusal at a time, so every refused tap of a state gets a view of its
+// own: rej-full, rej-full-2, rej-full-3.
+const rejectViews = Object.entries(REJECTS).flatMap(([name, [make, ...rejects]]) =>
+  rejects.map((evt, i) => [i ? `${name}-${i + 1}` : name, make, { type: 'reject', ...evt }]));
+for (const [name, make] of rejectViews) STATES[name] = make;
+
 const HUD_LEVEL = { 'hud-calm': L1, 'kopi-calm': K2 };
 const levelOfState = (name) => HUD_LEVEL[name] ?? (name.startsWith('kopi') ? K10 : L10);
 
@@ -259,7 +366,6 @@ const EVENTS = {
     { type: 'customerPaid', uid: 13, pos: 2, amount: 12.5, tip: 2.5 },
     { type: 'customerLost', uid: 11, pos: 0 },
     { type: 'burn', slotId: 'wok1' },
-    { type: 'reject', kind: 'slot', id: 'wok0', reason: 'incomplete', missing: ['egg', 'sambal'] },
     { type: 'reject', kind: 'ingredient', id: 'oyster', reason: 'no-slot' },
     { type: 'toHold', slotId: 'wok2', hold: 1, dish: dish('ohchien') },
     { type: 'heat', value: 0.8, delta: 0.1 },
@@ -268,25 +374,41 @@ const EVENTS = {
   'kopi-events': [
     { type: 'burn', slotId: 'grill0' },
     { type: 'burn', slotId: 'pot0' },
-    { type: 'reject', kind: 'slot', id: 'bar0', reason: 'no-taker' },
     { type: 'reject', kind: 'slot', id: 'pot1', reason: 'cleaning' },
-    { type: 'reject', kind: 'ingredient', id: 'egg', reason: 'not-used' },
     { type: 'customerPaid', uid: 42, pos: 1, amount: 13.1, tip: 1.6 },
   ],
+  'kopi-events2': [{ type: 'reject', kind: 'ingredient', id: 'egg', reason: 'not-used' }],
+  // a drink nobody ordered cannot be poured out while the 保温架 is full
+  'kopi-pills2': [{ type: 'reject', kind: 'slot', id: 'bar0', reason: 'no-taker' }],
+  // all three pay in the same moment, each after a perfect dish; in hud-floats2 only the first one's was perfect
+  'hud-floats': [0, 1, 2].flatMap((pos) => [
+    { type: 'itemServed', uid: 80 + pos, pos, index: 0, dish: dish('ckt'), perfect: true, from: 'wok0' },
+    { type: 'customerPaid', uid: 80 + pos, pos, amount: 11.5 + pos, tip: 1.5 + pos },
+  ]),
+  'hud-floats2': [0, 1, 2].flatMap((pos) => [
+    { type: 'itemServed', uid: 80 + pos, pos, index: 0, dish: dish('ckt'), perfect: pos === 0, from: 'wok0' },
+    { type: 'customerPaid', uid: 80 + pos, pos, amount: 11.5 + pos, tip: 1.5 + pos },
+  ]),
 };
+for (const [name, , evt] of rejectViews) EVENTS[name] = [evt];
 
 const TUTORIAL_STEPS = {
   'tut-customer': ['basics', 'hello', 'hud-calm'], 'tut-ingredient': ['basics', 'prawn', 'hud-calm'], 'tut-slot': ['basics', 'cook', 'hud-calm'],
   'tut-money': ['basics', 'paid', 'hud-calm'], 'tut-none': ['basics', 'go', 'hud-calm'], 'tut-heat': ['timing', 'heat', 'hud-calm'],
   'tut-egg': ['mods', 'mod', 'hud-calm'], 'tut-grill': ['grill', 'grill', 'kopi-calm'], 'tut-bar': ['bar', 'bar', 'kopi-calm'],
+  // a step the player can only wait through (allow: null): no pointing hand
+  'tut-wait': ['basics', 'wait', 'hud-calm'],
 };
 
 const RESULT = (stars, money) => ({ money, stars, served: 9, lost: stars === 3 ? 0 : 3, perfects: stars * 3, burnt: 3 - stars, bestCombo: stars * 2, time: 71.4 });
+// Takings that give a level exactly this many stars: just short of the next one, or well over the last.
+const takings = (level, stars) => Math.round((stars === 3 ? level.stars[2] + 12.5 : level.stars[stars] - 4.2) * 10) / 10;
 const REWARD = (stars, coins, newBest = false) => ({ coins, stars, newBest, firstClear: newBest });
 
 /* -------------------------------------------------------------------- run */
 const log = (name) => (...args) => console.log('on.' + name, ...args);
 let hudState = null;        // set while a HUD view is showing; drives the frame loop
+let hudExtra;               // what main.js passes to hud.frame() besides the state (undefined = nothing)
 let hudEvents = null;       // sim events to send once the HUD has drawn its first frame
 let tutorialStep = null;
 
@@ -311,6 +433,7 @@ window.__ui = ui;
 
 function startHud(name, level = levelOfState(name)) {
   hudState = STATES[name]();
+  hudExtra = EXTRAS[name];
   hudEvents = EVENTS[name] ?? null;
   scene = { stage: stageOf(level), slots: hudState.slots.map((s) => s.id) };
   drawScene();
@@ -319,7 +442,13 @@ function startHud(name, level = levelOfState(name)) {
 
 // A menu over the map of one venue, with one of the mock saves.
 const over = (saveName, stageId, then) => () => { ui.setSave(SAVES[saveName]); ui.show('map', { stageId }); if (then) then(); };
-const result = (levelId, stars, money, newBest) => ui.show('result', { level: levelById(levelId), result: RESULT(stars, money), reward: REWARD(stars, Math.round(money), newBest) });
+function result(levelId, stars, newBest) {
+  const level = levelById(levelId), money = takings(level, stars);
+  ui.show('result', { level, result: RESULT(stars, money), reward: REWARD(stars, Math.round(money), newBest) });
+}
+// A level with something else on its intro card than the data tables give it.
+const withIntro = (levelId, intro) => ({ ...levelById(levelId), intro });
+const TIP = '客人越来越多，一口镬快不够用了。到「升级」加炉头，就能两碟一起炒。';
 
 const VIEWS = {
   title: () => ui.show('title'),
@@ -338,15 +467,22 @@ const VIEWS = {
   'intro-kopi-bar': () => ui.show('intro', { level: K2 }),
   'intro-kopi-mod': () => ui.show('intro', { level: levelById('kopitiam-3') }),
   'intro-kopi-full': () => ui.show('intro', { level: levelById('kopitiam-9') }),
+  // level.intro.tip: alone, and under a new dish / a new request
+  'intro-tip': () => ui.show('intro', { level: withIntro('hawker-5', { tip: TIP }) }),
+  'intro-dish-tip': () => ui.show('intro', { level: withIntro('hawker-3', { dish: 'hokkien', tip: TIP }) }),
+  'intro-mod-tip': () => ui.show('intro', { level: withIntro('hawker-9', { mod: 'ckt.noSprout', tip: '不要豆芽的那碟少下一样料，可以先炒它。' }) }),
   pause: () => { startHud('hud-busy'); ui.show('pause'); },
-  'result-3': () => result('hawker-3', 3, 96.5, true),
-  'result-2': () => result('hawker-6', 2, 124, false),
-  'result-0': () => result('hawker-7', 0, 61.5, false),
-  'result-kopi': () => { ui.setSave(SAVES.kopi); result('kopitiam-4', 2, 74.3, true); },
+  // nothing the player can afford: no dot on the 升级 button
+  'pause-poor': () => { ui.setSave(SAVES.fresh); startHud('hud-busy'); ui.show('pause'); },
+  'result-3': () => result('hawker-3', 3, true),
+  'result-2': () => result('hawker-6', 2, false),
+  'result-1': () => result('hawker-6', 1, false),
+  'result-0': () => result('hawker-7', 0, false),
+  'result-kopi': () => { ui.setSave(SAVES.kopi); result('kopitiam-4', 2, true); },
   // the run that earns the twelfth star: the coffee shop is announced under the bill
-  'result-opened': () => { ui.setSave(SAVES.early); startHud('hud-busy', levelById('hawker-6')); hudState = null; ui.setSave(SAVES.mid); result('hawker-6', 1, 80, true); },
+  'result-opened': () => { ui.setSave(SAVES.early); startHud('hud-busy', levelById('hawker-6')); hudState = null; ui.setSave(SAVES.mid); result('hawker-6', 1, true); },
   // the last level of a venue: the way on is the next venue
-  'result-last': () => { ui.setSave(SAVES.kopi); result('hawker-10', 3, 291, true); },
+  'result-last': () => { ui.setSave(SAVES.kopi); result('hawker-10', 3, true); },
   shop: over('kopi', 'hawker', () => ui.show('shop', { stageId: 'hawker' })),
   'shop-kopi': over('mid', 'kopitiam', () => ui.show('shop', { stageId: 'kopitiam' })),
   'shop-done': over('done', 'kopitiam', () => ui.show('shop', { stageId: 'kopitiam' })),
@@ -357,6 +493,10 @@ const VIEWS = {
   'help-kopi': over('kopi', 'kopitiam', () => ui.show('help', { stageId: 'kopitiam' })),
   settings: over('kopi', 'hawker', () => ui.show('settings')),
   toast: over('kopi', 'hawker', () => ui.toast('先在上一关拿到一颗星')),
+  // on the bill a toast goes to the top, clear of the buttons; the tip main.js shows there
+  'toast-result': () => { VIEWS['result-1'](); ui.toast('金币够了！点「升级」给档口添点装备'); },
+  // during a level the toast sits under the top bar; the longest tip main.js shows
+  'toast-play': () => { startHud('hud-busy'); ui.toast('先放上保温架。有客人点这道菜时，点一下它就能上菜'); },
 };
 for (const name of Object.keys(STATES)) VIEWS[name] = () => startHud(name);
 for (const [name, [script, stepId, hudName]] of Object.entries(TUTORIAL_STEPS)) {
@@ -379,7 +519,7 @@ function loop(now) {
   lastTime = now;
   if (hudState) {
     if (query.get('live') === '1') animate(hudState, dt);
-    ui.hud.frame(hudState, anchor);
+    ui.hud.frame(hudState, anchor, hudExtra);
     if (hudEvents) { for (const evt of hudEvents) ui.hud.event(evt, anchor); hudEvents = null; }
     if (tutorialStep) ui.tutorial.show(tutorialStep, anchor);
   }
@@ -397,6 +537,7 @@ function animate(s, dt) {
     else if (sl.state === 'done') { sl.doneT += dt / 6.5; sl.perfect = sl.doneT < 0.28; if (sl.doneT >= 1) sl.state = 'burnt'; }
   }
 }
+if (query.get('nudge') === '1') setInterval(() => { if (tutorialStep) ui.tutorial.nudge(); }, 900);
 requestAnimationFrame((t) => { loop(t); requestAnimationFrame(() => { window.__ready = true; }); });
 </script>
 </body>
