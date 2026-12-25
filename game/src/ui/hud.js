@@ -215,6 +215,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       shown.money = state.money;
       // four figures fill the board on a narrow phone: the cents go
       moneyValue.textContent = state.money >= 1000 ? state.money.toFixed(0) : state.money.toFixed(2);
+      moneyValue.classList.toggle('is-long', moneyValue.textContent.length > 5);
       const scale = clamp(level.endless ? state.money / Math.max(level.record, 1) : (state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
       const lit = state.goal.filter((g) => state.money >= g).length;

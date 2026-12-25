@@ -25,7 +25,7 @@ export const SKILLS = {
   },
   double: {
     name: '双倍红包', short: '双倍', from: 'kopitiam-7', price: 60, values: [6, 7, 8, 10, 12],
-    line: (v) => `${v} 秒内，收到的钱全部算两倍。`, gain: (v) => `${v} 秒`,
+    line: (v) => `${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => `${v} 秒`,
   },
   helper: {
     name: '帮手', short: '帮手', from: 'daichow-3', price: 50, values: [1, 2, 3],
@@ -149,23 +149,23 @@ export const BAG = {
 // them. Worked out with the test players (tools/simtest.cjs --trial --suggest).
 export const TARGETS = {
   'hawker-5': [103, 154, 172], 'hawker-6': [118, 173, 193],
-  'hawker-7': [154, 228, 257], 'hawker-8': [148, 209, 233],
-  'hawker-9': [186, 262, 301], 'hawker-10': [283, 403, 478],
+  'hawker-7': [154, 228, 257], 'hawker-8': [148, 210, 234],
+  'hawker-9': [187, 264, 301], 'hawker-10': [283, 403, 478],
   'kopitiam-1': [20, 31, 35], 'kopitiam-2': [36, 53, 59],
   'kopitiam-3': [45, 70, 78], 'kopitiam-4': [53, 77, 86],
   'kopitiam-5': [63, 86, 96], 'kopitiam-6': [86, 119, 133],
-  'kopitiam-7': [98, 146, 164], 'kopitiam-8': [144, 218, 275],
-  'kopitiam-9': [179, 242, 269], 'kopitiam-10': [230, 325, 386],
-  'daichow-1': [85, 141, 157], 'daichow-2': [149, 248, 276],
-  'daichow-3': [191, 306, 340], 'daichow-4': [233, 391, 483],
-  'daichow-5': [299, 475, 577], 'daichow-6': [404, 631, 722],
-  'daichow-7': [448, 676, 752], 'daichow-8': [566, 817, 937],
-  'daichow-9': [639, 909, 1023], 'daichow-10': [786, 1141, 1547],
-  'restaurant-1': [261, 412, 458], 'restaurant-2': [398, 650, 723],
-  'restaurant-3': [453, 765, 850], 'restaurant-4': [516, 759, 844],
-  'restaurant-5': [637, 992, 1217], 'restaurant-6': [767, 1116, 1437],
-  'restaurant-7': [993, 1359, 1510], 'restaurant-8': [1187, 1735, 1953],
-  'restaurant-9': [1469, 2088, 2461], 'restaurant-10': [1623, 2313, 3022],
+  'kopitiam-7': [98, 148, 165], 'kopitiam-8': [144, 217, 253],
+  'kopitiam-9': [180, 251, 279], 'kopitiam-10': [230, 330, 385],
+  'daichow-1': [85, 141, 157], 'daichow-2': [151, 248, 276],
+  'daichow-3': [193, 313, 348], 'daichow-4': [234, 402, 479],
+  'daichow-5': [300, 503, 564], 'daichow-6': [407, 656, 729],
+  'daichow-7': [450, 693, 770], 'daichow-8': [570, 843, 937],
+  'daichow-9': [645, 895, 995], 'daichow-10': [791, 1184, 1577],
+  'restaurant-1': [266, 412, 458], 'restaurant-2': [398, 667, 742],
+  'restaurant-3': [467, 783, 870], 'restaurant-4': [531, 806, 896],
+  'restaurant-5': [649, 1072, 1245], 'restaurant-6': [771, 1220, 1443],
+  'restaurant-7': [989, 1519, 1726], 'restaurant-8': [1192, 1804, 2136],
+  'restaurant-9': [1466, 2145, 2812], 'restaurant-10': [1668, 2540, 3384],
 };
 
 /* ----------------------------------------------------------------- lesson */

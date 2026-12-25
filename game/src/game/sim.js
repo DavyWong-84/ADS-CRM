@@ -505,11 +505,11 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       putPacket(customer, gift, rules);
       return;
     }
-    if (!rules || packetsLeft === 0) return;
+    if (!rules) return;
     const sureFrom = powers.tempers[customer.temper]?.packetPatience;
-    const sure = sureFrom !== undefined && customer.patience >= sureFrom;
+    const sure = sureFrom !== undefined && customer.patience >= sureFrom;      // promised: given even when the others are used up
     if (!sure) {
-      if (customer.patience < rules.minPatience) return;
+      if (packetsLeft <= 0 || customer.patience < rules.minPatience) return;
       const due = packetsMissed + 1 >= rules.every || (rules.firstSure && packetsLeft === rules.perLevel);
       if (!due && packetDice() >= rules.chance + (perfect ? rules.perfectBonus : 0)) { packetsMissed++; return; }
       packetsMissed = 0;
@@ -534,7 +534,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const pick = (list) => list[Math.floor(packetDice() * list.length)];
     let at = packetDice() * options.reduce((sum, [, weight]) => sum + weight, 0);
     const [kind] = options.find(([, weight]) => { at -= weight; return at < 0; }) ?? options[options.length - 1];
-    if (kind === 'use') return { kind, skill: pick(Object.keys(powers.skills)) };
+    if (kind === 'use') return { kind, skill: pick(Object.keys(powers.skills)), count: 1 };
     if (kind === 'shards') return { kind, skill: pick(rules.shardSkills), count: pick(rules.shards) };
     if (kind === 'card') return { kind, ingredient: pick(rules.cards), count: 1 };
     return { kind, amount: Math.max(1, Math.round(bill * rules.billShare)) };
@@ -542,8 +542,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   function takePacket(packet) {
     state.packets.splice(state.packets.indexOf(packet), 1);
-    const { gift } = packet;
-    if (gift.kind === 'use') state.skills.uses[gift.skill]++;
+    const gift = packet.gift.kind === 'money' && isOn('double') ? { ...packet.gift, amount: packet.gift.amount * 2 } : packet.gift;
+    if (gift.kind === 'use') state.skills.uses[gift.skill] += gift.count;
     if (gift.kind === 'money') state.money = roundMoney(state.money + gift.amount);
     emit('packetTaken', { uid: packet.uid, pos: packet.pos, gift });
   }
@@ -602,7 +602,10 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     if (!(state.skills.uses[id] > 0)) return 'none-left';
     if (state.skills.on[id] > 0 || (id === 'helper' && state.skills.helping > 0)) return 'running';
     if (id === 'tea' && !state.customers.some((c) => c && c.state === 'waiting' && c.patience < 0.95)) return 'not-needed';
-    if (id === 'helper' && planKitchen().items.length === 0) return 'not-needed';
+    if (id === 'helper') {      // every order is on the fire already
+      const { uncovered, builds } = planKitchen();
+      if (!uncovered.size && !builds.size) return 'not-needed';
+    }
     return null;
   }
 
@@ -1045,12 +1048,16 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     // moment after one customer too many has walked off
     const struck = level.endless && state.lost >= level.endless.strikes;
     if (struck) closing += dt;
-    if (struck ? closing > CLOSING_SECONDS : arrived === arrivals.length && state.customers.every((customer) => !customer)) {
-      for (const packet of [...state.packets]) takePacket(packet);   // nothing is left lying on the counter
-      state.phase = 'ended';
-      emit('end', { result: result() });
-    }
+    if (struck ? closing > CLOSING_SECONDS : arrived === arrivals.length && state.customers.every((customer) => !customer)) close();
   }
 
-  return { state, update, tapIngredient, tapSlot, tapHold, dump, dumpHold, useSkill, tapPacket, greet, hint, blocked, drainEvents: () => events.splice(0), result };
+  /** Ends the level as it stands: what was earned counts. Also called for a 不打烊 the player has had enough of. */
+  function close() {
+    if (state.phase === 'ended') return;
+    for (const packet of [...state.packets]) takePacket(packet);   // nothing is left lying on the counter
+    state.phase = 'ended';
+    emit('end', { result: result() });
+  }
+
+  return { state, update, close, tapIngredient, tapSlot, tapHold, dump, dumpHold, useSkill, tapPacket, greet, hint, blocked, drainEvents: () => events.splice(0), result };
 }

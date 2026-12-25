@@ -1,4 +1,4 @@
-// Proposal art for the growing shop 旺记: the prize decorations of chapter 1 (street stall,
+// Proposal art for the growing shop 一锅端: the prize decorations of chapter 1 (street stall,
 // night market) and chapter 2 (kopitiam, bright morning), three versions of each.
 //
 //   DECOR[levelId] = { name, kind, versions: [{ name, build() -> THREE.Group, kind? } x 3] }
@@ -11,10 +11,10 @@
 //   'hang'  : hanging thing, origin at the hanging point (y = 0), the thing is below it
 //   'wall'  : wall thing, origin at the centre of its back plane (z = 0), it grows toward +z
 // Kinds and rough sizes (w x h x d):
-//   hawker-3   wall   1.51 x 0.77 x 0.08 | 1.97 x 0.77 x 0.23 | 1.94 x 1.98 x 0.22
+//   hawker-3   wall   1.79 x 0.77 x 0.08 | 2.23 x 0.77 x 0.23 | 2.30 x 1.98 x 0.22
 //   hawker-6   floor  1.68 x 0.88 x 0.71 | 2.05 x 1.10 x 2.08 | 2.71 x 2.68 x 2.50
 //   hawker-9   hang   3.1 wide (outer hooks near x = -1.5 and 1.5): 0.5 | 0.65 | 1.1 high
-//   kopitiam-3 wall   0.59 x 1.03 x 0.14 | 1.58 x 1.13 x 0.05 | 2.34 x 1.60 x 0.35
+//   kopitiam-3 wall   0.59 x 1.03 x 0.14 | 1.58 x 1.15 x 0.05 | 2.34 x 1.60 x 0.35
 //   kopitiam-6 v0 'wall' 0.52 x 0.82 x 0.35 | v1 'hang' 1.86 across x 0.95 | v2 'hang' 2.1 across x 1.19
 //   kopitiam-9 floor  1.15 x 0.71 x 0.34 | 1.07 x 1.47 x 0.47 | 1.84 x 1.94 x 0.66
 //
@@ -81,17 +81,19 @@ function picture(w, h, px, draw, { lit = true, rough = 0.85, additive = false, o
   return place(m, t);
 }
 
-// Bold sign lettering in the kit's display font, centred on (x, y) of a canvas.
+// Bold sign lettering in the kit's display font, centred on (x, y) of a canvas. Characters
+// with many strokes take a thinner outline, or their insides would fill up.
+const DENSE = '锅端糕咖啡';
 function signText(ctx, text, x, y, size, color, { bold = 0.06, stroke = null, strokeW = 0.16, gap = 0, vertical = false } = {}) {
   ctx.save();
   ctx.font = `400 ${size}px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const chars = [...text], step = size * (1 + gap);
   chars.forEach((c, i) => {
-    const o = (i - (chars.length - 1) / 2) * step, cx = vertical ? x : x + o, cy = vertical ? y + o : y;
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = size * (bold + strokeW); ctx.strokeText(c, cx, cy); }
+    const o = (i - (chars.length - 1) / 2) * step, cx = vertical ? x : x + o, cy = vertical ? y + o : y, b = DENSE.includes(c) ? bold * 0.3 : bold;
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = size * (b + strokeW); ctx.strokeText(c, cx, cy); }
     ctx.strokeStyle = ctx.fillStyle = color; ctx.fillText(c, cx, cy);
-    if (bold > 0) { ctx.lineWidth = size * bold; ctx.strokeText(c, cx, cy); }
+    if (b > 0) { ctx.lineWidth = size * b; ctx.strokeText(c, cx, cy); }
   });
   ctx.restore();
 }
@@ -117,10 +119,17 @@ function wash(color, w, h, opacity, p) {
 // Used both for bent neon tubes and for brush lettering. Types: h 横, v 竖, f 折, p 撇, n 捺,
 // d 点, k 竖弯钩, t 提.
 const STROKES = {
-  旺: [['v', [[10, 20], [10, 80]]], ['f', [[10, 20], [36, 20], [36, 80]]], ['h', [[10, 49], [36, 49]]], ['h', [[10, 78], [36, 78]]],
-    ['h', [[50, 18], [93, 18]]], ['h', [[53, 49], [90, 49]]], ['v', [[71.5, 18], [71.5, 81]]], ['h', [[46, 81], [97, 81]]]],
-  记: [['d', [[16, 10], [22, 16], [27, 24]]], ['t', [[6, 38], [26, 38], [26, 82], [39, 69]]],
-    ['f', [[47, 20], [88, 20], [88, 50]]], ['h', [[49, 50], [88, 50]]], ['k', [[49, 50], [49, 85], [94, 85], [94, 69]]]],
+  一: [['h', [[6, 50], [94, 50]]]],
+  锅: [['p', [[19, 6], [14, 20], [3, 35]]], ['h', [[14, 21], [37, 21]]], ['h', [[10, 39], [34, 39]]], ['h', [[3, 57], [37, 57]]], ['t', [[20, 39], [20, 91], [37, 77]]],
+    ['v', [[55, 9], [55, 35]]], ['f', [[55, 9], [89, 9], [89, 35]]], ['h', [[55, 35], [89, 35]]],
+    ['v', [[49, 50], [49, 95]]], ['f', [[49, 50], [96, 50], [96, 93], [87, 91]]], ['p', [[72, 36], [70.5, 59], [58, 78]]], ['d', [[72, 61], [78, 69], [84, 78]]]],
+  端: [['d', [[17, 7], [20, 13], [22, 20]]], ['h', [[3, 30], [37, 30]]], ['d', [[10, 41], [13, 53], [15, 65]]], ['p', [[32, 40], [30, 54], [25, 70]]], ['t', [[2, 83], [39, 74]]],
+    ['v', [[73, 6], [73, 33]]], ['f', [[54, 14], [54, 33], [93, 33]]], ['v', [[93, 14], [93, 33]]], ['h', [[47, 46], [99, 46]]], ['p', [[73, 46], [71.5, 54], [67, 62]]],
+    ['v', [[50, 62], [50, 95]]], ['f', [[50, 62], [96, 62], [96, 94], [91, 93]]], ['v', [[65.5, 62], [65.5, 90]]], ['v', [[80.5, 62], [80.5, 90]]]],
+  满: [['d', [[8, 10], [14, 16], [20, 24]]], ['d', [[3, 36], [9, 42], [15, 49]]], ['t', [[5, 91], [13, 78], [24, 60]]],
+    ['h', [[34, 19], [97, 19]]], ['v', [[51, 7], [51, 31]]], ['v', [[80, 7], [80, 31]]], ['h', [[31, 42], [99, 42]]],
+    ['v', [[37, 56], [37, 95]]], ['f', [[37, 56], [95, 56], [95, 93], [86, 91]]],
+    ['p', [[55, 43], [54, 64], [46, 81]]], ['d', [[55, 63], [60, 71], [64, 79]]], ['p', [[78, 43], [77, 64], [69, 81]]], ['d', [[78, 63], [83, 71], [88, 80]]]],
   炒: [['d', [[8, 34], [12, 42], [13, 52]]], ['d', [[39, 30], [35, 39], [30, 46]]], ['p', [[23, 10], [23, 44], [17, 68], [4, 88]]], ['n', [[23, 54], [30, 66], [39, 80]]],
     ['v', [[69, 7], [69, 54]]], ['p', [[55, 21], [51, 35], [43, 50]]], ['d', [[81, 21], [88, 32], [95, 45]]], ['p', [[92, 52], [82, 70], [66, 83], [45, 93]]]],
   粿: [['d', [[8, 17], [13, 25], [15, 33]]], ['p', [[39, 14], [36, 24], [31, 32]]], ['h', [[3, 43], [45, 43]]], ['v', [[24, 7], [24, 94]]], ['p', [[23, 45], [16, 61], [3, 76]]], ['d', [[26, 47], [34, 58], [43, 68]]],
@@ -203,16 +212,16 @@ function brushChar(ctx, ch, x, y, size, color, { weight = 13, seed = 1, dry = 0.
 // 普通款: three old planks nailed together, a wash of leftover cream paint, the name in red
 // house paint. Hangs from a nail on a bit of rope, not quite straight.
 function woodSign() {
-  const R = rng(5), g = group([], null, 'woodSign'), W = 1.5, rows = [0.085, 0.27, 0.085], H = 0.44;
+  const R = rng(5), g = group([], null, 'woodSign'), W = 1.78, rows = [0.085, 0.27, 0.085], H = 0.44;
   const b = group([], { p: [0, -0.1, 0], r: [0, 0, 0.035] });
-  for (const x of [-0.5, 0.5]) b.add(part(rbox(0.07, H + 0.02, 0.022, 0.006, 1), P.oldWoodDark, 'matte', { p: [x, 0, 0.011] }));
+  for (const x of [-0.6, 0.6]) b.add(part(rbox(0.07, H + 0.02, 0.022, 0.006, 1), P.oldWoodDark, 'matte', { p: [x, 0, 0.011] }));
   const ends = [];
   const tops = [0, rows[0], rows[0] + rows[1]]; // distance of each plank's top edge from the top
   for (let i = 0; i < 3; i++) {
     const ph = rows[i], w = W - R() * 0.09 - (i === 1 ? 0 : 0.05), x = (R() - 0.5) * 0.04, y = H / 2 - tops[i] - ph / 2;
     ends.push([x - w / 2, x + w / 2]);
     b.add(part(paintGrad(rbox(w, ph - 0.012, 0.036, 0.012, 2), darken(P.oldWood, 0.12 + R() * 0.12), lighten(P.oldWood, R() * 0.12), 'x'), null, 'matte', { p: [x, y, 0.04] }));
-    for (const nx of [-0.68, 0.68]) for (const ny of [-0.24 * ph, 0.24 * ph]) b.add(part(sph(0.0095, 7, 5), 0x5b5552, 'metal', { p: [nx + (R() - 0.5) * 0.01, y + ny, 0.059] }));
+    for (const nx of [-0.82, 0.82]) for (const ny of [-0.24 * ph, 0.24 * ph]) b.add(part(sph(0.0095, 7, 5), 0x5b5552, 'metal', { p: [nx + (R() - 0.5) * 0.01, y + ny, 0.059] }));
   }
   b.add(picture(W, H, 620, (ctx, w, h) => {
     const X = (m) => (m / W + 0.5) * w;
@@ -237,9 +246,13 @@ function woodSign() {
     // the lettering sits on its own canvas so that dry bristle marks do not cut the wash
     const ink = document.createElement('canvas'); ink.width = w; ink.height = h;
     const ic = ink.getContext('2d'), size = h * 0.545;
-    [...'旺记炒粿条'].forEach((ch, i) => brushChar(ic, ch, w * (0.128 + i * 0.186), h * (0.5 + [0.005, -0.012, 0.012, -0.005, 0.008][i]), size * [1.08, 1, 1.02, 1.04, 1][i], '#a3160c', { weight: 12.2, seed: 4, dry: 0.3, turn: [-0.03, 0.02, -0.02, 0.03, -0.03][i] }));
+    // the name first and a little larger, then what is sold: [character, x in metres, size, brush width, turn, y]
+    for (const [ch, x, k, weight, turn, dy] of [
+      ['一', -0.68, 0.92, 17, -0.06, 0.0], ['锅', -0.412, 1.06, 11.6, 0.015, -0.002], ['端', -0.124, 1.06, 11.6, -0.02, -0.004],
+      ['炒', 0.182, 0.94, 12.4, 0.02, 0.006], ['粿', 0.434, 0.94, 12.2, 0.03, -0.004], ['条', 0.682, 0.92, 12.2, -0.03, 0.008],
+    ]) brushChar(ic, ch, X(x), h * (0.5 + dy), size * k, '#a3160c', { weight, seed: 4, dry: 0.3, turn });
     ic.fillStyle = '#a81d12'; // two runs of paint
-    for (const [x, y, l] of [[0.072, 0.72, 0.055], [0.69, 0.73, 0.05]]) { ic.fillRect(w * x, h * y, 5, h * l); ic.beginPath(); ic.arc(w * x + 2.5, h * (y + l), 5, 0, TAU); ic.fill(); }
+    for (const [x, y, l] of [[-0.232, 0.69, 0.075], [0.43, 0.715, 0.055]]) { ic.fillRect(X(x), h * y, 5, h * l); ic.beginPath(); ic.arc(X(x) + 2.5, h * (y + l), 5, 0, TAU); ic.fill(); }
     ctx.drawImage(ink, 0, 0);
     ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 0.9; // paint does not bridge the gaps
     for (const i of [1, 2]) ctx.fillRect(0, (tops[i] / H) * h - 3, w, 6);
@@ -248,8 +261,8 @@ function woodSign() {
   // rope from two holes up to the nail
   const nail = [0.01, 0.4, 0.04];
   for (const sx of [-1, 1]) {
-    const end = [sx * 0.57, H / 2 - 0.135 + sx * 0.02, 0.062];
-    g.add(part(sweep([end, [end[0] * 0.98, end[1] + 0.07, 0.05], [sx * 0.24, 0.3, 0.035], nail], { rx: 0.0125, radial: 6, tubular: 18 }), P.jute, 'matte'));
+    const end = [sx * 0.68, H / 2 - 0.135 + sx * 0.024, 0.062];
+    g.add(part(sweep([end, [end[0] * 0.98, end[1] + 0.07, 0.05], [sx * 0.28, 0.3, 0.035], nail], { rx: 0.0125, radial: 6, tubular: 18 }), P.jute, 'matte'));
     g.add(part(sph(0.026, 9, 7), darken(P.jute, 0.12), 'matte', { p: end, s: [1, 1, 0.8] }));
   }
   g.add(part(torus(0.024, 0.0115, 6, 14), P.jute, 'matte', { p: [nail[0], nail[1] - 0.012, nail[2]] }));
@@ -260,7 +273,7 @@ function woodSign() {
 
 // 升级款: the yellow lit box every hawker saves up for, on two steel feet.
 function lightboxSign() {
-  const g = group([], null, 'lightboxSign'), W = 1.86, H = 0.62, D = 0.17, z = 0.04 + D / 2;
+  const g = group([], null, 'lightboxSign'), W = 2.12, H = 0.62, D = 0.17, z = 0.04 + D / 2;
   g.add(part(rbox(W, H, D, 0.045, 2), P.panelEdge, 'gloss', { p: [0, 0, z] }));
   g.add(part(rbox(W - 0.02, H - 0.02, 0.03, 0.03, 1), 0xd11f14, 'gloss', { p: [0, 0, z + D / 2 - 0.004] }));
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) { // chrome corner caps
@@ -272,11 +285,12 @@ function lightboxSign() {
     const bg = ctx.createLinearGradient(0, 0, 0, h); // two tubes behind the acrylic
     [[0, '#ffc21e'], [0.27, '#fff0a0'], [0.5, '#ffd43a'], [0.73, '#fff0a0'], [1, '#ffb81a']].forEach(([s, c]) => bg.addColorStop(s, c));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-    const rw = w * 0.355, rd = ctx.createLinearGradient(0, 0, 0, h);
+    const rw = w * 0.555, rd = ctx.createLinearGradient(0, 0, 0, h);
     [[0, '#c9180f'], [0.27, '#f4412c'], [0.5, '#d8231a'], [0.73, '#f4412c'], [1, '#c01710']].forEach(([s, c]) => rd.addColorStop(s, c));
     ctx.fillStyle = rd; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(rw + h * 0.12, 0); ctx.lineTo(rw - h * 0.06, h); ctx.lineTo(0, h); ctx.fill();
-    signText(ctx, '旺记', rw * 0.52, h * 0.5, h * 0.58, '#ffe569', { bold: 0.07, gap: 0.03 });
-    signText(ctx, '炒粿条', rw + (w - rw) * 0.52, h * 0.5, h * 0.64, '#c8160d', { bold: 0.08, stroke: '#fffbe6', strokeW: 0.13, gap: 0.03 });
+    signText(ctx, '一', h * 0.375, h * 0.5, h * 0.68, '#ffe569', { bold: 0.07 }); // 一 is flat and stands a little closer
+    signText(ctx, '锅端', h * 1.43, h * 0.5, h * 0.75, '#ffe569', { bold: 0.07, gap: 0.02 });
+    signText(ctx, '炒粿条', rw + (w - rw) * 0.515, h * 0.5, h * 0.51, '#c8160d', { bold: 0.08, stroke: '#fffbe6', strokeW: 0.13, gap: 0.03 });
     const edge = ctx.createLinearGradient(0, 0, w, 0); // the light falls off at both ends
     [[0, 'rgba(120,20,0,.35)'], [0.07, 'rgba(120,20,0,0)'], [0.93, 'rgba(160,70,0,0)'], [1, 'rgba(160,70,0,.35)']].forEach(([s, c]) => edge.addColorStop(s, c));
     ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
@@ -285,11 +299,11 @@ function lightboxSign() {
   for (const sx of [-1, 1]) for (let i = -2; i <= 2; i++) g.add(part(rbox(0.006, 0.016, 0.09, 0.002, 1), darken(P.panelEdge, 0.45), 'soft', { p: [sx * (W / 2 + 0.001), i * 0.045, z] }));
   for (const sy of [-1, 1]) g.add(part(rbox(W * 0.8, 0.05, 0.045, 0.01, 1), C.steelDark, 'metal', { p: [0, sy * 0.18, 0.022] }));
   for (const sx of [-1, 1]) {
-    g.add(part(cyl(0.022, 0.022, 0.13, 10), C.steelDark, 'metal', { p: [sx * 0.62, -H / 2 - 0.055, z] }));
-    g.add(part(rbox(0.16, 0.024, 0.15, 0.01, 1), C.steelDark, 'metal', { p: [sx * 0.62, -H / 2 - 0.12, z] }));
+    g.add(part(cyl(0.022, 0.022, 0.13, 10), C.steelDark, 'metal', { p: [sx * 0.72, -H / 2 - 0.055, z] }));
+    g.add(part(rbox(0.16, 0.024, 0.15, 0.01, 1), C.steelDark, 'metal', { p: [sx * 0.72, -H / 2 - 0.12, z] }));
   }
   g.add(part(sweep([[W / 2 - 0.03, -0.12, 0.06], [W / 2 + 0.07, -0.2, 0.06], [W / 2 + 0.06, -0.36, 0.07], [W / 2 - 0.04, -0.435, 0.08], [W / 2 - 0.14, -0.38, 0.05]], { rx: 0.011, radial: 6, tubular: 22 }), C.charcoal, 'soft'));
-  g.add(wash(0xffb02e, 4.0, 2.3, 0.5, [0, 0, 0.004]), wash(0xffd86a, 2.5, 1.2, 0.2, [0.25, 0, z + D / 2 + 0.05]));
+  g.add(wash(0xffb02e, 4.4, 2.3, 0.5, [0, 0, 0.004]), wash(0xffd86a, 2.5, 1.2, 0.2, [0.42, 0, z + D / 2 + 0.05]));
   return bake(g);
 }
 
@@ -297,7 +311,7 @@ const NEON = {
   red: [P.tubeRed, 0xffc4b8], gold: [P.tubeGold, 0xfff4c4], cyan: [P.tubeCyan, 0xdcfbff], pink: [P.tubePink, 0xffd6ea],
   green: [P.tubeGreen, 0xe0ffe9], orange: [P.tubeOrange, 0xffe0b0], white: [0xffe9d2, 0xffffff],
 };
-// Bent glass tubes: lines = [{ pts: [[x, y], ...], c: name in NEON, r, closed }].
+// Bent glass tubes: lines = [{ pts: [[x, y], ...], c: name in NEON, r, closed, spill }].
 function neonTubes(lines, z) {
   const g = group([], null, 'tubes');
   for (const { pts, c, r = 0.017, closed = false } of lines) {
@@ -309,13 +323,14 @@ function neonTubes(lines, z) {
   return g;
 }
 // What those tubes throw onto the board behind them: the same lines, blurred, additive.
+// spill < 1 is for characters of many tubes, whose light would add up to one flat patch.
 function neonSpill(lines, w, h, z, dy = 0) {
   return picture(w, h, 300, (ctx, W, H) => {
     ctx.lineCap = ctx.lineJoin = 'round';
     for (const [blur, width, alpha] of [[26, 0.13, 0.55], [9, 0.055, 0.6]]) {
       ctx.filter = `blur(${blur}px)`;
-      for (const { pts, c, closed } of lines) {
-        ctx.globalAlpha = alpha; ctx.strokeStyle = css(NEON[c][0]); ctx.lineWidth = width * 300;
+      for (const { pts, c, closed, spill = 1 } of lines) {
+        ctx.globalAlpha = alpha * spill; ctx.strokeStyle = css(NEON[c][0]); ctx.lineWidth = width * 300;
         ctx.beginPath(); pts.forEach(([x, y]) => ctx.lineTo((x / w + 0.5) * W, (0.5 - (y - dy) / h) * H));
         if (closed) ctx.closePath();
         ctx.stroke();
@@ -323,13 +338,13 @@ function neonSpill(lines, w, h, z, dy = 0) {
     }
   }, { additive: true, t: { p: [0, dy, z] } });
 }
-const glyphLines = (ch, cx, cy, size, c, r) => STROKES[ch].map((s) => ({ pts: strokePath(s).map(([x, y]) => [cx + (x / 100 - 0.5) * size, cy + (0.5 - y / 100) * size]), c, r }));
+const glyphLines = (ch, cx, cy, size, c, r, spill) => STROKES[ch].map((s) => ({ pts: strokePath(s).map(([x, y]) => [cx + (x / 100 - 0.5) * size, cy + (0.5 - y / 100) * size]), c, r, spill }));
 
 // 满星款: a neon crown for the stall. Dark lacquered board with a dome, a flaming wok in
-// the dome, 旺记 in red tube, 炒粿条 in gold, a chaser of warm bulbs around the edge.
+// the dome, 一锅端 in red tube (锅 right under the wok), 炒粿条 in gold, a chaser of warm bulbs around the edge.
 function neonSign() {
   const g = group([], null, 'neonSign');
-  const hw = 0.95, y0 = -0.93, y1 = 0.42, r = 0.14, dome = 0.53, T = 0.09;
+  const hw = 1.13, y0 = -0.93, y1 = 0.42, r = 0.14, dome = 0.53, T = 0.09;
   // outline of the board: rounded box with a dome on its top edge; k insets it
   const outline = (k, n = 1) => {
     const pts = [], w = hw - k, b = y0 + k, t = y1 - k, R0 = r - k * 0.6, D0 = dome - k;
@@ -357,8 +372,9 @@ function neonSign() {
 
   const lines = [];
   lines.push({ pts: outline(0.128), c: 'cyan', r: 0.013, closed: true });
-  lines.push(...glyphLines('旺', -0.34, 0.03, 0.62, 'red', 0.0275), ...glyphLines('记', 0.35, 0.03, 0.62, 'red', 0.0275));
-  [...'炒粿条'].forEach((ch, i) => lines.push(...glyphLines(ch, (i - 1) * 0.5, -0.565, 0.39, 'gold', 0.0185)));
+  // 一 is a little shorter than the other two, so that 锅 and 端 can stand clear of each other
+  for (const [ch, x, size, r, spill] of [['一', -0.622, 0.48, 0.029, 1], ['锅', -0.058, 0.56, 0.0245, 0.55], ['端', 0.558, 0.56, 0.0245, 0.55]]) lines.push(...glyphLines(ch, x, 0.004, size, 'red', r, spill));
+  [...'炒粿条'].forEach((ch, i) => lines.push(...glyphLines(ch, (i - 1) * 0.6, -0.57, 0.39, 'gold', 0.0185)));
   // the wok: rim, bowl and two ears; flames below, noodles, a prawn and chives flying above
   const wy = 0.6, wr = 0.265, curve = (pts, n = 14) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(n).map((p) => [p.x, p.y]);
   lines.push({ pts: curve([[-wr, wy], [-wr * 0.82, wy - 0.085], [-wr * 0.4, wy - 0.142], [0, wy - 0.155], [wr * 0.4, wy - 0.142], [wr * 0.82, wy - 0.085], [wr, wy]], 18), c: 'cyan', r: 0.0155 });
@@ -369,28 +385,29 @@ function neonSign() {
   lines.push({ pts: curve([[0.09, wy + 0.055], [0.165, wy + 0.06], [0.2, wy + 0.125], [0.15, wy + 0.18], [0.095, wy + 0.155], [0.12, wy + 0.115]], 16), c: 'pink', r: 0.0185 });
   lines.push({ pts: [[0.045, wy + 0.055], [0.05, wy + 0.13]], c: 'green', r: 0.015 }, { pts: [[-0.215, wy + 0.06], [-0.24, wy + 0.13]], c: 'green', r: 0.015 });
   // small flourishes either side of the name
-  for (const s of [-1, 1]) lines.push({ pts: [[s * 0.72, 0.3], [s * 0.72, -0.235]].map(([x, y]) => [x + s * 0.02, y]), c: 'pink', r: 0.011 });
-  lines.push({ pts: [[-0.74, -0.305], [0.74, -0.305]], c: 'pink', r: 0.011 });
+  for (const s of [-1, 1]) lines.push({ pts: [[s * 0.92, 0.3], [s * 0.92, -0.245]], c: 'pink', r: 0.011 });
+  lines.push({ pts: [[-0.92, -0.315], [0.92, -0.315]], c: 'pink', r: 0.011 });
 
   // flames as filled glow tongues licking the wok from behind the name
   for (const [x, h, c] of [[-0.15, 0.1, P.tubeOrange], [-0.05, 0.13, P.tubeOrange], [0.05, 0.13, P.tubeOrange], [0.15, 0.1, P.tubeOrange]]) {
     const o = curve([[x - 0.035, wy - 0.262], [x - 0.036, wy - 0.262 + h * 0.4], [x, wy - 0.262 + h], [x + 0.036, wy - 0.262 + h * 0.4], [x + 0.035, wy - 0.262]], 12);
     lines.push({ pts: o, c: 'orange', r: 0.0135 });
   }
-  g.add(neonSpill(lines, 2.1, 2.1, face + 0.004, 0));
-  g.add(picture(2.1, 2.1, 160, (ctx, w) => { // each bulb lights its bit of the rim
-    for (const [x, y] of bulbs) { const X = (x / 2.1 + 0.5) * w, Y = (0.5 - y / 2.1) * w, q = ctx.createRadialGradient(X, Y, 0, X, Y, 13); q.addColorStop(0, 'rgba(255,214,130,.95)'); q.addColorStop(0.35, 'rgba(255,176,70,.45)'); q.addColorStop(1, 'rgba(255,150,40,0)'); ctx.fillStyle = q; ctx.fillRect(X - 13, Y - 13, 26, 26); }
+  g.add(neonSpill(lines, 2.46, 2.1, face + 0.004, 0));
+  for (const [dy, o] of [[0.2, 0.34], [-0.2, 0.42]]) g.add(wash(P.tubeRed, 1.2, 0.72, o, [-0.6, dy, face + 0.006])); // one tube alone would leave the board above and below 一 dark
+  g.add(picture(2.46, 2.1, 160, (ctx, w, h) => { // each bulb lights its bit of the rim
+    for (const [x, y] of bulbs) { const X = (x / 2.46 + 0.5) * w, Y = (0.5 - y / 2.1) * h, q = ctx.createRadialGradient(X, Y, 0, X, Y, 13); q.addColorStop(0, 'rgba(255,214,130,.95)'); q.addColorStop(0.35, 'rgba(255,176,70,.45)'); q.addColorStop(1, 'rgba(255,150,40,0)'); ctx.fillStyle = q; ctx.fillRect(X - 13, Y - 13, 26, 26); }
   }, { additive: true, t: { p: [0, 0, face + 0.04] } }));
   g.add(neonTubes(lines, face + 0.036));
 
   // back frame and feet, the transformer on the side, halo on the wall behind
-  for (const sy of [-0.6, 0.1]) g.add(part(rbox(1.6, 0.06, 0.05, 0.012, 1), C.steelDark, 'metal', { p: [0, sy, 0.025] }));
+  for (const sy of [-0.6, 0.1]) g.add(part(rbox(1.9, 0.06, 0.05, 0.012, 1), C.steelDark, 'metal', { p: [0, sy, 0.025] }));
   for (const sx of [-1, 1]) {
-    g.add(part(cyl(0.028, 0.028, 0.1, 10), P.brass, 'metal', { p: [sx * 0.6, y0 - 0.04, zb + T / 2] }));
-    g.add(part(rbox(0.2, 0.03, 0.16, 0.012, 1), P.brass, 'metal', { p: [sx * 0.6, y0 - 0.09, zb + T / 2] }));
+    g.add(part(cyl(0.028, 0.028, 0.1, 10), P.brass, 'metal', { p: [sx * 0.72, y0 - 0.04, zb + T / 2] }));
+    g.add(part(rbox(0.2, 0.03, 0.16, 0.012, 1), P.brass, 'metal', { p: [sx * 0.72, y0 - 0.09, zb + T / 2] }));
   }
-  g.add(wash(0xff2f6a, 4.4, 3.4, 0.42, [0, -0.15, 0.004]), wash(0x2fa8ff, 3.4, 2.6, 0.42, [0, 0.7, 0.006]), wash(0xff8a2a, 3.8, 1.8, 0.2, [0, -0.85, 0.008]));
-  g.add(wash(0xff4a4a, 1.8, 1.0, 0.22, [0, 0.03, face + 0.1]), wash(0xffb040, 1.8, 0.7, 0.16, [0, -0.56, face + 0.1]));
+  g.add(wash(0xff2f6a, 4.8, 3.4, 0.42, [0, -0.15, 0.004]), wash(0x2fa8ff, 3.4, 2.6, 0.42, [0, 0.7, 0.006]), wash(0xff8a2a, 3.8, 1.8, 0.2, [0, -0.85, 0.008]));
+  g.add(wash(0xff4a4a, 2.1, 1.0, 0.22, [0, 0.03, face + 0.1]), wash(0xffb040, 2.1, 0.7, 0.16, [0, -0.56, face + 0.1]));
   g.add(lamp(0xff5a7a, 1.3, 4.5, [0, -0.1, 0.85]));
   return bake(g);
 }
@@ -758,7 +775,7 @@ function lanternRow() {
     g.add(halo(0xffcf7a, 0.62, 0.6, [x, y - 0.08, 0.05]));
   }
   xs.forEach((x, i) => {
-    const mid = i === 2, l = goldLantern(mid ? 0.3 : i % 2 ? 0.24 : 0.215, ['旺', '福', '旺', '福', '旺'][i]);
+    const mid = i === 2, l = goldLantern(mid ? 0.3 : i % 2 ? 0.24 : 0.215, ['满', '福', '满', '福', '满'][i]);
     g.add(place(l, { p: [x, mid ? -0.16 : i % 2 ? -0.17 : -0.1, 0.03], r: [0, 0, [0.03, -0.02, 0, 0.025, -0.03][i]] }));
   });
   g.add(lamp(0xff8a3c, 3.4, 4.5, [0, -0.45, 0.9]));
@@ -784,7 +801,7 @@ function dayCalendar() {
       ctx.fillStyle = '#e8b84a'; ctx.beginPath(); ctx.arc(w * x, h * y, 6 * s, 0, TAU); ctx.fill();
     }
     ctx.restore();
-    signText(ctx, '旺记茶室', w / 2, h * 0.325, h * 0.062, '#f0cc72', { bold: 0.06, gap: 0.22 });
+    signText(ctx, '一锅端茶室', w / 2, h * 0.331, h * 0.079, '#f0cc72', { bold: 0.035, gap: 0.09 });
     ctx.fillStyle = 'rgba(243,226,190,.14)'; ctx.fillRect(0, 0, w, h); // sun-bleached
     for (let i = 0; i < 26; i++) { ctx.fillStyle = `rgba(90,30,16,${R() * 0.12})`; ctx.beginPath(); ctx.ellipse(R() * w, R() * h, R() * 30, R() * 20, R() * 3, 0, TAU); ctx.fill(); }
   }, { rough: 0.95, t: { p: [0, y0, 0.0145] } }));
@@ -880,12 +897,14 @@ function drawCat(ctx, x, y, r) {
 // 升级款: a set of old enamel advertising plates for products that never existed.
 function enamelSet() {
   const g = group([], null, 'enamelSet');
-  const A = enamel(0.44, 1.08, 0x1f4f9c, (ctx, w, h) => {
+  const A = enamel(0.44, 1.12, 0x1f4f9c, (ctx, w, h) => {
     ctx.fillStyle = '#1f4f9c'; ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#fff4d8'; ctx.lineWidth = w * 0.035; ctx.beginPath(); ctx.roundRect(w * 0.065, w * 0.065, w * 0.87, h - w * 0.13, w * 0.07); ctx.stroke();
-    ctx.fillStyle = '#ffc93a'; ctx.beginPath(); ctx.arc(w / 2, h * 0.235, w * 0.355, 0, TAU); ctx.fill();
-    drawCup(ctx, w * 0.47, h * 0.315, w * 0.4);
-    signText(ctx, '旺记咖啡', w / 2, h * 0.675, w * 0.33, '#fff4d8', { bold: 0.035, vertical: true, gap: 0.0 });
+    ctx.fillStyle = '#ffc93a'; ctx.beginPath(); ctx.arc(w / 2, h * 0.212, w * 0.345, 0, TAU); ctx.fill();
+    drawCup(ctx, w * 0.47, h * 0.288, w * 0.39);
+    // written downward 一 is flat and takes only half a step
+    signText(ctx, '一', w / 2, h * 0.402, w * 0.315, '#fff4d8', { bold: 0.045 });
+    signText(ctx, '锅端咖啡', w / 2, h * 0.676, w * 0.315, '#fff4d8', { bold: 0.045, vertical: true, gap: 0.0 });
   }, { seed: 3 });
   const B = enamel(0.68, 0.68, 0xe9432c, (ctx, w, h) => {
     ctx.fillStyle = '#e9432c'; ctx.fillRect(0, 0, w, h);
@@ -1054,12 +1073,12 @@ function streetMural() {
     const wide = (a) => (t) => (Math.sin(Math.pow(t, 0.75) * Math.PI) * 0.8 + 0.22) * a * k;
     for (const c of wisps) { paintPath(ctx, c, (t) => wide(46)(t) + 8 * k, '#7a5a4c'); paintPath(ctx, c, wide(46), '#fffaf0'); }
     // our own signboard on the nearest house, a brass bracket above it, the cat below
-    const bx = w * 0.125, bw = 190 * k, by = h * 0.1, bh = 590 * k;
+    const bx = w * 0.125, bw = 200 * k, by = h * 0.085, bh = 690 * k;
     ctx.fillStyle = 'rgba(60,24,30,.35)'; ctx.fillRect(bx - bw / 2 + 14 * k, by + 14 * k, bw, bh);
     ctx.fillStyle = '#8f1a14'; ctx.beginPath(); ctx.roundRect(bx - bw / 2, by, bw, bh, 14 * k); ctx.fill();
     ctx.strokeStyle = '#f3c04a'; ctx.lineWidth = 9 * k; ctx.beginPath(); ctx.roundRect(bx - bw / 2 + 12 * k, by + 12 * k, bw - 24 * k, bh - 24 * k, 8 * k); ctx.stroke();
-    ['旺', '记'].forEach((ch, i) => brushChar(ctx, ch, bx, by + (112 + i * 158) * k, 142 * k, '#ffd766', { weight: 13, seed: 2 }));
-    signText(ctx, '茶室', bx, by + 452 * k, 104 * k, '#ffe9b0', { bold: 0.03, vertical: true, gap: 0.08 });
+    for (const [ch, y, weight] of [['一', 80, 14.5], ['锅', 196, 11.4], ['端', 352, 11.4]]) brushChar(ctx, ch, bx, by + y * k, (ch === '一' ? 134 : 142) * k, '#ffd766', { weight, seed: 2 });
+    signText(ctx, '茶室', bx, by + 550 * k, 104 * k, '#ffe9b0', { bold: 0.03, vertical: true, gap: 0.08 });
     { const gx = w * 0.235, gy = h * 0.935, u = h * 0.05; ctx.strokeStyle = '#5b2a12'; ctx.lineWidth = 4 * k; ctx.lineCap = 'round';
       ctx.fillStyle = 'rgba(80,40,50,.35)'; ctx.beginPath(); ctx.ellipse(gx + u * 0.4, gy, u * 1.9, u * 0.28, 0, 0, TAU); ctx.fill();
       paintPath(ctx, [[gx + u * 0.8, gy - u * 0.2], [gx + u * 1.8, gy - u * 0.25], [gx + u * 2.0, gy - u * 1.1], [gx + u * 1.6, gy - u * 1.5]], () => u * 0.42, '#5b2a12'); paintPath(ctx, [[gx + u * 0.8, gy - u * 0.2], [gx + u * 1.8, gy - u * 0.25], [gx + u * 2.0, gy - u * 1.1], [gx + u * 1.6, gy - u * 1.5]], () => u * 0.3, '#e07a26');
@@ -1385,18 +1404,18 @@ function litShowcase() {
   g.add(part(rbox(0.014, y1 - base, 0.014, 0.004, 1), B, 'metal', { p: [0, (y1 + base) / 2, zf - 0.02] }));
   for (const sx of [-1, 1]) g.add(glassPane(D - 0.08, y1 - base - 0.05, { p: [sx * (W / 2 - 0.03), (y1 + base) / 2, 0], r: [0, sx * Math.PI / 2, 0] }, 0.15));
   // on top: the sign in the middle, tins and jars either side, the cat
-  const top = y1 + 0.083, sw = 0.8, sh = 0.3;
+  const top = y1 + 0.083, sw = 0.93, sh = 0.3;
   const sign = group([
     part(board(roundRect(sw, sh, 0.06, 6), 0.04, 0.012), B, 'metal'),
     part(board(roundRect(sw - 0.05, sh - 0.05, 0.045, 6), 0.012, 0.004), 0x8f1a16, 'gloss', { p: [0, 0, 0.036] }),
-    picture(sw - 0.07, sh - 0.07, 700, (ctx, w, h) => { signText(ctx, '旺记糕点', w / 2, h * 0.52, h * 0.74, '#ffdf86', { bold: 0.07, gap: 0.12 }); }, { lit: false, t: { p: [0, 0, 0.05] } }),
+    picture(sw - 0.07, sh - 0.07, 700, (ctx, w, h) => { signText(ctx, '一锅端糕点', w / 2, h * 0.52, h * 0.72, '#ffdf86', { bold: 0.055, gap: 0.025 }); }, { lit: false, t: { p: [0, 0, 0.05] } }),
     ...[-1, 1].map((s) => part(sph(0.03, 12, 8), B, 'metal', { p: [s * (sw / 2 - 0.0), 0, 0.03] })),
-    wash(0xffc45a, 1.5, 0.8, 0.2, [0, 0, -0.03]),
+    wash(0xffc45a, 1.7, 0.8, 0.2, [0, 0, -0.03]),
   ], { p: [0, top + sh / 2 + 0.012, 0.08], r: [-0.06, 0, 0] });
   sign.children[sign.children.length - 1].scale.set(1.3, 0.62, 1);
   g.add(sign);
-  g.add(place(biscuitTin(0xd23a2c, '奶油', 0xe3b877, { w: 0.23, h: 0.24 }), { p: [-0.73, top, 0.04], r: [0, 0.08, 0] }), place(biscuitTin(0x2f7fae, '椰子', 0xf2e2ba, { w: 0.2, h: 0.19 }), { p: [-0.515, top, 0.1], r: [0, -0.06, 0] }));
-  g.add(place(biscuitJar(), { p: [0.76, top, 0.05], s: 0.95 }), place(luckyCat(), { p: [0.54, top, 0.1], s: 1.02, r: [0, -0.12, 0] }));
+  g.add(place(biscuitTin(0xd23a2c, '奶油', 0xe3b877, { w: 0.23, h: 0.24 }), { p: [-0.765, top, 0.0], r: [0, 0.08, 0] }), place(biscuitTin(0x2f7fae, '椰子', 0xf2e2ba, { w: 0.2, h: 0.19 }), { p: [-0.575, top, 0.09], r: [0, -0.06, 0] }));
+  g.add(place(biscuitJar(), { p: [0.815, top, 0.02], s: 0.95 }), place(luckyCat(), { p: [0.605, top, 0.12], s: 1.02, r: [0, -0.12, 0] }));
   g.add(wash(0xffc25a, 2.5, 1.5, 0.2, [0, (y1 + base) / 2, zf + 0.03]));
   g.add(lamp(0xffd08a, 1.3, 2.4, [0, 1.25, 0.85]));
   return bake(g);

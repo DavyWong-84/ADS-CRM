@@ -71,6 +71,7 @@ const G = {
   tallSlips: false, // the level in play has customers who order two dishes (taller order slips)
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
+  paidUses: {},    // trial build: extra skill uses paid for the level in play
   looking: null,   // trial build: the shop page is open; gives the rectangle its window leaves free
 };
 
@@ -192,11 +193,17 @@ function showStall() {
   audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
   // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
-  stage.setAmbient(true, G.trial ? { makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
+  stage.setAmbient(true, G.trial ? { types: ['auntie', 'uncle', 'student'], makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
   stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
 }
 
 function stopLevel() {
+  // a 不打烊 left half way counts as it stands
+  if (G.sim && !G.ended && G.entry.level.endless) {
+    const { coins } = G.trial.collection.applyEndless(G.save, G.entry.stageId, G.sim.result());
+    keep(null);
+    if (coins > 0) setTimeout(() => ui.toast(`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
+  }
   clearTimeout(G.resultTimer);
   cookingLoops(false);
   audio.setLoop('fever', 'main', false);
@@ -204,7 +211,8 @@ function stopLevel() {
   if (ui) ui.tutorial.hide();
 }
 
-function startLevel(levelId) {
+// paidUses: extra skill uses that were paid for already
+function startLevel(levelId, paidUses = {}) {
   const entry = LEVELS.get(levelId);
   if (!entry) return;
   stopLevel();
@@ -218,8 +226,13 @@ function startLevel(levelId) {
   let powers = null;
   if (kit) {
     const bought = ui.takeBought(levelId);
-    if (bought.price > 0 && bought.price <= G.save.coins) { G.save.coins -= bought.price; keep(null); } else bought.uses = {};
-    powers = kit.levelPowers(G.save, level, data, bought.uses);
+    if (bought.price > 0 && bought.price <= G.save.coins) {
+      G.save.coins -= bought.price;
+      keep(null);
+      paidUses = bought.uses;
+    }
+    G.paidUses = paidUses;
+    powers = kit.levelPowers(G.save, level, data, paidUses);
   }
   if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
@@ -287,7 +300,7 @@ function finishLevel() {
   store.save(G.save);
   ui.setSave(G.save);
   audio.setLoop('fever', 'main', false);
-  audio.play(result.stars > 0 || reward.newBest ? 'win' : 'lose');
+  audio.play((level.endless ? reward.newBest : result.stars > 0) ? 'win' : 'lose');
   G.resultTimer = setTimeout(() => {
     if (G.mode !== 'play' || !G.ended) return;
     ui.show('result', { level, result, reward, gifts: G.gifts });
@@ -301,7 +314,17 @@ function finishLevel() {
 
 const callbacks = {
   play: (levelId) => startLevel(levelId),
-  retry: () => G.entry && startLevel(G.entry.level.id),
+  retry: () => {
+    if (!G.entry) return;
+    // begun again before its end: the extra skill uses paid for it are still the player's
+    startLevel(G.entry.level.id, G.mode === 'play' && !G.ended ? G.paidUses : {});
+  },
+  // 不打烊, when the player has had enough: the bill as after three lost customers
+  closeShop: () => {
+    G.paused = false;
+    ui.show('hud');
+    G.sim.close();
+  },
   next: () => {
     const id = G.entry && nextLevelId(G.entry.level.id, data);
     // the next level may be the first of a venue that is still closed: the map explains what it needs
@@ -323,6 +346,7 @@ const callbacks = {
   },
   // Trial build: the shop page (whereAt gives the rectangle of its window), or null when it closes.
   look: (stageId, whereAt = null) => {
+    if (G.mode === 'play' && !G.billShown) return;     // never while a level is being played
     G.looking = whereAt;
     app.classList.toggle('is-looking', !!whereAt);
     if (whereAt) {

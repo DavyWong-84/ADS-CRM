@@ -79,7 +79,7 @@ try {
   const id = DECOR[q.get('item')] ? q.get('item') : 'hawker-3', item = DECOR[id], v = q.get('v') || 'all';
   const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
   const chapter = id.split('-')[0], L = LIGHT[chapter], view = VIEWS[id];
-  await fontsReady('旺记福糕点苏打奶油椰子杏仁橘猫汽水月牙饼干香脆松化冰六月星期日宜开市忌打烊药行布庄米理发杂货钟表洋服');
+  await fontsReady('一锅端满福糕点苏打奶油椰子杏仁橘猫汽水月牙饼干香脆松化冰六月星期日宜开市忌打烊药行布庄米理发杂货钟表洋服');
   const canvas = document.getElementById('c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(3, devicePixelRatio || 1));

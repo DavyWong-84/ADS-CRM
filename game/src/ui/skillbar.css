@@ -98,7 +98,7 @@
 .tks-mapbtn:active { translate: 0 3px; box-shadow: none; }
 .tk-street .tk-plate { position: relative; }
 .tks-platetag {
-  position: absolute; right: 8px; top: -9px; display: flex; align-items: center; gap: 3px; padding: 0 8px 0 4px; rotate: 1.5deg; --tk-icon: 18px;
+  position: absolute; right: 8px; top: -15px; display: flex; align-items: center; gap: 3px; padding: 0 8px 0 4px; rotate: 1.5deg; --tk-icon: 18px;
   border: 2px solid var(--tk-ink); border-radius: 8px; background: var(--tk-jade); color: #fff; font: 400 14px/1.4 var(--tk-font-display); white-space: nowrap;
 }
 .tks-platetag svg { width: 18px; height: 18px; }
@@ -116,12 +116,18 @@
 .tks-shelf__name { font-size: 13px; white-space: nowrap; }
 .tks-shelf__buy { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 0 4px; border: 2px solid var(--tk-ink); border-radius: 10px; background: var(--tk-yellow); color: var(--tk-ink); font: 700 14px/1 var(--tk-font-body); white-space: nowrap; }
 .tks-shelf__buy svg { width: 16px; height: 16px; }
+@media (max-width: 389px) {
+  .tks-shelf__row { gap: 6px; }
+  .tks-shelf__buy { flex-wrap: wrap; align-content: center; row-gap: 1px; padding: 0; }
+  .tks-shelf__buy span { flex-basis: 100%; }
+}
 .tks-shelf__buy.is-poor { filter: grayscale(0.8) brightness(0.8); }
 .tks-shelf__full { display: grid; place-items: center; min-height: 44px; font-size: 13px; opacity: 0.75; }
 .tks-gifts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed rgba(42, 26, 20, 0.3); }
 .tks-gifts__title { font-size: 13px; opacity: 0.75; }
 .tks-gifts__item { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border-radius: 8px; background: rgba(255, 200, 50, 0.35); font-size: 14px; white-space: nowrap; }
 .tks-gifts__item svg { width: 20px; height: 20px; }
+.tks-billnote { margin: 0; font-size: 13px; opacity: 0.75; }
 
 /* ------------------------------------------------- talking to the customers */
 .tks-heart { display: inline-block; width: 15px; height: 14px; flex: none; background: #E8413A; clip-path: path('M7.5 14C3 10.4 0 7.7 0 4.3 0 1.8 1.9 0 4.1 0c1.4 0 2.7.7 3.4 1.8C8.2.7 9.5 0 10.9 0 13.1 0 15 1.8 15 4.3c0 3.4-3 6.1-7.5 9.7z'); }

@@ -90,6 +90,8 @@
 
 /* Only elements marked tk-on (and full-screen menus) take taps; the rest falls through to the 3D scene. */
 .tk-on { pointer-events: auto; }
+/* for a moment after a change of screen (ui.js holdTaps) */
+.tk-root.is-changing .tk-screen * { pointer-events: none; }
 
 .tk-glyph { display: block; flex: none; width: 1em; height: 1em; }
 .tk-nowrap { white-space: nowrap; }
@@ -227,8 +229,8 @@
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
   animation: tk-pulse 0.7s ease-in-out infinite alternate;
 }
-/* The map's top bar holds five things; on the narrowest phones the two text buttons drop their glyphs. */
-@media (max-width: 379px) {
+/* The map's top bar holds five things; on phones the two text buttons drop their glyphs. */
+@media (max-width: 429px) {
   .tk-bar .tk-btn--small .tk-glyph { display: none; }
 }
 
@@ -1001,7 +1003,7 @@
 /* The pictures are HUD parts taken out of the scene: they stand still in the middle of
    their box instead of hanging from an anchor. */
 .tk-helpstep__pic .tk-slip__paper { position: relative; bottom: auto; left: auto; scale: 0.72; animation: none; }
-.tk-helpstep__pic .tk-slip__paper--guide { scale: 0.66; }
+.tk-helpstep__pic .tk-slip__paper--guide { scale: 0.54; }
 .tk-help__pan { position: relative; display: grid; place-items: center; width: 96px; height: 96px; translate: 0 -4px; scale: 0.7; --tk-icon: 50px; }
 .tk-help__pan::before { content: ''; position: absolute; inset: 15px; border-radius: 50%; background: #1d1614; box-shadow: inset 0 0 0 3px #3a2f2b; }
 .tk-help__pan .tk-icon { position: relative; }
@@ -1078,6 +1080,8 @@
   .tk-served { padding: 0 var(--tk-sp-2); }
   .tk-served .tk-glyph { display: none; }
   .tk-money { padding-left: var(--tk-sp-2); padding-right: var(--tk-sp-2); }
+  .tk-money__val.is-long { font-size: var(--tk-fs-4); }
+  .tk-map .tk-bar { gap: 5px; }
 }
 
 /* 镬气 meter, first in the top bar: a flame that fills from the bottom, its name beside

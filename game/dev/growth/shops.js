@@ -1,11 +1,11 @@
-// Proposal art for the growing shop 旺记: the shop itself, from the cart to the banquet house.
+// Proposal art for the growing shop 一锅端: the shop itself, from the cart to the banquet house.
 //
 // What is carried from picture to picture:
 //   cart()        the turquoise cart with its gold and cream diamonds: the same object in all ten
 //   awning()      red and white stripes with scallops, always the same stripe width (0.333):
 //                 over the cart, then across the shophouse, then over the whole yard
 //   boss()        the game's own 头家 (src/art/looks.js); his clothes move up with the shop
-//   旺记          in every sign
+//   一锅端        in every sign
 // All origins: middle of the front, on the ground, front toward +z (exceptions are noted).
 import {
   THREE, C, rng, lerp, TAU, clamp, part, group, place, bake, label, glow,
@@ -20,7 +20,7 @@ import { customer } from '../../src/art/people.js';
 import { boss } from '../../src/art/looks.js';
 import { P as Q, cells, checker, louvres, tileRoof, shutterWindow, noShadow, fitWidth, wash, pottedPlant } from './corner.js';
 
-export const SIGN_TEXT = '旺记炒粿条茶室大炒酒楼来街同安药行美丽理发新光洋服顺杂货吉屋出租咖啡拉椰吐司云吞面福生意兴隆清蒸鱼肉骨参巴虾甘香蟹奶油RM0123456789.';
+export const SIGN_TEXT = '一锅端炒粿条茶室大炒酒楼来街同安药行美丽理发新光洋服顺杂货吉屋出租咖啡拉椰吐司云吞面福生意兴隆清蒸鱼肉骨参巴虾甘香蟹奶油RM0123456789.';
 const PI = Math.PI;
 // The cart's own colours (src/art/stall.js) and the shop's.
 const K = {
@@ -263,10 +263,14 @@ export function marbleSet(seats, seed = 1) {
 /* ---------------------------------------------------------- signs, lights */
 
 // The shop's 牌匾: carved gold characters on a lacquer board in a gilt frame, the red silk of
-// opening day on top. Origin: centre of its back.
-export function nameBoard(name, { h = 0.62, board = 0x12382c, ink = '#ffd257', edge = '#8a5a14', silk = true, lit = false, coins = false, px = 160 } = {}) {
-  const text = label([...name].join(' '), h * 0.86, { px, color: ink, stroke: edge, strokeW: 0.07, padX: 0.1, padY: 0.02 });
-  const tw = text.geometry.parameters.width, ends = coins ? h * 0.62 : 0, w = tw + h * 0.35 + ends * 2;
+// opening day on top. Origin: centre of its back. fill: how much of the height a character's
+// line takes; gap: the space between two characters, in characters; w: a fixed board width.
+export function nameBoard(name, { h = 0.62, w = 0, fill = 0.86, gap = 0.25, board = 0x12382c, ink = '#ffd257', edge = '#8a5a14', silk = true, lit = false, coins = false, px = 160 } = {}) {
+  const chars = [...name].map((c) => label(c, h * fill, { px, color: ink, stroke: edge, strokeW: 0.07, padX: 0.1, padY: 0.02 }));
+  for (const c of chars) c.material.depthWrite = false; // their clear margins overlap: none may cut into the next
+  const em = (h * fill) / 1.16, cw = chars[0].geometry.parameters.width, step = cw + (gap - 0.2) * em, tw = cw + step * (chars.length - 1);
+  const text = group(chars.map((c, i) => place(c, { p: [(i - (chars.length - 1) / 2) * step, 0, 0] })));
+  const ends = coins ? h * 0.62 : 0; w = w || tw + h * 0.35 + ends * 2;
   const g = group([
     part(rbox(w + 0.14, h + 0.14, 0.1, 0.035, 2), C.gold, lit ? 'soft' : 'gloss', { p: [0, 0, 0.05] }),
     part(rbox(w + 0.02, h + 0.02, 0.06, 0.02, 1), darken(K.lacquer, 0.1), 'gloss', { p: [0, 0, 0.082] }),
@@ -573,7 +577,7 @@ function balcony(w) {
 
 export const PALACE = { hw: 3.75, podium: 0.34, cols: [-3.55, -1.85, 1.85, 3.55], openTop: 5.0, eaveY: 6.5, signY: 5.72, floor2: 3.0, depth: 5.4 };
 /**
- * 旺记酒楼. Origin: middle of the front on the pavement, front plane at z = 0. The middle bay is
+ * 一锅端酒楼. Origin: middle of the front on the pavement, front plane at z = 0. The middle bay is
  * open two storeys high onto the hall. userData.spots: where its prizes go.
  */
 export function palace(T) {

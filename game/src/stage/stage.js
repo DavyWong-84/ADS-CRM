@@ -737,7 +737,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     for (const a of b.atPos) {
       if (!a || a.leaving) continue;
       const body = project(a.x, 0.8, D.customerZ);
-      if (Math.abs(x - body.x) < 0.3 * view.pxCustomer && y < body.y + 0.1 * view.pxCustomer) return { kind: 'customer', id: a.pos };
+      if (Math.abs(x - body.x) < 0.3 * view.pxCustomer && y < body.y + 0.35 * view.pxCustomer) return { kind: 'customer', id: a.pos };
     }
     return null;
   }
@@ -793,7 +793,7 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   // Title-screen life: a few happy regulars at the counter, no game running.
   // makeHost: builds the figure that takes the middle place (the 头家 himself, trial build)
-  function setAmbient(on, { types = ['auntie', 'uncle', 'student'], makeHost = null } = {}) {
+  function setAmbient(on, { types = ['uncle', 'auntie', 'student'], makeHost = null } = {}) {
     if (!b) return;
     for (const a of b.ambient) removeActor(a);
     b.ambient = [];

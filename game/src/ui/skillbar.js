@@ -163,7 +163,7 @@ export function createSkillBar({ data, on, powers }) {
 
   /** What was in a packet, as picture and words (also used on the bill). */
   function giftLabel(gift) {
-    if (gift.kind === 'use') return [skillIcon(gift.skill), `${SKILLS[gift.skill].short} +1 次`];
+    if (gift.kind === 'use') return [skillIcon(gift.skill), `${SKILLS[gift.skill].short} +${gift.count} 次`];
     if (gift.kind === 'shards') return [shardIcon(gift.skill), `${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
     if (gift.kind === 'card') return [nameTag(data, gift.ingredient), ` 食材卡 ×${gift.count}`];
     return [coinIcon(), `+${data.CURRENCY}${gift.amount}`];

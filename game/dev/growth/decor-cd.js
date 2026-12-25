@@ -1,4 +1,4 @@
-// The prize decorations of chapter 3 (大炒) and chapter 4 (酒楼): what 旺记 is given after
+// The prize decorations of chapter 3 (大炒) and chapter 4 (酒楼): what 一锅端 is given after
 // levels 3, 6 and 9 of each chapter, in three versions: 普通款, 升级款, 满星款.
 //
 // Units are the game's (1 = 1 metre at toy scale, a customer is 1.62 tall). Origins:
@@ -9,7 +9,7 @@
 //   id            kind      普通 / 升级 / 满星: about width x height x depth
 //   daichow-3     floor     2.3x1.3x1.4 / 1.6x1.5x0.7 / 2.4x2.8x1.1
 //   daichow-6     floor     1.9x1.0x1.9 / 2.3x0.9x2.2 / 3.3x1.2x2.9
-//   daichow-9     wall      2.9x1.1x0.1 / 3.0x1.2x0.7 / 3.3x3.3x1.2
+//   daichow-9     wall      3.4x1.1x0.1 / 3.4x1.2x0.7 / 3.8x3.3x1.3
 //   restaurant-3  hanging   0.8x1.3x0.8 / 1.6x2.0x1.6 / 2.3x2.0x2.3
 //   restaurant-6  floor     1.3x1.7x1.3 / 1.2x1.6x1.2 / 2.7x2.2x1.2
 //   restaurant-9  wall      2.0x1.9x0.1 / 2.8x1.8x0.3 / 4.1x2.9x0.5 (lamps included)
@@ -29,7 +29,7 @@ import { teaPot, chilliSaucer } from '../../src/art/daichow.js';
 const PI = Math.PI;
 
 // Every character painted on these things, for fontsReady().
-export const DECOR_TEXT = '旺记大炒生猛海鲜活鱼小夜宵福年有余RM0123456789·/斤';
+export const DECOR_TEXT = '一锅端大炒生猛海鲜活鱼小夜宵福年有余RM0123456789·/斤';
 
 // Colours the shared palette does not have.
 const P = {
@@ -804,19 +804,19 @@ function tableBanquet() {
 
 // 普通: a painted cloth banner tied to a bamboo pole.
 function signBanner() {
-  const g = group([], null, 'sign-0'), w = 2.5, h = 0.72, R = rng(6);
-  const face = picture('banner', 1024, 296, (x, W, H) => {
+  const g = group([], null, 'sign-0'), w = 3.0, h = 0.72, R = rng(6);
+  const face = picture('banner', 1228, 296, (x, W, H) => {
     x.fillStyle = '#c62a22'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${R() < 0.5 ? '255,200,150' : '70,10,10'},${R() * 0.05})`; x.fillRect(R() * W, 0, 1 + R() * 3, H); } // the weave, washed thin
+    for (let i = 0; i < 312; i++) { x.fillStyle = `rgba(${R() < 0.5 ? '255,200,150' : '70,10,10'},${R() * 0.05})`; x.fillRect(R() * W, 0, 1 + R() * 3, H); } // the weave, washed thin
     x.strokeStyle = 'rgba(255,236,196,0.85)'; x.lineWidth = 7; x.strokeRect(24, 24, W - 48, H - 48);
     x.font = `400 196px ${FONT_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff0cd';
-    [...'旺记大炒'].forEach((c, i) => x.fillText(c, W * (0.165 + i * 0.2233), H * 0.52));
+    [...'一锅端大炒'].forEach((c, i) => x.fillText(c, W * (0.138 + i * 0.181), H * 0.52));
     // sun-bleached edge, a drip of soy sauce, a patch
     const f = x.createLinearGradient(0, 0, 0, H); f.addColorStop(0, 'rgba(255,220,170,0.2)'); f.addColorStop(0.35, 'rgba(255,220,170,0)'); f.addColorStop(1, 'rgba(60,8,10,0.28)');
     x.fillStyle = f; x.fillRect(0, 0, W, H);
   });
   // the cloth sags between its ties and creases toward them
-  const ties = [-1, -0.36, 0.36, 1].map((k) => k * (w / 2 - 0.05)), geo = new THREE.PlaneGeometry(w, h, 72, 18), pos = geo.attributes.position;
+  const ties = [-1, -0.36, 0.36, 1].map((k) => k * (w / 2 - 0.05)), geo = new THREE.PlaneGeometry(w, h, 86, 18), pos = geo.attributes.position;
   const sag = (x) => { let d = 9; for (const t of ties) d = Math.min(d, Math.abs(x - t)); return Math.sin(Math.min(1, d / 0.42) * PI / 2); };
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), v = 0.5 - pos.getY(i) / h, k = sag(x);
@@ -830,21 +830,21 @@ function signBanner() {
   // bamboo pole with its joints, rope loops, two nails in the wall
   const py = h / 2 + 0.03;
   g.add(part(cyl(0.03, 0.034, w + 0.42, 10), C.bamboo, 'soft', { p: [0, py, 0.07], r: [0, 0, PI / 2] }));
-  for (let i = 0; i < 7; i++) g.add(part(torus(0.032, 0.007, 5, 12), darken(C.bamboo, 0.3), 'soft', { p: [-1.35 + i * 0.45, py, 0.07], r: [0, PI / 2, 0] }));
+  for (let i = 0; i < 8; i++) g.add(part(torus(0.032, 0.007, 5, 12), darken(C.bamboo, 0.3), 'soft', { p: [-1.6 + i * 0.457, py, 0.07], r: [0, PI / 2, 0] }));
   for (const x of ties) {
     g.add(part(torus(0.05, 0.009, 6, 16), 0xe8dcc0, 'matte', { p: [x, py - 0.012, 0.07], r: [0, PI / 2, 0] }));
     for (const s of [-1, 1]) g.add(part(petal(0.13, 0.03, { th: 0.008, both: true, bend: s * 0.3 }), 0xe8dcc0, 'matte', { p: [x, py - 0.055, 0.1], r: [0, 0, PI + s * 0.35] }));
   }
   for (const s of [-1, 1]) {
-    g.add(part(cyl(0.012, 0.012, 0.12, 7), P.blackIron, 'iron', { p: [s * 1.08, py + 0.24, 0.06], r: [PI / 2, 0, 0] }));
-    for (const k of [-1, 1]) g.add(part(sweep([[s * 1.08, py + 0.25, 0.09], [s * 1.08 + k * 0.1, py + 0.02, 0.075]], { rx: 0.008, radial: 5, tubular: 3 }), 0xd8c9a4, 'matte'));
+    g.add(part(cyl(0.012, 0.012, 0.12, 7), P.blackIron, 'iron', { p: [s * 1.3, py + 0.24, 0.06], r: [PI / 2, 0, 0] }));
+    for (const k of [-1, 1]) g.add(part(sweep([[s * 1.3, py + 0.25, 0.09], [s * 1.3 + k * 0.1, py + 0.02, 0.075]], { rx: 0.008, radial: 5, tubular: 3 }), 0xd8c9a4, 'matte'));
   }
   return bake(g);
 }
 
 // 升级: a lit box sign on steel arms under three lamps.
 function signBox() {
-  const g = group([], null, 'sign-1'), w = 2.8, h = 0.86, z = 0.3;
+  const g = group([], null, 'sign-1'), w = 3.15, h = 0.86, z = 0.3;
   for (const s of [-1, 1]) for (const y of [0.24, -0.24]) {
     g.add(part(rbox(0.05, 0.05, z, 0.01, 1), C.steelDark, 'metal', { p: [s * 0.95, y, z / 2] }));
     g.add(part(rbox(0.16, 0.16, 0.025, 0.01, 1), C.steelDark, 'metal', { p: [s * 0.95, y, 0.0125] }));
@@ -853,12 +853,17 @@ function signBox() {
   g.add(part(rbox(w - 0.05, h - 0.05, 0.2, 0.05, 2), C.gold, 'gloss', { p: [0, 0, z + 0.012] }));
   g.add(part(rbox(w - 0.11, h - 0.11, 0.2, 0.045, 2), 0xffd488, 'glow', { p: [0, 0, z + 0.022] }));
   const face = new THREE.PlaneGeometry(w - 0.17, h - 0.17, 28, 8); // brightest in front of the tubes inside
-  g.add(part(paintFn(face, (x, y) => mix(0xfffef6, 0xffd488, clamp(Math.hypot(Math.max(0, Math.abs(x) - 0.55) / 0.85, y / 0.4) * 1.05 - 0.12))), null, 'glow', { p: [0, 0, z + 0.1235] }));
+  g.add(part(paintFn(face, (x, y) => mix(0xfffef6, 0xffd488, clamp(Math.hypot(Math.max(0, Math.abs(x) - 0.72) / 0.85, y / 0.4) * 1.05 - 0.12))), null, 'glow', { p: [0, 0, z + 0.1235] }));
   const front = z + 0.126;
-  g.add(place(fit(label('旺记大炒', 0.56, { color: '#c8201a', stroke: '#c8201a', strokeW: 0.045, padX: 0.05, padY: 0.02 }), 2.1), { p: [0.24, 0.085, front] }));
-  g.add(place(label('海鲜 · 小炒 · 夜宵', 0.15, { color: '#8a4a12', padX: 0.05, padY: 0.02 }), { p: [0.26, -0.27, front] }));
+  // the name: a line round each character makes it bold, thinner where the strokes stand close
+  const em = 0.5, name = picture('box-name', 1000, 232, (x, W, H) => {
+    x.font = `400 200px ${FONT_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.fillStyle = x.strokeStyle = '#c8201a';
+    [['一', 9], ['锅', 4], ['端', 0], ['大', 9], ['炒', 9]].forEach(([c, line], i) => { const X = W / 2 + (i - 2) * 186; if (line) { x.lineWidth = line; x.strokeText(c, X, H / 2); } x.fillText(c, X, H / 2); });
+  });
+  g.add(sheet(name, em * 5, em * 1.16, 'glow', { p: [0.245, 0.085, front] }));
+  g.add(place(label('海鲜 · 小炒 · 夜宵', 0.15, { color: '#8a4a12', padX: 0.05, padY: 0.02 }), { p: [0.25, -0.27, front] }));
   // a small wok on a flame at the left end
-  const icon = group([], { p: [-1.05, 0, front] });
+  const icon = group([], { p: [-1.235, 0, front] });
   icon.add(part(cyl(0.225, 0.225, 0.014, 30), 0xc8201a, 'glow', { r: [PI / 2, 0, 0] }));
   const bowl = Array.from({ length: 13 }, (_, i) => [Math.cos(PI + (i / 12) * PI) * 0.145, Math.sin(PI + (i / 12) * PI) * 0.105]);
   icon.add(part(plate(bowl, 0.01, 0.002), 0xfff2cf, 'glow', { p: [-0.01, 0.0, 0.01] }), part(rbox(0.12, 0.028, 0.01, 0.004, 1), 0xfff2cf, 'glow', { p: [0.17, 0.022, 0.014], r: [0, 0, 0.35] }));
@@ -866,7 +871,7 @@ function signBox() {
   g.add(icon);
   // goose-neck lamps
   const spots = [];
-  for (const x of [-0.95, 0, 0.95]) {
+  for (const x of [-1.07, 0, 1.07]) {
     g.add(part(sweep([[x, h / 2 - 0.02, z], [x, h / 2 + 0.17, z + 0.0], [x, h / 2 + 0.23, z + 0.13], [x, h / 2 + 0.17, z + 0.26]], { rx: 0.014, radial: 7, tubular: 14 }), P.blackIron, 'soft'));
     const shade = group([part(lathe([[0.03, 0.09], [0.04, 0.085], [0.1, 0.0]].reverse(), 16), 0x2f8f6b, 'gloss'), part(lathe([[0.03, 0.085], [0.095, 0.0]], 16), 0xfff0c8, 'glow'), part(sph(0.036, 9, 7), 0xfff6dc, 'glow', { p: [0, 0.015, 0] })], { p: [x, h / 2 + 0.09, z + 0.28], r: [0.35, 0, 0] });
     g.add(shade); spots.push([x, h / 2 + 0.09, z + 0.3]);
@@ -877,11 +882,12 @@ function signBox() {
 
 /* neon ------------------------------------------------------------------ */
 
-// The strokes of the four characters as bent glass tubes, on a 100 x 100 grid (y up).
+// The strokes of the five characters as bent glass tubes, on a 100 x 100 grid (y up).
 // [corner radius, points...]
 const NEON_TEXT = {
-  旺: [[4, [6, 86], [35, 86], [35, 14], [6, 14], [6, 86]], [4, [7, 51], [34, 51]], [4, [48, 86], [96, 86]], [4, [51, 51], [93, 51]], [4, [44, 13], [99, 13]], [4, [72, 86], [72, 14]]],
-  记: [[4, [12, 93], [23, 79]], [6, [3, 60], [22, 60], [22, 15], [36, 29]], [5, [46, 86], [90, 86], [90, 50], [47, 50], [47, 17], [57, 8], [92, 8], [96, 27]]],
+  一: [[4, [5, 50], [95, 50]]],
+  锅: [[14, [18, 96], [12, 82], [2, 68]], [4, [14, 80], [34, 80]], [4, [7, 60], [33, 60]], [4, [2, 40], [34, 40]], [5, [19, 60], [19, 8], [33, 20]], [4, [56, 94], [90, 94], [90, 68], [56, 68], [56, 94]], [5, [47, 4], [47, 51], [99, 51], [99, 5], [89, 8]], [18, [73, 68], [72, 43], [68, 30], [60, 18]], [10, [73, 38], [86, 21]]],
+  端: [[4, [15, 97], [19, 86]], [4, [1, 76], [35, 76]], [4, [9, 63], [13, 40]], [4, [29, 64], [24, 32]], [4, [1, 17], [35, 27]], [4, [71, 97], [71, 73]], [4, [50, 92], [50, 73], [93, 73], [93, 92]], [4, [45, 56], [99, 56]], [4, [72, 56], [67, 39]], [5, [47, 4], [47, 39], [97, 39], [97, 5], [90, 7]], [4, [63.5, 39], [63.5, 14]], [4, [80, 39], [80, 14]]],
   大: [[4, [7, 62], [94, 62]], [26, [50, 95], [49, 60], [36, 28], [7, 5]], [26, [51, 60], [64, 30], [95, 5]]],
   炒: [[4, [6, 68], [11, 49]], [4, [41, 72], [33, 54]], [22, [23, 95], [22, 48], [16, 24], [3, 5]], [18, [23, 46], [30, 27], [44, 10]], [4, [71, 96], [71, 45]], [8, [56, 79], [47, 53]], [8, [85, 79], [97, 58]], [26, [92, 45], [76, 20], [45, 3]]],
 };
@@ -927,7 +933,7 @@ function flameOutline(w, tongues, valley = 0.5) {
 
 // 满星: two storeys of neon. Below, the name in bulbs and tubes; above, a wok of fire.
 function signNeon() {
-  const g = group([], null, 'sign-2'), w = 3.3, yB = -1.08, hB = 1.12, steel = 0x6d7480;
+  const g = group([], null, 'sign-2'), w = 3.75, yB = -1.08, hB = 1.12, steel = 0x6d7480;
   // the steel frame bolted to the wall
   const bar = (x0, y0, x1, y1, z = 0.07, r = 0.026) => g.add(part(sweep([[x0, y0, z], [x1, y1, z]], { rx: r, radial: 6, tubular: 3 }), steel, 'metal'));
   for (const s of [-1, 1]) {
@@ -939,17 +945,19 @@ function signNeon() {
   g.add(part(rbox(w, hB, 0.2, 0.07, 3), P.lacquer, 'gloss', { p: [0, yB, 0.16] }));
   g.add(part(rbox(w - 0.05, hB - 0.05, 0.2, 0.05, 2), 0xffbe45, 'metal', { p: [0, yB, 0.172] }));
   g.add(part(rbox(w - 0.26, hB - 0.26, 0.2, 0.03, 2), P.night, 'soft', { p: [0, yB, 0.182] }));
-  const bulbs = [], nx = 20, ny = 6, bx = w / 2 - 0.075, by = hB / 2 - 0.075;
+  const bulbs = [], nx = 23, ny = 6, bx = w / 2 - 0.075, by = hB / 2 - 0.075;
   for (let i = 0; i <= nx; i++) for (const s of [-1, 1]) bulbs.push([lerp(-bx, bx, i / nx), yB + s * by]);
   for (let i = 1; i < ny; i++) for (const s of [-1, 1]) bulbs.push([s * bx, yB + lerp(-by, by, i / ny)]);
   bulbs.forEach(([x, y], i) => g.add(part(sph(0.036, 8, 6), i % 3 ? 0xfff1c2 : 0xffb347, 'glow', { p: [x, y, 0.285] })));
   g.add(halos(bulbs.map(([x, y]) => [x, y, 0.3]), 0xffb95a, 0.24, 0.5));
 
-  const S = [], size = 0.62, pitch = 0.735;
-  [...'旺记大炒'].forEach((c, i) => {
-    const x0 = (i - 1.5) * pitch - size / 2, y0 = -size / 2 - 0.0;
-    for (const [r, ...pts] of NEON_TEXT[c]) S.push({ pts: rounded(pts.map(([x, y]) => [x0 + (x / 100) * size, y0 + (y / 100) * size, 0]), (r / 100) * size), r: 0.029, color: 0xff3c1e });
-  });
+  // 一 is a single line: it gets a narrower place, the other four stand evenly
+  const S = [], size = 0.59, gap = 0.094, name = [...'一锅端大炒'], wide = (c) => (c === '一' ? 0.8 : 1) * size;
+  let x0 = -(name.reduce((sum, c) => sum + wide(c), 0) + gap * (name.length - 1)) / 2;
+  for (const c of name) {
+    for (const [r, ...pts] of NEON_TEXT[c]) S.push({ pts: rounded(pts.map(([x, y]) => [x0 + (x / 100) * wide(c), (y / 100 - 0.5) * size, 0]), (r / 100) * size), r: 0.0255, color: 0xff3c1e });
+    x0 += wide(c) + gap;
+  }
   S.push({ pts: rounded(roundRect(w - 0.36, hB - 0.36, 0.06, 3).concat([[w / 2 - 0.18, hB / 2 - 0.245]]).map(([x, y]) => [x, y, 0]), 0.01), r: 0.013, color: 0x35e0ff, seg: 150 });
   g.add(place(neonSign('name', S, w, hB, { z: -0.03 }), { p: [0, yB, 0.32] }));
 

@@ -160,9 +160,9 @@ export function createMenus(ctx) {
   }
 
   // The switcher on the shop and the recipe book: venues that are open, plus the one showing.
-  function sheetTabs(sheetName, currentId) {
+  function sheetTabs(sheetName, currentId, params = {}) {
     const ids = stageIds.filter((id) => id === currentId || accessOf(id).open);
-    return venueTabs(ids, currentId, (id) => ctx.show(sheetName, { stageId: id }));
+    return venueTabs(ids, currentId, (id) => ctx.show(sheetName, { ...params, stageId: id }));
   }
 
   /* ------------------------------------------------------------------ title */
@@ -176,7 +176,7 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-sign' },
           h('p', { class: 'tk-sign__strip' }, '夜市现炒 · 镬气十足'),
           h('h1', { class: 'tk-sign__name' }, TITLE)),
-        extra && extra.titleBadge(),
+        ...(extra ? [extra.titleBadge()] : []),
         h('div', { class: 'tk-title__foot' },
           h('p', { class: 'tk-neon' }, '从路边炒档到酒楼'),
           button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() }),
@@ -370,6 +370,7 @@ export function createMenus(ctx) {
   new ResizeObserver(() => intro.fit()).observe(intro.el);
 
   /* ------------------------------------------------------------------ pause */
+  let inEndless = false;         // the level in play is a 不打烊 (trial build)
   const pause = {
     el: h('section', { class: 'tk-overlay tk-pause', hidden: true }),
     render() {
@@ -384,7 +385,8 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-panel__row' },
           button('看菜谱', { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
           button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
-        button('回地图', { variant: 'ghost', icon: 'map', onclick: () => on.toMap() }),
+        // 不打烊 has no last customer: leaving it closes the shop and brings the bill (main.js)
+        button(inEndless ? '收档算账' : '回地图', { variant: 'ghost', icon: inEndless ? 'star' : 'map', onclick: () => (inEndless ? on.closeShop() : on.toMap()) }),
         h('div', { class: 'tk-panel__toggles' },
           settingToggle('sfx', 'sound', '音效', '音效'),
           settingToggle('music', 'music', '音乐', '音乐'),
@@ -434,6 +436,7 @@ export function createMenus(ctx) {
     // The bill is not redrawn when the save changes (its stamps would replay); only the dot
     // on its 升级 button follows the coins.
     saveChanged() {
+      if (extra) extra.refreshAlbumButton();
       if (!billShop?.el.isConnected) return;
       const fresh = shopButton(billShop.stageId);
       billShop.el.replaceWith(fresh);
@@ -563,7 +566,7 @@ export function createMenus(ctx) {
       this.el.classList.toggle('has-window', this.lookAt !== null);
       this.el.replaceChildren(
         sheetBar('升级店面', () => ctx.closeSheet(), coins(save.coins)),
-        ...[sheetTabs('shop', id), this.lookAt && h('div', { class: 'tks-window' })].filter(Boolean),   // no tabs while a single venue is open
+        ...[sheetTabs('shop', id, { midLevel }), this.lookAt && h('div', { class: 'tks-window' })].filter(Boolean),   // no tabs while a single venue is open
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           h('p', { class: 'tk-sheet__lead' }, `赚到的钱会换成金币，拿来给「${data.STAGES[id].name}」添家当。`,
             // the level in play keeps the counter it started with
@@ -651,6 +654,7 @@ export function createMenus(ctx) {
 
   /** The shell calls this when a level starts. */
   function levelStarted(level) {
+    inEndless = !!level.endless;
     mapStageId = stageOfLevel(data, level.id).stageId;
     openAtStart = new Set(stageIds.filter((id) => accessOf(id).open));
   }

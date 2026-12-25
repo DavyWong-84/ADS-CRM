@@ -185,6 +185,14 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     sheets = [];
   }
 
+  // A second tap of a hasty finger must not land on whatever has just appeared under it.
+  let tapTimer = 0;
+  function holdTaps() {
+    root.classList.add('is-changing');
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => root.classList.remove('is-changing'), 300);
+  }
+
   function show(screen, params = {}) {
     if (sheetNames.includes(screen)) {
       openSheet(screen, params);
@@ -208,6 +216,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
         const el = name === 'hud' ? hud.el : menus[name].el;
         el.hidden = name !== screen;
       }
+      holdTaps();
       if (screen === 'hud') {
         hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null);
         menus.levelStarted(params.level);
@@ -219,14 +228,14 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     if (screen !== 'hud') coach.hide();
   }
 
-  // On the menus a toast sits near the foot of the screen. Two screens have their busiest
+  // On the menus a toast sits near the foot of the screen. Three screens have their busiest
   // place there, so on them it goes to the top instead (px below the safe area): during a
-  // level, right under the HUD's top bar and clear of the ingredient trays; on the bill,
-  // above the paper and clear of the buttons (the tip about 升级 must not cover that button).
+  // level, right under the HUD's top bar and clear of the ingredient trays; on the bill and
+  // on a level's card, clear of the buttons (the tip about 升级 must not cover that button).
   function toastTop() {
     if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
     if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
-    return base?.name === 'result' ? TOAST_GAP : null;
+    return base?.name === 'result' || base?.name === 'intro' ? TOAST_GAP : null;
   }
 
   function toast(text) {

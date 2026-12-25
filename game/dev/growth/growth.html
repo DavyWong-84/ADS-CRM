@@ -13,7 +13,7 @@
 <body>
 <canvas id="c"></canvas>
 <script type="module">
-// Dev-only: the whole front of 旺记 at one moment of its growth. Query:
+// Dev-only: the whole front of 一锅端 at one moment of its growth. Query:
 //   moment = s0 | s3 | s6 | s9 | s9-plain | s9-best | k0 | k9 | d9 | r9
 //   w, x, y, az, el : camera overrides (visible width, target, angles in degrees)
 // The camera stands on the same side at the same angle in every picture and only moves back
@@ -64,8 +64,8 @@ function stallMoment(level, v = 1) {
       const bar = group([], { p: [cx, 0, A.sign.z] });
       for (const k of [-0.95, 0.95]) bar.add(part(cyl(0.026, 0.03, 0.98, 8), 0xc9a45c, 'soft', { p: [k, y + 0.47, 0] }));
       bar.add(part(cyl(0.026, 0.026, 2.1, 8), 0xc9a45c, 'soft', { p: [0, y + 0.9, 0], r: [0, 0, PI / 2] }));
-      add.push(bake(bar), at(s, cx, y + 0.86, A.sign.z + 0.05));
-    } else add.push(stand(s, cx, y - 0.015, A.sign.z + 0.06, 0, v === 2 ? 1.12 : 1.18));
+      add.push(bake(bar), at(s, cx + 0.07, y + 0.86, A.sign.z + 0.05));
+    } else add.push(stand(s, cx + 0.12, y - 0.015, A.sign.z + 0.06, 0, v === 2 ? 1.12 : 1.18)); // a little to the right, clear of the neighbour's name board
     pools.push([cx, 1.6, 2.6, 0xff9a50, 0.5 + 0.2 * v]);
     lights.push(lamp(0xffc07a, 5 + 4 * v, 4.5, [cx, 4.1, 1.6]));
   }
@@ -97,7 +97,7 @@ function stallMoment(level, v = 1) {
 function kopitiam(done) {
   const T = WHEN.morning, add = [], H = S.HOUSE;
   add.push(at(S.shophouse('kopi', T, { shade: true }), 0, PAVE_Y, FRONT_Z), at(S.shopAwning(1.95, 0.36, true), 0, PAVE_Y + H.awningY, FRONT_Z));
-  add.push(at(S.nameBoard('旺记茶室', { h: 0.66 }), 0, PAVE_Y + H.signY + 0.04, FRONT_Z + 0.02));
+  add.push(at(S.nameBoard('一锅端茶室', { h: 0.66 }), 0, PAVE_Y + H.signY + 0.04, FRONT_Z + 0.02));
   add.push(at(S.cart({ level: 6, roof: false, day: true }), -1.0, PAVE_Y, -0.95));
   add.push(S.theBoss('apron', { x: 1.02, z: -0.2, ry: 0.2 }));
   add.push(at(cat(), done ? -1.55 : -2.62, 0, done ? 1.25 : -0.2, 0.7, 1.15));
@@ -153,7 +153,7 @@ function daichow() {
 function restaurant() {
   const T = WHEN.evening, add = [], lights = [], X = 1.45, Z = FRONT_Z + 0.2, B = S.PALACE;
   add.push(at(S.palace(T), X, 0, Z));
-  add.push(at(S.nameBoard('旺记酒楼', { h: 1.0, board: 0x1b1315, coins: true, silk: true, lit: true, px: 220 }), X, B.signY, Z + 0.2));
+  add.push(at(S.nameBoard('一锅端酒楼', { h: 1.0, w: 5.02, fill: 0.78, gap: 0.07, board: 0x1b1315, coins: true, silk: true, lit: true, px: 220 }), X, B.signY, Z + 0.2));
   add.push(at(prize('restaurant-3', 2), X - 0.15, 5.5, Z - 1.5, 0, 0.85));
   add.push(at(prize('restaurant-9', 2), X - 1.2, 2.0, Z - B.depth + 0.12, 0, 0.85));
   add.push(stand(prize('restaurant-6', 2), X + 3.3, 0, 0.9, 0.1, 0.95));

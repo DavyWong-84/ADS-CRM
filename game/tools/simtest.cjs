@@ -1486,6 +1486,33 @@ function powerTests() {
     near(last.state.money, amount + taken.gift.amount, 0.11);
   });
 
+  test('packets: a hurried customer served in time leaves one even when the others are used up', () => {
+    const rush = { rush: { types: ['office', 'uncle', 'auntie', 'student', 'grandma', 'rider', 'tourist', 'kid'], patienceMul: 1, packetPatience: 0.4 } };
+    const run = start({ customers: 6, arrive: [2, 2], patience: 90 }, { powers: { ...skillPack({}, { packet: packetRules({ perLevel: 0 }) }), tempers: rush } });
+    for (let i = 0; i < 6; i++) run.serveOne();
+    assert.equal(run.of('packet').length, 6);
+  });
+
+  test('packets: 双倍 doubles the money that is taken while it runs', () => {
+    const run = start({ customers: 2, patience: 90 }, { powers: skillPack({ double: { uses: 1, value: 30 } }, { packet: packetRules({ firstSure: true, inside: { use: 0, shards: 0, card: 0, money: 1 } }) }) });
+    const { uid } = run.serveOne();
+    const before = run.state.money, inside = run.state.packets[0].gift.amount;
+    assert.ok(run.sim.useSkill('double').ok);
+    assert.ok(run.sim.tapPacket(uid).ok);
+    near(run.state.money - before, 2 * inside, 0.01);
+  });
+
+  test('closing by hand ends the level once and keeps what was earned', () => {
+    const run = start({ customers: 5, patience: 90 }, { powers: skillPack({ freeze: { uses: 1, value: 6 } }) });
+    run.serveOne();
+    const { money } = run.state;
+    run.sim.close();
+    run.sim.close();
+    run.tick();
+    assert.equal(run.of('end').length, 1);
+    near(run.of('end')[0].result.money, money, 0.01);
+  });
+
   test('packets: a tap takes it once; a use inside goes to the skill', () => {
     const run = start({ customers: 2 }, { powers: skillPack({ freeze: { uses: 1, value: 6 } }, { packet: packetRules({ firstSure: true, inside: { use: 1, shards: 0, card: 0, money: 0 } }) }) });
     const { uid } = run.serveOne();

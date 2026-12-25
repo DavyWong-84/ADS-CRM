@@ -11,8 +11,9 @@ export function createFriends({ data, icons, getSave, closeSheet, trial }) {
   const { people, knowsAt, maxHearts } = trial.powers.REGULARS;
   const el = h('section', { class: 'tk-sheet tks-friends', hidden: true });
 
-  // The dish of a regular in every venue: the first of his favourites that is sold there.
-  const favourites = (person) => data.STAGE_ORDER.map((id) => ({ venue: data.STAGES[id].name, dish: person.likes.find((dish) => data.STAGES[id].recipes.includes(dish)) }));
+  // The dish of a regular in every venue they come to: the first of his favourites that is sold there.
+  const venues = data.STAGE_ORDER.slice(data.STAGE_ORDER.findIndex((id) => data.STAGES[id].levels.some((level) => level.id === trial.powers.REGULARS.from)));
+  const favourites = (person) => venues.map((id) => ({ venue: data.STAGES[id].name, dish: person.likes.find((dish) => data.STAGES[id].recipes.includes(dish)) }));
 
   function portrait(id, { type, seed, name }) {
     const url = icons.portrait('regular:' + id, () => {
@@ -42,7 +43,7 @@ export function createFriends({ data, icons, getSave, closeSheet, trial }) {
     el.replaceChildren(
       sheetBar('熟客', closeSheet),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        h('p', { class: 'tks-friends__lead' }, '熟客爱吃的，每家店都不变。记得住，就有大红包。'),
+        h('p', { class: 'tks-friends__lead' }, `熟客从${data.STAGES[venues[0]].name}第 ${data.STAGES[venues[0]].levels.findIndex((level) => level.id === trial.powers.REGULARS.from) + 1} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
         h('ul', { class: 'tks-friends__list' }, Object.entries(people).map(card)))));
     icons.release?.();
   }

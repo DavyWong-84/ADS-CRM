@@ -1,8 +1,8 @@
-// Proposal art for the growing shop 旺记: the street corner it stands on. The same corner is
+// Proposal art for the growing shop 一锅端: the street corner it stands on. The same corner is
 // used for every picture, so what changes between two pictures is only the shop.
 //
 // Layout (1 unit is about 1 m; the camera looks from +z and a little from the right):
-//   x -2.4 .. 2.4   the lot of 旺记 (first an empty shophouse behind the stall)
+//   x -2.4 .. 2.4   the lot of 一锅端 (first an empty shophouse behind the stall)
 //   left of it      同安药行, 美丽理发, 新光洋服 (the game's own street, see src/art/street.js)
 //   right of it     a lane and an empty yard, later the restaurant's; 顺发杂货 beyond
 //   z < FRONT_Z     buildings; KERB_Z the kerb; z > KERB_Z the wide forecourt
@@ -239,7 +239,7 @@ const NEIGHBOURS = [
 
 /* ------------------------------------------------------- street furniture */
 
-// The lamp post with the street's name on it: 旺来街 stands on this corner in every picture.
+// The lamp post with the street's name on it: 福来街 stands on this corner in every picture.
 function streetLamp(T) {
   const iron = T.tone(0x2f6a5c, 0.2), g = group([], null, 'lamp');
   g.add(part(lathe([[0.17, 0], [0.18, 0.08], [0.12, 0.16], [0.13, 0.42], [0.09, 0.5], [0.06, 0.54]], 14), iron, 'soft'));
@@ -254,7 +254,7 @@ function streetLamp(T) {
     part(rbox(1.0, 0.36, 0.035, 0.03, 2), 0x1f6b4a, 'soft'),
     part(rbox(0.94, 0.3, 0.036, 0.025, 1), 0xfaf6ea, 'soft', { p: [0, 0, 0.002] }),
     part(rbox(0.91, 0.27, 0.036, 0.02, 1), 0x1f6b4a, 'soft', { p: [0, 0, 0.004] }),
-    label('旺来街', 0.235, { color: '#fffdf4', padX: 0.02, padY: 0.02, lit: true, t: { p: [0, 0, 0.024] } }),
+    label('福来街', 0.235, { color: '#fffdf4', padX: 0.02, padY: 0.02, lit: true, t: { p: [0, 0, 0.024] } }),
   ], { p: [0.1, 4.3, 0.07], r: [0, 0.25, 0] });
   g.add(plateG);
   return g;
