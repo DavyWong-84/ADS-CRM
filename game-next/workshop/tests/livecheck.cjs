@@ -1,0 +1,28 @@
+// node livecheck.cjs <new root> <mode: fresh|old> [old root] [size] [lang] [level reached 1..4]
+const [root,mode,oldRoot,size='390x844',lang='zh',venues='1']=process.argv.slice(2);
+const play=(g)=>g.ev(()=>{const {G}=window.__tk,sim=G.sim;for(let i=0;i<9000&&sim.state.phase!=='ended';i++){const e=sim.hint?.();if(e&&i%5===0){if(e.kind==='ingredient')sim.tapIngredient(e.id);else if(e.kind==='slot')sim.tapSlot(e.id);else if(e.kind==='hold')sim.tapHold?.(e.id);}sim.update(0.05);}return [sim.state.phase,sim.state.money];});
+const home=(g)=>g.ev(()=>[...document.querySelectorAll('.tk-screen:not([hidden]) button')].filter(b=>b.offsetParent).map(b=>b.innerText.replace(/\s+/g,' ').trim()).filter(Boolean).join(' | '));
+(async()=>{const lib=require('./lib.cjs'),out='shots/live-'+mode+'-'+size+lang+venues;
+ if(mode==='fresh'){const g=await lib(root,{size,lang,trial:false,out,query:'debug=1'});await g.shot('1-title');console.log('title:',(await home(g)).slice(0,120));
+  const big=async(re)=>{const ok=await g.ev((r)=>{const b=[...document.querySelectorAll('.tk-screen:not([hidden]) button,.tk-overlay:not([hidden]) button,.tk-sheet:not([hidden]) button')].filter(x=>x.offsetParent&&new RegExp(r).test(x.innerText)).pop();if(b)b.setAttribute('data-go','1');return !!b;},re);if(ok){await g.p.click('[data-go]',{timeout:6000});await g.ev(()=>document.querySelector('[data-go]')?.removeAttribute('data-go'));}return ok;};console.log('open',await big('^(开档|เปิดร้าน)$')||await g.ev(()=>[...document.querySelectorAll('.tk-screen:not([hidden]) .tkb-red')].map(b=>b.click()).length));await g.wait(1200);await g.shot('1b-who');console.log('who:',await g.showing());await g.p.click('.tkw-pick:nth-child(1)').catch(()=>0);await g.wait(300);await g.ev(()=>{const f=document.querySelector('.tkw-foot button');f&&f.click();});await g.wait(1500);await g.shot('2-after');console.log('after hero:',await g.showing(),'|',(await home(g)).slice(0,200));
+  const st=await g.ev(()=>{const s=window.__tk.G.save;return {since:s.since,coins:s.coins,stars:s.stars,mode:window.__tk.G.mode,level:window.__tk.G.entry?.level?.id};});console.log(JSON.stringify(st));
+  for(let i=0;i<5&&!(await g.ev(()=>window.__tk.G.mode==='play'&&!!window.__tk.G.sim));i++){const b=await g.p.$('.tk-overlay:not([hidden]) .tkb-red, .tk-screen:not([hidden]) .tkb-red, .tk-overlay:not([hidden]) .tk-btn--big, .tk-screen:not([hidden]) .tk-btn--big');if(b)await b.click().catch(()=>0);await g.wait(1500);await g.shot('3-go'+i);console.log(i,await g.showing());}
+  await g.wait(1500);await g.shot('4-play');console.log('played',JSON.stringify(await play(g)));await g.wait(5500);await g.shot('5-bill');console.log('bill:',await g.showing());
+  await g.show('home',{},1500);await g.shot('6-home');console.log('home:',await home(g));
+  console.log(JSON.stringify(await g.ev(()=>{const s=window.__tk.G.save;return {since:s.since,stars:s.stars,coins:s.coins};})));
+  for(const s of ['settings'])  {await g.show(s,{},900);await g.shot('7-'+s);console.log(((await g.text('.tk-sheet:not([hidden])'))||'').replace(/\n/g,' ').slice(-120));}
+  await g.end();return;}
+ // a save made by the version that is on the link now
+ const a=await lib(oldRoot,{size,lang,trial:false,out,query:'debug=1&seed=5'});await a.hero(2);await a.wait(800);
+ const n=+venues;
+ await a.ev((n)=>{const {G,data}=window.__tk,s=G.save;data.STAGE_ORDER.slice(0,n).forEach((v,k)=>{for(let i=1;i<=(k===n-1?17:30);i++)s.stars[v+'-'+i]=1+i%3;});s.coins=4321;s.gems=77;},n);
+ const lvl=await a.ev((n)=>window.__tk.data.STAGE_ORDER[n-1]+'-18',n);await a.ev((l)=>{const {G,data}=window.__tk;for(const s of data.STAGE_ORDER)for(const d of data.STAGES[s]?.recipes??[])G.save.seen['dish:'+d]=true;window.__tk.startLevel(l);},lvl);
+ await a.p.waitForFunction(()=>window.__tk.G.mode==='play'&&window.__tk.G.sim,null,{timeout:60000});console.log('old version played',lvl,JSON.stringify(await play(a)));await a.wait(5000);
+ await a.show('home',{},1200);await a.shot('0-old-home');const raw=await a.ev(()=>localStorage.getItem('towkay.save.v1'));const s0=JSON.parse(raw);console.log('old save',raw.length,'since' in s0,Object.keys(s0.stars).length,s0.coins);await a.end();
+ const g=await lib(root,{size,lang,trial:false,save:s0,out,query:'debug=1'});await g.shot('1-title');console.log('title:',(await home(g)).slice(0,160));
+ await g.show('home',{},1600);await g.shot('2-home');console.log('home:',await home(g));
+ const s1=await g.ev(()=>{const {G}=window.__tk,s=G.save;return s;});
+ console.log('kept:',JSON.stringify({since:s1.since,coins:s1.coins,gems:s1.gems,stars:Object.keys(s1.stars).length,hero:s1.hero?.who,tickets:s1.delivery}));
+ const same=(x,y,p='')=>{const bad=[];for(const k of Object.keys(x??{})){const v=x[k],w=y?.[k];if(v&&typeof v==='object')bad.push(...same(v,w,p+k+'.'));else if(v!==w)bad.push(p+k+':'+v+'→'+w);}return bad;};console.log('differs:',same(s0,s1).slice(0,14).join(', ')||'nothing');
+ for(const x of ['map','staff','hero','draw','daily','settings']){await g.ev((q)=>{window.__tk.ui.closeSheet?.();},x);try{await g.show(x,x==='map'?{}:undefined,1100);}catch(e){console.log(x,String(e).slice(0,100));}await g.shot('3-'+x);console.log(x,'->',await g.showing(),JSON.stringify(await g.over()));}
+ await g.ev(()=>window.__tk.ui.closeSheet?.());await g.ev((l)=>window.__tk.startLevel(l),lvl);await g.p.waitForFunction(()=>window.__tk.G.mode==='play'&&window.__tk.G.sim,null,{timeout:60000});await g.wait(1600);await g.shot('4-play');console.log('played',JSON.stringify(await play(g)));await g.wait(5000);await g.shot('5-bill');console.log('bill',await g.showing());await g.end();})().catch(e=>{console.log('FAILED',e.message.slice(0,400));process.exit(1);});

@@ -977,6 +977,7 @@
 /* -------------------------------------------------------------------- HUD */
 
 .tk-hud, .tk-layer, .tk-fever-edge, .tk-banner-box { position: absolute; inset: 0; }
+.tk-hud { isolation: isolate; }          /* a marked name plate stays in the kitchen: under the lesson bubble and the windows */
 .tk-hud.is-ended::before { content: ''; position: absolute; inset: 0; background: rgba(12, 8, 28, 0.5); animation: tk-fade-in 0.4s both; }
 
 .tk-topbar {

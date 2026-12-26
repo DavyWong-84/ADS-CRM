@@ -2,7 +2,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.mp3':'audio/mpeg'};
 module.exports=async(ROOT,{lang='zh',size='390x844',scale=+(process.env.DPR||1),query='debug=1&seed=7',save=null,trial=true,out='shots/look'}={})=>{
- ROOT=path.resolve(ROOT);fs.mkdirSync(out,{recursive:true});
+ if(process.env.LIVE)trial=false;ROOT=path.resolve(ROOT);fs.mkdirSync(out,{recursive:true});
  const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
  await new Promise(ok=>srv.listen(0,ok));
  const b=await chromium.launch(),[w,h]=size.split('x').map(Number),errs=[];
