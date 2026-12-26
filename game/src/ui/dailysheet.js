@@ -230,7 +230,7 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   const PLACES = { gift: () => dailyBody.querySelector('.tk-scroll').scrollTo({ top: 0, behavior: 'smooth' }), spend: spendThere, income: () => on.toHome() };
   const goTo = (id) => (PLACES[id] ?? (() => on.toMap()))();
   // the level after which it can be done; both are rules of the first venue
-  const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : firstVenue().levels.length);
+  const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.LEVELS_IN_ROUND);
 
   function taskRow({ id, text, have, goal, done, open }) {
     const icon = h('span', { class: 'tkd-task__icon' }, TASK_ART[id]?.() ?? homeIcon('daily'));

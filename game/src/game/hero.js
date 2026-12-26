@@ -10,7 +10,6 @@ import { ownedDecor } from './growth.js';
 import { t } from '../lang/lang.js';
 
 export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM } from './balance.js';
-export const OWN_MAX = ATTR_MAX;       // heropanel.js, until it is rewritten
 
 // Who the player is. Chosen once, before the first level (a save from before there was a choice: at the next
 // visit). Everybody begins with 50 points, each with another strong side; the looks are in art/looks.js.

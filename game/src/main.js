@@ -120,7 +120,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);

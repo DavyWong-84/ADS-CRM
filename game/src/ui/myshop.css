@@ -155,3 +155,20 @@
 @media (prefers-reduced-motion: reduce) {
   .tk-hoarding::before, .tk-hoarding::after, .tk-reward__foot { transition-duration: 0.01s; }
 }
+
+/* ------------------------------------------------- the rounds of a venue */
+.tk-rounds { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px var(--tk-sp-3) 7px; background: #1B1535; }
+.tk-round { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; padding: 4px; border: 2px solid rgba(255, 244, 220, 0.2); border-radius: 12px; background: var(--tk-night-up); color: var(--tk-paper); }
+.tk-round b { font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); white-space: nowrap; }
+.tk-round span { display: inline-flex; align-items: center; gap: 3px; font-size: var(--tk-fs-1); line-height: 1.2; white-space: nowrap; opacity: 0.9; }
+.tk-round span .tk-glyph { color: var(--tk-yellow); font-size: 12px; }
+.tk-round.is-current { border-color: var(--tk-yellow); background: #3A2C6E; color: var(--tk-yellow); }
+.tk-round.is-locked:not(.is-current) { color: rgba(255, 244, 220, 0.6); }
+.tk-round.is-locked span .tk-glyph { color: inherit; }
+.tk-board__theme { width: fit-content; margin: -2px auto 2px; padding: 1px 12px; border: 1.5px solid rgba(255, 244, 220, 0.6); border-radius: 999px; font: 400 var(--tk-fs-2)/1.5 var(--tk-font-display); }
+/* the way to the road of all venues */
+.tk-allroad { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 8px; padding: 6px 12px; border: 2px dashed rgba(255, 244, 220, 0.35); border-radius: 12px; background: rgba(44, 35, 82, 0.7); color: var(--tk-paper); text-align: left; }
+.tk-allroad > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-allroad b { font: 400 var(--tk-fs-4)/1.15 var(--tk-font-display); }
+.tk-allroad small { font-size: var(--tk-fs-2); line-height: 1.35; opacity: 0.85; }
+.tk-allroad > .tk-glyph { flex: none; font-size: 22px; color: var(--tk-yellow); }

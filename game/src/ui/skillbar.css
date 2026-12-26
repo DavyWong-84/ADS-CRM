@@ -191,6 +191,6 @@
 .tk-shop.has-window { isolation: isolate; overflow: hidden; background: none; }
 .tks-window { z-index: -1; flex: none; height: clamp(180px, 34vh, 330px); border-block: 3px solid var(--tk-yellow); box-shadow: 0 0 0 100vmax #171230; }    /* the shadow is the page around the window */
 .has-window > .tk-scroll { padding-top: 10px; }
-.is-looking :is(.tk-title, .tk-map, .tk-intro, .tk-result) { visibility: hidden; }
+.is-looking :is(.tk-title, .tk-map, .tk-intro, .tk-result, .tkh-home, .tkj-journey, .tkh-venue, .tkp-hero) { visibility: hidden; }
 
 /* Thai: longer words on the three buttons of the map */

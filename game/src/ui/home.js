@@ -3,7 +3,7 @@
 // open and where a red dot belongs is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { button, iconButton, sheetBar } from './parts.js';
-import { big, clockText, longTime, everySecond, bar } from './lifeparts.js';
+import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
 import { homeIcon, staminaIcon } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
@@ -14,6 +14,7 @@ import { TRIAL } from '../flags.js';
 import { t } from '../lang/lang.js';
 
 const HERO_FROM = 'hawker-3';           // the level from which on the 头家's page is there
+const ROAD_FROM = 'hawker-11';         // the level from which on the road of fifteen venues is offered here
 const GRAND_FROM = 11;                 // building level from which the larger picture stands there
 const WORTH = 0.25;                    // from this share of its room on a till calls to be emptied
 const COINS_FLY_MS = 620, COINS_COUNT_MS = 450, MOST_COINS = 12;
@@ -223,7 +224,7 @@ export function createHome(ctx) {
   function levelRing() {
     const { level, into, need } = heroRules.heroLevel(getSave()), entry = DOCK.find(({ id }) => id === 'hero');
     return h('button', { class: 'tkh-level tk-on', type: 'button', style: { '--part': (need ? into / need : 1).toFixed(3) }, 'aria-label': t`头家 ${level} 级`, onclick: () => enter(entry) },
-      h('span', { class: 'tkh-level__face' }, homeIcon('hero')), h('b', null, t`${level} 级`));
+      h('span', { class: 'tkh-level__face' }, heroRules.figureOf(getSave()) ? h('img', { src: personPicture(heroRules.figureOf(getSave()), heroRules.wornLook(getSave(), 'outfit')), alt: '', draggable: 'false' }) : homeIcon('hero')), h('b', null, t`${level} 级`));
   }
 
   function staminaPill() {
@@ -260,6 +261,7 @@ export function createHome(ctx) {
       // whoever has not cooked yet has one thing to press
       side.replaceChildren(...(begun ? [
         collection.regularsOpen(save, data) && sideButton(homeIcon('friends'), t('熟客'), () => show('friends')),
+        cameTo(save, ROAD_FROM, data) && sideButton(homeIcon('road'), t('大关'), () => show('journey')),
         sideButton(homeIcon('recipes'), t('菜谱'), () => on.openRecipes(current)),
         sideButton(homeIcon('shop'), t('我的店'), () => show('myshop')),
       ].filter(Boolean) : []));

@@ -50,6 +50,8 @@ export const pieceIcon = (slot) => picture('tkl-svg', shape('M11 6L30 3.5L44 16L
     : shape('M17.5 14L21 12.5C22 15.5 26 15.5 27 12.5L30.5 14L36 20.5L32 24L30 22V35H18V22L16 24L12 20.5Z', RED, 2)));
 
 const HOME_ART = {
+  // a pin on the road: the fifteen venues
+  road: () => line('M6 41C14 36 20 43 28 39S38 36 43 39', '#FFE1A0', 3.2, 'stroke-dasharray="5 4"') + shape('M24 37C15.5 26.5 11 21.5 11 15.5C11 8.5 16.8 4 24 4S37 8.5 37 15.5C37 21.5 32.500 26.5 24 37Z', RED, 2.4) + disc(24, 15.5, 5.2, CREAM, 2.2),
   // a folded street map with a flag
   map: () => shape('M4 12L17 7.5L31 12L44 7.5V37L31 41.5L17 37L4 41.5Z', '#FFF4DC', 2.4) + flat('M17 9.5L29.8 13.5V39L17 35Z', '#FFE1A0') + line('M9 32C14 24 20 33 25 24S36 25 38.5 16.5', RED, 2.6, 'stroke-dasharray="4 3.6"')
     + shape('M29 5V22', RED, 2.6) + shape('M29 5L41 9L29 13.5Z', RED, 2.2),

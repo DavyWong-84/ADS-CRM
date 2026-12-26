@@ -97,7 +97,7 @@ if (query.get('pics') === 'real') {
 
 /* ------------------------------------------------------------------- shell */
 const params = query.get('params') ? JSON.parse(query.get('params')) : undefined;
-for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
+for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
 await setLanguage(query.get('lang') || 'zh');
 document.documentElement.lang = query.get('lang') === 'th' ? 'th' : 'zh-Hans';
 
@@ -124,7 +124,7 @@ await ui.ready;
 await document.fonts.load('20px "ZCOOL KuaiLe"', '主页体力').catch(() => {});
 window.__tk = { ui, save, data, plus, life, keep, tap: (selector) => { const el = document.querySelector(selector); if (!el) throw new Error('nothing to tap: ' + selector); el.click(); } };
 const names = (query.get('show') || 'home').split(',');
-if (!['home', 'map', 'title', 'myshop', 'intro', 'result'].includes(names[0])) ui.show('home');
+if (!['home', 'journey', 'map', 'title', 'myshop', 'intro', 'result'].includes(names[0])) ui.show('home');
 for (const name of names) ui.show(name, params);
 if (query.get('do')) new Function('tk', query.get('do'))(window.__tk);
 setTimeout(() => { window.__ready = true; }, 250);

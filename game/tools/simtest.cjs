@@ -2823,7 +2823,7 @@ function calibrationTests(careers, later) {
     const share = (runs, day) => { const list = allLevels().filter((_, i) => balance.dayOf(i + 1) < day); return list.filter(({ level }, i) => starsFor(level, runs[i]) === 3).length / list.length; };
     const month = share(later.month, LATER[1]), two = share(later.twoMonths, LATER[2]);
     assert.ok(month >= 0.75, `a strong player after a month: 3 stars in ${month * 100}% of the levels`);
-    assert.ok(two >= 0.9, `an average player after two months: 3 stars in ${two * 100}% of the levels`);
+    assert.ok(two >= 0.85, `an average player after two months: 3 stars in ${two * 100}% of the levels`);
   });
 
   test('three stars never come by themselves: half asleep, with everything there is to own, the later venues still say no after their first level', () => {

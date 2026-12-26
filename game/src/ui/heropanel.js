@@ -6,7 +6,7 @@
 // and the show of a new kind of gear, plays in layers of its own on top, which a redraw leaves alone.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
 import { button, coins, sheetBar } from './parts.js';
-import { bar, big, kindText } from './lifeparts.js';
+import { personPicture, bar, big, kindText } from './lifeparts.js';
 import { attrIcon, pieceIcon, homeIcon, ATTR_COLOURS } from './lifeicons.js';
 import { skillIcon, bagIcon, coinIcon } from './skillicons.js';
 import { stageOpen, levelNumber } from '../game/growth.js';
@@ -14,7 +14,6 @@ import { stageOfLevel } from './venues.js';
 import { t } from '../lang/lang.js';
 
 /** The 头家 full length in an outfit, on a transparent ground (420 x 560). Made by tools/heroshots.cjs. */
-export const figurePicture = (outfitId) => `assets/hero/figure-${outfitId}.webp`;
 /** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. */
 export const lookPicture = (id) => `assets/hero/${id}.webp`;
 
@@ -27,7 +26,8 @@ const SWAY_MS = 7200;                 // after this the lamps and his breath (he
 export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toast, sfx }) {
   const { hero, collection } = plus, { ATTRS, ATTR_ORDER } = hero;
   const { LOOKS, LOOK_SLOTS, RARITY_NAMES, SKILLS, GEAR_NEEDS, BAG } = plus.powers;
-  const FULL = hero.OWN_MAX + hero.GEAR_MAX;       // the length of an attribute's bar
+  const FULL = hero.ATTR_MAX;                      // the length of an attribute's bar: full is full, gear included
+  const figurePicture = (outfit) => personPicture(hero.figureOf(getSave()), outfit);
   const FIRST_PIECE = { wok: t('打一口新镬'), outfit: t('做一套新衣') };
 
   let opened, page = ATTRS_PAGE, step = 1, asking = false, askTimer = 0, stopShow = null;
@@ -104,11 +104,11 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
   }
 
   function plate(save) {
-    const { level, into, need } = hero.heroLevel(save), { name, line } = hero.character(save);
+    const { level, into, need } = hero.heroLevel(save), { name, was, line } = hero.character(save);
     return h('div', { class: 'tkp-id' },
       h('div', { class: 'tkp-level' + (level > 99 ? ' is-long' : ''), role: 'img', 'aria-label': t`${level} 级` }, h('b', null, String(level)), h('small', null, t('级'))),
       h('div', { class: 'tkp-id__body' },
-        h('div', { class: 'tkp-id__row' }, h('h3', { class: 'tkp-id__name' }, name), h('p', null, line)),
+        h('div', { class: 'tkp-id__row' }, h('h3', { class: 'tkp-id__name' }, name), was && h('small', { class: 'tkp-id__was' }, was), h('p', null, line)),
         need === null ? bar(1, 1, 'tkp-xp is-max', t('满级')) : bar(into, need, 'tkp-xp', t`经验 ${into} / ${need}`)));
   }
 
@@ -130,8 +130,8 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     fly(row.querySelector('.tkp-attr__value'), `+${res.given}`);
   }
 
-  function attrRow(id, { own, gear, max, effect }, free) {
-    const count = Math.min(step, free, hero.OWN_MAX - own), part = (points) => `${(points / FULL) * 100}%`;
+  function attrRow(id, { own, gear, total, max, effect }, free) {
+    const count = Math.min(step, free, hero.ATTR_MAX - total), part = (points) => `${(points / FULL) * 100}%`;
     return h('li', { class: 'tkp-attr', 'data-attr': id, style: { '--tkp-c': ATTR_COLOURS[id] } },
       attrIcon(id),
       h('div', { class: 'tkp-attr__body' },
@@ -178,7 +178,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       h('ul', { class: 'tkp-attrs' + (free > 0 ? '' : ' is-quiet') }, ATTR_ORDER.map((id) => attrRow(id, all[id], free))),
       h('div', { class: 'tkp-rule' },
         h('p', null, h('i', { class: 'is-own' }), t`自己的点：每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.HALF_FROM} 点效果减半`),
-        h('p', null, h('i', { class: 'is-gear' }), t`镬、时装、店里的装饰加的：每样最多 ${hero.GEAR_MAX} 点`),
+        h('p', null, h('i', { class: 'is-gear' }), t`镬、时装、店里的装饰加的：每样最多 ${hero.GEAR_MAX} 点。一样属性全部加起来，${hero.ATTR_MAX} 点就满`),
         reset),
       totals(save), skills(save)];
   }

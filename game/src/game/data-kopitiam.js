@@ -77,26 +77,26 @@ const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 
 // The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
 const LATER = [
-  ['熟面孔', 'calm', ['toast', 'kopi', 'eggs', 'teh'], [60, 120, 240]],
-  ['校车到站', 'school', ['toast', 'eggs', 'teh'], [65, 130, 260]],
+  ['熟面孔', 'calm', ['toast', 'kopi', 'eggs', 'teh'], [55, 110, 220]],
+  ['校车到站', 'school', ['toast', 'eggs', 'teh'], [60, 120, 240]],
   ['上班前一杯', 'rush', ['toast', 'kopi', 'teh'], [120, 240, 480]],
   ['牛油多一点', 'wishes', ['toast', 'kopi', 'currymee'], [170, 340, 680]],
   ['阿嫲早餐会', 'family', null, [105, 210, 420]],
-  ['老街导览', 'tour', ['kopi', 'teh', 'wantan', 'currymee'], [195, 390, 780]],
-  ['十点茶歇', 'crowd', ['kopi', 'teh', 'cham', 'toast'], [115, 230, 460]],
-  ['打包十份', 'rush', ['wantan', 'currymee', 'kopi'], [300, 600, 1200]],
+  ['老街导览', 'tour', ['kopi', 'teh', 'wantan', 'currymee'], [190, 380, 760]],
+  ['十点茶歇', 'crowd', ['kopi', 'teh', 'cham', 'toast'], [110, 220, 440]],
+  ['打包十份', 'rush', ['wantan', 'currymee', 'kopi'], [290, 580, 1160]],
   ['公假早市', 'crowd', null, [195, 390, 780]],
-  ['坐到五脚基', 'feast', null, [230, 460, 920]],
+  ['坐到五脚基', 'feast', null, [200, 400, 800]],
   ['雨天热咖喱', 'calm', ['currymee', 'kopi', 'teh', 'toast'], [135, 270, 540]],
-  ['考试周', 'school', ['toast', 'eggs', 'kopi', 'wantan'], [115, 230, 460]],
-  ['加叉烧', 'wishes', ['currymee', 'toast', 'kopi', 'cham'], [230, 460, 920]],
-  ['清晨五点半', 'rush', null, [280, 560, 1120]],
-  ['星期天一家人', 'family', null, [165, 330, 660]],
+  ['考试周', 'school', ['toast', 'eggs', 'kopi', 'wantan'], [110, 220, 440]],
+  ['加叉烧', 'wishes', ['currymee', 'toast', 'kopi', 'cham'], [220, 440, 880]],
+  ['清晨五点半', 'rush', null, [270, 540, 1080]],
+  ['星期天一家人', 'family', null, [160, 320, 640]],
   ['游客来找老味道', 'tour', null, [250, 500, 1000]],
   ['午饭一小时', 'rush', ['wantan', 'currymee', 'teh', 'cham'], [380, 760, 1520]],
   ['拉茶比赛', 'crowd', ['teh', 'cham', 'kopi', 'eggs'], [160, 320, 640]],
   ['开学第一天', 'school', null, [155, 310, 620]],
-  ['整条街的早餐', 'feast', null, [320, 640, 1280]],
+  ['整条街的早餐', 'feast', null, [290, 580, 1160]],
 ];
 
 // `stars` are measured with tools/simtest.cjs.
@@ -134,7 +134,7 @@ export const STAGE = {
       stars: [55, 110, 220], intro: { dish: 'wantan' } },
     { id: 'kopitiam-7', name: '午市人潮', recipes: ['toast', 'kopi', 'teh', 'eggs', 'wantan'], mods: ['toast.butter', 'kopi.o'], modChance: 0.4, twoItems: 0.45,
       customers: 16, arrive: [2.8, 4.2], maxWaiting: 3, patience: 36, types: EVERYONE,
-      stars: [80, 160, 320] },
+      stars: [75, 150, 300] },
     { id: 'kopitiam-8', name: '咖喱面', recipes: ['toast', 'kopi', 'teh', 'wantan', 'currymee'], mods: ALL_MODS, modChance: 0.4, twoItems: 0.45,
       customers: 18, arrive: [2.8, 4.2], maxWaiting: 3, patience: 36, types: EVERYONE,
       stars: [110, 220, 440], intro: { dish: 'currymee', tip: '单子上写「加叉烧」的咖喱面，多下一份叉烧。' } },
@@ -143,7 +143,7 @@ export const STAGE = {
       stars: [125, 250, 500], intro: { dish: 'cham' } },
     { id: 'kopitiam-10', name: '座无虚席', recipes: ['toast', 'kopi', 'eggs', 'teh', 'wantan', 'currymee', 'cham'], mods: ALL_MODS, modChance: 0.5, twoItems: 0.5,
       customers: 26, arrive: [2.2, 3.4], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [160, 320, 640] },
+      stars: [155, 310, 620] },
   ],
 };
 

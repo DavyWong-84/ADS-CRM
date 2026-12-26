@@ -109,7 +109,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
       {
         picture: h('div', { class: 'tk-help__shop' }, h('img', { src: FRONT_PIC, alt: '' })),
         title: t('一家店，越做越大'),
-        text: t('每过 3 关，店里就添一样装饰；这 3 关的星星越多，装饰越漂亮。过了第 10、20、30 关就大装修：炒档变茶室，再变大炒、酒楼。'),
+        text: t('每间店 30 关，分 3 轮。第 1 轮每过 3 关，店里添一样装饰；第 2、3 轮每过 3 关开一个宝箱。这 3 关的星星越多，拿到的越好。30 关都过了就大装修：炒档变茶室，再变大炒、酒楼。'),
       },
       ...moreSteps(),
     ];

@@ -105,7 +105,7 @@ const LATER = [
   ['蚝煎之夜', 'crowd', ['ohchien', 'ckt'], [145, 290, 580]],
   ['打烊前一波', 'rush', null, [145, 290, 580]],
   ['发薪水那天', 'crowd', null, [185, 370, 740]],
-  ['排到马路对面', 'feast', null, [210, 420, 840]],
+  ['排到马路对面', 'feast', null, [200, 400, 800]],
   ['街坊来捧场', 'calm', null, [120, 240, 480]],
   ['球赛散场', 'crowd', ['ckt', 'hokkien', 'carrotcake'], [200, 400, 800]],
   ['黑白都要', 'wishes', ['ckt', 'carrotcake'], [220, 440, 880]],
@@ -113,9 +113,9 @@ const LATER = [
   ['阿嫲带孙', 'family', null, [175, 350, 700]],
   ['外地车牌', 'tour', null, [250, 500, 1000]],
   ['辣到流汗', 'wishes', null, [260, 520, 1040]],
-  ['补习班下课', 'school', ['ckt', 'hokkien', 'carrotcake'], [180, 360, 720]],
-  ['佳节前夕', 'crowd', null, [360, 720, 1440]],
-  ['一条街最旺', 'feast', null, [380, 760, 1520]],
+  ['补习班下课', 'school', ['ckt', 'hokkien', 'carrotcake'], [175, 350, 700]],
+  ['佳节前夕', 'crowd', null, [350, 700, 1400]],
+  ['一条街最旺', 'feast', null, [360, 720, 1440]],
 ];
 
 // Level fields (see types.js LevelDef). `stars` are money thresholds for 1/2/3 stars;

@@ -6,6 +6,7 @@ export * as hero from './game/hero.js';
 export * as daily from './game/daily.js';
 export * as business from './game/business.js';
 export * as coming from './game/coming.js';
+export * as rounds from './game/rounds.js';
 export * as balance from './game/balance.js';
 export { createLife } from './life.js';
 export { createHome } from './ui/home.js';

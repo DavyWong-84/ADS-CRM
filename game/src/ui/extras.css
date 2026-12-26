@@ -446,3 +446,28 @@
 @media (max-width: 345px) {
   .tk-root:lang(th) .is-many .tkx-gift__name { font-size: 14.5px; }
 }
+
+/* ------------------------------------------ chests and rounds on the map */
+.tks-chest, .tks-roundcard {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 6px 10px 6px 7px; border: 2px solid var(--tk-ink); border-radius: 12px;
+  background: linear-gradient(175deg, #FFE9AE, #F8D27A); box-shadow: 0 4px 0 #B8862C, 0 4px 0 2px var(--tk-ink); color: var(--tk-ink); text-align: left;
+}
+.tks-chest.is-waiting, .tks-roundcard:not(.is-done) { border: 2px dashed rgba(255, 244, 220, 0.4); background: rgba(44, 35, 82, 0.7); box-shadow: none; color: rgba(255, 244, 220, 0.88); }
+.tks-roundcard:active { translate: 0 3px; }
+.tks-chest__pic, .tks-roundcard__pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; }
+.tks-chest__pic svg, .tks-roundcard__pic svg { width: 52px; height: 52px; }
+.tks-chest.is-waiting .tks-chest__pic, .tks-roundcard:not(.is-done) .tks-roundcard__pic { filter: grayscale(0.7) brightness(0.85); }
+.tks-chest__body, .tks-roundcard__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tks-chest__parts { display: flex; gap: 6px; }
+.tks-chest__parts i { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid currentColor; border-radius: 8px; background: rgba(255, 255, 255, 0.35); opacity: 0.55; }
+.tks-chest__parts i svg { width: 22px; height: 22px; }
+.tks-chest__parts i.is-got { opacity: 1; border-color: var(--tk-ink); background: #FFF4DC; }
+.tks-chest__parts i .tk-glyph { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--tk-ink); border-radius: 50%; background: #17805E; color: #fff; font-size: 10px; }
+.tks-chest__line, .tks-roundcard__body small { font-size: var(--tk-fs-2); line-height: 1.35; }
+.tks-chest__line b, .tks-roundcard__body b { font: 400 var(--tk-fs-4)/1.15 var(--tk-font-display); }
+.tks-chest__line b { font-size: var(--tk-fs-3); }
+.tks-chest .tk-count .tk-glyph { color: var(--tk-yellow-edge); }
+.tks-chest.is-waiting .tk-count .tk-glyph { color: var(--tk-yellow); }
+.tks-roundcard > .tk-glyph { flex: none; font-size: 22px; }
+.tks-billchest { flex-wrap: wrap; }
+.tks-billchest b { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }

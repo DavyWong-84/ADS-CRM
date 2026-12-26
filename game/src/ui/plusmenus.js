@@ -1,11 +1,10 @@
-// What skills, bags and the rest add to the ordinary menus: the way to 福袋 and 收藏 on the map, a tag
+// What skills, bags and the rest add to the ordinary menus: a tag
 // on the levels that bring something new, the notes and the skill shelf on a level's card,
 // and the packets' contents on the bill. menus.js asks for each piece where it belongs.
 import { h, glyph, rm } from './dom.js';
-import { levelNumber } from '../game/growth.js';
-import { stageOfLevel } from './venues.js';
+import { levelNumber, chestState, roundsDone } from '../game/growth.js';
 import { button, coins } from './parts.js';
-import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
+import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
 import { cameTo } from '../game/save.js';
 import { staminaIcon, homeIcon, pieceIcon, chestIcon } from './lifeicons.js';
 import { bar } from './lifeparts.js';
@@ -13,9 +12,10 @@ import { t } from '../lang/lang.js';
 
 export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus }) {
   const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
-  const { newIn, openSkills, levelSkills, skillInfo, bagOpen, bagSize, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
+  const { newIn, openSkills, levelSkills, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
+  const { LEVELS_IN_ROUND, ROUND_INCOME } = plus.balance;
   // the first level that can be played once the first 不打烊 is open
-  const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[1]].levels[0].id;
+  const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[LEVELS_IN_ROUND].id;
   const ENDLESS_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[ENDLESS.openAfter].id;
   // extra uses chosen on the card of a level; paid for when that level starts (main.js)
   let shelfLevel = null, bought = {};
@@ -100,7 +100,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     const fresh = newIn(level.id);
     if (fresh.skill) return note(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, t('每一关可以用一次'), SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value));
     if (fresh.temper) return note(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, null, TEMPERS[fresh.temper].line);
-    if (fresh.bag) return note(t('新玩意'), bagIcon(), t('福袋'), t`在主页，${bagSize(getSave(), data).price} 金币抽一次`, t('里面有金币、技能碎片、食材卡，还有镬和时装的碎片。'));
+    if (fresh.bag) return note(t('新玩意'), bagIcon(), t('福袋'), t`在主页，${bagSize(getSave(), data).price} 金币抽一包`, t('里面有金币、技能碎片、食材卡，还有镬和时装的碎片。'));
     if (fresh.greet) return note(t('新玩意'), h('span', { class: 'tks-helpsay' }, t('马上来！')), GREET.name, null, GREET.line);
     if (fresh.regulars) return note(t('新客人'), heart(), REGULARS.name, Object.values(REGULARS.people).map((person) => person.name).join(t('、')), REGULARS.line);
     if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在主页的「收藏」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
@@ -155,7 +155,48 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
         h('b', null, t`头家 ${level} 级`), bar(need ? into : 1, need ?? 1), h('span', null, t`经验 +${gained.xp}`)),
       gained.to > gained.from && h('p', { class: 'tkl-bill__up' }, h('b', { class: 'tk-stamp tk-stamp--big' }, t('升级了！')), t`多 ${gained.points} 点属性可以加`),
       names.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成：${names.join(t('、'))}`),
-      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开始自己做生意了，到主页收钱！`)));
+      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开始自己做生意了，到主页收钱！`)),
+      gained.raised && h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[gained.raised.id].name}」第 ${gained.raised.round} 轮打完，现在每小时 ${gained.raised.hour} 金币`),
+      billChest(gained.chest));
+  }
+
+  /* ------------------------------------------------- the rounds of a venue */
+  // What the three parts of a chest hold (collection.js CHEST), and what came out of one.
+  const CHEST_HOLDS = [() => coinIcon(), () => shardIcon('freeze'), () => pieceIcon('wok')];
+  const chestGift = (gift) => (gift.kind === 'coins' ? [coinIcon(), t`金币 +${gift.amount}`]
+    : gift.kind === 'pieces' ? [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].name}碎片 ×${gift.count}`] : giftLabel(gift));
+  // how to get more out of it, in one line
+  const chestAdvice = (slot, state) => (state.got === 0 ? t`这 ${slot.levels.length} 关都过了就开第 1 格`
+    : state.next === null ? t('三格都开了') : t`再 ${state.next - state.stars} 颗星，开第 ${state.got + 1} 格`);
+
+  /** The card after every third level of the second and third round: a chest that opens part by part, with the stars of those levels. */
+  function chestCard(slot) {
+    const state = chestState(getSave(), slot);
+    return h('div', { class: 'tks-chest' + (state.got ? '' : ' is-waiting') + (state.next === null ? ' is-done' : '') },
+      h('span', { class: 'tks-chest__pic' }, chestIcon(state.got ? 'open' : 'shut')),
+      h('span', { class: 'tks-chest__body' },
+        h('span', { class: 'tks-chest__parts' }, CHEST_HOLDS.map((icon, i) => h('i', { class: i < state.got ? 'is-got' : '' }, icon(), i < state.got && glyph('check')))),
+        h('span', { class: 'tks-chest__line' }, h('b', null, t('宝箱')), ' · ', chestAdvice(slot, state))),
+      h('span', { class: 'tk-count' }, glyph('star'), `${state.stars}/${slot.levels.length * 3}`));
+  }
+
+  function billChest(chest) {
+    if (!chest) return null;
+    if (chest.gifts.length) return h('p', { class: 'tkl-bill__line tks-billchest' }, chestIcon('open'), h('b', null, t('宝箱开了')), chest.gifts.map((gift) => h('span', { class: 'tks-gifts__item' }, chestGift(gift))));
+    return chest.state.next === null ? null : h('p', { class: 'tkl-bill__line' }, chestIcon('shut'), t`宝箱 ${chest.state.stars}/${chest.slot.levels.length * 3} 颗星：${chestAdvice(chest.slot, chest.state)}`);
+  }
+
+  /** The card behind the last level of a round: the venue begins to trade, or earns more. */
+  function roundCard(stageId, round) {
+    const done = roundsDone(getSave(), stageId) > round, last = levelNumber(data, stageId, (round + 1) * LEVELS_IN_ROUND - 1);
+    const shop = plus.business.shopState(getSave(), stageId, on.now()), more = Math.round(ROUND_INCOME * 100);
+    const [name, line] = round === 0
+      ? [done ? t('开张了') : t('开张营业'), done && shop ? t`现在每小时 ${shop.hour} 金币，到主页收钱` : t`过了第 ${last} 关，这间店就自己做生意：每小时都有金币`]
+      : [t`生意更旺 +${more}%`, done ? t`第 ${round + 1} 轮打完了，每小时多赚 ${more}%` : t`过了第 ${last} 关，每小时的收入多 ${more}%`];
+    return h('button', { class: 'tks-roundcard tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => (done ? on.toHome() : toast(t`先过第 ${last} 关`)) },
+      h('span', { class: 'tks-roundcard__pic' }, homeIcon('shop')),
+      h('span', { class: 'tks-roundcard__body' }, h('b', null, name), h('small', null, line)),
+      glyph(done ? 'next' : 'lock'));
   }
 
   // What the red packets of the run held, sums per thing.
@@ -203,12 +244,12 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
     { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
     { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
-    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('打完一间店，自己会赚钱'), text: t('一间店的关全部过了，就会在主页的街上开起来，每小时都有收入。钱箱会满，记得回来收；金币多了还可以把房子升级。') },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店的头 ${LEVELS_IN_ROUND} 关过了，就在主页的街上开张，每小时都有收入；第 2、3 轮打完，每小时再多 ${Math.round(ROUND_INCOME * 100)}%。钱箱会满，记得回来收；金币多了还可以把房子扩建。` },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
     { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋，一天最多 ${BAG.perDay} 包。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。` },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋，一天最多 ${BAG.perDay} 包。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
 
@@ -225,5 +266,5 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     },
   };
 
-  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, billLife, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
+  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
 }

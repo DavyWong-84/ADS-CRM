@@ -12,7 +12,7 @@ export const THEMES = {
   family: { name: '一家大小', tip: '很多客人一次点两样，两样都上齐才收钱。', customers: 0.9, twoItems: 1.4, patience: 1.05, types: ['grandma', 'kid', 'auntie', 'uncle'] },
   tour: { name: '游客团', tip: '游客小费给得多，但是要做得刚刚好。', customers: 0.95, types: ['tourist', 'tourist', 'grandma', 'office', 'kid'] },
   crowd: { name: '人潮', tip: '一个接一个来，手不要停。', customers: 1.15, arrive: 0.85 },
-  feast: { name: '大日子', tip: '这一轮的最后一关：什么人都来，什么都点。', customers: 1.2, arrive: 0.9, twoItems: 1.15, mods: 1.1 },
+  feast: { name: '大日子', tip: '这一轮的最后一关：什么人都来，什么都点。', customers: 1.1, arrive: 0.9, twoItems: 1.15, mods: 1.1 },
 };
 
 const share = (value) => Math.round(value * 100) / 100, tenth = (value) => Math.round(value * 10) / 10;
