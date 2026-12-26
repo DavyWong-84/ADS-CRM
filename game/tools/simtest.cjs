@@ -2232,10 +2232,10 @@ function shopTests() {
     }
     assert.equal(save.shops.hawker.lv, businessOf.SHOP_MAX);
     assert.deepEqual([businessOf.shopState(save, 'hawker', NOON).staff.seats, save.staff.posts.hawker.length], [4, 3]);
-    // all shops at their top, four 名厨 in each, never earn more in a day than twenty rounds of the last level
+    // all shops at their top, four 名厨 in each, never earn more in a day than forty-five times the third star of the last level (about thirty rounds of it)
     for (const id of data.STAGE_ORDER) { finish(save, id, 1); save.shops[id] = { lv: businessOf.SHOP_MAX, at: NOON }; save.staff.posts[id] = [0, 1, 2, 3].map(() => hired(save, 3).id); }
     const day = data.STAGE_ORDER.reduce((sum, id) => sum + businessOf.shopState(save, id, NOON).hour * 24, 0), last = data.STAGES[data.STAGE_ORDER.at(-1)].levels.at(-1);
-    assert.ok(day < 20 * last.stars[2], `${day} coins a day, ${last.stars[2]} for the last level`);
+    assert.ok(day < 45 * last.stars[2], `${day} coins a day, ${last.stars[2]} for the last level`);
   });
 
   test('talents: one for each of the four, small, raised with coins once the 头家 has the level', () => {
@@ -2868,7 +2868,7 @@ function growKit(save, stageId, { gifts, friends }, random) {
 
 // How many stars each player gets at his first visit, averaged over a venue: [least, most]. Three stars
 // are for good hands in the first venue, and for good hands with a grown 头家 in the later ones.
-const BANDS = { strong: [2.05, 3], average: [1.95, 2.9], weak: [1.6, 2.5] };
+const BANDS = { strong: [2.95, 3], average: [3, 3], weak: [1.6, 3] };
 const within = (value, [least, most]) => value >= least && value <= most;
 
 const starsFor = (level, money) => level.stars.filter((needed) => money >= needed).length;
@@ -2978,16 +2978,18 @@ function printTable(careers) {
   });
 }
 
-// How the star thresholds follow from the bot runs (suggestStars): the strong player's takings at his first visit, with all
-// that an ordinary player has grown by then (grownFor), times what balance.js askOf wants at that place of the road.
+// How the star thresholds follow from the bot runs (suggestStars): the ordinary player's takings at the first visit, with all
+// that such a player has grown by then (grownFor), times the share balance.js askOf wants.
 const GUIDED_DISH = 10;             // RM the one dish of the first level brings that the tutorial walks through: worth a star by itself
-const UNDER_WORST = 1.015;          // in the first round the third star also sits this far under his worst run
+const UNDER_WORST = 1.015;          // the third star also sits this far under the ordinary player's worst run, with as much of the growth as
+                                    // balance.js growthAsked counts on: orders that pay badly never cost it, nor in the first venue points never spent
 
 // Star thresholds worked out from the bot runs, for every level: [{ level, stars }].
-const suggestStars = (careers) => careers[0].map(({ stageId, level, money }, i) => {
+const suggestStars = (careers, plain) => careers[1].map(({ stageId, level, money }, i) => {
   if (i === 0) return { level, stars: [1, 2, 4].map((times) => times * GUIDED_DISH) };
   const wanted = mean(money) * balance.askOf(i + 1);
-  return { level, stars: balance.starsFor(i < balance.LEVELS_IN_ROUND ? Math.min(wanted, Math.min(...money) / UNDER_WORST) : wanted) };
+  const grown = Math.min(...money), bare = Math.min(grown, ...plain[i].money);
+  return { level, stars: balance.starsFor(Math.min(wanted, (bare + (grown - bare) * balance.growthAsked(i + 1)) / UNDER_WORST)) };
 });
 
 // A save from before there were skills and bags (collection.js catchUp), at the door of a venue: its
@@ -3061,22 +3063,29 @@ function calibrationTests(careers, later) {
     }
   });
 
-  test('three stars: with good hands alone in the first round, more and more a matter of growth after it', () => {
-    const [strong] = careers, firstVisit = builtStages().map((stageId) => mean(inStage(careers, stageId)[0].map((row) => row.stars)));
-    strong.slice(0, balance.LEVELS_IN_ROUND).forEach((row) => assert.equal(row.fewestStars, 3, `${row.level.id}: 3 stars on every seed`));
-    assert.ok(firstVisit.at(-1) < firstVisit[0] - 0.3, `first visits of the strong player: ${firstVisit}`);
+  test('three stars: ordinary hands that keep up have them at the first visit, slow ones come back for them', () => {
+    const [strong, average, weak] = careers;
+    average.forEach((row) => assert.equal(row.fewestStars, 3, `${row.level.id}: 3 stars on every seed`));
+    // the same hands with nothing but what the shop sells: no point spent, no gear, no skill, no word to a customer
+    const firstVenue = balance.LEVELS_IN_VENUE;
+    later.plain.slice(0, firstVenue).forEach((row) => assert.equal(row.fewestStars, 3, `${row.level.id}: without any growth, 3 stars on every seed`));
+    later.plain.slice(firstVenue).forEach((row) => assert.ok(row.stars >= 2, `${row.level.id}: without any growth ${row.stars} stars`));
+    const few = strong.filter((row) => row.fewestStars < 3).map((row) => row.level.id);       // the orders of a seed are not the same for both
+    assert.ok(few.length <= strong.length * 0.05, `fast hands miss the third star on some seed in ${few}`);
+    const firstVisit = (rows) => rows.filter((row) => row.stars >= 2.5).length / rows.length;
+    assert.ok(firstVisit(weak) <= 0.7, `slow hands: mostly 3 stars in ${firstVisit(weak) * 100}% of the levels`);
     // of the levels an ordinary player has come to by then
     const share = (runs, day) => { const list = allLevels().filter((_, i) => balance.dayOf(i + 1) < day); return list.filter(({ level }, i) => starsFor(level, runs[i]) === 3).length / list.length; };
     const month = share(later.month, LATER[1]), two = share(later.twoMonths, LATER[2]);
-    assert.ok(month >= 0.75, `a strong player after a month: 3 stars in ${month * 100}% of the levels`);
-    assert.ok(two >= 0.85, `an average player after two months: 3 stars in ${two * 100}% of the levels`);
+    assert.ok(month >= 0.95, `a strong player after a month: 3 stars in ${month * 100}% of the levels`);
+    assert.ok(two >= 0.95, `an average player after two months: 3 stars in ${two * 100}% of the levels`);
   });
 
-  test('three stars never come by themselves: half asleep, with everything there is to own, the later venues still say no after their first level', () => {
-    const levels = allLevels(), late = [...data.STAGE_ORDER.slice(-2)];
-    later.asleep.forEach((money, i) => {
-      if (late.includes(levels[i].stageId) && levels[i].level !== data.STAGES[levels[i].stageId].levels[0]) assert.ok(starsFor(levels[i].level, money) < 3, `${levels[i].level.id}: RM ${Math.round(money)} of ${levels[i].level.stars[2]}`);
-    });
+  test('three stars never come by themselves: half asleep at the first visit nobody has them', () => {
+    for (const { stageId, level } of allLevels().filter((_, i) => i > 0 && i % 7 === 0)) {
+      const run = playLevel({ level, stage: data.STAGES[stageId], loadout: baseLoadout(), seed: 3, delay: SLEEPY_PLAYER.delay, mistakes: SLEEPY_PLAYER.mistakes, powers: null, skillSense: 0 });
+      assert.ok(starsFor(level, run.money) < 3, `${level.id}: RM ${Math.round(run.money)} of ${level.stars[2]}`);
+    }
   });
 
   builtStages().forEach((stageId, stageIndex) => {
@@ -3227,7 +3236,7 @@ async function main() {
   const [strong, average, weak, bare, month, twoMonths, asleep] = await jobs;
   const careers = [strong, average, weak].map(ownLevels), plain = ownLevels(bare);
   const failedBefore = outcome.failed.length;
-  calibrationTests(careers, { month, twoMonths, asleep });
+  calibrationTests(careers, { month, twoMonths, asleep, plain });
   test('nobody is stuck: ordinary hands pass every level without a skill, a packet or a bag', () => {
     const failed = plain.filter((row) => row.fewestStars < 1).map((row) => row.level.id);
     assert.deepEqual(failed, []);
@@ -3237,7 +3246,7 @@ async function main() {
   printTable(careers);
   if (process.argv.includes('--suggest') || outcome.failed.length > failedBefore) {
     console.log('\nSuggested stars (paste them into the level tables where they differ, then run again):');
-    for (const { level, stars } of suggestStars(careers)) {
+    for (const { level, stars } of suggestStars(careers, plain)) {
       const differs = stars.join() !== level.stars.join();
       console.log(`${level.id.padEnd(12)} stars: [${stars.join(', ')}],${differs ? `   // now ${level.stars.join(', ')}` : ''}`);
     }

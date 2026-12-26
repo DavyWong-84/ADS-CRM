@@ -17,6 +17,7 @@ import { createMyShop } from './myshop.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { createHelp } from './help.js';
 import { TRIAL } from '../flags.js';
+import { VERSION } from '../version.js';
 import { t, LANGUAGES, language, otherLanguages } from '../lang/lang.js';
 
 const STAR_STAMP_FIRST_MS = 550;   // pause before the first star is stamped on the bill
@@ -727,7 +728,8 @@ export function createMenus(ctx) {
           button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help') }),
           // only offered when the game can actually run the guided levels again
           on.replayTutorial && button(t('重看新手教学'), { variant: 'paper', icon: 'retry', onclick: () => { on.replayTutorial(); ctx.toast(t('下次开档会再教一次')); } })),
-        button(t('好了'), { variant: 'red', onclick: () => ctx.closeSheet() })));
+        button(t('好了'), { variant: 'red', onclick: () => ctx.closeSheet() }),
+        h('p', { class: 'tk-build' }, t`版本 ${VERSION}`)));
     },
   };
 

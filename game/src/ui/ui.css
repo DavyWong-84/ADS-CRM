@@ -229,6 +229,8 @@
 /* pressed and working (the level card's 开档 while the kitchen is set up) */
 .tk-btn.is-busy { translate: 0 3px; filter: saturate(0.7) brightness(0.9); pointer-events: none; }
 /* A plain warning line (this browser cannot keep the save). */
+/* which update this is (tools/stamp.cjs), at the foot of the settings */
+.tk-build { margin: 0; font-size: var(--tk-fs-1); line-height: 1.2; text-align: center; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .tk-warn { max-width: 320px; margin: 0; font-size: var(--tk-fs-1); line-height: 1.5; text-align: center; color: var(--tk-yellow); text-wrap: balance; }
 .tk-btn span { white-space: nowrap; }
 /* A red dot on the corner: something behind this button is new (parts.js button `dot`). */

@@ -43,7 +43,7 @@ export function laterLevels(stageId, first, rows, menu) {
 
 /** 祖传秘方 of a venue (balance.js SECRET), on sale from its second round on. */
 export function houseSecret(stageId, levels) {
-  const first = levels[LEVELS_IN_ROUND - 1].stars[2] * SECRET.cost;
+  const first = SECRET.first[stageId] ?? levels[LEVELS_IN_ROUND - 1].stars[2] * SECRET.cost;
   return {
     id: 'secret', name: '祖传秘方', desc: '全部菜都更好吃，也卖得更贵', from: levels[LEVELS_IN_ROUND].id,
     levels: Array.from({ length: SECRET.steps }, (_, i) => ({ cost: Math.round((first * (1 + SECRET.more * i)) / 10) * 10, effect: { priceMul: SECRET.share } })),

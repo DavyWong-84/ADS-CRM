@@ -82,12 +82,21 @@ export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wai
 
 /* ----------------------------------------------------------------- stars */
 
-const ASK_FIRST = 0.96, ASK_STEP = 0.0013, ASK_TOP = 1.15;
+const ASK = 0.9;
 /**
- * Three stars as a share of what good hands take at their first visit, with the growth expected there. Under 1 in the
- * first venue (skill alone is enough), over it later: whoever wants them comes back stronger. Level 120 asks 1.11, from 147 on it stays.
+ * Three stars as a share of what ordinary hands take at their first visit, with the growth expected there: whoever keeps
+ * up with the shop and makes no real mistake has them at once, slower hands come back for them when they have grown.
+ * The robots also hold them under the worst run of such hands (tools/simtest.cjs suggestStars), counting on no more
+ * growth than growthAsked says.
+ * The same share along the whole road (it used to follow the fastest hands and rise from venue to venue: out of reach).
  */
-export const askOf = (n) => Math.min(ASK_TOP, ASK_FIRST + ASK_STEP * (n - 1));
+export const askOf = () => ASK;
+/**
+ * How much of the growth expected at level n (1 = the very first) its third star counts on. Nothing in the first venue:
+ * whoever buys what the shop sells and makes no mistake has three stars there without a point spent, a skill or gear.
+ * Half of it from the second venue on.
+ */
+export const growthAsked = (n) => (n <= LEVELS_IN_VENUE ? 0 : 0.5);
 /** [1 star, 2 stars, 3 stars] for a wanted third star: 50, 100, 200. Rounded down to numbers that read well, halves and quarters too. */
 export function starsFor(wanted) {
   const step = wanted < 80 ? 4 : wanted < 200 ? 8 : wanted < 800 ? 20 : wanted < 2000 ? 40 : 100, three = Math.floor(wanted / step) * step;
@@ -106,9 +115,10 @@ export function laterRound(i) {
 }
 /**
  * 祖传秘方, the upgrade that carries a venue through its later rounds: every step makes all its dishes a little dearer.
- * cost: of the first step, as a share of what three stars ask in the venue's tenth level; each further one `more` of that on top.
+ * first: what the first step costs in the venues there are; each further one `more` of that on top.
+ * cost: for a venue not in that list, the first step as a share of what three stars ask in its tenth level.
  */
-export const SECRET = { steps: 12, share: 0.02, cost: 0.5, more: 0.1 };
+export const SECRET = { steps: 12, share: 0.02, first: { hawker: 250, kopitiam: 310, daichow: 1200, restaurant: 2450 }, cost: 0.75, more: 0.1 };
 
 // Measured on the fourth venue, the last one built; each one after it takes a little more.
 const LAST_BUILT = { n: 4, price: 30, tenth: 3600, hour: 300, cost: 3000 };

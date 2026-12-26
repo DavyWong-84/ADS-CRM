@@ -226,7 +226,7 @@ export function openBags(save, count, data, random, { free = false } = {}) {
 /* ---------------------------------------------------------------- chests */
 
 /** What the three parts of a chest hold: coins (a share of what three stars ask in its last level), shards, pieces of gear. */
-export const CHEST = { coins: 0.5, shards: 4, pieces: 4, stock: [['brick', 2], ['wood', 2], ['tile', 1]] };
+export const CHEST = { coins: 0.75, shards: 4, pieces: 4, stock: [['brick', 2], ['wood', 2], ['tile', 1]] };
 const CHEST_PARTS = [
   (save, slot) => ({ kind: 'coins', amount: Math.round((slot.levels.at(-1).stars[2] * CHEST.coins) / 10) * 10 }),
   (save, slot, data, random) => shardGift(save, data, random, CHEST.shards),
