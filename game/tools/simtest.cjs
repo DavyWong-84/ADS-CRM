@@ -1154,7 +1154,7 @@ function saveTests() {
 
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
-      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {}, trays: {}, opened: [],
+      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' }, seen: {}, trays: {}, opened: [],
       kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
     });
     assert.notEqual(saves.defaultSave().stars, saves.defaultSave().stars, 'every call gives a fresh object');
@@ -1170,6 +1170,7 @@ function saveTests() {
     save.best['hawker-1'] = 54.2;
     save.upgrades.hawker = { wok: 1 };
     save.settings.music = false;
+    save.settings.lang = 'th';
     save.seen.basics = true;
     store.save(save);
     assert.deepEqual([...storage.items.keys()], ['towkay.save.v1']);
@@ -1208,7 +1209,7 @@ function saveTests() {
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
-      settings: { sfx: true, music: false, hints: true, unlockAll: false }, seen: { tip: true }, trays: { hawker: ['egg'] }, opened: null,
+      settings: { sfx: true, music: false, hints: true, unlockAll: false, lang: '' }, seen: { tip: true }, trays: { hawker: ['egg'] }, opened: null,
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, looks: { gold: true }, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
     });
   });

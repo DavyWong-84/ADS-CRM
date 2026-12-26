@@ -7,6 +7,7 @@ import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
 import { modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
+import { t, nameWidth } from '../lang/lang.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
 const FLOAT_LIFE_MS = 1500;                   // matches the tk-float-rise animation
@@ -19,11 +20,6 @@ const FLOAT_ROW = { 'tk-float--money': 1, 'tk-float--tip': 2 };
 const FLOAT_GAP = 6;                          // px kept free between the texts of two neighbours at the counter
 const FLOAT_MIN_PX = 12;                      // a text shrunk to fit between its neighbours keeps this font size
 const FEVER_BANNER_MS = 1700;                 // matches the tk-banner animation
-const HEAT_NAME = '镬气';
-const HOLD_NAME = '保温架';
-const SEP = ' · ';                            // between the "why" and the "what to do" of a message
-const SHORT_TEXT = '还差';                    // ... then the names of what is missing
-const NOBODY_TEXT = '没人点';
 const SLIP_BOOST = 1.1;                       // order chits are drawn a little larger than the scene's scale: they are the text players read most
 const SLIP_GAP = 3;                           // px kept between neighbouring chits
 const SLIP_EDGE = 4;                          // and between a chit and the screen edge
@@ -117,9 +113,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // order chit, a station or the plates waiting on the pass. Its text block shows the
   // meter's name (or the 镬气全开 countdown) and, under it, the run of perfect serves.
   const flame = flameMeter('hud');
-  const heatLabel = h('span', { class: 'tk-heat__label' }, HEAT_NAME);
+  const heatLabel = h('span', { class: 'tk-heat__label' }, t('镬气'));
   const comboBox = h('span', { class: 'tk-heat__combo', hidden: true });
-  const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': HEAT_NAME },
+  const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': t('镬气') },
     flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox));
 
   const moneyValue = h('span', { class: 'tk-money__val' }, '0.00');
@@ -132,8 +128,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const topbar = h('div', { class: 'tk-topbar' },
     heatBox,
     moneyBox,
-    h('div', { class: 'tk-served', 'aria-label': '已上菜的客人' }, glyph('people'), servedValue),
-    h('button', { class: 'tk-iconbtn tk-on', type: 'button', 'aria-label': '暂停', onclick: () => on.pause() }, glyph('pause')));
+    h('div', { class: 'tk-served', 'aria-label': t('已上菜的客人') }, glyph('people'), servedValue),
+    h('button', { class: 'tk-iconbtn tk-on', type: 'button', 'aria-label': t('暂停'), onclick: () => on.pause() }, glyph('pause')));
 
   /* ----------------------------------------------------------------- layers */
   const ringLayer = h('div', { class: 'tk-layer' });
@@ -181,7 +177,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     feverOn = false; feverMax = 0; ended = false;
     kitchen = null; kitchenSig = ''; tickedFor = null;
     root.classList.remove('is-fever', 'is-ended');
-    heatLabel.textContent = HEAT_NAME;
+    heatLabel.textContent = t('镬气');
     comboBox.hidden = true;
     ringLayer.replaceChildren(); holdLayer.replaceChildren(); slipLayer.replaceChildren();
     buildTrayTags();
@@ -242,9 +238,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       root.classList.toggle('is-fever', fever);
       if (fever) {
         feverMax = state.fever;
-        showBanner(`${HEAT_NAME}全开！`, 'tk-banner--fever', FEVER_BANNER_MS);
+        showBanner(t('镬气全开！'), 'tk-banner--fever', FEVER_BANNER_MS);
       } else {
-        heatLabel.textContent = HEAT_NAME;
+        heatLabel.textContent = t('镬气');
         shown.feverSecs = -1;
       }
     }
@@ -254,7 +250,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       feverMax = Math.max(feverMax, state.fever);
       fill = state.fever / feverMax;
       const secs = Math.ceil(state.fever);
-      if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = `全开 ${secs}`; }
+      if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = t`全开 ${secs}`; }
     }
     flame.fillTo(fill);
 
@@ -262,7 +258,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (combo !== shown.combo) {
       shown.combo = combo;
       comboBox.hidden = !combo;
-      if (combo) { comboBox.textContent = `${combo}连击`; bump(comboBox); }
+      if (combo) { comboBox.textContent = t`${combo}连击`; bump(comboBox); }
     }
   }
 
@@ -431,10 +427,10 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const canLeave = (dish) => plan.wanted.has(dish.key) || plan.freeHold;
     if (view === 'ready' && slot.match) {
       const extras = extrasWanted(plan, slot);
-      if (extras.length) return ['short', `${SHORT_TEXT} ${extras.map((id) => ingredientName(data, id)).join('、')}`];
-      if (!ring.heat && !canLeave(slot.match)) return ['idle', NOBODY_TEXT];
+      if (extras.length) return ['short', t`还差 ${extras.map((id) => ingredientName(data, id)).join(t('、'))}`];
+      if (!ring.heat && !canLeave(slot.match)) return ['idle', t('没人点')];
     } else if (view === 'done' && slot.dish && !canLeave(slot.dish)) {
-      return ['idle', NOBODY_TEXT];
+      return ['idle', t('没人点')];
     }
     return ['', ring.prompts[view] ?? ''];
   }
@@ -513,7 +509,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // How many name tags fit into the pill over a station (at least one).
   function namesThatFit(ids, room) {
     let n = 0, used = 0;
-    for (const id of ids) { used += ingredientName(data, id).length * TAG_CHAR + TAG_FIXED; if (used > room) break; n++; }
+    for (const id of ids) { used += nameWidth(ingredientName(data, id), TAG_CHAR) + TAG_FIXED; if (used > room) break; n++; }
     return clamp(n, 1, MAX_NEXT_ICONS);
   }
 
@@ -643,10 +639,10 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // What frees a station soonest, for the "…没空" message.
   function howToFree(slots, plan) {
     const done = slots.find((slot) => slot.state === 'done' && (plan.wanted.has(slot.dish.key) || plan.freeHold));
-    if (done) return `先${data.STATIONS[done.station].serveVerb}`;
-    if (slots.some((slot) => slot.state === 'burnt')) return '先倒掉';
-    if (slots.some((slot) => slot.state === 'building' && !slot.dish)) return '先做完这一份';
-    return slots.some((slot) => slot.state === 'done') ? '长按倒掉' : '等一下';
+    if (done) return t`先${data.STATIONS[done.station].serveVerb}`;
+    if (slots.some((slot) => slot.state === 'burnt')) return t('先倒掉');
+    if (slots.some((slot) => slot.state === 'building' && !slot.dish)) return t('先做完这一份');
+    return slots.some((slot) => slot.state === 'done') ? t('长按倒掉') : t('等一下');
   }
 
   // An ingredient no station can take right now: why, and what to do about it. The reason
@@ -659,17 +655,17 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const recipes = level ? recipesTaking(data, level, id) : [];
     const types = new Set(recipes.map((recipe) => recipe.station));
     const slots = lastState ? lastState.slots.filter((slot) => types.has(slot.station)) : [];
-    if (!slots.length) return '现在不能下这个';
+    if (!slots.length) return t('现在不能下这个');
     const plan = planKitchen(lastState);
-    const then = (next) => `${SEP}先下${ingredientName(data, next)}`;
+    const then = (next) => t` · 先下${ingredientName(data, next)}`;
     const open = slots.filter((slot) => slot.state === 'building' && !slot.dish);
 
     const early = open.find((slot) => plan.targets.get(slot.id)?.missing.includes(id));
-    if (early) return '顺序不对' + then(plan.targets.get(early.id).missing[0]);
+    if (early) return t('顺序不对') + then(plan.targets.get(early.id).missing[0]);
 
     const startsDish = recipes.some((recipe) => recipe.steps[0] === id);
     const isFree = slots.some((slot) => slot.state === 'empty');
-    if (!isFree && (startsDish || !open.length)) return `${data.STATIONS[slots[0].station].name}没空${SEP}${howToFree(slots, plan)}`;
+    if (!isFree && (startsDish || !open.length)) return t`${data.STATIONS[slots[0].station].name}没空 · ${howToFree(slots, plan)}`;
 
     // an order these stations could make, with nothing on its way: the most urgent one
     const unmade = plan.uncovered.find((item) => types.has(data.RECIPES[item.recipe].station));
@@ -678,13 +674,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const station = data.STATIONS[slot.station];
       const target = plan.targets.get(slot.id);
       // what is in there fits no waiting order, and somebody waits for something else
-      if (!target && unmade) return `料不对${SEP}长按${station.name}倒掉`;
+      if (!target && unmade) return t`料不对 · 长按${station.name}倒掉`;
       const [next] = target ? target.missing : (slot.match ? [] : slot.next);
-      return next ? '料不对' + then(next) : `料齐了${SEP}先${station.heat ? station.cookVerb : station.serveVerb}`;
+      return next ? t('料不对') + then(next) : t`料齐了 · 先${station.heat ? station.cookVerb : station.serveVerb}`;
     }
     // the dish it is most likely meant for: one somebody waits for, if there is one
     const ordered = plan.uncovered.map((item) => data.RECIPES[item.recipe]).find((recipe) => recipes.includes(recipe));
-    return '顺序不对' + then((ordered ?? recipes[0]).steps[0]);
+    return t('顺序不对') + then((ordered ?? recipes[0]).steps[0]);
   }
 
   // A finished dish (or a kept one, or a drink about to be poured) that cannot be handed to anybody.
@@ -692,17 +688,17 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const slot = evt.kind === 'slot' ? lastState?.slots.find((candidate) => candidate.id === evt.id) : null;
     const dish = slot ? slot.dish ?? slot.match : lastState?.holds[evt.id];
     // its customer is still walking up to the counter
-    if (dish && planKitchen(lastState).wanted.has(dish.key)) return `客人还没到${SEP}等一下`;
-    if (evt.kind === 'hold') return `还${NOBODY_TEXT}${SEP}长按可倒掉`;
+    if (dish && planKitchen(lastState).wanted.has(dish.key)) return t('客人还没到 · 等一下');
+    if (evt.kind === 'hold') return t('还没人点 · 长按可倒掉');
     // nobody is waiting for it and it cannot be kept either
-    return (lastState?.holds.length ? `${HOLD_NAME}满了` : `${NOBODY_TEXT}这个`) + `${SEP}长按倒掉`;
+    return lastState?.holds.length ? t('保温架满了 · 长按倒掉') : t('没人点这个 · 长按倒掉');
   }
 
   // Why a tap was refused and what to do instead, in the words of the station it happened at.
   function rejectText(evt) {
     if (evt.kind === 'ingredient') {
       if (evt.reason === 'no-slot') return noSlotText(evt.id);
-      if (evt.reason === 'not-used') return `${stage ? shiftWord(stage) : ''}用不到这个`;
+      if (evt.reason === 'not-used') return t`${stage ? shiftWord(stage) : ''}用不到这个`;
       return null;
     }
     if (evt.reason === 'no-taker') return noTakerText(evt);
@@ -712,11 +708,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       case 'incomplete': {
         const slot = lastState?.slots.find((s) => s.id === evt.id);
         const missing = evt.missing ?? (slot ? missingForSlot(data, lastState, slot) : []);
-        return missing.length ? `${SHORT_TEXT}：` + missing.map((id) => ingredientName(data, id)).join('、') : '料还没下完';
+        return missing.length ? t`还差：${missing.map((id) => ingredientName(data, id)).join(t('、'))}` : t('料还没下完');
       }
-      case 'empty': return station ? `${station.name}还是空的` : null;
-      case 'cooking': return '还没好';
-      case 'cleaning': return station ? `${station.name}还在清理` : null;
+      case 'empty': return station ? t`${station.name}还是空的` : null;
+      case 'cooking': return t('还没好');
+      case 'cleaning': return station ? t`${station.name}还在清理` : null;
       default: return null;
     }
   }
@@ -727,14 +723,14 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       case 'customerPaid': {
         const key = `customer:${evt.pos}:body`;
         float(key, anchor, 'tk-float--money', '+' + rm(evt.amount));
-        if (evt.tip > 0) float(key, anchor, 'tk-float--tip', '小费 +' + rm(evt.tip));
+        if (evt.tip > 0) float(key, anchor, 'tk-float--tip', t`小费 +${rm(evt.tip)}`);
         break;
       }
       case 'itemServed':
-        if (evt.perfect) float(`customer:${evt.pos}:body`, anchor, 'tk-float--perfect', '刚刚好！');
+        if (evt.perfect) float(`customer:${evt.pos}:body`, anchor, 'tk-float--perfect', t('刚刚好！'));
         break;
       case 'customerLost':
-        float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), '不等了！');
+        float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), t('不等了！'));
         break;
       case 'burn': {
         const station = data.STATIONS[stationTypeOf(evt.slotId)];
@@ -743,7 +739,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         break;
       }
       case 'toHold':
-        float('hold:' + evt.hold, anchor, 'tk-float--note', `先放${HOLD_NAME}`);
+        float('hold:' + evt.hold, anchor, 'tk-float--note', t('先放保温架'));
         break;
       case 'reject': {
         const text = rejectText(evt);
@@ -784,7 +780,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (state.phase === 'ended' && !ended) {
       ended = true;
       root.classList.add('is-ended');
-      showBanner('收档啦', 'tk-banner--end', 0);
+      showBanner(t('收档啦'), 'tk-banner--end', 0);
     }
   }
 

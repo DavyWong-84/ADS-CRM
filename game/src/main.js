@@ -3,7 +3,7 @@
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
 import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
-import { ownedDecor, shopNews, openedOnce } from './game/growth.js';
+import { ownedDecor, shopNews, openedOnce, VERSION_NAMES } from './game/growth.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
@@ -14,9 +14,11 @@ import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
 import { TEXT as FRONT_TEXT } from './art/front/front.js';
+import { t, localize, setLanguage, firstLanguage, addTables } from './lang/lang.js';
+import { DECOR_NAMES } from './art/front/names.js';
 
 const $ = (id) => document.getElementById(id);
-const app = $('app'), canvas = $('scene'), uiRoot = $('ui'), boot = $('boot');
+const app = $('app'), canvas = $('scene'), boot = $('boot');
 const params = new URLSearchParams(location.search);
 
 // On wide screens the game stays a phone-shaped column in the middle.
@@ -83,19 +85,45 @@ const G = {
 
 let stage, ui, audio, icons, store;
 
+// The names and lines of the game's tables follow the language; the shop's signs stay Chinese.
+const PAINTED = ['sign'];
+function localizeTables(...modules) {
+  for (const tables of modules) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, PAINTED);
+}
+
+// The trial build's level without an end, one per venue; its name is written in the language of the moment.
+function addEndless() {
+  for (const stageId of G.trial ? BUILT_STAGES : []) {
+    const level = G.trial.collection.endlessLevel(stageId, data);
+    LEVELS.set(level.id, { stageId, stageDef: data.STAGES[stageId], level, index: data.STAGES[stageId].levels.length });
+  }
+}
+
+// The screens, in the language of the moment. Built again they take the place of the old ones.
+async function buildScreens() {
+  const old = $('ui'), root = ui ? old.cloneNode(false) : old, here = ui && ui.here;
+  if (ui) old.after(root);
+  const next = createUI({ root, data, icons, audio, on: callbacks, keepsProgress: store.persistent, trial: G.trial });
+  next.setSave(G.save);
+  await next.ready;
+  ui = next;
+  if (!here) return;
+  old.remove();
+  ui.show(here.name, here.params);
+  for (const { name, params: with_ } of here.sheets) ui.show(name, with_);
+}
+
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
-  progress(0.08, '生火中…');
-  await fontsReady(Object.values(data.RECIPES).map((r) => r.name).join('') + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
+  const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
   const trial = TRIAL ? await import('./trial.js') : null;
   G.trial = trial;
-  if (trial) {
-    trial.collection.applyTargets(data);
-    for (const stageId of BUILT_STAGES) {
-      const level = trial.collection.endlessLevel(stageId, data);
-      LEVELS.set(level.id, { stageId, stageDef: data.STAGES[stageId], level, index: data.STAGES[stageId].levels.length });
-    }
-  }
+  if (trial) addTables(trial.LANGUAGE_TABLES);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, trial ? trial.powers : {});
+  await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
+  progress(0.08, t('生火中…'));
+  await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
+  if (trial) { trial.collection.applyTargets(data); addEndless(); }
   store = createStore(undefined, trial ? TRIAL_SAVE_KEY : undefined);
   // Progress handed over by the previous version of the page goes through the same
   // checks as a stored one: its shape may be older than this code.
@@ -104,6 +132,7 @@ async function start(kept) {
   if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
   if (trial && trial.prepareSave(G.save)) store.save(G.save);
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
+  if (G.save.settings.lang) await setLanguage(G.save.settings.lang).catch(() => {});
 
   audio = createAudio();
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
@@ -114,7 +143,7 @@ async function start(kept) {
   stage.onContextLost = pause;
   stage.showFront(true);
   layout();
-  progress(0.2, '备料中…');
+  progress(0.2, t('备料中…'));
   await nextFrame();
 
   icons = createIcons({ data });
@@ -122,17 +151,15 @@ async function start(kept) {
   await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.2 + k * 0.4) });
   icons.release();
 
-  ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks, keepsProgress: store.persistent, trial });
-  ui.setSave(G.save);
-  await ui.ready;
-  progress(0.65, '搭档口…');
+  await buildScreens();
+  progress(0.65, t('搭档口…'));
   await nextFrame();
 
   G.mode = 'menu';
   app.dataset.screen = 'title';
   ui.show('title');
   await G.frontReady;
-  progress(1, '开档！');
+  progress(1, t('开档！'));
   boot.classList.add('boot--gone');
   setTimeout(() => boot.remove(), 600);
 
@@ -142,7 +169,7 @@ async function start(kept) {
   bindInput();
   last = performance.now();
   requestAnimationFrame(tick);
-  if (params.has('debug')) window.__tk = { G, stage, ui, data, anchor, startLevel }; // for automated play-tests
+  if (params.has('debug')) window.__tk = { G, stage, get ui() { return ui; }, data, anchor, startLevel }; // for automated play-tests
   window.__ready = true;
   warmOtherVenues();
 }
@@ -251,7 +278,7 @@ function stopLevel() {
   if (G.sim && !G.ended && G.entry.level.endless) {
     const { coins } = G.trial.collection.applyEndless(G.save, G.entry.stageId, G.sim.result());
     keep(null);
-    if (coins > 0) setTimeout(() => ui.toast(`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
+    if (coins > 0) setTimeout(() => ui.toast(t`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
   }
   clearTimeout(G.resultTimer);
   cookingLoops(false);
@@ -304,7 +331,7 @@ function startLevel(levelId, paidUses = {}) {
   G.mode = 'play';
   app.dataset.screen = 'hud';
   ui.show('hud', { level, stage: stageDef, powers });
-  if (Object.values(G.save.stars).filter((count) => count > 0).length >= 2) tipOnce('trayTip', '食材位置不顺手？按暂停，点「摆食材」自己换');
+  if (Object.values(G.save.stars).filter((count) => count > 0).length >= 2) tipOnce('trayTip', t('食材位置不顺手？按暂停，点「摆食材」自己换'));
 }
 
 // The kitchen stands still and the player moves the trays about. then: see G.arrangeThen.
@@ -374,7 +401,7 @@ function finishLevel() {
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
     const canBuy = (data.UPGRADES[stageId] || []).some((u) => upgradeState(G.save, stageId, u.id, data).affordable);
-    if (canBuy) tipOnce('shopTip', '金币够了！点「升级」给店里添点装备');
+    if (canBuy) tipOnce('shopTip', t('金币够了！点「升级」给店里添点装备'));
   }, 1500);
 }
 
@@ -459,6 +486,19 @@ const callbacks = {
     if (key === 'hints' && G.entry) G.hintOn = value && hintsFor(G.entry.level, G.entry.index);
   },
   // the guided first steps run again the next time their levels are played
+  // Another language: only offered on the title and in the settings, never while a level is played.
+  language: async (id) => {
+    try {
+      await setLanguage(id);
+    } catch {
+      ui.toast(t('换不了语言，请检查网络'));
+      return;
+    }
+    G.save.settings.lang = id;
+    store.save(G.save);
+    addEndless();
+    await buildScreens();
+  },
   replayTutorial: () => {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
     store.save(G.save);
@@ -548,7 +588,7 @@ function bindInput() {
       audio.play(station ? soundOf(station).start || 'tap' : 'tap');
     } else {
       audio.play('reject');
-      if (res.reason === 'no-taker') dumpTip('没有客人点这个。长按它可以倒掉重来');
+      if (res.reason === 'no-taker') dumpTip(t('没有客人点这个。长按它可以倒掉重来'));
     }
     // Holding a finger on a station or a kept dish throws it away. Only a press that did
     // nothing else may do that: a slow tap that started the cooking must not dump the dish.
@@ -636,7 +676,7 @@ function handle(evt) {
     G.trial.collection.keepGift(G.save, evt.gift);
     store.save(G.save);
   }
-  if (evt.type === 'toHold') tipOnce('holdTip', '先放上保温架。有客人点这道菜时，点一下它就能上菜');
+  if (evt.type === 'toHold') tipOnce('holdTip', t('先放上保温架。有客人点这道菜时，点一下它就能上菜'));
   if (evt.type === 'feverStart') audio.setLoop('fever', 'main', true);
   if (evt.type === 'feverEnd') audio.setLoop('fever', 'main', false);
   if (evt.type === 'end' && !G.ended) { G.ended = true; finishLevel(); }
@@ -714,7 +754,7 @@ function frame(now) {
     const stuck = stuckSlot();
     if (stuck && stuck !== G.stuck) {
       const station = data.STATIONS[stationOfSlot(stuck)];
-      dumpTip(`料放错了？长按${(station && station.name) || '灶台'}可以倒掉重来`);
+      dumpTip(t`料放错了？长按${(station && station.name) || t('灶台')}可以倒掉重来`);
     }
     G.stuck = stuck;
     // once the level is over the kitchen falls silent, whatever was still on the fire
@@ -758,7 +798,7 @@ function canDraw3d() {
 const hot = window.claude && window.claude.hot;
 const begin = (kept) => start(kept || {}).catch((e) => {
   console.error('[boot] ' + ((e && e.stack) || e));
-  bootText.textContent = canDraw3d() ? '加载失败，请刷新页面再试' : '这个浏览器开不了 3D 画面，请换用新版 Chrome 打开';
+  bootText.textContent = canDraw3d() ? t('加载失败，请刷新页面再试') : t('这个浏览器开不了 3D 画面，请换用新版 Chrome 打开');
   window.__ready = true;
   window.__failed = true;
 });

@@ -66,6 +66,8 @@
     background: linear-gradient(90deg, transparent, rgba(255, 244, 220, .6), transparent); animation: boot-sheen 1.2s linear infinite; }
   @keyframes boot-sheen { to { transform: translateX(100%); } }
   .boot__fill { height: 100%; background: #ffc832; transform: scaleX(.04); transform-origin: left; transition: transform .3s ease; }
+  :lang(th) .boot__name { font: 400 38px/1.3 "Itim", "Noto Sans Thai", sans-serif; letter-spacing: 0; }
+  :lang(th) body { font-family: "Noto Sans Thai", "Thonburi", sans-serif; }
   .boot__text { margin: 0; font-size: 14px; color: rgba(255, 244, 220, .8); min-height: 1.4em; }
 </style>
 </head>
@@ -75,22 +77,51 @@
   <div id="ui"></div>
   <div id="safe"></div>
   <div id="platform">
-    <claude-share hidden><button type="button" aria-label="分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></claude-share>
-    <claude-comment hidden><button type="button" aria-label="留言"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></button></claude-comment>
+    <claude-share hidden><button type="button" data-label data-zh="分享" data-th="แชร์" aria-label="分享"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button></claude-share>
+    <claude-comment hidden><button type="button" data-label data-zh="留言" data-th="แสดงความคิดเห็น" aria-label="留言"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></button></claude-comment>
   </div>
-  <div id="rotate"><div class="rotate__phone"></div><p>请把手机竖起来玩</p></div>
+  <div id="rotate"><div class="rotate__phone"></div><p data-zh="请把手机竖起来玩" data-th="หมุนมือถือเป็นแนวตั้งเพื่อเล่น">请把手机竖起来玩</p></div>
   <div id="boot">
-    <h1 class="boot__name">头家来一碟</h1>
+    <h1 class="boot__name" data-zh="头家来一碟" data-th="เถ้าแก่ ขอจานนึง!">头家来一碟</h1>
     <div class="boot__bar"><div class="boot__fill"></div></div>
-    <p class="boot__text">开炉中…</p>
+    <p class="boot__text" data-boot-th="กำลังติดเตา…">开炉中…</p>
   </div>
 </div>
+<script>
+  // The language before any module has loaded: the player's own choice, else what the phone
+  // speaks (src/lang/lang.js goes on from <html lang>). A phone set to neither language is
+  // taken for a Thai player's when its clock runs on Bangkok time.
+  (function () {
+    var chosen = '', phone = '';
+    try {
+      ['towkay.save.v1', 'towkay.trial.v1'].forEach(function (key) {
+        var save = JSON.parse(localStorage.getItem(key) || 'null');
+        chosen = chosen || (save && save.settings && save.settings.lang) || '';
+      });
+    } catch (e) { /* no storage, or nothing readable in it */ }
+    (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']).forEach(function (tag) {
+      if (!phone && /^(zh|th)\b/i.test(tag)) phone = tag.slice(0, 2).toLowerCase();
+    });
+    try {
+      if (!phone && Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Bangkok') phone = 'th';
+    } catch (e) { /* no time zone to go by */ }
+    if ((chosen || phone) !== 'th') return;
+    document.documentElement.lang = 'th';
+    var font = document.createElement('link');
+    font.rel = 'stylesheet';
+    font.href = 'https://fonts.googleapis.com/css2?family=Itim&family=Noto+Sans+Thai:wght@400..700&display=swap';
+    document.head.appendChild(font);
+    document.querySelectorAll('#boot [data-th], #rotate [data-th]').forEach(function (el) { el.textContent = el.getAttribute('data-th'); });
+    var text = document.querySelector('.boot__text');
+    text.textContent = text.getAttribute('data-boot-th');
+  })();
+</script>
 <script>
   // If the game's code cannot be fetched or started, say so instead of leaving the loader up.
   (function () {
     function failed() {
       var text = document.querySelector('.boot__text');
-      if (text && !window.__ready) text.textContent = '加载失败，请检查网络后刷新再试';
+      if (text && !window.__ready) text.textContent = document.documentElement.lang === 'th' ? 'โหลดไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วรีเฟรชอีกครั้ง' : '加载失败，请检查网络后刷新再试';
     }
     // capture: the error of a script that cannot be fetched does not bubble
     window.addEventListener('error', function (e) { if (!e.target || e.target.tagName !== 'LINK') failed(); }, true);

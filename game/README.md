@@ -14,6 +14,7 @@
 
 - 每家店有自己的升级商店、菜谱本和新手教学；后一家店要在前一家的第 10 关拿到一颗星才开张。
 - 一家店从炒档一路长成酒楼：每过 3 关添一样装饰，款式看这 3 关一共几颗星（3 / 6 / 9 颗 = 普通款 / 升级款 / 满星款）；每家店第 10 关之后大装修。地图和「我的店」里看得到自己的店。旧存档里已经按老规则（上一家店 10 颗星）开张的店，照样开着。
+- 中文、泰文两种语言：第一次打开跟着手机的语言，标题页右上角和设置里随时可以换，换了会记住。店里画在招牌上的字保持中文。
 - 设置里有「全部解锁（试玩用）」开关，方便直接看后面的店。
 - 进度存在浏览器本地，换设备不会跟着走。
 
@@ -38,7 +39,10 @@ python3 -m http.server 8000     # 然后用浏览器打开 http://localhost:8000
 | 菜、食材、价钱、烹饪秒数、关卡、升级、教学文字（炒档） | `src/game/data.js` |
 | 同上（茶室 / 大炒） | `src/game/data-kopitiam.js`、`src/game/data-daichow.js` |
 | 新增一家店 | 照 `data-kopitiam.js` 写一份数据，再配四个美术模块（布景、灶台、生料、成品），登记到 `src/art/foods.js`、`src/stage/rigs.js`、`src/stage/sets.js` |
+| 泰文译文 | `src/lang/th.js`（正式版）、`src/lang/th-trial.js`（只有试玩版才有的），左边中文、右边泰文 |
+| 新增一种语言 | 照 `th.js` 写一份，登记到 `src/lang/lang.js`（`LANGUAGES`、`TABLES`、字体） |
 
+改了中文或泰文后跑一次 `node tools/langcheck.cjs`：它会列出漏翻的、多余的、数字位置对不上的。
 改完数值后跑一次 `node tools/simtest.cjs`：它会用三种水平的「机器人玩家」把每一关打几十遍，
 检查规则有没有被改坏，并给出每关一、二、三星的建议营业额（加 `--suggest` 打印建议值）。
 
@@ -50,6 +54,7 @@ src/game/           规则与内容（纯数据 + 纯逻辑，不依赖画面）
 src/stage/          三维舞台：镜头、灶台、布景、点击判定
 src/art/            所有三维模型的「画法」（程序生成）；front/ 是街上看到的店面和装饰
 assets/             装饰和店面的小图，由 `tools/frontshots.cjs` 拍出来
+src/lang/           语言：切换的规则和泰文对照表
 src/ui/             界面：菜单、关卡内的单子和按钮、教学气泡
 src/audio/          声音与音乐（现场合成）
 tools/              自动测试与截图工具（见下）
@@ -64,6 +69,7 @@ vendor/three/       three.js r182 的副本
 | 命令 | 作用 |
 |---|---|
 | `node tools/simtest.cjs` | 规则测试 + 机器人玩家校准难度，几秒钟跑完 |
+| `node tools/langcheck.cjs` | 每一句文字都有泰文、数值位置对得上、没有漏掉的中文 |
 | `node tools/syntaxcheck.cjs` | 把每个源文件当作模块检查一遍语法（改完代码先跑它，一秒钟） |
 | `node tools/play.cjs --level kopitiam-1 --shots <目录>` | 机器人在真实页面里从标题一路点进去玩完一关，并截图 |
 | `node tools/peek.cjs --level hawker-9 --at 14,30 --out <目录>` | 快进到某一关的某几秒，拍下当时的画面（加 `--trial 1` 看试玩版） |

@@ -2,6 +2,7 @@
 // list of a dish variant (the same rule as "Adding" in game/types.js), which order each
 // cooking slot is being filled for, and what a slot still needs.
 import { h, iconNode } from './dom.js';
+import { isLongName } from '../lang/lang.js';
 
 /**
  * Ingredients of a dish variant in the order to show them: the recipe's base steps minus
@@ -33,7 +34,7 @@ export function ingredientIcon(data, icons, id, extraClass) {
 /** The ingredient's name on its own colour: the same tag on the tray, the chit and the card. */
 export function nameTag(data, id) {
   const name = ingredientName(data, id), color = data.INGREDIENTS[id]?.tag;
-  const el = h('span', { class: 'tk-tag' + (name.length > 3 ? ' is-long' : '') }, name);
+  const el = h('span', { class: 'tk-tag' + (isLongName(name) ? ' is-long' : '') }, name);
   if (color) {
     el.style.setProperty('--tk-tag', color);
     // dark letters on a light tag

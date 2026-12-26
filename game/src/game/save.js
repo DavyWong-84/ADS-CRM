@@ -20,7 +20,7 @@ export function defaultSave() {
     stars: {},
     best: {},
     upgrades: {},
-    settings: { sfx: true, music: true, hints: true, unlockAll: false },
+    settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' },     // lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
@@ -62,6 +62,7 @@ function readSave(text) {
   save.best = cleanMap(raw.best, amount);
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
+  save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
   save.seen = cleanMap(raw.seen, flag);
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;

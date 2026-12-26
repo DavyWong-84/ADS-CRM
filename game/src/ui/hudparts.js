@@ -4,6 +4,7 @@
 // looks like the game.
 import { h, glyph, svgEl, clamp } from './dom.js';
 import { variantIngredients, modLabels, ingredientIcon, dishIcon, nameTag } from './dishes.js';
+import { t, isLongName } from '../lang/lang.js';
 
 /* ------------------------------------------------------------ order chit */
 
@@ -12,7 +13,6 @@ import { variantIngredients, modLabels, ingredientIcon, dishIcon, nameTag } from
 const SLIP_WIDTH = { single: 96, duo: 136 };
 // The same with one big "next ingredient" instead of the row of small pictures.
 const GUIDE_WIDTH = { single: 112, duo: 150 };
-const ALL_IN_TEXT = '料齐了';
 
 /**
  * The paper of an order chit.
@@ -36,7 +36,7 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
     const el = h('div', { class: 'tk-item' },
       h('div', { class: 'tk-item__head' },
         dishIcon(data, icons, item),
-        h('div', { class: 'tk-item__name' + (name.length > 3 ? ' is-long' : '') }, name)),
+        h('div', { class: 'tk-item__name' + (isLongName(name) ? ' is-long' : '') }, name)),
       stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, label))),
       !guide && h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
       h('i', { class: 'tk-item__done' }, glyph('check')));
@@ -47,7 +47,7 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
       showNext = (id) => {
         box.classList.toggle('is-all-in', !id);
         picture.replaceChildren(id ? ingredientIcon(data, icons, id) : glyph('check'));
-        tag.replaceChildren(id ? nameTag(data, id) : ALL_IN_TEXT);
+        tag.replaceChildren(id ? nameTag(data, id) : t('料齐了'));
       };
       showNext(hints[0].id);
       el.append(box);
@@ -67,13 +67,10 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
 
 const RING_RADIUS = 40;                       // in the ring's 100 x 100 viewBox
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-const DEFAULT_BURN_TEXT = '烧焦了！';
-const DUMP_TEXT = '长按倒掉';
-const SERVE_TEXT = '上菜';
 
 /** What the game says when a dish is left too long on this station. */
 export function burnText(station) {
-  return station.burnText ?? DEFAULT_BURN_TEXT;
+  return station.burnText ?? t('烧焦了！');
 }
 
 /**
@@ -92,12 +89,12 @@ export function ringNode(station) {
   const pips = h('div', { class: 'tk-ring__pips' });
   const nextBox = h('div', { class: 'tk-ring__next' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
-  const dump = h('div', { class: 'tk-ring__dump' }, DUMP_TEXT);
+  const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
     svg, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, h('i', { class: 'tk-ring__spin' }));
   return {
     inner, arc, pips, nextBox, prompt, dump,
-    prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: '倒掉' },
+    prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: t('倒掉') },
   };
 }
 
@@ -116,7 +113,7 @@ export function ringOffset(fraction) {
  */
 export function holdTag() {
   const label = h('div', { class: 'tk-hold__label' });
-  const el = h('div', { class: 'tk-hold', hidden: true }, h('div', { class: 'tk-hold__serve' }, SERVE_TEXT), label);
+  const el = h('div', { class: 'tk-hold', hidden: true }, h('div', { class: 'tk-hold__serve' }, t('上菜')), label);
   return { el, label };
 }
 

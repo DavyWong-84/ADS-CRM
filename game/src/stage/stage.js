@@ -19,6 +19,7 @@ import { createTweens, ease } from './tween.js';
 import { createRig } from './rigs.js';
 import { setFor } from './sets.js';
 import { createShopfront } from './shopfront.js';
+import { inChinese } from '../lang/lang.js';
 
 const FOV = 36;
 // Camera set-ups. `points` must stay inside the safe area of the screen.
@@ -253,7 +254,7 @@ export function createStage({ canvas, styleName = 'night' }) {
 
   function menuLines() {
     const ids = b.level ? b.level.recipes : b.stageDef.recipes;
-    return ids.slice(0, 4).map((id) => `${b.data.RECIPES[id].name} RM${b.data.RECIPES[id].price}`);
+    return ids.slice(0, 4).map((id) => `${inChinese(b.data.RECIPES[id], 'name')} RM${b.data.RECIPES[id].price}`);
   }
 
   /* ------------------------------------------------------- camera & size */

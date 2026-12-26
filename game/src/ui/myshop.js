@@ -6,6 +6,7 @@ import { h, glyph } from './dom.js';
 import { button, iconButton, coins } from './parts.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, levelNumber } from '../game/growth.js';
+import { t } from '../lang/lang.js';
 
 const PICTURE = (id, version) => `assets/decor/${id}-${version}.webp`;
 const FRONT_PICTURE = (stageId) => `assets/front/${stageId}.webp`;
@@ -25,7 +26,7 @@ export function createMyShop(ctx) {
   const whole = (text) => h('span', { class: 'tk-nowrap' }, text);     // never broken across two lines
   const levelRange = (slot) => {
     const last = levelNumber(data, slot.stageId, slot.at);
-    return whole(`第 ${last - slot.levels.length + 1}–${last} 关`);
+    return whole(t`第 ${last - slot.levels.length + 1}–${last} 关`);
   };
   const picture = (id, version, cls = '') => h('img', { class: `tk-decorpic ${cls}`, src: PICTURE(id, version), alt: decorName(id, version), loading: 'lazy', draggable: 'false' });
   const starCount = (have, of) => h('span', { class: 'tk-count' }, glyph('star'), `${have}/${of}`);
@@ -34,10 +35,10 @@ export function createMyShop(ctx) {
   function advice(slot, state) {
     if (state.version === null) {
       const left = slot.levels.filter((level) => !(ctx.getSave().stars[level.id] > 0)).length;
-      return left === slot.levels.length ? [levelRange(slot), '都过了就有'] : [`再过 ${left} 关就有`];
+      return left === slot.levels.length ? [levelRange(slot), t('都过了就有')] : [t`再过 ${left} 关就有`];
     }
-    if (state.next === null) return [whole('9 颗星全拿，'), whole('最好的一款')];
-    return [whole(`再 ${state.next - state.stars} 颗星，`), whole(`换「${decorName(slot.id, state.version + 1)}」`)];
+    if (state.next === null) return [whole(t('9 颗星全拿，')), whole(t('最好的一款'))];
+    return [whole(t`再 ${state.next - state.stars} 颗星，`), whole(t`换「${decorName(slot.id, state.version + 1)}」`)];
   }
 
   /* -------------------------------------------------------------------- map */
@@ -47,13 +48,13 @@ export function createMyShop(ctx) {
     const state = decorState(ctx.getSave(), slot), got = state.version !== null;
     return h('button', {
       class: 'tk-decor tk-on' + (got ? ` is-v${state.version}` : ' is-waiting'), type: 'button',
-      'aria-label': `${DECOR_NAMES[slot.id].kind}，${got ? VERSION_NAMES[state.version] + decorName(slot.id, state.version) : '还没有'}，${state.stars}/9 颗星`,
+      'aria-label': t`${DECOR_NAMES[slot.id].kind}，${got ? VERSION_NAMES[state.version] + decorName(slot.id, state.version) : t('还没有')}，${state.stars}/9 颗星`,
       onclick: () => ctx.show('myshop', { stageId: slot.stageId, slotId: slot.id }),
     },
       picture(slot.id, state.version ?? 0),
       h('span', { class: 'tk-decor__body' },
         h('span', { class: 'tk-decor__name' }, h('b', null, DECOR_NAMES[slot.id].kind),
-          got ? h('span', { class: `tk-grade is-v${state.version}` }, VERSION_NAMES[state.version]) : h('span', { class: 'tk-decor__tag' }, '奖励')),
+          got ? h('span', { class: `tk-grade is-v${state.version}` }, VERSION_NAMES[state.version]) : h('span', { class: 'tk-decor__tag' }, t('奖励'))),
         h('span', { class: 'tk-decor__line' }, got ? decorName(slot.id, state.version) + ' · ' : null, advice(slot, state))),
       starCount(state.stars, 9));
   }
@@ -66,23 +67,23 @@ export function createMyShop(ctx) {
     return h('button', { class: 'tk-grow tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => ctx.show('map', { stageId: next }) },
       h('img', { class: 'tk-grow__pic', src: FRONT_PICTURE(next), alt: '', loading: 'lazy', draggable: 'false' }),
       h('span', { class: 'tk-grow__body' },
-        h('b', null, `大装修 → ${stage.name}`),
-        h('small', null, done ? '装修好了，进去看看' : `过了第 ${levelNumber(data, stageId, data.STAGES[stageId].levels.length - 1)} 关就动工`)),
+        h('b', null, t`大装修 → ${stage.name}`),
+        h('small', null, done ? t('装修好了，进去看看') : t`过了第 ${levelNumber(data, stageId, data.STAGES[stageId].levels.length - 1)} 关就动工`)),
       glyph(done ? 'next' : 'lock'));
   }
 
   /** The window over the level list: the shop as it stands, with the way into 我的店. */
   function mapWindow(stageId) {
-    const el = h('button', { class: 'tk-window tk-on', type: 'button', 'aria-label': '我的店', onclick: () => ctx.show('myshop', { stageId }) },
-      h('span', { class: 'tk-window__wait' }, '布置中…'),
-      h('span', { class: 'tk-window__tag' }, '我的店', glyph('next')));
+    const el = h('button', { class: 'tk-window tk-on', type: 'button', 'aria-label': t('我的店'), onclick: () => ctx.show('myshop', { stageId }) },
+      h('span', { class: 'tk-window__wait' }, t('布置中…')),
+      h('span', { class: 'tk-window__tag' }, t('我的店'), glyph('next')));
     return el;
   }
 
   /** In place of the window while the venue is still closed: a picture of what the shop will be. */
   const closedWindow = (stageId) => h('div', { class: 'tk-window tk-window--closed' },
     h('img', { src: FRONT_PICTURE(stageId), alt: '', draggable: 'false' }),
-    h('span', { class: 'tk-stamp tk-stamp--big' }, '还没装修'));
+    h('span', { class: 'tk-stamp tk-stamp--big' }, t('还没装修')));
 
   /* ----------------------------------------------------------------- 我的店 */
   let shown = null;            // the version hanging in the window now
@@ -93,11 +94,11 @@ export function createMyShop(ctx) {
       const id = stageId && data.STAGES[stageId] ? stageId : ctx.knownStage();
       const save = ctx.getSave(), slots = decorSlots(data, id), slot = slots.find((s) => s.id === slotId) ?? null;
       const ids = stageIds.filter((s) => s === id || accessOf(s).open);
-      const windowEl = h('div', { class: 'tk-myshop__window' }, h('span', { class: 'tk-window__wait' }, '布置中…'));
+      const windowEl = h('div', { class: 'tk-myshop__window' }, h('span', { class: 'tk-window__wait' }, t('布置中…')));
       shown = null;
 
       const chips = h('div', { class: 'tk-slots' },
-        h('button', { class: 'tk-slot tk-slot--all tk-on' + (slot ? '' : ' is-current'), type: 'button', onclick: () => ctx.show('myshop', { stageId: id }) }, glyph('map'), h('span', null, '整间店')),
+        h('button', { class: 'tk-slot tk-slot--all tk-on' + (slot ? '' : ' is-current'), type: 'button', onclick: () => ctx.show('myshop', { stageId: id }) }, glyph('map'), h('span', null, t('整间店'))),
         slots.map((s) => {
           const state = decorState(save, s);
           return h('button', { class: 'tk-slot tk-on' + (s === slot ? ' is-current' : '') + (state.version === null ? ' is-waiting' : ''), type: 'button', onclick: () => ctx.show('myshop', { stageId: id, slotId: s.id }) },
@@ -105,7 +106,7 @@ export function createMyShop(ctx) {
         }));
 
       this.el.replaceChildren(
-        h('header', { class: 'tk-bar' }, iconButton('back', '返回', () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, '我的店'), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
+        h('header', { class: 'tk-bar' }, iconButton('back', t('返回'), () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, t('我的店')), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
         ...[ctx.venueTabs(ids, id, (next) => ctx.show('myshop', { stageId: next }))].filter(Boolean),
         windowEl,
         h('div', { class: 'tk-myshop__foot' }, chips, slot ? versionRow(slot) : summary(id, slots)));
@@ -115,7 +116,7 @@ export function createMyShop(ctx) {
 
   function summary(stageId, slots) {
     const save = ctx.getSave(), got = slots.filter((slot) => decorState(save, slot).version !== null).length;
-    const words = got === 0 ? ['每过 3 关，店里就多一样东西。', '星星越多，东西越好。'] : [`「${data.STAGES[stageId].name}」的装饰 ${got}/${slots.length} 样。`, '点上面的图，看看不同的款式。'];
+    const words = got === 0 ? [t('每过 3 关，店里就多一样东西。'), t('星星越多，东西越好。')] : [t`「${data.STAGES[stageId].name}」的装饰 ${got}/${slots.length} 样。`, t('点上面的图，看看不同的款式。')];
     return h('p', { class: 'tk-myshop__note' }, words.map((line) => h('span', { class: 'tk-nowrap' }, line)));
   }
 
@@ -128,12 +129,12 @@ export function createMyShop(ctx) {
         if (shown === version) return;
         shown = version;
         cards.forEach((card, i) => card.classList.toggle('is-shown', i === version));
-        note.replaceChildren(...(reached ? advice(slot, state) : ['先看看样子。', levelRange(slot), whole(`拿 ${VERSION_STARS[version]} 颗星就换上`)]));
+        note.replaceChildren(...(reached ? advice(slot, state) : [t('先看看样子。'), levelRange(slot), whole(t`拿 ${VERSION_STARS[version]} 颗星就换上`)]));
         on.tryDecor(slot.id, version);
       } },
         picture(slot.id, version),
         h('span', { class: 'tk-version__name' }, decorName(slot.id, version)),
-        h('span', { class: 'tk-version__meta' }, own ? h('b', null, '现在用的') : [glyph('star'), `${VERSION_STARS[version]}`]));
+        h('span', { class: 'tk-version__meta' }, own ? h('b', null, t('现在用的')) : [glyph('star'), `${VERSION_STARS[version]}`]));
       return el;
     });
     shown = state.version;
@@ -141,7 +142,7 @@ export function createMyShop(ctx) {
     const save = ctx.getSave(), starsOf = (level) => save.stars[level.id] ?? 0;
     const target = slot.levels.filter((level) => ctx.isLevelOpen(level) && starsOf(level) < 3).sort((a, b) => starsOf(a) - starsOf(b))[0];
     return [h('div', { class: 'tk-versions' }, cards), h('div', { class: 'tk-myshop__row' }, note,
-      target && button('去拿星星', { variant: 'yellow', icon: 'star', cls: 'tk-btn--small', onclick: () => ctx.show('intro', { level: target }) }))];
+      target && button(t('去拿星星'), { variant: 'yellow', icon: 'star', cls: 'tk-btn--small', onclick: () => ctx.show('intro', { level: target }) }))];
   }
 
   /* ---------------------------------------------------------------- the moment */
@@ -161,7 +162,7 @@ export function createMyShop(ctx) {
       const { id, stageId, from: before, to } = news.decor;
       const slot = decorSlots(data, stageId).find((s) => s.id === id), state = decorState(ctx.getSave(), slot);
       const windowEl = h('div', { class: 'tk-reward__window' });
-      const next = news.grown ? button('大装修！', { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news: { decor: null, grown: news.grown }, onward }) })
+      const next = news.grown ? button(t('大装修！'), { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news: { decor: null, grown: news.grown }, onward }) })
         : button(onward.label, { variant: 'red', icon: onward.icon, cls: 'tk-btn--big', onclick: onward.go });
       const foot = h('div', { class: 'tk-reward__foot is-quiet' },
         h('div', { class: 'tk-reward__card' },
@@ -169,10 +170,10 @@ export function createMyShop(ctx) {
           h('h2', { class: 'tk-reward__name' }, decorName(id, to)),
           h('div', { class: 'tk-reward__row' }, [0, 1, 2].map((v) => h('span', { class: 'tk-reward__step' + (v === to ? ' is-now' : v < to ? ' is-past' : '') },
             picture(id, v), h('small', null, glyph('star'), VERSION_STARS[v])))),
-          h('p', { class: 'tk-reward__note' }, levelRange(slot), whole(`一共 ${state.stars} 颗星。`), state.next === null ? whole('满星，最好的一款！') : [advice(slot, state), '。'])),
+          h('p', { class: 'tk-reward__note' }, levelRange(slot), whole(t`一共 ${state.stars} 颗星。`), state.next === null ? whole(t('满星，最好的一款！')) : [advice(slot, state), t('。')])),
         next);
       this.el.replaceChildren(
-        h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, before === null ? '店里添新东西' : '换上更好的')),
+        h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, before === null ? t('店里添新东西') : t('换上更好的'))),
         windowEl, foot);
       // first the shop as it was, then closer, then the new thing comes down
       const shot = { stageId, el: windowEl, decor: { [id]: before } };
@@ -191,22 +192,22 @@ export function createMyShop(ctx) {
     // The big renovation: a hoarding goes up, work is heard behind it, and the new shop is there.
     renovation(stageId, onward) {
       const stage = data.STAGES[stageId], windowEl = h('div', { class: 'tk-reward__window' });
-      const boards = h('div', { class: 'tk-hoarding is-up', 'aria-hidden': 'true' }, h('span', null, '装修中'), h('small', null, '一锅端 · 很快重新开张'));
+      const boards = h('div', { class: 'tk-hoarding is-up', 'aria-hidden': 'true' }, h('span', null, t('装修中')), h('small', null, t('一锅端 · 很快重新开张')));
       const foot = h('div', { class: 'tk-reward__foot is-quiet' },
         h('div', { class: 'tk-reward__card' },
-          h('p', { class: 'tk-reward__kind' }, '大装修完成'),
-          h('h2', { class: 'tk-reward__name' }, stage.sign ?? stage.name),
-          h('p', { class: 'tk-reward__note' }, `${stage.sub}。新菜单：`, stage.recipes.slice(0, 4).map((id, i, all) => whole(data.RECIPES[id].name + (i < all.length - 1 ? '、' : ' …'))))),
-        button(`进${stage.name}`, { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => on.toMap(stageId) }),
-        onward.map && button('先回地图', { variant: 'ghost', cls: 'tk-btn--small', onclick: onward.map }));
-      const head = h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, '大装修'));
+          h('p', { class: 'tk-reward__kind' }, t('大装修完成')),
+          h('h2', { class: 'tk-reward__name' }, t`一锅端${stage.name}`),
+          h('p', { class: 'tk-reward__note' }, t`${stage.sub}。新菜单：`, stage.recipes.slice(0, 4).map((id, i, all) => whole(data.RECIPES[id].name + (i < all.length - 1 ? t('、') : ' …'))))),
+        button(t`进${stage.name}`, { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => on.toMap(stageId) }),
+        onward.map && button(t('先回地图'), { variant: 'ghost', cls: 'tk-btn--small', onclick: onward.map }));
+      const head = h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, t('大装修')));
       this.el.replaceChildren(head, windowEl, boards, foot);
       for (const at of [150, 480, 810]) steps.push(setTimeout(() => ctx.sfx('add'), at));
       const least = new Promise((resolve) => steps.push(setTimeout(resolve, HOARDING_MS)));
       Promise.all([on.front({ stageId, el: windowEl, look: 'shop' }), least]).then(() => {
         if (this.el.hidden) return;
         boards.classList.remove('is-up');
-        head.firstElementChild.textContent = '新店开张';
+        head.firstElementChild.textContent = t('新店开张');
         ctx.sfx('win');
         steps.push(setTimeout(() => foot.classList.remove('is-quiet'), 900));
       });

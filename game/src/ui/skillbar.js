@@ -5,12 +5,13 @@
 import { h, prefersLessMotion } from './dom.js';
 import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS } from './skillicons.js';
 import { nameTag } from './dishes.js';
+import { t, localize } from '../lang/lang.js';
 
 export const SKILL_BAR_H = 66;                // px the camera keeps free for the row (main.js layout)
 const PACKET_W = 46, PACKET_H = 56;
 const PACKET_LAST_SECONDS = 3;                // it starts to blink this long before it goes
 const CALL_AT = 0.3;                          // patience at which the skill that would help lights up
-const REFUSALS = { 'none-left': '这关用完了', running: '还在用着', 'not-needed': '现在还不用' };
+const REFUSALS = localize({ 'none-left': '这关用完了', running: '还在用着', 'not-needed': '现在还不用' });
 
 /**
  * @param {{ data: object, on: object, powers: object }} ctx  powers = game/powers.js
@@ -98,7 +99,7 @@ export function createSkillBar({ data, on, powers }) {
     for (const packet of state.packets) {
       let rec = packets.get(packet.uid);
       if (!rec) {
-        const el = h('button', { class: 'tks-packet tk-on', type: 'button', 'aria-label': '红包', onclick: () => on.tapPacket(packet.uid) },
+        const el = h('button', { class: 'tks-packet tk-on', type: 'button', 'aria-label': t('红包'), onclick: () => on.tapPacket(packet.uid) },
           h('span', { class: 'tks-packet__in' }, packetIcon()));
         rec = { el, x: 0, y: 0, late: false };
         packets.set(packet.uid, rec);
@@ -125,7 +126,7 @@ export function createSkillBar({ data, on, powers }) {
       }
       if (wanted !== rec.shown) { rec.shown = wanted; rec.el.classList.toggle('is-shown', wanted); }
       if (!wanted) return;
-      const text = customer.secret ? '问一问' : '招呼';
+      const text = customer.secret ? t('问一问') : t('招呼');
       if (text !== rec.text) { rec.text = text; rec.el.replaceChildren(h('span', null, text)); }
       const a = anchor(`customer:${pos}:body`);
       const x = Math.round(a.x), y = Math.round(a.y);
@@ -146,7 +147,7 @@ export function createSkillBar({ data, on, powers }) {
     if (left === livesLeft) return;
     if (livesLeft !== null) pop(el);
     livesLeft = left;
-    el.replaceChildren(h('span', { class: 'tks-lives', 'aria-label': `还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
+    el.replaceChildren(h('span', { class: 'tks-lives', 'aria-label': t`还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
   }
 
   function frame(state, anchor) {
@@ -163,9 +164,9 @@ export function createSkillBar({ data, on, powers }) {
 
   /** What was in a packet, as picture and words (also used on the bill). */
   function giftLabel(gift) {
-    if (gift.kind === 'use') return [skillIcon(gift.skill), `${SKILLS[gift.skill].short} +${gift.count} 次`];
-    if (gift.kind === 'shards') return [shardIcon(gift.skill), `${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
-    if (gift.kind === 'card') return [nameTag(data, gift.ingredient), ` 食材卡 ×${gift.count}`];
+    if (gift.kind === 'use') return [skillIcon(gift.skill), t`${SKILLS[gift.skill].short} +${gift.count} 次`];
+    if (gift.kind === 'shards') return [shardIcon(gift.skill), t`${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
+    if (gift.kind === 'card') return [nameTag(data, gift.ingredient), t` 食材卡 ×${gift.count}`];
     return [coinIcon(), `+${data.CURRENCY}${gift.amount}`];
   }
 
@@ -180,17 +181,17 @@ export function createSkillBar({ data, on, powers }) {
     } else if (evt.type === 'reject' && evt.kind === 'skill' && REFUSALS[evt.reason]) {
       show.float('hud:skill:' + evt.id, anchor, 'tk-float--reject', REFUSALS[evt.reason]);
     } else if (evt.type === 'wave') {
-      show.banner(`第 ${evt.number} 轮，更快了！`, 'tks-banner', 1100, { '--tks-c': '#E5342B' });
+      show.banner(t`第 ${evt.number} 轮，更快了！`, 'tks-banner', 1100, { '--tks-c': '#E5342B' });
     } else if (evt.type === 'greet') {
       const at = `customer:${evt.pos}:body`;
       show.float(at, anchor, 'tks-call', GREET.calls[evt.uid % GREET.calls.length]);
       setTimeout(() => show.float(at, anchor, 'tks-reply', GREET.replies[evt.customerType]), 420);
     } else if (evt.type === 'reject' && evt.kind === 'customer' && evt.reason === 'greeted') {
-      show.float(`customer:${evt.id}:body`, anchor, 'tk-float--reject', '打过招呼了');
+      show.float(`customer:${evt.id}:body`, anchor, 'tk-float--reject', t('打过招呼了'));
     } else if (evt.type === 'revealed') {
       secrets.get(evt.uid)?.classList.add('is-told');
     } else if (evt.type === 'regularServed') {
-      show.float(`customer:${evt.pos}:body`, anchor, 'tks-reply tks-reply--heart', evt.remembered ? '还是你懂我！' : '好吃！', h('i', { class: 'tks-heart' }));
+      show.float(`customer:${evt.pos}:body`, anchor, 'tks-reply tks-reply--heart', evt.remembered ? t('还是你懂我！') : t('好吃！'), h('i', { class: 'tks-heart' }));
     }
   }
 
@@ -208,7 +209,7 @@ export function createSkillBar({ data, on, powers }) {
       const { id, hearts } = customer.regular;
       paper.append(h('span', { class: 'tks-temper tks-temper--regular' }, h('i', { class: 'tks-heart' }), REGULARS.people[id].name, hearts > 0 && h('small', null, String(hearts))));
       if (customer.secret) {
-        const cover = h('div', { class: 'tks-usual' }, h('b', null, '老样子'), h('small', null, '还记得吗？'));
+        const cover = h('div', { class: 'tks-usual' }, h('b', null, t('老样子')), h('small', null, t('还记得吗？')));
         paper.append(cover);
         secrets.set(customer.uid, cover);
       }

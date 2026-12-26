@@ -4,6 +4,7 @@
 // pointer events so a tap on the spotlighted thing still reaches the 3D scene; taps are
 // observed on the window.
 import { h, glyph, clamp, shake, prefersLessMotion } from './dom.js';
+import { t } from '../lang/lang.js';
 
 // Spotlight radius (CSS px at scale 1) by the kind of thing pointed at.
 // The UI's own targets ('hud:*') come with a size and get a rounded window of that size instead.
@@ -23,8 +24,8 @@ export function createCoach({ on, hudAnchor }) {
   const hole = h('div', { class: 'tk-coach__hole' }, flash);
   const hand = h('div', { class: 'tk-coach__hand' }, h('div', { class: 'tk-coach__finger' }, glyph('hand')));
   const text = h('p', { class: 'tk-coach__text' });
-  const more = h('p', { class: 'tk-coach__more' }, '点任意处继续');
-  const bubble = h('div', { class: 'tk-coach__bubble' }, h('span', { class: 'tk-coach__who' }, '老头家'), text, more);
+  const more = h('p', { class: 'tk-coach__more' }, t('点任意处继续'));
+  const bubble = h('div', { class: 'tk-coach__bubble' }, h('span', { class: 'tk-coach__who' }, t('老头家')), text, more);
   const root = h('div', { class: 'tk-coach', hidden: true }, hole, hand, bubble);
 
   let stepId = null;

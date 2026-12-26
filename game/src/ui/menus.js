@@ -13,20 +13,20 @@ import { decorSlots, levelNumber } from '../game/growth.js';
 import { createMyShop } from './myshop.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { createHelp } from './help.js';
+import { t, LANGUAGES, language, otherLanguages } from '../lang/lang.js';
 
-const TITLE = '头家来一碟';
 const STAR_STAMP_FIRST_MS = 550;   // pause before the first star is stamped on the bill
 const STAR_STAMP_EVERY_MS = 420;
 
 // What one level of an upgrade gives, as a short tag. Multipliers read as percentages.
 const percent = (mul) => Math.round(Math.abs(mul - 1) * 100) + '%';
 const EFFECT_TAG = {
-  holds: (n) => `保温架 +${n}`,
-  cookMul: (mul) => `快 ${percent(mul)}`,
-  doneWindowMul: (mul) => `耐放 +${percent(mul)}`,
-  patienceMul: (mul) => `耐心 +${percent(mul)}`,
-  tipMul: (mul) => `小费 +${percent(mul)}`,
-  feverTime: (secs) => `镬气全开 +${secs} 秒`,
+  holds: (n) => t`保温架 +${n}`,
+  cookMul: (mul) => t`快 ${percent(mul)}`,
+  doneWindowMul: (mul) => t`耐放 +${percent(mul)}`,
+  patienceMul: (mul) => t`耐心 +${percent(mul)}`,
+  tipMul: (mul) => t`小费 +${percent(mul)}`,
+  feverTime: (secs) => t`镬气全开 +${secs} 秒`,
 };
 
 // RM2 for whole amounts, RM0.80 otherwise.
@@ -95,7 +95,7 @@ export function createMenus(ctx) {
   // would be of use yet). `open` replaces the default way of opening the shop.
   function shopButton(stageId, cls = '', open = () => on.openShop(stageId)) {
     const canBuy = accessOf(stageId).open && canAffordUpgrade(data, ctx.getSave(), stageId);
-    return button('升级', { variant: 'yellow', icon: 'upgrade', cls, onclick: open, dot: canBuy ? '金币够买新的升级' : null });
+    return button(t('升级'), { variant: 'yellow', icon: 'upgrade', cls, onclick: open, dot: canBuy ? t('金币够买新的升级') : null });
   }
 
   function settingSwitch(key, icon, label, note, aside) {
@@ -106,7 +106,7 @@ export function createMenus(ctx) {
     },
       h('span', { class: 'tk-switch__icon' }, glyph(icon)),
       h('span', { class: 'tk-switch__text' }, h('b', null, label, aside && h('small', null, aside)), note && h('small', null, note)),
-      h('span', { class: 'tk-switch__knob' }, value ? '开' : '关'));
+      h('span', { class: 'tk-switch__knob' }, value ? t('开') : t('关')));
   }
 
   // The ingredients of a dish in cooking order, each with its name: 虾 > 粿条 > 豆芽 (+ 鸡蛋).
@@ -134,8 +134,8 @@ export function createMenus(ctx) {
   function cookLine(recipe) {
     const station = data.STATIONS[recipe.station];
     return station.heat
-      ? h('p', { class: 'tk-recipe__cook' }, glyph('clock'), `${station.cookVerb} ${recipe.cook.toFixed(1)} 秒，好了就${station.serveVerb}`)
-      : h('p', { class: 'tk-recipe__cook' }, glyph('check'), `不用等，料齐了点一下就${station.serveVerb}`);
+      ? h('p', { class: 'tk-recipe__cook' }, glyph('clock'), t`${station.cookVerb} ${recipe.cook.toFixed(1)} 秒，好了就${station.serveVerb}`)
+      : h('p', { class: 'tk-recipe__cook' }, glyph('check'), t`不用等，料齐了点一下就${station.serveVerb}`);
   }
 
   /**
@@ -145,22 +145,22 @@ export function createMenus(ctx) {
   function venueTabs(ids, currentId, onPick) {
     if (ids.length < 2) return null;
     const save = ctx.getSave();
-    return h('nav', { class: 'tk-venues', 'aria-label': '店面' }, ids.map((id) => {
+    return h('nav', { class: 'tk-venues', 'aria-label': t('店面') }, ids.map((id) => {
       const stage = data.STAGES[id];
       const open = accessOf(id).open;
       const earned = starsIn(save, stage);
       return h('button', {
         class: 'tk-venue' + (id === currentId ? ' is-current' : '') + (open ? '' : ' is-locked') + ' tk-on',
         type: 'button', 'aria-pressed': String(id === currentId),
-        'aria-label': stage.name + (open ? `，${earned} 颗星` : '，还没开张'),
+        'aria-label': stage.name + (open ? t`，${earned} 颗星` : t('，还没开张')),
         onclick: () => { if (id !== currentId) onPick(id); },
       },
         h('span', { class: 'tk-venue__name' }, stage.name),
         open
           ? h('span', { class: 'tk-venue__meta' }, glyph('star'), `${earned}/${stage.levels.length * 3}`)
-          : h('span', { class: 'tk-venue__meta' }, glyph('lock'), '未开张'),
+          : h('span', { class: 'tk-venue__meta' }, glyph('lock'), t('未开张')),
         // a venue the player has earned but not played yet
-        open && stage.unlock && earned === 0 && h('span', { class: 'tk-venue__new' }, '新'));
+        open && stage.unlock && earned === 0 && h('span', { class: 'tk-venue__new' }, t('新')));
     }));
   }
 
@@ -179,18 +179,20 @@ export function createMenus(ctx) {
       const windowEl = h('div', { class: 'tk-title__window' });
       this.el.replaceChildren(
         h('div', { class: 'tk-title__tools' },
-          settingToggle('sfx', 'sound', '音效'),
-          settingToggle('music', 'music', '音乐')),
+          // every other language by its own name, so that whoever needs it can read it
+          otherLanguages().map((id) => h('button', { class: 'tk-langbtn tk-on', type: 'button', lang: id, onclick: () => on.language(id) }, glyph('globe'), LANGUAGES[id])),
+          settingToggle('sfx', 'sound', t('音效')),
+          settingToggle('music', 'music', t('音乐'))),
         h('div', { class: 'tk-sign' },
-          h('p', { class: 'tk-sign__strip' }, '夜市现炒 · 镬气十足'),
-          h('h1', { class: 'tk-sign__name' }, TITLE)),
+          h('p', { class: 'tk-sign__strip' }, t('夜市现炒 · 镬气十足')),
+          h('h1', { class: 'tk-sign__name' }, t('头家来一碟'))),
         ...(extra ? [extra.titleBadge()] : []),
         windowEl,
         h('div', { class: 'tk-title__foot' },
-          h('p', { class: 'tk-neon' }, '从路边炒档到酒楼'),
-          button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() }),
-          button('怎么玩', { variant: 'ghost', icon: 'help', cls: 'tk-btn--small', onclick: () => ctx.show('help') }),
-          ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, '这个浏览器存不了进度，关掉页面就要从头玩')));
+          h('p', { class: 'tk-neon' }, t('从路边炒档到酒楼')),
+          button(t('开档'), { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() }),
+          button(t('怎么玩'), { variant: 'ghost', icon: 'help', cls: 'tk-btn--small', onclick: () => ctx.show('help') }),
+          ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, t('这个浏览器存不了进度，关掉页面就要从头玩'))));
       on.front({ stageId: homeStageId(data, ctx.getSave()), el: windowEl, look: 'shop' });
     },
   };
@@ -199,24 +201,24 @@ export function createMenus(ctx) {
   // A venue the shop has not grown into yet: a picture of what it will be, and in plain words
   // what brings it and how far the player has come.
   function closedVenue(stage, need) {
-    const menu = unbroken(stage.recipes.map((id) => data.RECIPES[id].name), '、');
+    const menu = unbroken(stage.recipes.map((id) => data.RECIPES[id].name), t('、'));
     return h('div', { class: 'tk-closed' },
       h('div', { class: 'tk-closed__note' },
         h('p', { class: 'tk-closed__rule' },
-          h('span', { class: 'tk-nowrap' }, `「${need.name}」`, h('b', null, `${need.levels} 关`), '都过了，'),
-          h('span', { class: 'tk-nowrap' }, `就大装修成「${stage.name}」`)),
+          h('span', { class: 'tk-nowrap' }, t`「${need.name}」`, h('b', null, t`${need.levels} 关`), t('都过了，')),
+          h('span', { class: 'tk-nowrap' }, t`就大装修成「${stage.name}」`)),
         h('div', { class: 'tk-closed__meter' }, h('i', { style: { width: (need.have / need.levels) * 100 + '%' } })),
-        h('p', { class: 'tk-closed__have' }, `已经过了 ${need.have} 关，还差 ${need.levels - need.have} 关`)),
-      h('p', { class: 'tk-closed__menu' }, '到时候卖：', menu),
-      button(`回「${need.name}」继续`, { variant: 'yellow', icon: 'back', onclick: () => ctx.show('map', { stageId: need.stageId }) }));
+        h('p', { class: 'tk-closed__have' }, t`已经过了 ${need.have} 关，还差 ${need.levels - need.have} 关`)),
+      h('p', { class: 'tk-closed__menu' }, t('到时候卖：'), menu),
+      button(t`回「${need.name}」继续`, { variant: 'yellow', icon: 'back', onclick: () => ctx.show('map', { stageId: need.stageId }) }));
   }
 
   function levelPlate(stageId, stage, i, isNext) {
     const level = stage.levels[i], open = isLevelOpen(stage, i), number = levelNumber(data, stageId, i);
     return h('li', null, h('button', {
       class: `tk-plate ${open ? (isNext ? 'is-next' : '') : 'is-locked'} tk-on`, type: 'button',
-      'aria-label': `第 ${number} 关 ${level.name}` + (open ? '' : '（未解锁）'),
-      onclick: () => (open ? ctx.show('intro', { level }) : ctx.toast('先在上一关拿到一颗星')),
+      'aria-label': t`第 ${number} 关 ${level.name}` + (open ? '' : t('（未解锁）')),
+      onclick: () => (open ? ctx.show('intro', { level }) : ctx.toast(t('先在上一关拿到一颗星'))),
     },
       h('span', { class: 'tk-plate__no' }, String(number)),
       h('span', { class: 'tk-plate__name' }, level.name),
@@ -250,29 +252,29 @@ export function createMenus(ctx) {
       const soon = Object.values(data.COMING_SOON).map((shop) =>
         h('li', { class: 'tk-shutter' },
           h('span', { class: 'tk-shutter__sign' }, shop.name),
-          h('span', { class: 'tk-shutter__door' }, h('span', { class: 'tk-stamp tk-stamp--big' }, '即将开张')),
+          h('span', { class: 'tk-shutter__door' }, h('span', { class: 'tk-stamp tk-stamp--big' }, t('即将开张'))),
           h('span', { class: 'tk-shutter__sub' }, unbroken(shop.sub.split(' · '), ' · '))));
 
       this.el.replaceChildren(
         h('header', { class: 'tk-bar' },
-          iconButton('back', '回到标题', () => on.toTitle()),
+          iconButton('back', t('回到标题'), () => on.toTitle()),
           coins(save.coins),
           h('span', { class: 'tk-bar__gap' }),
           shopButton(id, 'tk-btn--small'),
-          button('菜谱', { variant: 'paper', icon: 'book', cls: 'tk-btn--small', onclick: () => on.openRecipes(id) }),
-          iconButton('gear', '设置', () => ctx.show('settings'))),
+          button(t('菜谱'), { variant: 'paper', icon: 'book', cls: 'tk-btn--small', onclick: () => on.openRecipes(id) }),
+          iconButton('gear', t('设置'), () => ctx.show('settings'))),
         venueTabs(stageIds, id, (next) => ctx.show('map', { stageId: next })),
         h('div', { class: 'tk-mapwindow' }, windowEl,
           h('div', { class: 'tk-stagehead' },
             h('h2', { class: 'tk-stagehead__name' }, stage.name),
             access.open && h('div', { class: 'tk-stagehead__stars' },
-              earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, '满星'),
+              earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, t('满星')),
               glyph('star'), `${earned}/${total}`))),
         ...[extra && access.open && extra.mapRow()].filter(Boolean),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           access.open ? levelRoad(id, stage) : closedVenue(stage, access.need),
           extra && access.open && extra.endlessPlate(id),
-          soon.length > 0 && h('h3', { class: 'tk-subhead' }, '下一站'),
+          soon.length > 0 && h('h3', { class: 'tk-subhead' }, t('下一站')),
           soon.length > 0 && h('ul', { class: 'tk-soon' }, soon))));
       if (access.open) on.front({ stageId: id, el: windowEl, look: 'map', clip: true, foot: STAGEHEAD_H });
     },
@@ -291,7 +293,7 @@ export function createMenus(ctx) {
   function tipNote(level) {
     if (!level.intro?.tip) return null;
     return h('div', { class: 'tk-note tk-note--tip' },
-      h('span', { class: 'tk-note__tag' }, glyph('bulb'), '头家提示'),
+      h('span', { class: 'tk-note__tag' }, glyph('bulb'), t('头家提示')),
       h('p', { class: 'tk-note__text' }, level.intro.tip));
   }
 
@@ -300,13 +302,13 @@ export function createMenus(ctx) {
       const recipe = data.RECIPES[level.intro.dish];
       const dish = plainDish(level.intro.dish);
       return h('div', { class: 'tk-note' },
-        h('span', { class: 'tk-note__tag' }, '新菜上档'),
+        h('span', { class: 'tk-note__tag' }, t('新菜上档')),
         h('div', { class: 'tk-note__head' },
           dishIcon(data, icons, dish),
           h('div', null,
             h('h3', { class: 'tk-note__name' }, recipe.name),
             h('p', { class: 'tk-note__sub' }, `${recipe.latin} · ${rm(priceOf(stageOfLevel(data, level.id).stageId, level.intro.dish))}`))),
-        h('p', { class: 'tk-note__text' }, `用${data.STATIONS[recipe.station].name}做，照这个顺序下料：`),
+        h('p', { class: 'tk-note__text' }, t`用${data.STATIONS[recipe.station].name}做，照这个顺序下料：`),
         steps(dish),
         cookLine(recipe));
     }
@@ -321,11 +323,11 @@ export function createMenus(ctx) {
       // it that is always right.
       const commitVerb = station.heat ? station.cookVerb : station.serveVerb;
       const how = mod.add
-        ? ['单子上有这个章：', `下完料、${commitVerb}之前`, `多放一份${ingredientName(data, mod.add)}。`]
-        : ['单子上有这个章：', `别放${ingredientName(data, mod.skip)}，`, '其他照旧。'];
-      const price = mod.price > 0 ? `多收 ${rm(mod.price)}` : mod.price < 0 ? `少收 ${rm(-mod.price)}` : null;
+        ? [t('单子上有这个章：'), t`下完料、${commitVerb}之前`, t`多放一份${ingredientName(data, mod.add)}。`]
+        : [t('单子上有这个章：'), t`别放${ingredientName(data, mod.skip)}，`, t('其他照旧。')];
+      const price = mod.price > 0 ? t`多收 ${rm(mod.price)}` : mod.price < 0 ? t`少收 ${rm(-mod.price)}` : null;
       return h('div', { class: 'tk-note' },
-        h('span', { class: 'tk-note__tag' }, '新要求'),
+        h('span', { class: 'tk-note__tag' }, t('新要求')),
         h('div', { class: 'tk-note__head' },
           h('span', { class: 'tk-stamp tk-stamp--big' }, mod.label),
           h('div', null,
@@ -350,25 +352,25 @@ export function createMenus(ctx) {
     render({ level }) {
       const { stageId, stage, index } = stageOfLevel(data, level.id);
       mapStageId = stageId;        // "back to the map" returns to this level's venue
-      const menu = unbroken(level.recipes.map((id) => data.RECIPES[id].name), '、');
+      const menu = unbroken(level.recipes.map((id) => data.RECIPES[id].name), t('、'));
       const shownAt = performance.now();
       const begin = (how) => () => {
         if (performance.now() - shownAt < INTRO_GUARD_MS || startButton.classList.contains('is-busy')) return;
         // Building another venue's kitchen takes a moment: show it, and let that be painted first.
         startButton.classList.add('is-busy');
-        startButton.querySelector('span').textContent = '备料中…';
+        startButton.querySelector('span').textContent = t('备料中…');
         requestAnimationFrame(() => requestAnimationFrame(() => { if (!intro.el.hidden) on.play(level.id, how); }));
       };
-      const startButton = button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: begin() });
+      const startButton = button(t('开档'), { variant: 'red', cls: 'tk-btn--big', onclick: begin() });
       // Not before a level has been played: until then there is nothing to have an opinion about.
       const played = Object.values(ctx.getSave().stars).some((count) => count > 0);
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         level.endless ? extra.endlessBoard(level, stage) : h('div', { class: 'tk-board' },
-          h('p', { class: 'tk-board__no' }, `${stage.name} · 第 ${levelNumber(data, stageId, index)} 关`),
+          h('p', { class: 'tk-board__no' }, t`${stage.name} · 第 ${levelNumber(data, stageId, index)} 关`),
           h('h2', { class: 'tk-board__name' }, level.name),
           h('ul', { class: 'tk-board__goals' }, level.stars.map((goal, i) =>
             h('li', null, stars(i + 1, 'tk-stars--chalk'), h('i', { class: 'tk-board__dots' }), h('b', null, rm(goal, 0))))),
-          h('p', { class: 'tk-board__meta' }, h('span', { class: 'tk-nowrap' }, `${shiftWord(stage)} ${level.customers} 位客人`), ' · 卖', menu)),
+          h('p', { class: 'tk-board__meta' }, h('span', { class: 'tk-nowrap' }, t`${shiftWord(stage)} ${level.customers} 位客人`), t(' · 卖'), menu)),
         extra && extra.newNote(level),
         introNote(level),
         tipNote(level),
@@ -376,8 +378,8 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-actions' },
           startButton,
           h('div', { class: 'tk-actions__row' },
-            button('回地图', { variant: 'ghost', icon: 'back', onclick: () => on.toMap() }),
-            played && button('摆食材', { variant: 'ghost', icon: 'swap', onclick: begin({ arrange: true }) }))))));
+            button(t('回地图'), { variant: 'ghost', icon: 'back', onclick: () => on.toMap() }),
+            played && button(t('摆食材'), { variant: 'ghost', icon: 'swap', onclick: begin({ arrange: true }) }))))));
       this.fit();
     },
     // A new dish plus a tip can be taller than a short phone. The buttons then stick to the
@@ -399,23 +401,23 @@ export function createMenus(ctx) {
     el: h('section', { class: 'tk-overlay tk-pause', hidden: true }),
     render() {
       this.el.replaceChildren(h('div', { class: 'tk-panel' },
-        h('h2', { class: 'tk-panel__title' }, '休息一下'),
+        h('h2', { class: 'tk-panel__title' }, t('休息一下')),
         // hide the overlay right away; main.js un-freezes the level in on.resume()
-        button('继续营业', { variant: 'red', icon: 'play', onclick: () => { ctx.show('hud'); on.resume(); } }),
+        button(t('继续营业'), { variant: 'red', icon: 'play', onclick: () => { ctx.show('hud'); on.resume(); } }),
         h('div', { class: 'tk-panel__row' },
-          button('重新开档', { variant: 'paper', icon: 'retry', onclick: () => on.retry() }),
+          button(t('重新开档'), { variant: 'paper', icon: 'retry', onclick: () => on.retry() }),
           // what is bought now is not on the counter of the level in play: the shop says so
           shopButton(mapStageId, '', () => ctx.show('shop', { stageId: mapStageId, midLevel: true }))),
         h('div', { class: 'tk-panel__row' },
-          button('看菜谱', { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
-          button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
-        button('摆食材', { variant: 'paper', icon: 'swap', cls: 'tk-btn--small', onclick: () => on.arrange() }),
+          button(t('看菜谱'), { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
+          button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
+        button(t('摆食材'), { variant: 'paper', icon: 'swap', cls: 'tk-btn--small', onclick: () => on.arrange() }),
         // 不打烊 has no last customer: leaving it closes the shop and brings the bill (main.js)
-        button(inEndless ? '收档算账' : '回地图', { variant: 'ghost', icon: inEndless ? 'star' : 'map', onclick: () => (inEndless ? on.closeShop() : on.toMap()) }),
+        button(inEndless ? t('收档算账') : t('回地图'), { variant: 'ghost', icon: inEndless ? 'star' : 'map', onclick: () => (inEndless ? on.closeShop() : on.toMap()) }),
         h('div', { class: 'tk-panel__toggles' },
-          settingToggle('sfx', 'sound', '音效', '音效'),
-          settingToggle('music', 'music', '音乐', '音乐'),
-          settingToggle('hints', 'bulb', '菜谱提示', '提示'))));
+          settingToggle('sfx', 'sound', t('音效'), t('音效')),
+          settingToggle('music', 'music', t('音乐'), t('音乐')),
+          settingToggle('hints', 'bulb', t('菜谱提示'), t('提示')))));
     },
   };
 
@@ -425,11 +427,11 @@ export function createMenus(ctx) {
     el: h('section', { class: 'tk-arrange', hidden: true }),
     render({ start = false } = {}) {
       this.el.replaceChildren(h('div', { class: 'tk-panel tk-arrange__board' },
-        h('h2', { class: 'tk-panel__title' }, '摆食材'),
-        h('p', null, '按住一盘，拖到你顺手的位置，两盘就会对调。'),
+        h('h2', { class: 'tk-panel__title' }, t('摆食材')),
+        h('p', null, t('按住一盘，拖到你顺手的位置，两盘就会对调。')),
         h('div', { class: 'tk-panel__row' },
-          button('恢复原样', { variant: 'paper', icon: 'retry', onclick: () => on.arrangeReset() }),
-          button(start ? '摆好，开档' : '摆好了', { variant: 'red', icon: 'check', onclick: () => on.arrangeDone() }))));
+          button(t('恢复原样'), { variant: 'paper', icon: 'retry', onclick: () => on.arrangeReset() }),
+          button(start ? t('摆好，开档') : t('摆好了'), { variant: 'red', icon: 'check', onclick: () => on.arrangeDone() }))));
     },
   };
 
@@ -443,15 +445,15 @@ export function createMenus(ctx) {
   function verdict(run, stage) {
     const starCount = run.stars;
     if (starCount > 0 && starCount < 3 && run.lost === 0 && run.burnt === 0 && run.perfects >= run.served) {
-      return '零失误！到「升级」添装备，能赚更多。';
+      return t('零失误！到「升级」添装备，能赚更多。');
     }
     const shift = shiftWord(stage);
     const serveVerb = data.STATIONS[stage.stations[0].type].serveVerb;
     return [
-      `${shift}还不够本… 再来一次？`,
-      '有赚到，继续加油！',
-      `生意不错，${serveVerb}再准一点就满星。`,
-      `头家，${shift}旺到爆！`,
+      t`${shift}还不够本… 再来一次？`,
+      t('有赚到，继续加油！'),
+      t`生意不错，${serveVerb}再准一点就满星。`,
+      t`头家，${shift}旺到爆！`,
     ][starCount];
   }
 
@@ -461,8 +463,8 @@ export function createMenus(ctx) {
     const goal = level.stars[run.stars];
     if (goal === undefined) return null;
     return h('p', { class: 'tk-bill__next' },
-      h('span', { class: 'tk-nowrap' }, glyph('star'), `${run.stars === 0 ? '第一' : '下一'}颗星 ${rm(goal, 0)}`), ' · ',
-      h('span', { class: 'tk-nowrap' }, '还差 ', h('b', null, rm(goal - run.money))));
+      h('span', { class: 'tk-nowrap' }, glyph('star'), run.stars === 0 ? t`第一颗星 ${rm(goal, 0)}` : t`下一颗星 ${rm(goal, 0)}`), ' · ',
+      h('span', { class: 'tk-nowrap' }, t('还差 '), h('b', null, rm(goal - run.money))));
   }
 
   const result = {
@@ -500,32 +502,32 @@ export function createMenus(ctx) {
 
       const line = (label, value) => h('div', { class: 'tk-bill__line' }, h('dt', null, label), h('i'), h('dd', null, value));
       billShop = { el: shopButton(stageId), stageId };
-      const retry = (big) => button('再来一次', { variant: big ? 'red' : 'paper', icon: 'retry', cls: big ? 'tk-btn--big' : '', onclick: () => on.retry() });
+      const retry = (big) => button(t('再来一次'), { variant: big ? 'red' : 'paper', icon: 'retry', cls: big ? 'tk-btn--big' : '', onclick: () => on.retry() });
       // where the player goes from here; when the shop has got something new, he sees that first
-      const onward = canGoOn ? { label: '下一关', icon: 'next', go: () => on.next() }
-        : moveOn ? { label: `进${data.STAGES[moveOn].name}`, icon: 'next', go: () => goToVenue(moveOn) }
-          : { label: '再来一次', icon: 'retry', go: () => on.retry() };
+      const onward = canGoOn ? { label: t('下一关'), icon: 'next', go: () => on.next() }
+        : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, icon: 'next', go: () => goToVenue(moveOn) }
+          : { label: t('再来一次'), icon: 'retry', go: () => on.retry() };
       const primary = news
-        ? button(news.decor ? `看新${DECOR_NAMES[news.decor.id].kind}` : '大装修！', { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news, onward: { ...onward, map: () => on.toMap() } }) })
+        ? button(news.decor ? t`看新${DECOR_NAMES[news.decor.id].kind}` : t('大装修！'), { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news, onward: { ...onward, map: () => on.toMap() } }) })
         : button(onward.label, { variant: 'red', icon: onward.icon, cls: 'tk-btn--big', onclick: onward.go });
 
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         h('div', { class: 'tk-bill' },
-          h('div', { class: 'tk-bill__head' }, h('b', null, TITLE), h('span', null, '收档单')),
-          h('p', { class: 'tk-bill__level' }, `${stage.name} · 第 ${levelNumber(data, stageId, index)} 关 · ${level.name}`),
+          h('div', { class: 'tk-bill__head' }, h('b', null, t('头家来一碟')), h('span', null, t('收档单'))),
+          h('p', { class: 'tk-bill__level' }, t`${stage.name} · 第 ${levelNumber(data, stageId, index)} 关 · ${level.name}`),
           h('div', { class: 'tk-bill__stars' }, stamps),
           nextStarLine(level, run),
           h('p', { class: 'tk-bill__verdict' }, verdict(run, stage)),
           h('dl', { class: 'tk-bill__lines' },
-            line('上菜', `${run.served} 位`),
-            line('跑掉', `${run.lost} 位`),
-            line('刚刚好', `${run.perfects} 份`),
-            line('做坏', `${run.burnt} 份`),
-            run.bestCombo >= 2 && line('最高连击', `×${run.bestCombo}`)),
-          h('div', { class: 'tk-bill__total' }, h('span', null, `${shiftWord(stage)}收入`), h('b', null, rm(run.money))),
+            line(t('上菜'), t`${run.served} 位`),
+            line(t('跑掉'), t`${run.lost} 位`),
+            line(t('刚刚好'), t`${run.perfects} 份`),
+            line(t('做坏'), t`${run.burnt} 份`),
+            run.bestCombo >= 2 && line(t('最高连击'), `×${run.bestCombo}`)),
+          h('div', { class: 'tk-bill__total' }, h('span', null, t`${shiftWord(stage)}收入`), h('b', null, rm(run.money))),
           h('div', { class: 'tk-bill__coins' },
-            h('span', null, '金币'), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
-            reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, '新纪录')),
+            h('span', null, t('金币')), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
+            reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, t('新纪录'))),
           myShop.billLine(level),
           extra && extra.billGifts(gifts)),
         h('div', { class: 'tk-actions' },
@@ -534,7 +536,7 @@ export function createMenus(ctx) {
           h('div', { class: 'tk-actions__row' },
             (canGoOn || moveOn) && retry(false),
             billShop.el,
-            button('地图', { variant: 'paper', icon: 'map', onclick: () => on.toMap() }))))));
+            button(t('地图'), { variant: 'paper', icon: 'map', onclick: () => on.toMap() }))))));
       this.fit();
     },
     // A bill with a new-venue plate can be taller than a short phone: its buttons then stay
@@ -562,7 +564,7 @@ export function createMenus(ctx) {
         for (const [recipeId, amount] of Object.entries(value)) {
           byAmount.set(amount, [...(byAmount.get(amount) ?? []), data.RECIPES[recipeId].name]);
         }
-        for (const [amount, names] of byAmount) tags.push(`${names.join('、')} +${tidyRm(amount)}`);
+        for (const [amount, names] of byAmount) tags.push(`${names.join(t('、'))} +${tidyRm(amount)}`);
       } else if (EFFECT_TAG[key]) {
         tags.push(EFFECT_TAG[key](value));
       }
@@ -583,14 +585,14 @@ export function createMenus(ctx) {
         const price = next
           ? h('button', {
             class: 'tk-price tk-on', type: 'button', disabled: save.coins < next.cost,
-            'aria-label': `买${upgrade.name}，${next.cost} 金币`,
+            'aria-label': t`买${upgrade.name}，${next.cost} 金币`,
             onclick: () => on.buy(id, upgrade.id),
           }, h('i', { class: 'tk-coin' }), h('span', null, String(next.cost)))
-          : h('span', { class: 'tk-price tk-price--max' }, '已满级');
+          : h('span', { class: 'tk-price tk-price--max' }, t('已满级'));
         return h('li', { class: 'tk-upgrade' },
           h('div', { class: 'tk-upgrade__text' },
             h('h3', { class: 'tk-upgrade__name' }, upgrade.name,
-              h('span', { class: 'tk-pips', 'aria-label': `${level}/${upgrade.levels.length} 级` },
+              h('span', { class: 'tk-pips', 'aria-label': t`${level}/${upgrade.levels.length} 级` },
                 upgrade.levels.map((_, i) => h('i', { class: i < level ? 'is-on' : '' })))),
             h('p', { class: 'tk-upgrade__desc' }, upgrade.desc),
             next && h('p', { class: 'tk-upgrade__tags' }, effectTags(next.effect).map((tag) => h('span', { class: 'tk-tag' }, tag)))),
@@ -600,12 +602,12 @@ export function createMenus(ctx) {
       this.lookAt = extra && !midLevel ? id : null;
       this.el.classList.toggle('has-window', this.lookAt !== null);
       this.el.replaceChildren(
-        sheetBar('升级店面', () => ctx.closeSheet(), coins(save.coins)),
+        sheetBar(t('升级店面'), () => ctx.closeSheet(), coins(save.coins)),
         ...[sheetTabs('shop', id, { midLevel }), this.lookAt && h('div', { class: 'tks-window' })].filter(Boolean),   // no tabs while a single venue is open
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-          h('p', { class: 'tk-sheet__lead' }, `赚到的钱会换成金币，拿来给「${data.STAGES[id].name}」添家当。`,
+          h('p', { class: 'tk-sheet__lead' }, t`赚到的钱会换成金币，拿来给「${data.STAGES[id].name}」添家当。`,
             // the level in play keeps the counter it started with
-            midLevel && h('b', { class: 'tk-nowrap' }, '现在买的，下次开档就用得上。')),
+            midLevel && h('b', { class: 'tk-nowrap' }, t('现在买的，下次开档就用得上。'))),
           h('ul', { class: 'tk-upgrades' }, rows))));
     },
     opened() { if (this.lookAt) on.look(this.lookAt, () => this.el.querySelector('.tks-window')?.getBoundingClientRect()); },
@@ -623,15 +625,15 @@ export function createMenus(ctx) {
       return h('li', { class: 'tk-recipe is-unknown' },
         h('span', { class: 'tk-recipe__lock' }, glyph('lock')),
         h('div', null,
-          h('h3', { class: 'tk-recipe__name' }, '还没学会的菜'),
-          h('p', { class: 'tk-recipe__sub' }, `第 ${levelNumber(data, stageIdOf(stage), firstLevel)} 关开卖`)));
+          h('h3', { class: 'tk-recipe__name' }, t('还没学会的菜')),
+          h('p', { class: 'tk-recipe__sub' }, t`第 ${levelNumber(data, stageIdOf(stage), firstLevel)} 关开卖`)));
     }
     const dish = plainDish(recipeId);
     const mods = Object.values(recipe.mods).map((mod) =>
       h('li', null,
         h('span', { class: 'tk-stamp' }, mod.label),
         h('span', null,
-          mod.add ? `多放${ingredientName(data, mod.add)}` : `不放${ingredientName(data, mod.skip)}`,
+          mod.add ? t`多放${ingredientName(data, mod.add)}` : t`不放${ingredientName(data, mod.skip)}`,
           mod.price > 0 && ` · +${rm(mod.price)}`,
           mod.price < 0 && ` · −${rm(-mod.price)}`)));
     return h('li', { class: 'tk-recipe' },
@@ -655,14 +657,14 @@ export function createMenus(ctx) {
       const chapters = stage.stations.map(({ type }) => {
         const ids = stage.recipes.filter((recipeId) => data.RECIPES[recipeId].station === type);
         return ids.length > 0 && h('section', { class: 'tk-chapter' },
-          h('h3', { class: 'tk-chapter__name' }, data.STATIONS[type].name, h('small', null, `${ids.length} 样`)),
+          h('h3', { class: 'tk-chapter__name' }, data.STATIONS[type].name, h('small', null, t`${ids.length} 样`)),
           h('ul', { class: 'tk-recipelist' }, ids.map((recipeId) => recipeCard(stage, recipeId))));
       });
       this.el.replaceChildren(
-        sheetBar('菜谱', () => ctx.closeSheet()),
+        sheetBar(t('菜谱'), () => ctx.closeSheet()),
         ...[sheetTabs('recipes', id)].filter(Boolean),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-          h('p', { class: 'tk-sheet__lead' }, '从左到右照顺序下料，带「+」的是客人加的料。'),
+          h('p', { class: 'tk-sheet__lead' }, t('从左到右照顺序下料，带「+」的是客人加的料。')),
           chapters)));
     },
   };
@@ -675,17 +677,22 @@ export function createMenus(ctx) {
     el: h('section', { class: 'tk-overlay tk-settings', hidden: true }),
     render() {
       this.el.replaceChildren(h('div', { class: 'tk-panel' },
-        h('h2', { class: 'tk-panel__title' }, '设置'),
-        settingSwitch('sfx', 'sound', '音效'),
-        settingSwitch('music', 'music', '音乐'),
-        settingSwitch('hints', 'bulb', '菜谱提示', '在客人的单子上显示下料顺序'),
-        settingSwitch('unlockAll', 'lock', '全部解锁', '所有店面和关卡直接开放', '（试玩用）'),
-        ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, '这个浏览器存不了进度：关掉页面后星星和金币会清零。想直接看后面的店，可以开「全部解锁」。'),
+        h('h2', { class: 'tk-panel__title' }, t('设置')),
+        h('div', { class: 'tk-langs', role: 'group', 'aria-label': t('语言') }, glyph('globe'),
+          Object.entries(LANGUAGES).map(([id, name]) => h('button', {
+            class: 'tk-langs__one tk-on' + (id === language() ? ' is-current' : ''), type: 'button', lang: id, 'aria-pressed': String(id === language()),
+            onclick: () => { if (id !== language()) on.language(id); },
+          }, name))),
+        settingSwitch('sfx', 'sound', t('音效')),
+        settingSwitch('music', 'music', t('音乐')),
+        settingSwitch('hints', 'bulb', t('菜谱提示'), t('在客人的单子上显示下料顺序')),
+        settingSwitch('unlockAll', 'lock', t('全部解锁'), t('所有店面和关卡直接开放'), t('（试玩用）')),
+        ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, t('这个浏览器存不了进度：关掉页面后星星和金币会清零。想直接看后面的店，可以开「全部解锁」。')),
         h('div', { class: 'tk-panel__row' },
-          button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help') }),
+          button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help') }),
           // only offered when the game can actually run the guided levels again
-          on.replayTutorial && button('重看新手教学', { variant: 'paper', icon: 'retry', onclick: () => { on.replayTutorial(); ctx.toast('下次开档会再教一次'); } })),
-        button('好了', { variant: 'red', onclick: () => ctx.closeSheet() })));
+          on.replayTutorial && button(t('重看新手教学'), { variant: 'paper', icon: 'retry', onclick: () => { on.replayTutorial(); ctx.toast(t('下次开档会再教一次')); } })),
+        button(t('好了'), { variant: 'red', onclick: () => ctx.closeSheet() })));
     },
   };
 

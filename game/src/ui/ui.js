@@ -32,6 +32,7 @@ const FONT_LINKS = {
 // the stylesheet is applied, or failed: the UI must never wait forever on the network.
 // One more stylesheet, resolved when it applies (or cannot be had).
 function loadSheet(href) {
+  if (document.querySelector(`link[href="${href}"]`)?.sheet) return Promise.resolve();     // the screens are built anew for another language
   return new Promise((done) => {
     const link = h('link', { rel: 'stylesheet', href });
     link.addEventListener('load', done, { once: true });
@@ -266,6 +267,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   return {
     /** Resolves when the stylesheet is applied; show() may be called before, the UI stays hidden until then. */
     ready,
+    /** What is on screen, to be shown again by screens built for another language. */
+    get here() { return { ...base, sheets: [...sheets] }; },
     setSave(next) {
       save = next;
       settings = { ...next.settings };

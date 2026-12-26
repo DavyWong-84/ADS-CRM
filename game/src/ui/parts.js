@@ -1,5 +1,6 @@
 // Small building blocks shared by the menu screens and the sheets.
 import { h, glyph } from './dom.js';
+import { t } from '../lang/lang.js';
 
 /**
  * `dot`: a short text for a red dot on the button's corner ("there is something new behind
@@ -16,18 +17,18 @@ export function iconButton(icon, label, onclick, cls = '') {
 }
 
 export function coins(amount) {
-  return h('div', { class: 'tk-coins', 'aria-label': `金币 ${amount}` }, h('i', { class: 'tk-coin' }), h('span', null, String(amount)));
+  return h('div', { class: 'tk-coins', 'aria-label': t`金币 ${amount}` }, h('i', { class: 'tk-coin' }), h('span', null, String(amount)));
 }
 
 export function stars(count, cls = '') {
-  return h('span', { class: `tk-stars ${cls}`, 'aria-label': `${count} 颗星` },
+  return h('span', { class: `tk-stars ${cls}`, 'aria-label': t`${count} 颗星` },
     [0, 1, 2].map((i) => h('i', { class: i < count ? 'is-on' : '' }, glyph('star'))));
 }
 
 /** The top bar of a sheet: back arrow, title, and one optional thing on the right. */
 export function sheetBar(titleText, onBack, right = null) {
   return h('header', { class: 'tk-bar' },
-    iconButton('back', '返回', onBack),
+    iconButton('back', t('返回'), onBack),
     h('h2', { class: 'tk-bar__title' }, titleText),
     h('span', { class: 'tk-bar__gap' }),
     right);

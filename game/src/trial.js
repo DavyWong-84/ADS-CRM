@@ -11,6 +11,9 @@ export { group } from './art/kit.js';
 export * as looks from './art/looks.js';
 export { dressUpgrades } from './art/upgrades.js';
 
+/** The texts of the modules above in the other languages (lang/lang.js). */
+export const LANGUAGE_TABLES = { th: () => import('./lang/th-trial.js') };
+
 export const STYLES = ['./ui/skillbar.css', './ui/extras.css'].map((file) => new URL(file, import.meta.url).href);
 
 // The trial is for looking around: every level is open and there are coins to try things with.

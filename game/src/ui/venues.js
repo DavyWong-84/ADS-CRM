@@ -4,6 +4,7 @@
 // `unlockAll` is the review switch in the settings: when it is on, everything counts as open.
 
 import { stageOpen } from '../game/growth.js';
+import { t } from '../lang/lang.js';
 
 /** Stage ids that exist in the data tables, in the order the player meets them. */
 export function builtStageIds(data) {
@@ -82,5 +83,5 @@ export function homeStageId(data, save) {
  * day; the wok stalls ('night') and the restaurant ('hall') open in the evening.
  */
 export function shiftWord(stage) {
-  return stage.style === 'day' ? '今天' : '今晚';
+  return stage.style === 'day' ? t('今天') : t('今晚');
 }

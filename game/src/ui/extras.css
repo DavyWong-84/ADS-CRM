@@ -436,3 +436,13 @@
   50% { transform: rotate(calc(var(--a) + 30deg)) translateX(100px) rotate(calc(-1 * var(--a) - 30deg)) scale(1); opacity: 1; }
   to { transform: rotate(calc(var(--a) + 200deg)) translateX(0) rotate(calc(-1 * var(--a) - 200deg)) scale(0.7); opacity: 1; }
 }
+
+/* Thai: the step a level brings may take two lines beside its button */
+.tk-root:lang(th) .tkx-change { flex-wrap: wrap; max-width: 100%; white-space: normal; }
+/* ... and in a row of five gifts the stamp 新！ stays clear of the names */
+.tk-root:lang(th) .is-many .tkx-gift__name { font-size: 17px; }
+.tk-root:lang(th) .is-many .tkx-gift__new { top: auto; right: 4px; bottom: 5px; scale: 0.8; }
+@media (max-width: 345px) {
+  .tk-root:lang(th) .is-many .tkx-gift__name { gap: 0 5px; font-size: 14.5px; }
+  .tk-root:lang(th) .is-many .tkx-gift__text { padding: 5px 9px; }
+}

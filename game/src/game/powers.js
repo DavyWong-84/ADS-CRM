@@ -4,6 +4,7 @@
 //
 // Pacing rule: the first four levels stay as they are, after that at most one of these
 // things is new in a level, and there is a quiet level between two of them.
+import { t } from '../lang/lang.js';
 
 /* ----------------------------------------------------------------- skills */
 
@@ -18,24 +19,24 @@ const percent = (share) => `${Math.round(share * 100)}%`;
 export const SKILLS = {
   freeze: {
     name: '冻结时间', short: '冻结', from: 'hawker-5', price: 40, values: SECONDS,
-    line: (v) => `时间停住 ${v} 秒：客人不会等急，熟了也不会烧焦，你照样可以煮。`, gain: (v) => `${v} 秒`,
+    line: (v) => t`时间停住 ${v} 秒：客人不会等急，熟了也不会烧焦，你照样可以煮。`, gain: (v) => t`${v} 秒`,
   },
   boost: {
     name: '猛火', short: '猛火', from: 'hawker-9', price: 40, values: SECONDS,
-    line: (v) => `${v} 秒内火力全开，煮什么都快 3 倍。`, gain: (v) => `${v} 秒`,
+    line: (v) => t`${v} 秒内火力全开，煮什么都快 3 倍。`, gain: (v) => t`${v} 秒`,
   },
   tea: {
     name: '凉茶', short: '凉茶', from: 'kopitiam-5', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
-    line: (v) => `请每位客人喝一杯，耐心回 ${percent(v)}。`, gain: (v) => `回 ${percent(v)}`,
+    line: (v) => t`请每位客人喝一杯，耐心回 ${percent(v)}。`, gain: (v) => t`回 ${percent(v)}`,
   },
   double: {
     name: '双倍红包', short: '双倍', from: 'kopitiam-7', price: 60, values: SECONDS,
-    line: (v) => `${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => `${v} 秒`,
+    line: (v) => t`${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => t`${v} 秒`,
   },
   helper: {
     name: '帮手', short: '帮手', from: 'daichow-3', price: 50, values: HELPER,
-    line: ({ dishes, quick }) => `帮手替你下料，把最急的 ${dishes} 份做好放上火${quick ? `，还熟得快 ${percent(quick)}` : ''}。`,
-    gain: ({ dishes, quick }) => `${dishes} 份${quick ? `，快 ${percent(quick)}` : ''}`,
+    line: ({ dishes, quick }) => t`帮手替你下料，把最急的 ${dishes} 份做好放上火${quick ? t`，还熟得快 ${percent(quick)}` : ''}。`,
+    gain: ({ dishes, quick }) => t`${dishes} 份${quick ? t`，快 ${percent(quick)}` : ''}`,
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
