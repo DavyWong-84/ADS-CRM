@@ -9,9 +9,6 @@
 .tk-root {
   --tkx-silver: #8FC3F2;        /* 上等: the silver-blue frame */
   --tkx-silver-edge: #3E6FA8;
-  --tkx-r1: #6E8B7A;            /* rarity: 普通, 稀有, 传说 */
-  --tkx-r2: #3B7DE0;
-  --tkx-r3: #E08A00;
 }
 
 .tkx-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -72,20 +69,6 @@
   font: 400 var(--tk-fs-2)/1 var(--tk-font-display);
   text-shadow: 0 0 2px var(--tk-ink), 0 1px 0 var(--tk-ink), 1px 0 0 var(--tk-ink), -1px 0 0 var(--tk-ink), 0 -1px 0 var(--tk-ink);
 }
-
-.tkx-rarity {
-  display: inline-block;
-  padding: 0 7px;
-  border: 1.5px solid var(--tk-ink);
-  border-radius: 6px;
-  background: var(--tkx-r1);
-  color: #fff;
-  font: 400 var(--tk-fs-1)/1.5 var(--tk-font-display);
-  white-space: nowrap;
-}
-.tkx-rarity.is-r0 { background: #6A5F58; }
-.tkx-rarity.is-r2 { background: var(--tkx-r2); }
-.tkx-rarity.is-r3 { background: linear-gradient(180deg, #FFE07A, var(--tk-yellow)); color: var(--tk-ink); }
 
 /* Light rays behind something special. */
 .tkx-rays {
@@ -175,8 +158,20 @@
 .tkx-bigbag .tkx-bagpic { animation: tkx-sway 2.6s ease-in-out infinite alternate; }
 .tkx-bigbag:active .tkx-bagpic { scale: 0.95; }
 .tkx-bigbag:disabled .tkx-bagpic { filter: grayscale(0.7) brightness(0.6); animation: none; }
+.tkx-bigbag:disabled .tkx-rays { display: none; }
+.tkx-gone { position: absolute; top: 58%; left: 50%; translate: -50% -50%; rotate: -9deg; font-size: var(--tk-fs-5); white-space: nowrap; }
+
+/* The bags of the day: how many there still are. */
+.tkx-left { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tkx-left__text { display: inline-flex; align-items: baseline; gap: 4px; font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
+.tkx-left__text b { color: var(--tk-yellow); font-weight: 400; font-size: var(--tk-fs-5); }
+.tkx-left__row { display: flex; gap: 3px; --tk-icon: 22px; }
+.tkx-left__row i:not(.is-on) .tk-icon { filter: brightness(0) invert(0.85); opacity: 0.2; }
+.tkx-comeback { font-size: var(--tk-fs-3); }
+.tkx-comeback h3 { color: var(--tk-red); font: 400 var(--tk-fs-5)/1.3 var(--tk-font-display); }
 
 .tkx-draws { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: var(--tk-sp-3); }
+.tkx-draws.is-single { grid-template-columns: minmax(0, 220px); justify-content: center; }
 /* A plastic key with what it does and, under it, what it costs. */
 .tkx-draw { flex-direction: column; gap: 3px; min-height: 68px; padding: 6px var(--tk-sp-2); }
 .tkx-draw__price { display: inline-flex; align-items: center; gap: 5px; font-size: var(--tk-fs-4); }
@@ -188,18 +183,23 @@
 
 .tkx-nomoney { color: rgba(255, 244, 220, 0.85); text-align: center; }
 
-.tkx-promise { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--tk-sp-3); border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.1); text-align: center; }
-.tkx-promise__row { display: flex; align-items: center; align-self: stretch; gap: 10px; }
-.tkx-promise__row .tkx-meter { flex: 1; background: rgba(255, 244, 220, 0.16); }
-.tkx-promise__row > i { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 2px solid var(--tk-yellow); border-radius: 10px; background: rgba(255, 200, 50, 0.16); --tk-icon: 28px; }
-
-.tkx-odds { display: flex; flex-direction: column; gap: 6px; padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-4); border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); }
-.tkx-odds__title { color: var(--tk-red); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
-.tkx-odds__row { display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: 8px; border-bottom: 2px dashed rgba(42, 26, 20, 0.22); --tk-icon: 34px; }
-.tkx-odds__row li { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.tkx-odds__row li + li { border-left: 2px dashed rgba(42, 26, 20, 0.22); }
-.tkx-odds__row .tkx-minicard { width: 27px; height: 34px; }
-.tkx-odds__row b { color: var(--tk-red); font: 400 var(--tk-fs-5)/1.1 var(--tk-font-display); }
+.tkx-odds { display: flex; flex-direction: column; gap: 8px; padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-4); border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); }
+.tkx-odds__title { display: flex; align-items: baseline; justify-content: space-between; gap: var(--tk-sp-2); color: var(--tk-red); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tkx-odds__title small { color: rgba(42, 26, 20, 0.72); font-size: var(--tk-fs-2); }
+.tkx-odds__row { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 0 var(--tk-sp-3); padding: 8px 0; border-bottom: 2px dashed rgba(42, 26, 20, 0.2); --tk-icon: 34px; }
+.tkx-odds__pic { display: grid; place-items: center; }
+.tkx-odds__pic .tkx-minicard { width: 27px; height: 34px; --tk-icon: 100%; }
+.tkx-odds__row h4 { margin: 0; font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkx-odds__row > b { color: var(--tk-red); font: 400 var(--tk-fs-5)/1.1 var(--tk-font-display); }
+.tkx-odds__sizes { display: grid; grid-template-columns: auto auto 1fr; gap: 0 10px; }
+.tkx-odds__sizes > * { white-space: nowrap; }
+.tkx-odds__sizes dd:nth-of-type(even) { color: var(--tk-red); }
+@media (max-width: 345px) {
+  .tkx-odds { padding-left: var(--tk-sp-3); padding-right: var(--tk-sp-3); }
+  .tkx-odds__row { grid-template-columns: 30px 1fr auto; gap: 0 var(--tk-sp-2); --tk-icon: 29px; }
+  .tkx-odds__row > b { font-size: var(--tk-fs-4); }
+  .tkx-odds__sizes { column-gap: 7px; }
+}
 
 /* ------------------------------------------------------------- the shows */
 
@@ -216,7 +216,7 @@
   overflow: hidden;
   animation: tk-fade-in 0.16s ease-out both;
 }
-.tkx-show__top { display: flex; justify-content: flex-end; width: 100%; max-width: 480px; min-height: 52px; padding: var(--tk-sp-2) var(--tk-sp-3); }
+.tkx-show__top { display: flex; align-items: center; justify-content: space-between; gap: var(--tk-sp-2); width: 100%; max-width: 480px; min-height: 52px; padding: var(--tk-sp-2) var(--tk-sp-3); }
 /* Its buttons come when it is over; their place is kept, so nothing jumps. */
 .tkx-show__foot { display: flex; gap: var(--tk-sp-2); width: 100%; max-width: 480px; padding: var(--tk-sp-2) var(--tk-sp-3) var(--tk-sp-4); visibility: hidden; }
 .tkx-show.is-over .tkx-show__foot { visibility: visible; animation: tkx-rise 0.25s ease-out both; }
@@ -224,7 +224,7 @@
 .tkx-show__foot .tkx-draw { gap: 1px; font-size: var(--tk-fs-3); }
 .tkx-show__foot .tkx-draw__price { font-size: var(--tk-fs-3); }
 .tkx-show__foot .tkx-draw .tk-coin { width: 15px; height: 15px; }
-/* three buttons share the row: what is missing takes the place of the price */
+/* what is missing takes the place of the price */
 .tkx-show__foot .is-short .tkx-draw__price { display: none; }
 .tkx-show__foot .tkx-draw__short { font-size: var(--tk-fs-1); }
 
@@ -257,29 +257,50 @@
 .tkx-gift__pic { position: relative; display: grid; place-items: center; flex: none; border-right: 2px solid var(--tk-ink); background: radial-gradient(circle at 50% 40%, #FFF3DA, #D9BB8C); overflow: hidden; }
 .tkx-gift__pic.is-shards { background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.28)), var(--tkx-tone); }
 .tkx-gift__pic.is-coins { background: radial-gradient(circle at 50% 40%, #FFF6D2, #F2B933); }
-.tkx-gift__pic.is-look { background: radial-gradient(circle at 50% 40%, #DCE6DF, var(--tkx-r1)); }
-.tkx-gift__pic.is-look.is-r2 { background: radial-gradient(circle at 50% 40%, #CFE2FF, var(--tkx-r2)); }
-.tkx-gift__pic.is-look.is-r3 { background: radial-gradient(circle at 50% 40%, #FFF3C4, #F0A81A); }
+.tkx-gift__pic.is-pieces { background: radial-gradient(circle at 50% 40%, #FFFFFF, #D9CBEF); }
+.tkx-gift__pic.is-look { background: radial-gradient(circle at 50% 40%, #FFF3C4, #F0A81A); }
 .tkx-gift__pic .tkx-rays { background: repeating-conic-gradient(rgba(255, 255, 255, 0.5) 0 12deg, transparent 12deg 24deg); }
 .tkx-gift__pic .tk-icon { position: relative; }
 .tkx-gift__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 1; min-width: 0; }
 .tkx-gift__text .tkx-meter { flex: none; }
 .tkx-gift__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
-.tkx-gift__double { color: rgba(42, 26, 20, 0.72); }
+.tkx-gift__whole { color: rgba(42, 26, 20, 0.72); }
+.tkx-gift__key { flex: none; }
+.tkx-kind { padding: 0 7px; border: 1.5px solid var(--tk-ink); border-radius: 6px; background: #6E8B7A; color: #fff; font-size: var(--tk-fs-1); line-height: 1.5; white-space: nowrap; }
 .tkx-gift__new { position: absolute; top: 6px; right: 8px; rotate: 8deg; }
-/* the rare ones shine */
-.tkx-gift__front.is-r2 { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink), 0 0 26px 4px rgba(90, 160, 255, 0.75); }
-.tkx-gift__front.is-r3 { background: linear-gradient(180deg, #FFF8E2, #FFE9A6); box-shadow: 0 4px 0 var(--tk-yellow-edge), 0 4px 0 2px var(--tk-ink), 0 0 34px 8px rgba(255, 200, 50, 0.8); }
+/* the big win and a whole wok or whole clothes shine */
+.tkx-gift__front.is-prize { background: linear-gradient(180deg, #FFF8E2, #FFE9A6); box-shadow: 0 4px 0 var(--tk-yellow-edge), 0 4px 0 2px var(--tk-ink), 0 0 34px 8px rgba(255, 200, 50, 0.8); }
 
-/* five gifts: a stack of wide cards */
+/* several gifts: a stack of wide cards */
 .is-many .tkx-gift { flex: 0 1 92px; min-height: 0; }
 .is-many .tkx-gift__pic { width: 84px; --tk-icon: 60px; --tkx-frame: 66px; }
 .is-many .tkx-gift__pic.is-look img.tk-icon { --tk-icon: 82px; }
+.is-many .tkx-gift__new { inset: auto auto 3px 50%; translate: -50%; padding: 0 5px; border-width: 2px; font-size: var(--tk-fs-2); rotate: -7deg; white-space: nowrap; }
 .is-many .tkx-gift__text { padding: 6px 12px; }
 .is-many .tkx-gift__text p { line-height: 1.35; }
+.is-many .tkx-gift__key { align-self: center; margin: 0 10px 0 -2px; padding: 0 9px; }
 
-/* a look that became shards has a line more: the full bar says the rest */
-.is-many .tkx-gift__double ~ .tkx-meter + p { display: none; }
+/* a whole one that came as pieces has a line more: the bar says the rest */
+.is-many .tkx-gift__whole ~ .tkx-meter + p { display: none; }
+
+/* less room: the key of a card says what its last line does */
+@media (max-width: 374px) {
+  .is-many .is-ready .tkx-meter + p { display: none; }
+}
+@media (max-width: 345px) {
+  .is-many .tkx-gift__pic { width: 64px; --tk-icon: 48px; --tkx-frame: 52px; }
+  .is-many .tkx-gift__pic.is-look img.tk-icon { --tk-icon: 62px; }
+  .is-many .tkx-gift__name { gap: 0 5px; font-size: 16px; line-height: 1.2; }
+  .is-many .tkx-gift__name .tkx-kind { display: none; }
+  .is-many .tkx-gift__key { margin: 0 8px 0 -2px; padding: 0 7px; }
+}
+@media (max-width: 345px), (max-height: 610px) {
+  .is-many .tkx-gift__text { gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+  .is-many .tkx-gift__text .tkx-meter { height: 18px; }
+}
+@media (max-width: 345px) {
+  .is-many .tkx-gift__text { padding-left: 9px; padding-right: 9px; }
+}
 
 /* one gift: a tall card */
 .is-one .tkx-gifts { align-items: center; }
@@ -291,6 +312,7 @@
 .is-one .tkx-gift__text { gap: 8px; min-height: 118px; padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-4); text-align: center; font-size: var(--tk-fs-3); }
 .is-one .tkx-gift__name { justify-content: center; font-size: var(--tk-fs-5); }
 .is-one .tkx-gift__name .tk-tag { font-size: 18px; }
+.is-one .tkx-gift__key { align-self: center; margin: -4px 0 var(--tk-sp-4); padding: 0 var(--tk-sp-5); }
 .is-one .tkx-gift__back { --tk-icon: 110px; }
 
 /* ------------------------------------------------------------- 收藏 sheet */
@@ -314,9 +336,8 @@
 .tkx-skill__pic { position: relative; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.28)), var(--tkx-tone); border-right: 2px solid var(--tk-ink); --tk-icon: 58px; }
 .tkx-skill__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: var(--tk-sp-3); }
 .tkx-skill__name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); white-space: nowrap; }
-.tkx-level { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tk-fs-3); }
+.tkx-level { display: inline-flex; align-items: center; font-size: var(--tk-fs-3); }
 .tkx-level b { font-weight: 400; color: var(--tk-red); }
-.tkx-level { gap: 0; }
 .tkx-level small { font-size: var(--tk-fs-2); opacity: 0.7; }
 .tkx-steps { display: flex; align-items: center; gap: 2px; }
 .tkx-steps i { flex: 1; min-width: 0; width: auto; height: 9px; border: 1.5px solid rgba(42, 26, 20, 0.45); }
@@ -396,26 +417,6 @@
 .tkx-dearer__price .tk-glyph { font-size: 12px; }
 .tkx-dearer__price b { color: var(--tk-red); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); }
 
-/* 装扮 */
-.tkx-looks { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--tk-sp-3); }
-.tkx-look { display: flex; flex-direction: column; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.1); text-align: center; overflow: hidden; }
-.tkx-look.is-worn { box-shadow: 0 0 0 3px var(--tk-jade); }
-.tkx-look__pic { position: relative; display: grid; place-items: center; height: 120px; border-bottom: 2px solid var(--tk-ink); background: radial-gradient(circle at 50% 42%, #8E8478, #4F4842); overflow: hidden; --tk-icon: 92px; }
-/* the 3D pictures have air around them, the drawn stand-ins do not */
-.tkx-look__pic img.tk-icon { --tk-icon: 116px; }
-.tkx-look.is-r1 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #DCE6DF, var(--tkx-r1)); }
-.tkx-look.is-r2 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #CFE2FF, var(--tkx-r2)); }
-.tkx-look.is-r3 .tkx-look__pic { background: radial-gradient(circle at 50% 42%, #FFF3C4, #F0A81A); }
-.tkx-look__pic .tkx-rays { background: repeating-conic-gradient(rgba(255, 255, 255, 0.5) 0 12deg, transparent 12deg 24deg); }
-.tkx-look__pic .tk-icon { position: relative; }
-.tkx-look__pic .tkx-rarity { position: absolute; top: 6px; left: 6px; }
-.tkx-look__name { margin: 8px 6px 0; font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); }
-.tkx-look__line { flex: 1; text-wrap: balance; padding: 2px 8px 6px; color: rgba(255, 244, 220, 0.8); }
-.tkx-look .tk-btn { margin: 0 10px 12px; }
-.tkx-look .tkx-top { margin-bottom: 8px; }
-.tkx-look__from { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; margin-bottom: 8px; color: rgba(255, 244, 220, 0.75); --tk-icon: 22px; }
-.tkx-look.is-missing .tkx-look__pic .tk-icon { filter: brightness(0); opacity: 0.42; }
-
 /* -------------------------------------------------------------- keyframes */
 
 @keyframes tkx-turn { to { rotate: 360deg; } }
@@ -439,10 +440,9 @@
 
 /* Thai: the step a level brings may take two lines beside its button */
 .tk-root:lang(th) .tkx-change { flex-wrap: wrap; max-width: 100%; white-space: normal; }
-/* ... and in a row of five gifts the stamp 新！ stays clear of the names */
+/* ... and the names and stamps in a row of gifts are smaller */
 .tk-root:lang(th) .is-many .tkx-gift__name { font-size: 17px; }
-.tk-root:lang(th) .is-many .tkx-gift__new { top: auto; right: 4px; bottom: 5px; scale: 0.8; }
+.tk-root:lang(th) .is-many .tkx-gift__new { padding: 0 3px; font-size: var(--tk-fs-1); }
 @media (max-width: 345px) {
-  .tk-root:lang(th) .is-many .tkx-gift__name { gap: 0 5px; font-size: 14.5px; }
-  .tk-root:lang(th) .is-many .tkx-gift__text { padding: 5px 9px; }
+  .tk-root:lang(th) .is-many .tkx-gift__name { font-size: 14.5px; }
 }

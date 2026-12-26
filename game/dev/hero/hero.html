@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>头家 and his things (dev)</title>
+<style>html, body { margin: 0; background: #2C2352; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the pictures of the 头家's own page (src/ui/heropanel.js), taken from the models of
+// src/art/looks.js on a transparent ground. tools/heroshots.cjs calls window.shots and saves them.
+//   ?show=figure:batik | item:gold | item:apron     one of them, large
+import { THREE, part, cyl, sph } from '../../src/art/kit.js';
+import { D } from '../../src/art/dims.js';
+import { burnerFlame } from '../../src/art/fx.js';
+import { applyStyle } from '../../src/art/style.js';
+import { boss, wokLook } from '../../src/art/looks.js';
+
+const DEG = Math.PI / 180;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0, 0);
+renderer.localClippingEnabled = true;
+
+/** Draws `object`, seen from `az` / `el` degrees, so that `box` (world: x0, x1, y0, y1 around the origin's z) fills w x h. */
+function shoot(object, w, h, { x = 0, y, tall, az = 0, el = 4, rim = 1, key = 1 }) {
+  const scene = new THREE.Scene(), style = applyStyle({ scene, renderer }, 'day', { bounds: 1.6, center: [0, 0.6, 0], shadowSize: 2048 });
+  scene.background = null; scene.fog = null;
+  // the lamps of a night market: a warm one in front, a cool and a red one from behind draw the outline
+  style.key.position.set(1.8, 4.2, 3.6); style.key.intensity *= key;
+  const cool = new THREE.DirectionalLight(0x86a8ff, 2.4 * rim), red = new THREE.DirectionalLight(0xff7a4a, 1.5 * rim);
+  cool.position.set(-3.5, 2.2, -2.6); red.position.set(3.4, 1.4, -2.8);
+  const face = new THREE.DirectionalLight(0xffe2c0, 0.7); face.position.set(-0.8, 0.6, 5);      // from below eye level: no dark chins
+  scene.add(object, cool, red, face);
+  const fov = 16, d = tall / 2 / Math.tan((fov / 2) * DEG), camera = new THREE.PerspectiveCamera(fov, w / h, 0.1, 60);
+  camera.position.set(x + Math.sin(az * DEG) * Math.cos(el * DEG) * d, y + Math.sin(el * DEG) * d, Math.cos(az * DEG) * Math.cos(el * DEG) * d);
+  camera.lookAt(x, y, 0);
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+  style.dispose();
+}
+
+const named = (root, name) => { let found = null; root.traverse((o) => { if (o.name === name) found = o; }); return found; };
+
+/* ------------------------------------------------------------- the figure */
+// He looks at the player: what he holds in front of his chest, the other hand up in a greeting
+// (the God of Fortune wishes you well with the ingot held high).
+const POSE = {
+  singlet: { armB: [0.2, 2.15], head: [-0.02, 0.1, -0.06] },
+  apron: { armB: [0.1, 0.62], head: [-0.02, 0.08, 0.05] },
+  batik: { armB: [0.25, 2.2], head: [-0.02, 0.1, -0.07] },
+  fortune: { armB: [0.2, 2.0], head: [0, 0.08, -0.04] },
+};
+function figure(outfit, w, h) {
+  const man = boss(outfit), pose = POSE[outfit];
+  man.userData.update(0.4, 1 / 60);
+  const armB = named(man, 'armB'), head = named(man, 'head');
+  armB.rotation.set(pose.armB[0], 0, pose.armB[1]);
+  head.rotation.set(...pose.head);
+  man.rotation.y = -0.12;
+  shoot(man, w, h, { y: 0.83, tall: 1.86, az: 0, el: 3 });
+}
+
+/* -------------------------------------------------------------- the woks */
+// Over a big fire: that is what tells a wok from a plate.
+function wok(id, size) {
+  const pan = wokLook(id), stand = new THREE.Group(), fire = burnerFlame({ rimY: 0.15 }), flame = named(fire, 'flame:tongues');
+  fire.userData.setLevel(1, true);
+  fire.userData.update(2.3, 1 / 30);
+  stand.add(pan, flame);
+  stand.rotation.set(0.06, 0, 0);
+  shoot(stand, size, size, { y: 0.12, tall: 0.94, el: 33 });
+}
+
+/* ----------------------------------------------------------- the clothes */
+// On a tailor's dummy: his body without skin, arms and feet, a wooden stand under it.
+const LINEN = new THREE.Color(0xe9d8b8), SKIN = new THREE.Color(0xefb78c), WOOD = 0x9a6234;
+const DUMMY = {
+  singlet: { cut: 0.235, bare: true }, apron: { cut: 0.2 }, batik: { cut: 0.35 },
+  fortune: { cut: 0.105, hat: { y: 1.03, scale: 0.8 } },
+};
+const BRIM = { y: D.customerHeadR * 0.96 - 0.035 + 0.075 * Math.cos(0.21) - 0.015 * Math.sin(0.21), z: -0.075 * Math.sin(0.21) - 0.015 * Math.cos(0.21), tilt: 0.51 };
+function linen(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const colour = o.geometry.attributes.color;
+    if (colour) for (let i = 0; i < colour.count; i++) if (Math.abs(colour.getX(i) - SKIN.r) + Math.abs(colour.getY(i) - SKIN.g) + Math.abs(colour.getZ(i) - SKIN.b) < 0.02) colour.setXYZ(i, LINEN.r, LINEN.g, LINEN.b);
+    o.material = o.material.clone();
+    o.material.side = THREE.DoubleSide;
+    const source = o.material.map?.image;
+    if (!source?.getContext) return;
+    const cv = document.createElement('canvas'); cv.width = source.width; cv.height = source.height;
+    const ctx = cv.getContext('2d'); ctx.drawImage(source, 0, 0);
+    const picture = ctx.getImageData(0, 0, cv.width, cv.height), p = picture.data, [r, g, b] = [0xef, 0xb7, 0x8c], to = [0xe9, 0xd8, 0xb8];
+    for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - r) + Math.abs(p[i + 1] - g) + Math.abs(p[i + 2] - b) < 24) [p[i], p[i + 1], p[i + 2]] = to;
+    ctx.putImageData(picture, 0, 0);
+    const map = o.material.map.clone(); map.image = cv; map.needsUpdate = true;
+    o.material.map = map;
+  });
+}
+// The bare shoulders end inside the cloth.
+const dropShoulders = (root) => root.traverse((o) => {
+  const p = o.isMesh && o.geometry.attributes.position, c = p && o.geometry.attributes.color;
+  if (c) for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) > 0.16 && p.getY(i) > 0.84 && p.getY(i) < 1.1 && Math.abs(c.getX(i) - SKIN.r) < 0.01 && Math.abs(c.getZ(i) - SKIN.b) < 0.01) p.setXYZ(i, Math.sign(p.getX(i)) * 0.12, 0.9, 0);
+});
+const clip = (root, planes) => root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.clippingPlanes = planes; } });
+
+function clothes(id, size) {
+  const { cut, bare, hat } = DUMMY[id], man = boss(id), head = named(man, 'head'), arms = [named(man, 'armA'), named(man, 'armB')], all = new THREE.Group();
+  if (bare) dropShoulders(man);
+  linen(man);
+  man.userData.update(0.4, 1 / 60);
+  named(man, 'grip').visible = false;
+  arms.forEach((arm, i) => {
+    arm.rotation.set(0, 0, i ? 0.42 : -0.42);
+    arm.traverse((o) => { if (o.isMesh && (bare || !o.material.map)) o.visible = false; });     // the sleeve stays
+  });
+  head.visible = false;
+  clip(man, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -cut)]);
+  all.add(man);
+  all.add(part(cyl(0.03, 0.03, cut, 12), WOOD, 'soft', { p: [0, cut / 2, 0] }), part(cyl(0.17, 0.19, 0.035, 28), WOOD, 'soft', { p: [0, 0.018, 0] }));
+  if (hat) {
+    // his hat alone: what lies over the plane of its brim (looks.js fortuneHat)
+    const top = boss(id), skull = named(top, 'head'), holder = new THREE.Group();
+    top.userData.update(0.4, 1 / 60);
+    skull.position.set(0, -BRIM.y, -BRIM.z); skull.rotation.set(0, 0, 0);
+    holder.add(skull); holder.rotation.x = BRIM.tilt; holder.scale.setScalar(hat.scale); holder.position.y = hat.y;
+    all.add(holder);
+    clip(holder, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -hat.y + 0.004)]);
+  } else all.add(part(cyl(0.05, 0.062, 0.06, 16), WOOD, 'soft', { p: [0, 1.005, 0] }), part(sph(0.045, 16, 12), WOOD, 'soft', { p: [0, 1.05, 0] }));
+  all.rotation.y = -0.2;
+  shoot(all, size, size, hat ? { y: 0.7, tall: 1.5, el: 4 } : { y: 0.54, tall: 1.16, el: 5 });
+}
+
+window.shots = { figure, item: (id, size) => (['iron', 'enamel', 'porcelain', 'gold'].includes(id) ? wok(id, size) : clothes(id, size)) };
+const [kind, id] = (new URLSearchParams(location.search).get('show') ?? '').split(':');
+if (kind === 'figure') figure(id, 840, 1120); else if (kind === 'item') window.shots.item(id, 768);
+window.__ready = true;
+</script>
+</body>
+</html>

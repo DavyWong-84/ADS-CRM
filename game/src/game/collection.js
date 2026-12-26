@@ -16,7 +16,7 @@
 import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, computeLoadout } from './save.js';
 import { stageOpen } from './growth.js';
-import { ownsLook, wornLook, gearLevel, gearReady, incomeShare } from './hero.js';
+import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -220,9 +220,9 @@ export function openBags(save, count, data, random, { free = false } = {}) {
   return { ok: true, gifts };
 }
 
-/** Is there something to do on the collection screens (a skill, an ingredient or a look that can go up)? */
+/** Is there something to do in 收藏 (a skill or an ingredient that can go up)? For the gear: hero.js gearReady. */
 export function canGrow(save, data) {
-  return openSkills(save, data).some((id) => skillInfo(save, id).ready) || gearReady(save)
+  return openSkills(save, data).some((id) => skillInfo(save, id).ready)
     || (craftOpen(save, data) && openIngredients(save, data).some((id) => materialInfo(save, id).ready));
 }
 

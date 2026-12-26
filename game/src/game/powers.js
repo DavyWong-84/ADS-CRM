@@ -120,11 +120,11 @@ export const PACKET = {
 
 export const CRAFT_FROM = 'hawker-10';
 // Three cards of an ingredient make it 上等, six more 极品. Every dish made with it then
-// costs that share more (the shares of a dish's ingredients add up).
+// costs that share more. The shares of a dish's ingredients add up: with three of them a third more at most.
 export const GRADES = [
   { name: '普通', need: 0, share: 0 },
-  { name: '上等', need: 3, share: 0.1 },
-  { name: '极品', need: 6, share: 0.25 },
+  { name: '上等', need: 3, share: 0.05 },
+  { name: '极品', need: 6, share: 0.12 },
 ];
 
 /* ------------------------------------------------------------------ looks */

@@ -80,11 +80,14 @@ const G = {
   arranger: null,  // while the player arranges the trays: takes the fingers (src/arrange.js)
   arrangeThen: null, // what follows: 'start' = the level begins, 'pause' = back to the pause panel
   paidUses: {},    // extra skill uses paid for the level in play
+  skillsUsed: 0,   // skills used in it, for the daily tasks
   front: null,     // the shop seen from the street: { stageId, el, look, clip, foot }, el = the window a menu leaves for it
   looking: null,   // the shop page is open; gives the rectangle its window leaves free
 };
 
 let stage, ui, audio, icons, store;
+// stamina, daily tasks, the shops that trade, the 头家's level: what goes on between the levels
+const life = plus.createLife({ data, getSave: () => G.save, keep: () => keep(null) });
 
 // The names and lines of the game's tables follow the language; the shop's signs stay Chinese.
 const PAINTED = ['sign'];
@@ -117,7 +120,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
@@ -128,9 +131,10 @@ async function start(kept) {
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
   if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
-  if (TRIAL && plus.prepareSave(G.save)) store.save(G.save);
+  if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
+  if (life.begin(G.save)) store.save(G.save);     // the levels played before there was a home page count, finished venues trade
   if (G.save.settings.lang) await setLanguage(G.save.settings.lang).catch(() => {});
 
   audio = createAudio();
@@ -235,8 +239,8 @@ function showFront({ stageId, el, look, decor = {}, clip = false, foot = 0 }) {
   if (!G.looking) stage.showFront(true);
   const owned = { ...ownedDecor(G.save, data), ...decor };
   for (const id of Object.keys(owned)) if (owned[id] === null) delete owned[id];
-  const outfit = plus.collection.worn(G.save, 'outfit');
-  const state = { stage: stageId, decor: owned, look: outfit, boss: () => plus.looks.boss(outfit) };
+  const outfit = plus.collection.worn(G.save, 'outfit'), who = plus.hero.figureOf(G.save);
+  const state = { stage: stageId, decor: owned, look: `${who} ${outfit}`, boss: () => plus.looks.boss(outfit, who) };
   const wait = !stage.front.shows(state);
   if (wait) { app.classList.add('is-building'); speed.settle = 1; }
   frameFront(moved || wait);
@@ -267,15 +271,16 @@ function showStall() {
   const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
   audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data) });
-  // on the title the 头家 stands in the middle, in the outfit he was given
-  stage.setAmbient(true, { types: ['auntie', 'uncle', 'student'], makeHost: () => plus.looks.boss(plus.collection.worn(G.save, 'outfit')) });
+  // on the title the 头家 stands in the middle, in the clothes the player put on
+  stage.setAmbient(true, { types: ['auntie', 'uncle', 'student'], makeHost: () => plus.looks.boss(plus.collection.worn(G.save, 'outfit'), plus.hero.figureOf(G.save)) });
   stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
 }
 
 function stopLevel() {
   // a 不打烊 left half way counts as it stands
   if (G.sim && !G.ended && G.entry.level.endless) {
-    const { coins } = plus.collection.applyEndless(G.save, G.entry.stageId, G.sim.result());
+    const run = G.sim.result(), reward = plus.collection.applyEndless(G.save, G.entry.stageId, run), { coins } = reward;
+    life.finished({ level: G.entry.level, result: run, reward, packets: G.gifts.length, skills: G.skillsUsed });
     keep(null);
     if (coins > 0) setTimeout(() => ui.toast(t`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
   }
@@ -298,9 +303,11 @@ function startLevel(levelId, paidUses = {}) {
   // what the player owns changes the loadout, and skills come along
   const kit = plus.collection;
   kit.addKit(loadout, G.save, stageId, data);
+  plus.hero.addHero(loadout, G.save, data);
   const bought = ui.takeBought(levelId);
   if (bought.price > 0 && bought.price <= G.save.coins) {
     G.save.coins -= bought.price;
+    life.spent(bought.price);
     keep(null);
     paidUses = bought.uses;
   }
@@ -309,6 +316,7 @@ function startLevel(levelId, paidUses = {}) {
   const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true });
   if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
+  G.skillsUsed = 0;
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
   G.sim = createSim({ level, stage: stageDef, data, loadout, seed, powers });
   G.tutorial = G.lesson ? createTutorial(G.lesson.script, G.sim) : null;
@@ -367,10 +375,11 @@ const chosenWok = () => () => plus.looks.wokLook(plus.collection.worn(G.save, 'w
 function toMenu(screen, screenParams) {
   stopLevel();
   G.mode = 'menu';
+  if (screen === 'home' && !plus.hero.chosen(G.save)) screen = 'who';     // first of all: who the player is
   if (!G.frontBroken) stage.showFront(true);
   app.dataset.screen = screen;
   ui.show(screen, screenParams);
-  if (screen === 'map' && G.save.seen.newsDue) ui.show('news');
+  if (screen === 'home' && G.save.seen.newsDue) ui.show('news');
 }
 
 function pause() {
@@ -388,13 +397,14 @@ function finishLevel() {
   const reward = level.endless ? plus.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   const news = shopNews(starsBefore, G.save, level.id, data);
+  const gained = life.finished({ level, result, reward, packets: G.gifts.length, skills: G.skillsUsed });
   store.save(G.save);
   ui.setSave(G.save);
   audio.setLoop('fever', 'main', false);
   audio.play((level.endless ? reward.newBest : result.stars > 0) ? 'win' : 'lose');
   G.resultTimer = setTimeout(() => {
     if (G.mode !== 'play' || !G.ended) return;
-    ui.show('result', { level, result, reward, gifts: G.gifts, news });
+    ui.show('result', { level, result, reward, gifts: G.gifts, news, gained });
     G.billShown = true;
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
@@ -403,11 +413,27 @@ function finishLevel() {
   }, 1500);
 }
 
+// A level costs stamina when it begins. Without enough of it the panel opens that says how to get some.
+function payStamina() {
+  if (life.payForLevel()) { keep(null); return true; }
+  audio.play('error');
+  ui.show('stamina', { need: true });
+  return false;
+}
+
 const callbacks = {
+  ...life.callbacks,
+  chooseWho: (who) => {
+    const res = life.callbacks.chooseWho(who);
+    if (res.ok) { audio.play('star'); toMenu('home'); }
+    return res;
+  },
   play: (levelId, { arrange = false } = {}) => {
+    if (!payStamina()) return false;
     if (arrange) G.save.seen.trayTip = true;    // the player knows where it is
     startLevel(levelId);
     if (arrange) arrangeTrays('start');
+    return true;
   },
   arrange: () => arrangeTrays('pause'),
   arrangeReset: () => G.arranger && G.arranger.reset([...G.entry.stageDef.trays]),
@@ -419,8 +445,9 @@ const callbacks = {
   },
   retry: () => {
     if (!G.entry) return;
-    // begun again before its end: the extra skill uses paid for it are still the player's
-    startLevel(G.entry.level.id, G.mode === 'play' && !G.ended ? G.paidUses : {});
+    // begun again before its end: the stamina and the extra skill uses paid for it are still the player's
+    const again = G.mode === 'play' && !G.ended;
+    if (again || payStamina()) startLevel(G.entry.level.id, again ? G.paidUses : {});
   },
   // 不打烊, when the player has had enough: the bill as after three lost customers
   closeShop: () => {
@@ -435,6 +462,7 @@ const callbacks = {
     else toMenu('map', id ? { stageId: LEVELS.get(id).stageId } : undefined);
   },
   toMap: (stageId) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId } : undefined),
+  toHome: () => toMenu('home'),
   toTitle: () => toMenu('title'),
   front: showFront,
   // another version of a decoration is hung up in the window, to look at or because it was earned
@@ -445,9 +473,10 @@ const callbacks = {
   openShop: (stageId) => ui.show('shop', { stageId: stageId || G.venue }),
   openRecipes: (stageId) => ui.show('recipes', { stageId: stageId || G.venue }),
   buy: (stageId, upgradeId) => {
-    const res = buyUpgrade(G.save, stageId, upgradeId, data);
+    const { nextCost } = upgradeState(G.save, stageId, upgradeId, data), res = buyUpgrade(G.save, stageId, upgradeId, data);
     audio.play(res.ok ? 'buy' : 'error');
     if (!res.ok) return;
+    life.spent(nextCost);
     store.save(G.save);
     ui.setSave(G.save);
     // the new burner / shelf appears right away, in the shop it was bought for
@@ -504,11 +533,6 @@ const callbacks = {
   // Skills and packets during a level, bags and the collection between levels.
   useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),
   tapPacket: (uid) => extraAct({ kind: 'packet', id: 0 }, () => G.sim.tapPacket(uid)),
-  openBags: (count) => {
-    const res = plus.collection.openBags(G.save, count, data, Math.random);
-    if (res.ok) keep(null); else audio.play('error');
-    return res;
-  },
   // (the sheets play the sound of these two themselves)
   upgradeSkill: (id) => { const res = plus.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
   craft: (id) => { const res = plus.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
@@ -520,6 +544,7 @@ const callbacks = {
   newsRead: () => {
     if (!G.save.seen.newsDue) return;
     delete G.save.seen.newsDue;
+    delete G.save.seen.newsHome;
     keep(null);
   },
   tutorialTap: () => {
@@ -657,7 +682,7 @@ function stuckSlot() {
 const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
-  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever',
+  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;
@@ -679,6 +704,7 @@ function handle(evt) {
     plus.collection.keepGift(G.save, evt.gift);
     store.save(G.save);
   }
+  if (evt.type === 'skill') G.skillsUsed++;
   if (evt.type === 'toHold') tipOnce('holdTip', t('先放上保温架。有客人点这道菜时，点一下它就能上菜'));
   if (evt.type === 'feverStart') audio.setLoop('fever', 'main', true);
   if (evt.type === 'feverEnd') audio.setLoop('fever', 'main', false);

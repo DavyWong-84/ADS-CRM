@@ -1,0 +1,19 @@
+/* What the home page and its sheets share (lifeparts.js). Prefix tkl-. */
+.tkl-svg { overflow: visible; }
+.tkl-gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tkl-gift { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 2px 11px 2px 6px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-paper); color: var(--tk-ink); font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); --tk-icon: 24px; }
+.tkl-bar { position: relative; height: 14px; overflow: hidden; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: rgba(12, 8, 28, 0.55); }
+.tkl-bar i { display: block; height: 100%; border-radius: inherit; background: var(--tkl-bar, var(--tk-yellow)); transition: width 0.4s ease-out; }
+.tkl-bar span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+.tks-tries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* the price of a level on its 开档 button */
+.tks-price5 { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 3px 10px 3px 5px; border-radius: var(--tk-r-pill); background: rgba(42, 26, 20, 0.42); color: var(--tk-paper); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); letter-spacing: 0; --tk-icon: 24px; }
+.tk-btn.is-busy .tks-price5 { display: none; }
+/* what a level brought outside the kitchen, on the bill */
+.tkl-bill { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed var(--tk-paper-edge); --tk-icon: 24px; }
+.tkl-bill__line { display: flex; align-items: center; gap: 6px; font-size: var(--tk-fs-2); line-height: 1.35; text-align: left; }
+.tkl-bill__line .tk-icon { flex: none; }
+.tkl-bill__xp { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 7px; font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); --tk-icon: 28px; }
+.tkl-bill__xp .tkl-bar { --tkl-bar: #7CC7FF; background: rgba(42, 26, 20, 0.16); }
+.tkl-bill__up { display: flex; align-items: center; gap: 10px; font-size: var(--tk-fs-3); }

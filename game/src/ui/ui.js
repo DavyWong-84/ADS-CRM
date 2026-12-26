@@ -7,9 +7,10 @@
 // dom.js are the shared builders.
 //
 // Screen model
-//   base screens   title | map | intro | result | hud     exactly one is showing
+//   base screens   title | who | home | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
-//   sheets         shop | recipes | help | settings | bag | album | friends | news    open on top of whatever is showing,
+//   sheets         shop | recipes | help | settings | bag | album | friends | news | venue | hero | daily |
+//                  stamina | tryout    open on top of whatever is showing,
 //                  also on top of each other (settings -> help); closing one returns to
 //                  what is underneath
 import { h } from './dom.js';
@@ -18,8 +19,8 @@ import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
 import { stageOfLevel } from './venues.js';
 
-const BASE_SCREENS = ['title', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news'];
+const BASE_SCREENS = ['title', 'who', 'home', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'tryout'];
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
@@ -127,7 +128,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
   const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
-  root.append(hud.el, menus.title.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
+  root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox);
 
   // One place for the button click sound instead of a call in every handler.
@@ -145,7 +146,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // alone: it shows one finished run and re-rendering would replay its stamps (it only
   // updates the dot on its 升级 button).
   function refresh() {
-    if (base && (base.name === 'title' || base.name === 'map' || base.name === 'myshop')) rerender(menus[base.name], base.params);
+    if (base && ['title', 'home', 'map', 'myshop'].includes(base.name)) rerender(menus[base.name], base.params);
     if (base && base.name === 'result') menus.result.saveChanged();
     if (paused) menus.pause.render();
     for (const sheet of sheets) rerender(menus[sheet.name], sheet.params);
@@ -183,8 +184,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     menus[top.name].el.hidden = true;
     menus[top.name].closed?.();
     // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
-    // return to: the map is the natural home.
-    if (!sheets.length && !base) on.toMap();
+    // return to: the home page is the natural place.
+    if (!sheets.length && !base) on.toHome();
   }
 
   function closeAllSheets() {

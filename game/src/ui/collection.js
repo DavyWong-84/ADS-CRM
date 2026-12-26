@@ -1,6 +1,7 @@
-// Two sheets of the map: 福袋 (lucky bags, bought with the game's coins) and
-// 收藏 (what the player owns: skills, better ingredients, looks). Same shape as the screens
-// in menus.js: { el, render(params) }, opened and redrawn by the shell (ui.js).
+// Two sheets: 福袋 (lucky bags, bought with the game's coins, so many a day) and 收藏 (what the
+// player collects: skills and better ingredients; the wok and the clothes are on the 头家's own
+// panel, heropanel.js). Same shape as the screens in menus.js: { el, render(params) }, opened and
+// redrawn by the shell (ui.js).
 //
 // Each sheet is two layers. The body is rebuilt from the save on every render(), like the
 // other sheets. A show (a bag being opened, cards being merged) plays in a layer of its own
@@ -11,8 +12,12 @@ import { button, coins, sheetBar } from './parts.js';
 import { ingredientIcon, ingredientName, nameTag, dishIcon, plainDish } from './dishes.js';
 import { stageOfLevel } from './venues.js';
 import { skillIcon, shardIcon, bagIcon, bagPicture, lookIcon, coinIcon, SKILL_COLOURS } from './skillicons.js';
-import { SKILLS, SKILL_ORDER, GRADES, CRAFT_FROM, LOOKS, LOOK_SLOTS, RARITY_NAMES, BAG, FREE_USES } from '../game/powers.js';
-import { bagOpen, bagSize, bagCost, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients, ownsLook, worn } from '../game/collection.js';
+import { pieceIcon } from './lifeicons.js';
+import { kindText, longTime, everySecond } from './lifeparts.js';
+import { SKILLS, SKILL_ORDER, GRADES, CRAFT_FROM, LOOKS, LOOK_SLOTS, RARITY_NAMES, WHOLE_PIECES, BAG, FREE_USES } from '../game/powers.js';
+import { bagOpen, bagSize, bagCost, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients } from '../game/collection.js';
+import { ATTRS, gearState } from '../game/hero.js';
+import { bagsLeft, secondsToMidnight } from '../game/daily.js';
 import { isUnlocked } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { t, localize, language } from '../lang/lang.js';
@@ -26,15 +31,16 @@ const CARD_TURN = 320;           // extras.css, .tkx-gift__turn
 const MERGE_AT = 720, PRICES_AT = 1250;
 const BUTTON_GUARD = 350;        // the tap that skips a show must not press the button that appears under it
 
-const TABS = localize({ skills: '技能', materials: '食材', looks: '装扮' });
+const TABS = localize({ skills: '技能', materials: '食材' });
 
 /* ------------------------------------------------------------------ texts */
 
 const percent = (share) => Math.round(share * 100) + '%';
+const finePercent = (share) => Math.round(share * 1000) / 10 + '%';       // 1.3%
 
 let segmenter;                   // undefined: not asked for yet; null: this browser has none
-// Names from the tables that a dictionary does not know as words: 上等, 双倍红包, 老铁镬.
-const NAMES = [...GRADES, ...Object.values(SKILLS), ...Object.values(LOOKS)].map(({ name }) => name).concat(RARITY_NAMES.filter(Boolean));
+// Names from the tables that a dictionary does not know as words: 上等, 双倍红包, 红珐琅镬.
+const NAMES = [...GRADES, ...Object.values(SKILLS), ...Object.values(LOOKS)].map(({ name }) => name).concat(Object.values(LOOK_SLOTS).map(({ piece }) => piece), RARITY_NAMES.filter(Boolean));
 const namesCut = new RegExp(NAMES.map((name) => [...name].join('\u200b?')).join('|'), 'g');
 /**
  * Running text that wraps between words only: Chinese may break after any character, which
@@ -113,8 +119,6 @@ const meter = (have, need, cls = '') =>
   h('span', { class: `tkx-meter ${have >= need ? 'is-full' : ''} ${cls}`, role: 'img', 'aria-label': `${have} / ${need}` },
     h('i', { style: { width: Math.min(1, have / need) * 100 + '%' } }), h('b', null, `${have}/${need}`));
 
-const rarityTag = (rarity) => h('span', { class: `tkx-rarity is-r${rarity}` }, rarity === 0 ? t('原装') : RARITY_NAMES[rarity]);
-
 /** Little stars flying off a place, `k` times as far and as large; they remove themselves. */
 function sparks(host, x, y, colours, k = 1) {
   if (prefersLessMotion()) return;
@@ -129,8 +133,8 @@ function sparks(host, x, y, colours, k = 1) {
 /**
  * @param {object} ctx
  *   data, icons      as given to createUI; icons.look?.(id) may give a picture of a look
- *   on               openBags(count) -> { ok, reason?, missing?, gifts? }, upgradeSkill(id) -> { ok, level },
- *                    craft(id) -> { ok, grade }, wear(id); each has changed and stored the save when it returns
+ *   on               now(), openBags(count) -> { ok, reason?, missing?, gifts? }, upgradeSkill(id) -> { ok, level },
+ *                    craft(id) -> { ok, grade }; each has changed and stored the save when it returns
  *   getSave()        the current save
  *   closeSheet(), show(screen, params), toast(text), sfx(name)
  * @returns {{bag: {el: HTMLElement, render: Function}, album: {el: HTMLElement, render: Function}}}
@@ -190,25 +194,24 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   const bagSheet = sheet('tkx-bags');
   const costOf = (count) => bagCost(getSave(), count, data);
   const missingFor = (count) => Math.max(0, costOf(count) - getSave().coins);
+  const left = () => bagsLeft(getSave(), on.now());
+
+  function refusal({ reason, missing } = {}) {
+    if (reason === 'coins') return t`还差 ${missing} 金币，开档赚一点再来`;
+    return bagOpen(getSave(), data) && left() === 0 ? t('今天的福袋抽完了，明天再来！') : t('现在还不能抽');
+  }
 
   function openBags(count, tapped) {
-    if (missingFor(count) > 0) {
-      sfx('error');
-      shake(tapped);
-      toast(t`还差 ${missingFor(count)} 金币，开档赚一点再来`);
-      return;
-    }
-    const result = on.openBags(count);      // redraws this sheet before it returns
-    if (!result?.ok) {
-      toast(result?.missing ? t`还差 ${result.missing} 金币` : t('现在还不能抽'));
-      return;
-    }
-    playOpening(result.gifts);
+    const result = on.openBags(count);       // redraws this sheet before it returns
+    if (result?.ok) { playOpening(result.gifts); return; }
+    sfx('error');
+    shake(tapped);
+    toast(refusal(result ?? {}));
   }
 
   function drawButton(count, again = false) {
     const missing = missingFor(count);
-    const el = button(again ? t`再抽 ${count} 个` : t`抽 ${count} 个`, {
+    const el = button(again ? t`再抽 ${count} 包` : t`抽 ${count} 包`, {
       variant: again ? 'paper' : 'yellow', cls: 'tkx-draw' + (missing ? ' is-short' : ''),
       onclick: again ? bagSheet.stage.guarded(() => openBags(count, el)) : () => openBags(count, el),
     });
@@ -219,51 +222,60 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     return el;
   }
 
-  // How far the promise is: at the latest the bag number BAG.lookEvery holds a look.
-  function promise(save) {
-    const opened = Math.min(save.kit.sinceLook ?? 0, BAG.lookEvery - 1), left = BAG.lookEvery - opened;
-    const complete = Object.keys(LOOKS).every((id) => ownsLook(save, id));
-    return h('div', { class: 'tkx-promise' },
-      h('div', { class: 'tkx-promise__row' }, meter(opened, BAG.lookEvery), h('i', { 'aria-hidden': 'true' }, lookIcon('fortune'))),
-      h('p', null, complete
-        ? words(t`装扮你都有了，再抽到会换成 ${bagSize(save, data).double} 片技能碎片。`)
-        : left === 1 ? words(t('下一个一定有装扮！')) : words(t`最迟第 ${BAG.lookEvery} 个一定有装扮，还差 ${left} 个。`)));
+  const MANY = 5;                  // bags in one go, or what is left of the day's
+  const bagsNow = (count) => h('span', { class: 'tkx-left__text' }, t('今天还能抽 '), h('b', null, String(count)), t(' 包'));
+
+  // The day's bags in a row, those already opened as empty places.
+  const dayRow = (count) => h('div', { class: 'tkx-left' }, h('p', null, bagsNow(count)),
+    h('span', { class: 'tkx-left__row', 'aria-hidden': 'true' }, Array.from({ length: BAG.perDay }, (_, i) => h('i', { class: i < count ? 'is-on' : '' }, bagIcon()))));
+
+  // The day's bags are gone. The clock runs; at midnight the sheet is drawn anew.
+  function comeBack() {
+    const clock = h('b', null, longTime(secondsToMidnight(on.now())));
+    const el = h('div', { class: 'tkx-notice tkx-comeback' }, h('h3', null, t('明天再来！')), h('p', null, t('新的福袋还要等 '), clock));
+    return { el, tick: () => { clock.textContent = longTime(secondsToMidnight(on.now())); } };
   }
 
-  // What can be inside, as it is in the table the bags are filled from.
+  // What can be inside and how often, as it is in the table the bags are filled from.
   function oddsNote(save) {
     const size = bagSize(save, data), last = size === BAG.sizes[data.STAGE_ORDER.at(-1)];
-    const weights = Object.entries(BAG.rarityWeights), sum = weights.reduce((n, [, weight]) => n + weight, 0);
-    const cell = (icon, name, odds) => h('li', null, icon, h('span', null, name), h('b', null, `${odds}%`));
+    const { odds, coinSizes } = BAG, sum = coinSizes.reduce((n, { weight }) => n + weight, 0);
     const range = ([lo, hi]) => (lo === hi ? lo : `${lo}–${hi}`);
+    const row = (icon, name, what, share) => h('li', { class: 'tkx-odds__row' },
+      h('span', { class: 'tkx-odds__pic' }, icon), h('div', null, h('h4', null, name), what), h('b', null, `${share}%`));
+    // what nobody needs any more is not in the bags: they hold something else instead
+    const finished = Object.keys(LOOK_SLOTS).every((slot) => !gearState(save, slot).next) || (bagOpen(save, data) && openSkills(save, data).every((id) => skillInfo(save, id).need === null));
+    const whole = Object.values(LOOKS).filter(({ rarity }) => rarity === 1).map(({ name }) => name).join(t('、'));
     return h('div', { class: 'tkx-odds' },
-      h('h3', { class: 'tkx-odds__title' }, t('袋里有什么')),
-      h('ul', { class: 'tkx-odds__row' },
-        cell(coinIcon(), t('金币'), BAG.odds.coins),
-        cell(shardIcon('freeze'), t('技能碎片'), BAG.odds.shards),
-        cell(h('span', { class: 'tkx-minicard is-on' }, foodPicture('prawn')), t('食材卡'), BAG.odds.card),
-        cell(lookIcon('enamel'), t('装扮'), BAG.odds.look)),
-      h('p', null, words(t`金币：${BAG.coinSizes.map(({ name, weight }, i) => t`${name} ${range(size.coins[i])}（${weight}%）`).join(t('，'))}。`)),
-      h('p', null, words(t`碎片一次 ${range(size.shards)} 片，食材卡 ${range(size.cards)} 张。`)),
-      h('p', null, words(t`装扮：${weights.map(([rarity, weight]) => `${RARITY_NAMES[rarity]} ${percent(weight / sum)}`).join(t('，'))}。已经有的，换成 ${size.double} 片碎片。`)),
+      h('h3', { class: 'tkx-odds__title' }, t('袋里有什么'), h('small', null, t('抽到的机会'))),
+      h('ul', null,
+        row(coinIcon(), t('金币'), h('dl', { class: 'tkx-odds__sizes' }, coinSizes.map(({ name, weight }, i) => [h('dt', null, name), h('dd', null, range(size.coins[i])), h('dd', null, `${(odds.coins * weight) / sum}%`)])), odds.coins),
+        row(h('span', { class: 'tkx-minicard is-on' }, foodPicture('prawn')), t('食材卡'), h('p', null, t`一次 ${range(size.cards)} 张`), odds.card),
+        row(shardIcon('freeze'), t('技能碎片'), h('p', null, t`一次 ${range(size.shards)} 片`), odds.shards),
+        row(pieceIcon('wok'), t('镬和时装的碎片'), h('p', null, t`一次 ${range(BAG.pieces)} 片`), odds.pieces),
+        row(lookIcon('enamel'), t('整件镬或时装'), h('p', null, words(whole)), odds.look)),
+      h('p', null, words(t`镬和时装抽到的都是「${RARITY_NAMES[1]}」，集碎片慢慢升，可以一直升到「${RARITY_NAMES[3]}」。整件已经有了，就换成 ${WHOLE_PIECES} 片碎片。`)),
+      finished && h('p', null, words(t('已经满级的不用再抽，会换成别的。'))),
       !last && h('p', null, words(t('店变大以后，福袋会贵一点，里面也更多。'))));
   }
 
   function drawBags() {
-    const save = getSave();
-    const open = bagOpen(save, data);
-    const big = h('button', { class: 'tkx-bigbag tk-on', type: 'button', 'aria-label': t('抽 1 个福袋'), disabled: !open, onclick: () => openBags(1, big) },
-      h('span', { class: 'tkx-rays' }), bagPicture());
-    bagSheet.body.replaceChildren(
+    const save = getSave(), { body } = bagSheet, top = body.querySelector('.tk-scroll')?.scrollTop ?? 0;
+    const open = bagOpen(save, data), count = open ? left() : 0, gone = open && count === 0;
+    const big = h('button', { class: 'tkx-bigbag tk-on', type: 'button', 'aria-label': t('抽 1 包福袋'), disabled: count === 0, onclick: () => openBags(1, big) },
+      h('span', { class: 'tkx-rays' }), bagPicture(), gone && h('span', { class: 'tk-stamp tk-stamp--big tkx-gone' }, t('今天抽完了')));
+    const again = gone ? comeBack() : null;
+    body.replaceChildren(
       sheetBar(t('福袋'), () => closeSheet(), coins(save.coins)),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkx-bagcol' },
         big,
-        open
-          ? h('div', { class: 'tkx-draws' }, drawButton(1), drawButton(5))
-          : h('p', { class: 'tkx-notice' }, words(t`${placeOf(BAG.from)}开始有福袋。`)),
+        !open ? h('p', { class: 'tkx-notice' }, words(t`${placeOf(BAG.from)}开始有福袋。`))
+          : gone ? again.el
+            : [dayRow(count), h('div', { class: 'tkx-draws' + (count === 1 ? ' is-single' : '') }, drawButton(1), count > 1 && drawButton(Math.min(MANY, count)))],
         h('p', { class: 'tkx-nomoney' }, words(t('只用游戏里的金币，不用真钱。'))),
-        open && promise(save),
         oddsNote(save))));
+    if (top) body.querySelector('.tk-scroll').scrollTop = top;
+    if (open) everySecond(big, () => { if (left() !== count) drawBags(); else again?.tick(); });
   }
 
   /* -------------------------------------------------- what is on a gift card */
@@ -271,86 +283,108 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   // it and the cards before it brought.
   const broughtLater = (gifts, at, field) => gifts.slice(at + 1).reduce((sum, gift) => sum + (gift[field] === gifts[at][field] ? gift.count ?? 0 : 0), 0);
 
+  const lastOf = (gifts, at, field) => !gifts.slice(at + 1).some((gift) => gift[field] === gifts[at][field]);
+  const enough = (text) => h('p', null, h('b', { class: 'tkx-good' }, words(text)));
+
+  // A key on a card leads to the page where something can be done with what it holds now.
+  const cardKey = (label, screen, params) => button(label, { variant: 'yellow', cls: 'tk-btn--small tkx-gift__key', onclick: bagSheet.stage.guarded(() => { bagSheet.stage.close(); show(screen, params); }) });
+
+  // Each of these: { lines, key }, how far the player is with this skill, ingredient or slot.
   function shardLines(gifts, at) {
     const info = skillInfo(getSave(), gifts[at].skill), have = info.shards - broughtLater(gifts, at, 'skill');
-    if (info.need === null) return [h('p', null, words(t('这个技能已经满级了。')))];
-    return [meter(have, info.need), h('p', null, have >= info.need
-      ? h('b', { class: 'tkx-good' }, words(t`够了！可以升到 ${info.level + 1} 级`))
-      : words(t`再 ${info.need - have} 片升到 ${info.level + 1} 级`))];
+    if (info.need === null) return { lines: [h('p', null, words(t('这个技能已经满级了。')))] };
+    if (have < info.need) return { lines: [meter(have, info.need), h('p', null, words(t`再 ${info.need - have} 片升到 ${info.level + 1} 级`))] };
+    return { lines: [meter(have, info.need), enough(t`够了！可以升到 ${info.level + 1} 级`)], key: lastOf(gifts, at, 'skill') && cardKey(t('去升级'), 'album', { tab: 'skills' }) };
   }
 
   function cardLines(gifts, at) {
     const save = getSave(), info = materialInfo(save, gifts[at].ingredient), have = info.cards - broughtLater(gifts, at, 'ingredient');
-    if (info.need === null) return [h('p', null, words(t`已经是${GRADES[info.grade].name}了。`))];
-    const next = GRADES[info.grade + 1];
-    const text = !craftOpen(save, data) ? words(t`先收着，${placeOf(CRAFT_FROM)}开始能合成`)
-      : have >= info.need ? h('b', { class: 'tkx-good' }, words(t`够了！可以合成${next.name}`))
-        : words(t`再 ${info.need - have} 张合成${next.name}，菜价 +${percent(next.share)}`);
-    return [meter(have, info.need), h('p', null, text)];
+    if (info.need === null) return { lines: [h('p', null, words(t`已经是${GRADES[info.grade].name}了。`))] };
+    const next = GRADES[info.grade + 1], bar = meter(have, info.need);
+    if (!craftOpen(save, data)) return { lines: [bar, h('p', null, words(t`先收着，${placeOf(CRAFT_FROM)}开始能合成`))] };
+    if (have < info.need) return { lines: [bar, h('p', null, words(t`再 ${info.need - have} 张合成${next.name}，菜价 +${percent(next.share)}`))] };
+    return { lines: [bar, enough(t`够了！可以合成${next.name}`)], key: lastOf(gifts, at, 'ingredient') && cardKey(t('去合成'), 'album', { tab: 'materials' }) };
+  }
+
+  function pieceLines(gifts, at) {
+    const { slot } = gifts[at], state = gearState(getSave(), slot), have = state.have - broughtLater(gifts, at, 'slot'), { next } = state;
+    if (!next) return { lines: [h('p', null, words(t('已经满级了。')))] };
+    const bar = meter(have, next.need), look = next.rarity > state.rarity && LOOKS[next.look].name;      // the step into a new kind changes the look
+    if (have < next.need) return { lines: [bar, h('p', null, words(look ? t`再 ${next.need - have} 片换成「${look}」` : t`再 ${next.need - have} 片升到${kindText(next)}`))] };
+    if (next.missing) {
+      const { level, attr } = next.missing;
+      return { lines: [bar, h('p', null, words(level ? t`碎片够了，头家 ${level} 级就能升` : t`碎片够了，${ATTRS[attr[0]].name} ${attr[1]} 点就能升`))] };
+    }
+    return { lines: [bar, enough(look ? t`够了！可以换成「${look}」` : t`够了！可以升到${kindText(next)}`)], key: lastOf(gifts, at, 'slot') && cardKey(t('去升级'), 'hero', { slot }) };
   }
 
   const amount = (count) => h('span', { class: 'tkx-amount' }, `×${count}`);
-
   const isBigWin = (gift) => gift.kind === 'coins' && gift.size === BAG.coinSizes.length - 1;
+  const isWhole = (gift) => gift.kind === 'look' || !!gift.whole;            // also the one that comes as pieces because he has it
+  const isPrize = (gift) => isBigWin(gift) || isWhole(gift);
+  const rays = () => h('span', { class: 'tkx-rays' });
+  const picture = (kind, ...content) => h('div', { class: `tkx-gift__pic is-${kind}` }, content);
+  const prizeStamp = (text) => h('span', { class: 'tk-stamp tk-stamp--big tkx-gift__new' }, text);
+
+  // The parts of a card for something that is collected: name, how many, how far.
+  const collected = (name, unit, gift, { lines, key }, before = null) => [
+    h('div', { class: 'tkx-gift__text' + (key ? ' is-ready' : '') }, before,
+      h('h3', { class: 'tkx-gift__name' }, name, h('span', { class: 'tk-nowrap' }, unit, amount(gift.count))), lines),
+    key];
+
+  // What the wok or the clothes bring as they are now: 力量 +1，金币收入 +1.3%
+  const givesText = ({ points, income }) => [...Object.entries(points).map(([id, n]) => `${ATTRS[id].name} +${n}`), income > 0 && t`金币收入 +${finePercent(income)}`].filter(Boolean).join(t('，'));
 
   function giftFront(gifts, at) {
     const gift = gifts[at];
-    if (gift.kind === 'coins') {
-      return [h('div', { class: 'tkx-gift__pic is-coins' }, isBigWin(gift) && h('span', { class: 'tkx-rays' }), coinIcon()),
-        h('div', { class: 'tkx-gift__text' },
-          h('h3', { class: 'tkx-gift__name' }, h('span', { class: 'tk-nowrap' }, t('金币 '), h('span', { class: 'tkx-amount' }, `+${gift.amount}`))),
-          h('p', null, words(isBigWin(gift) ? t('大奖！头家今天运气真好。') : t('放进钱箱，下次再用。')))),
-        isBigWin(gift) && h('span', { class: 'tk-stamp tk-stamp--big tkx-gift__new' }, t('大奖！'))];
+    switch (gift.kind) {
+      case 'coins':
+        return [picture('coins', isBigWin(gift) && rays(), coinIcon(), isBigWin(gift) && prizeStamp(t('大奖！'))),
+          h('div', { class: 'tkx-gift__text' },
+            h('h3', { class: 'tkx-gift__name' }, h('span', { class: 'tk-nowrap' }, t('金币 '), h('span', { class: 'tkx-amount' }, `+${gift.amount}`))),
+            h('p', null, words(isBigWin(gift) ? t('大奖！头家今天运气真好。') : t('放进钱箱，下次再用。'))))];
+      case 'card':
+        return [picture('card', framed(gift.ingredient, materialInfo(getSave(), gift.ingredient).grade)),
+          ...collected(nameTag(data, gift.ingredient), t('食材卡 '), gift, cardLines(gifts, at))];
+      case 'look': {
+        const { slot, name } = LOOKS[gift.look], state = gearState(getSave(), slot);
+        return [picture('look', rays(), lookPicture(gift.look), prizeStamp(t('整件！'))),
+          h('div', { class: 'tkx-gift__text' },
+            h('h3', { class: 'tkx-gift__name' }, name, h('span', { class: 'tkx-kind' }, kindText(state))),
+            h('p', null, words(t`头家换上了！${givesText(state.gives)}`))),
+          cardKey(t('去看看'), 'hero', { slot })];
+      }
+      case 'pieces': {
+        const { piece } = LOOK_SLOTS[gift.slot], owned = LOOKS[gift.whole];
+        return [owned ? picture('look', rays(), lookPicture(gift.whole), prizeStamp(t('整件！'))) : picture('pieces', pieceIcon(gift.slot)),
+          ...collected(null, piece + ' ', gift, pieceLines(gifts, at), owned && h('p', { class: 'tkx-gift__whole' }, words(t('这件已经有了，换成'))))];
+      }
+      default:
+        return [h('div', { class: 'tkx-gift__pic is-shards', style: { '--tkx-tone': SKILL_COLOURS[gift.skill] } }, shardIcon(gift.skill)),
+          ...collected(h('span', { class: 'tk-nowrap' }, SKILLS[gift.skill].name), t('碎片 '), gift, shardLines(gifts, at))];
     }
-    if (gift.kind === 'card') {
-      return [h('div', { class: 'tkx-gift__pic is-card' }, framed(gift.ingredient, materialInfo(getSave(), gift.ingredient).grade)),
-        h('div', { class: 'tkx-gift__text' },
-          h('h3', { class: 'tkx-gift__name' }, nameTag(data, gift.ingredient), h('span', { class: 'tk-nowrap' }, t('食材卡 '), amount(gift.count))),
-          cardLines(gifts, at))];
-    }
-    if (gift.kind === 'look' && gift.isNew) {
-      const look = LOOKS[gift.look];
-      return [h('div', { class: `tkx-gift__pic is-look is-r${look.rarity}` }, h('span', { class: 'tkx-rays' }), lookPicture(gift.look)),
-        h('div', { class: 'tkx-gift__text' },
-          h('h3', { class: 'tkx-gift__name' }, look.name, rarityTag(look.rarity)),
-          h('p', null, words(look.line))),
-        h('span', { class: 'tk-stamp tk-stamp--big tkx-gift__new' }, t('新！'))];
-    }
-    // shards, also those a look turns into that the player already has
-    const double = gift.kind === 'look';
-    return [h('div', { class: 'tkx-gift__pic is-shards', style: { '--tkx-tone': SKILL_COLOURS[gift.skill] } }, shardIcon(gift.skill)),
-      h('div', { class: 'tkx-gift__text' },
-        double && h('p', { class: 'tkx-gift__double' }, words(t`「${LOOKS[gift.look].name}」已经有了，换成`)),
-        h('h3', { class: 'tkx-gift__name' }, h('span', { class: 'tk-nowrap' }, SKILLS[gift.skill].name), h('span', { class: 'tk-nowrap' }, t('碎片 '), amount(gift.count))),
-        shardLines(gifts, at))];
   }
 
-  // 去看看 leads to the tab where something can be done with these gifts.
-  function tabFor(gifts) {
-    const save = getSave();
-    if (gifts.some((gift) => gift.kind === 'look' && gift.isNew)) return 'looks';
-    if (gifts.some((gift) => gift.skill && skillInfo(save, gift.skill).ready)) return 'skills';
-    if (craftOpen(save, data) && gifts.some((gift) => gift.kind === 'card' && materialInfo(save, gift.ingredient).ready)) return 'materials';
-    return gifts.find((gift) => gift.kind !== 'coins').kind === 'card' ? 'materials' : 'skills';
-  }
+  // Over the cards: how many bags are left today, and the coins.
+  const showTop = () => [left() > 0 ? bagsNow(left()) : h('span', { class: 'tkx-left__text' }, t('今天抽完了，明天再来')), coins(getSave().coins)];
 
   function playOpening(gifts) {
     const { stage } = bagSheet;
     const cards = gifts.map((gift, i) => h('li', { class: 'tkx-gift', style: { '--i': String(i) } },
       h('div', { class: 'tkx-gift__turn' },
         h('div', { class: 'tkx-gift__back' }, bagIcon()),
-        h('div', { class: 'tkx-gift__front' + (gift.kind === 'look' && gift.isNew ? ` is-r${LOOKS[gift.look].rarity}` : isBigWin(gift) ? ' is-r3' : '') }, giftFront(gifts, i)))));
+        h('div', { class: 'tkx-gift__front' + (isPrize(gift) ? ' is-prize' : '') }, giftFront(gifts, i)))));
+    const more = Math.min(gifts.length > 1 ? MANY : 1, left());
     const layer = h('div', { class: 'tkx-show tkx-opening ' + (gifts.length > 1 ? 'is-many' : 'is-one'), 'aria-live': 'polite' },
-      h('div', { class: 'tkx-show__top' }, coins(getSave().coins)),
+      h('div', { class: 'tkx-show__top' }, showTop()),
       h('div', { class: 'tkx-opening__bag', 'aria-hidden': 'true' }, h('span', { class: 'tkx-rays' }), bagPicture()),
       h('ul', { class: 'tkx-gifts' }, cards),
       h('div', { class: 'tkx-show__foot' },
-        drawButton(gifts.length === 5 ? 5 : 1, true),
-        gifts.some((gift) => gift.kind !== 'coins') && button(t('去看看'), { variant: 'yellow', onclick: stage.guarded(() => { const tab = tabFor(gifts); stage.close(); show('album', { tab }); }) }),
+        more > 0 && drawButton(more, true),
         button(t('好了'), { variant: 'red', onclick: stage.guarded(stage.close) })));
     const turn = (card, gift) => () => {
       card.classList.add('is-up');
-      sfx((gift.kind === 'look' && gift.isNew) || isBigWin(gift) ? 'star' : gift.kind === 'coins' ? 'coin' : 'plop');
+      sfx(isPrize(gift) ? 'star' : gift.kind === 'coins' ? 'coin' : 'plop');
     };
     const burst = () => {
       layer.classList.add('is-burst');
@@ -372,8 +406,8 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
       const { stage, el } = bagSheet;
       if (el.hidden) stage.close();          // opened afresh by the shell, not redrawn
       drawBags();
-      // the save changed while gifts are showing: only the coins on that layer are out of date
-      if (stage.layer) stage.layer.querySelector('.tkx-show__top').replaceChildren(coins(getSave().coins));
+      // the save changed while gifts are showing: only the top line of that layer is out of date
+      if (stage.layer) stage.layer.querySelector('.tkx-show__top').replaceChildren(...showTop());
     },
   };
 
@@ -385,14 +419,13 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   const readyMaterials = (save) => (craftOpen(save, data) ? openIngredients(save, data).filter((id) => materialInfo(save, id).ready) : []);
 
   function albumTabs(save) {
-    const ingredients = openIngredients(save, data), looks = Object.keys(LOOKS);
+    const ingredients = openIngredients(save, data);
     const meta = {
       skills: `${openSkills(save, data).length}/${SKILL_ORDER.length}`,
       materials: `${ingredients.filter((id) => materialInfo(save, id).grade > 0).length}/${ingredients.length}`,
-      looks: `${looks.filter((id) => ownsLook(save, id)).length}/${looks.length}`,
     };
     const news = { skills: readySkills(save).length > 0 && t('有技能可以升级'), materials: readyMaterials(save).length > 0 && t('有食材可以合成') };
-    const faces = { skills: skillIcon('boost'), materials: h('span', { class: 'tkx-minicard is-on' }, foodPicture(ingredients[0])), looks: lookIcon('batik') };
+    const faces = { skills: skillIcon('boost'), materials: h('span', { class: 'tkx-minicard is-on' }, foodPicture(ingredients[0])) };
     return h('nav', { class: 'tk-venues tkx-tabs', 'aria-label': t('收藏') }, Object.entries(TABS).map(([id, name]) =>
       h('button', {
         class: 'tk-venue tkx-tab tk-on' + (id === tab ? ' is-current' : ''), type: 'button', 'aria-pressed': String(id === tab), 'data-tkx': 'tab-' + id,
@@ -456,7 +489,7 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
   }
 
   const skillsPage = (save) => [
-    h('p', { class: 'tk-sheet__lead' }, words(t`集够碎片就能升级，最高 ${SKILLS.freeze.values.length} 级。每一关每样送 1 次，${FREE_USES.slice(1).map((level, i) => t`${level} 级起送 ${i + 2} 次`).join(t('，'))}。`)),
+    h('p', { class: 'tk-sheet__lead' }, words(t`福袋和红包里有碎片，集够就能升级，最高 ${SKILLS.freeze.values.length} 级。每个技能每关免费用 1 次，${FREE_USES.slice(1).map((level, i) => t`${level} 级起送 ${i + 2} 次`).join(t('，'))}。`)),
     h('ul', { class: 'tkx-skills' }, SKILL_ORDER.map((id) => skillCard(save, id))),
   ];
 
@@ -483,7 +516,7 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     const [, fine, best] = GRADES;
     return [
       craftOpen(save, data)
-        ? h('p', { class: 'tk-sheet__lead' }, words(t`同一种食材集 ${fine.need} 张卡变${fine.name}，用它做的菜卖贵 ${percent(fine.share)}。再集 ${best.need} 张变${best.name}，卖贵 ${percent(best.share)}。`))
+        ? h('p', { class: 'tk-sheet__lead' }, words(t`福袋和红包里有食材卡。同一种集 ${fine.need} 张变${fine.name}，用它做的菜卖贵 ${percent(fine.share)}；再集 ${best.need} 张变${best.name}，卖贵 ${percent(best.share)}。`))
         : h('p', { class: 'tkx-notice' }, words(t`${placeOf(CRAFT_FROM)}开始可以合成。现在拿到的食材卡，先帮你收着。`)),
       h('ul', { class: 'tkx-materials' }, ids.map((id) => materialTile(save, id))),
     ];
@@ -534,38 +567,8 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     ]);
   }
 
-  /* ----------------------------------------------------------------- 装扮 */
-  function lookTile(save, id) {
-    const look = LOOKS[id], owned = ownsLook(save, id), inUse = owned && worn(save, look.slot) === id;
-    const foot = !owned ? h('p', { class: 'tkx-look__from' }, bagIcon(), t('从福袋抽'))
-      : inUse ? h('span', { class: 'tkx-top' }, glyph('check'), t('使用中'))
-        : tagged(button(t('使用'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => wearLook(id) }), 'wear-' + id);
-    return h('li', { class: `tkx-look is-r${look.rarity}` + (owned ? '' : ' is-missing') + (inUse ? ' is-worn' : ''), 'data-look': id },
-      h('div', { class: 'tkx-look__pic' }, owned && look.rarity === 3 && h('span', { class: 'tkx-rays' }), lookPicture(id), rarityTag(look.rarity)),
-      h('h4', { class: 'tkx-look__name' }, look.name),
-      h('p', { class: 'tkx-look__line' }, words(look.line)),
-      foot);
-  }
-
-  function wearLook(id) {
-    on.wear(id);
-    drawAlbum();
-    const pic = albumSheet.body.querySelector(`[data-look="${id}"] .tk-icon`);
-    if (pic?.animate && !prefersLessMotion()) pic.animate([{ scale: '1' }, { scale: '1.18' }, { scale: '0.96' }, { scale: '1' }], { duration: 380, easing: 'ease-out' });
-  }
-
-  const looksPage = (save) => [
-    h('p', { class: 'tk-sheet__lead' }, words(t('换一换，摊子和头家都不一样，还会帮点小忙。'))),
-    Object.entries(LOOK_SLOTS).map(([slot, { name }]) => {
-      const ids = Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot);
-      return h('section', { class: 'tk-chapter' },
-        h('h3', { class: 'tk-chapter__name' }, name, h('small', null, `${ids.filter((id) => ownsLook(save, id)).length}/${ids.length}`)),
-        h('ul', { class: 'tkx-looks' }, ids.map((id) => lookTile(save, id))));
-    }),
-  ];
-
   /* ------------------------------------------------------------ the album */
-  const PAGES = { skills: skillsPage, materials: materialsPage, looks: looksPage };
+  const PAGES = { skills: skillsPage, materials: materialsPage };
 
   function drawAlbum() {
     const save = getSave(), { body } = albumSheet;
@@ -589,8 +592,8 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
         delete albumSheet.body.dataset.tab;    // start at the top of the list
         tab = null;
       }
-      // without a wish: the tab where something can be done
-      tab = PAGES[asked] ? asked : tab ?? (!readySkills(save).length && readyMaterials(save).length ? 'materials' : 'skills');
+      // without a wish: the tab where something can be done; one that is gone (looks): the first
+      tab = asked ? (PAGES[asked] ? asked : 'skills') : tab ?? (!readySkills(save).length && readyMaterials(save).length ? 'materials' : 'skills');
       drawAlbum();
     },
   };

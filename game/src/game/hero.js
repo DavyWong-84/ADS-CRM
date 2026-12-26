@@ -3,8 +3,8 @@
 //
 //   save.hero { who: 'towkay', xp: 1250, spent: { strength: 6 } }
 //
-// How it is kept from running away: an attribute takes at most OWN_MAX points of the player's
-// own and GEAR_MAX from things worn or hung up, and from HALF_FROM on a point does half as much.
+// How it is kept from running away: an attribute is full at ATTR_MAX points, the player's own and
+// those of things worn or hung up (at most GEAR_MAX) together, and from HALF_FROM on a point does half as much.
 // All points of an attribute are added first and turned into an effect once, never one on the other.
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { ownedDecor } from './growth.js';
@@ -12,13 +12,19 @@ import { t } from '../lang/lang.js';
 
 export const MAX_LEVEL = 100;
 export const POINTS_PER_LEVEL = 2;
-export const OWN_MAX = 100, GEAR_MAX = 20, HALF_FROM = 50;
+export const ATTR_MAX = 100, GEAR_MAX = 20, HALF_FROM = 50;
+export const OWN_MAX = ATTR_MAX;       // heropanel.js, until it is rewritten
 
-/** Who the player can be; `base` are the attributes he begins with (50 together). */
+// Who the player is. Chosen once, before the first level (a save from before there was a choice: at the next
+// visit). Everybody begins with 50 points, each with another strong side; the looks are in art/looks.js.
 export const CHARACTERS = {
-  towkay: { name: '老头家', line: '样样都会一点。', base: { strength: 10, agility: 10, craft: 10, energy: 10, charm: 10 } },
+  chen: { name: '陈叔', was: '摆摊十年的小贩', line: '闭着眼睛，我都炒得出镬气。', base: { strength: 12, agility: 10, craft: 16, energy: 7, charm: 5 } },
+  lin: { name: '林经理', was: '破产的经理', line: '公司没了，人缘还在。', base: { strength: 6, agility: 8, craft: 8, energy: 12, charm: 16 } },
+  mei: { name: '美玲姐', was: '辞工创业的妈妈', line: '天还没亮就起身，早就习惯了。', base: { strength: 6, agility: 7, craft: 12, energy: 16, charm: 9 } },
+  hui: { name: '小慧', was: '送外卖存够本钱的女生', line: '要快？你找对人了。', base: { strength: 13, agility: 16, craft: 4, energy: 10, charm: 7 } },
 };
-const FIRST = 'towkay';
+export const CHARACTER_ORDER = ['chen', 'lin', 'mei', 'hui'];
+const NOBODY = { name: '头家', was: '', line: '', base: { strength: 10, agility: 10, craft: 10, energy: 10, charm: 10 } };   // nobody chosen yet
 
 // `per10`: what ten points do up to HALF_FROM (half of it from there on).
 export const ATTRS = {
@@ -86,16 +92,29 @@ export function addXp(save, xp) {
 
 /* ------------------------------------------------------------- attributes */
 
-export const character = (save) => CHARACTERS[save.hero.who] ?? CHARACTERS[FIRST];
+export const chosen = (save) => save.hero.who in CHARACTERS;
+export const character = (save) => (chosen(save) ? CHARACTERS[save.hero.who] : NOBODY);
+/** Whose looks to draw: the one chosen, or the first one. */
+export const figureOf = (save) => (chosen(save) ? save.hero.who : CHARACTER_ORDER[0]);
+
+/** The choice of the player's character, for good. Given points that no longer fit under the top are free again. */
+export function choose(save, who) {
+  if (!CHARACTERS[who]) return { ok: false, reason: 'unknown' };
+  if (chosen(save)) return { ok: false, reason: 'chosen' };
+  save.hero.who = who;
+  for (const id of ATTR_ORDER) if (spentOn(save, id) > 0) save.hero.spent[id] = Math.min(spentOn(save, id), ATTR_MAX - CHARACTERS[who].base[id]);
+  return { ok: true, who };
+}
+
 const spentOn = (save, id) => save.hero.spent[id] ?? 0;
 /** The player's own points: those he began with and those he gave. */
-export const ownPoints = (save, id) => Math.min(OWN_MAX, character(save).base[id] + spentOn(save, id));
+export const ownPoints = (save, id) => Math.min(ATTR_MAX, character(save).base[id] + spentOn(save, id));
 export const freePoints = (save) => Math.max(0, (heroLevel(save).level - 1) * POINTS_PER_LEVEL - ATTR_ORDER.reduce((sum, id) => sum + spentOn(save, id), 0));
 
-/** Gives up to `count` points to an attribute. */
-export function train(save, id, count = 1) {
+/** Gives up to `count` points to an attribute, never more than still count for something. */
+export function train(save, data, id, count = 1) {
   if (!ATTRS[id]) return { ok: false, reason: 'unknown' };
-  const room = OWN_MAX - ownPoints(save, id), give = Math.min(count, room, freePoints(save));
+  const room = ATTR_MAX - attributes(save, data)[id].total, give = Math.min(count, room, freePoints(save));
   if (give <= 0) return { ok: false, reason: room <= 0 ? 'max' : 'points' };
   save.hero.spent[id] = spentOn(save, id) + give;
   return { ok: true, given: give };
@@ -180,14 +199,14 @@ export const effectOf = (id, points) => Object.fromEntries(Object.entries(ATTRS[
 
 /**
  * The five attributes as they stand: { own, gear, gearAll, total, max, effect }. `gear` is what counts
- * of `gearAll` (at most GEAR_MAX); `max`: no more points can be given.
+ * of `gearAll` (at most GEAR_MAX, and never past ATTR_MAX); `max`: the attribute is full.
  */
 export function attributes(save, data) {
   const extra = {};
   for (const { points } of gear(save, data)) for (const [id, n] of Object.entries(points)) extra[id] = (extra[id] ?? 0) + n;
   return Object.fromEntries(ATTR_ORDER.map((id) => {
-    const own = ownPoints(save, id), gearAll = extra[id] ?? 0, worn = Math.min(GEAR_MAX, gearAll), total = own + worn;
-    return [id, { own, gear: worn, gearAll, total, max: own >= OWN_MAX, effect: effectOf(id, total) }];
+    const own = ownPoints(save, id), gearAll = extra[id] ?? 0, worn = Math.min(GEAR_MAX, gearAll, ATTR_MAX - own), total = own + worn;
+    return [id, { own, gear: worn, gearAll, total, max: total >= ATTR_MAX, effect: effectOf(id, total) }];
   }));
 }
 

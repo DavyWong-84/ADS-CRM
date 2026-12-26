@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
 <link rel="stylesheet" href="../src/ui/ui.css">
 <link rel="stylesheet" href="../src/ui/extras.css">
+<link rel="stylesheet" href="../src/ui/life.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1c; }
   #ui { position: fixed; inset: 0; }
@@ -21,23 +22,31 @@
 <body>
 <div id="ui"></div>
 <script type="module">
-// Dev-only harness for src/ui/collection.js and src/ui/skillicons.js: the two sheets of the
-// trial build with a made-up save, over a tiny copy of the shell (ui.js). The callbacks run
-// the real rules of src/game/collection.js on that save and then redraw the open sheets at
-// once, exactly as main.js and ui.js do. dev/extras.html?view=<name>; an unknown name lists them.
+// Dev-only harness for src/ui/collection.js and src/ui/skillicons.js: the sheets 福袋 and 收藏
+// with a made-up save, over a tiny copy of the shell (ui.js). The callbacks run the real rules
+// of src/game/ on that save and then redraw the open sheets at once, exactly as main.js and
+// ui.js do. dev/extras.html?view=<name>; an unknown name lists them.
+//   &save=         locked | first | poor | few | none | mid | full    see SAVES
+//   &lang=th       in Thai
 //   &pics=real     the real 3D pictures of food and looks (slow)   &pics=none  no pictures at all
 //   &looks=1       made-up pictures for the looks (icons.look), otherwise the drawn stand-ins
 //   &stir=120      redraw the open sheets every so many ms, as a save that keeps changing
 //   &at=900        ready so many ms after the view's own tap, to photograph an animation
 import * as data from '../src/game/data.js';
 import * as kit from '../src/game/collection.js';
-import { SKILL_ORDER, LOOKS } from '../src/game/powers.js';
+import * as powers from '../src/game/powers.js';
+import * as hero from '../src/game/hero.js';
+import * as daily from '../src/game/daily.js';
 import { defaultSave } from '../src/game/save.js';
+import { localize, setLanguage } from '../src/lang/lang.js';
 import { h } from '../src/ui/dom.js';
 import { createCollection } from '../src/ui/collection.js';
 import * as art from '../src/ui/skillicons.js';
 
+const { SKILL_ORDER, LOOKS } = powers;
 const query = new URLSearchParams(location.search);
+for (const tables of [data, powers, hero]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table);
+await setLanguage(query.get('lang') || 'zh');
 const view = query.get('view') || 'bag';
 const root = document.getElementById('ui');
 root.className = 'tk-root';
@@ -71,30 +80,35 @@ if (pics === 'real') {
 
 /* ------------------------------------------------------------------- saves */
 const ALL = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
-/** A save of a player who has a star on every level before `levelId`. */
-function playedTo(levelId, coins, own = {}) {
+const now = () => Date.now();
+/** A save of a player who has a star on every level before `levelId` and opened `bags` bags today. */
+function playedTo(levelId, coins, bags, kit = {}, level = 1) {
   const save = defaultSave();
   save.coins = coins;
   for (const id of ALL.slice(0, ALL.indexOf(levelId))) save.stars[id] = 2;
-  for (const [key, value] of Object.entries(own)) save.kit[key] = value;
+  save.hero.xp = hero.XP_NEXT.slice(1, level).reduce((sum, xp) => sum + xp, 0);
+  daily.today(save, now()).bags = bags;
+  Object.assign(save.kit, kit);
   return save;
 }
-const everything = Object.fromEntries(Object.keys(LOOKS).map((id) => [id, true]));
 const SAVES = {
+  // no bags yet
+  locked: () => playedTo('hawker-5', 60, 0),
   // the bag has just opened, nothing owned
-  first: () => playedTo('hawker-6', 130, { shards: { freeze: 2 } }),
-  poor: () => playedTo('hawker-7', 45, { shards: { freeze: 2 }, sinceLook: 3 }),
+  first: () => playedTo('hawker-7', 130, 0, { shards: { freeze: 2 } }),
+  poor: () => playedTo('hawker-8', 45, 3, { shards: { freeze: 2 } }),
+  few: () => playedTo('kopitiam-6', 860, 7, { gear: { wok: 3 }, pieces: { wok: 9 } }, 14),
+  none: () => playedTo('kopitiam-6', 860, 10, { gear: { wok: 3 }, pieces: { wok: 9 } }, 14),
   // some way into the coffee shop
-  mid: () => playedTo('kopitiam-6', 860, {
-    skillLv: { freeze: 2 }, shards: { freeze: 4, boost: 3, tea: 1 }, sinceLook: 7,
+  mid: () => playedTo('kopitiam-6', 860, 4, {
+    skillLv: { freeze: 2 }, shards: { freeze: 4, boost: 5, tea: 1 }, gear: { wok: 3 }, pieces: { wok: 9, outfit: 4 },
     cards: { prawn: 3, kwayteow: 2, sprout: 4, egg: 6, oyster: 1, sambal: 2, kaya: 1, noodle: 2 }, grades: { prawn: 0, egg: 1, sprout: 1, yellowmee: 2 },
-    looks: { enamel: true, batik: true }, wear: { wok: 'enamel' },
-  }),
-  // everything is at its top
-  full: () => playedTo(ALL[ALL.length - 1], 5230, {
-    skillLv: { freeze: 5, boost: 5, tea: 5, double: 4, helper: 3 }, shards: { double: 16, freeze: 3 }, looks: everything, wear: { wok: 'gold', outfit: 'fortune' }, sinceLook: 9,
+  }, 14),
+  // the last venue: skills and gear at their top or close to it
+  full: () => playedTo(ALL[ALL.length - 1], 5230, 0, {
+    skillLv: { freeze: 15, boost: 15, tea: 15, double: 14, helper: 9 }, shards: { double: 60, freeze: 3 }, gear: { wok: 30, outfit: 19 }, pieces: { outfit: 28 },
     grades: Object.fromEntries(Object.keys(data.INGREDIENTS).slice(0, 12).map((id) => [id, 2])), cards: { bread: 5, kaya: 6 },
-  }),
+  }, 62),
 };
 
 /* ------------------------------------------------------------- a tiny shell */
@@ -108,6 +122,7 @@ const log = (...args) => console.log(...args);
 const shell = {
   show(name, params = {}) {
     log('show', name, JSON.stringify(params));
+    if (!views[name]) { shell.toast(`→ ${name} ${JSON.stringify(params)}`); return; }      // a sheet of another file
     sheets = sheets.filter((sheet) => sheet.name !== name);
     sheets.push({ name, params });
     views[name].render(params);
@@ -134,17 +149,18 @@ const shell = {
 };
 const booked = (result) => { if (result.ok) shell.saved(); return result; };
 const on = {
+  now,
   openBags(count) {
-    if (!forced) return booked(kit.openBags(save, count, data, random));
+    if (!forced) return booked(daily.buyBags(save, count, data, now(), random));
     const gifts = forced;
     forced = null;
-    save.coins -= 80;
+    save.coins -= kit.bagCost(save, count, data);
+    daily.today(save, now()).bags += count;
     gifts.forEach((gift) => kit.keepGift(save, gift));
     return booked({ ok: true, gifts });
   },
   upgradeSkill: (id) => booked(kit.upgradeSkill(save, id)),
   craft: (id) => booked(kit.craft(save, id)),
-  wear: (id) => booked(kit.wear(save, id)),
 };
 const views = createCollection({
   data, icons, on, getSave: () => save, closeSheet: shell.closeSheet, show: shell.show, toast: shell.toast, sfx: (name) => log('sfx', name),
@@ -157,18 +173,24 @@ window.__x = { get save() { return save; }, shell, views, kit, data };
 /* -------------------------------------------------------------------- views */
 const tap = (selector) => { const el = root.querySelector(selector); if (!el) throw new Error('nothing to tap: ' + selector); el.click(); };
 const GIFTS = {
-  shards: { kind: 'shards', skill: 'freeze', count: 3 },
+  coins: { kind: 'coins', size: 0, amount: 46 },
+  jackpot: { kind: 'coins', size: 2, amount: 388 },
+  shards: { kind: 'shards', skill: 'freeze', count: 1 },
   shardsReady: { kind: 'shards', skill: 'boost', count: 4 },
+  shardsLong: { kind: 'shards', skill: 'double', count: 2 },
   card: { kind: 'card', ingredient: 'prawn', count: 2 },
-  cardLong: { kind: 'card', ingredient: 'sambal', count: 1 },
-  look: { kind: 'look', look: 'gold', isNew: true },
-  look2: { kind: 'look', look: 'batik', isNew: true },
-  again: { kind: 'look', look: 'enamel', isNew: false, skill: 'tea', count: 4 },
+  cardLong: { kind: 'card', ingredient: 'sambal', count: 2 },
+  cardMore: { kind: 'card', ingredient: 'kaya', count: 1 },
+  pieces: { kind: 'pieces', slot: 'outfit', count: 3 },
+  pieces2: { kind: 'pieces', slot: 'wok', count: 2 },
+  piecesReady: { kind: 'pieces', slot: 'wok', count: 5 },
+  look: { kind: 'look', look: 'apron' },
+  whole: { kind: 'pieces', slot: 'wok', count: 10, whole: 'enamel' },
 };
 const opened = (...names) => () => {
   forced = names.map((name) => GIFTS[name]);
   shell.show('bag');
-  tap(names.length > 1 ? '[data-tkx="open-5"]' : '[data-tkx="open-1"]');
+  tap(names.length > 1 ? '.tkx-draws > :last-child' : '[data-tkx="open-1"]');
 };
 const album = (tab) => () => shell.show('album', { tab });
 
@@ -186,10 +208,13 @@ function iconSheet() {
 const VIEWS = {
   icons: iconSheet,
   bag: () => shell.show('bag'),
-  'bag-shards': opened('shards'), 'bag-ready': opened('shardsReady'), 'bag-card': opened('card'), 'bag-look': opened('look'), 'bag-again': opened('again'),
-  'bag-five': opened('shards', 'card', 'look', 'cardLong', 'again'),
-  'bag-five-2': opened('shardsReady', 'look2', 'card', 'shardsReady', 'cardLong'),
-  skills: album('skills'), materials: album('materials'), looks: album('looks'), album: () => shell.show('album'),
+  'bag-coins': opened('coins'), 'bag-jackpot': opened('jackpot'), 'bag-shards': opened('shards'), 'bag-shards-ready': opened('shardsReady'), 'bag-card': opened('cardMore'), 'bag-card-ready': opened('cardLong'),
+  'bag-pieces': opened('pieces'), 'bag-pieces-ready': opened('piecesReady'), 'bag-look': opened('look'), 'bag-whole': opened('whole'),
+  'bag-five': opened('coins', 'pieces', 'card', 'shards', 'piecesReady'),
+  'bag-five-2': opened('jackpot', 'look', 'shardsReady', 'whole', 'cardLong'),
+  'bag-five-3': opened('shardsLong', 'pieces2', 'pieces2', 'whole', 'cardMore'),
+  'bag-three': opened('pieces2', 'coins', 'shardsReady'),
+  skills: album('skills'), materials: album('materials'), album: () => shell.show('album'), 'album-old': album('looks'),
   'skill-up': () => { album('skills')(); tap('[data-tkx="up-boost"]'); },
   craft: () => { album('materials')(); tap('[data-tkx="craft-prawn"]'); },
   'craft-gold': () => { album('materials')(); tap('[data-tkx="craft-egg"]'); },

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menus harness (dev)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a1c; }
+  #back { position: fixed; background: center / cover no-repeat; }
+</style>
+</head>
+<body>
+<div id="back"></div>
+<div id="ui"></div>
+<script type="module">
+// Dev-only: every menu of the game with the real shell (src/ui/ui.js) and the real rules
+// (src/life.js) on a made-up save, without the 3D stage: opens in a second.
+//   dev/shell.html?show=home&save=mid&lang=th
+//     show   a screen or sheet by its name in ui.js (home, hero, daily, stamina, venue, bag, album,
+//            map, title ...), with &params={"stageId":"hawker"}; several with a comma, on top of each other
+//     save   new | early | mid | late | full    see SAVES
+//     do     code run once it is shown (tk = window.__tk), e.g. &do=tk.tap('.tkh-collect')
+//     pics   none = without pictures of food; real = the 3D pictures of food and looks (slow)
+// What the player does is carried out and stored in tk.save; levels are not played.
+import * as data from './src/game/data.js';
+import * as plus from './src/plus.js';
+import { defaultSave } from './src/game/save.js';
+import { VERSION_NAMES } from './src/game/growth.js';
+import { DECOR_NAMES } from './src/art/front/names.js';
+import { createUI } from './src/ui/ui.js';
+import { localize, setLanguage } from './src/lang/lang.js';
+
+const query = new URLSearchParams(location.search);
+const ids = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
+const { hero, business, daily } = plus;
+const xpFor = (level) => hero.XP_NEXT.slice(1, level).reduce((sum, xp) => sum + xp, 0);
+const HOUR = 3600000;
+
+/* ------------------------------------------------------------------- saves */
+/** A player who has `stars` on every level before levelId (null: all of them). */
+function playedTo(levelId, { level = 1, stars = 2, coins = 0, kit = {}, ...more }) {
+  const save = defaultSave();
+  for (const id of levelId ? ids.slice(0, ids.indexOf(levelId)) : ids) save.stars[id] = stars;
+  save.coins = coins;
+  save.hero.xp = xpFor(level) + 7;
+  save.seen.hero = true;
+  Object.assign(save.kit, kit);
+  return Object.assign(save, more);
+}
+const shops = (hours, levels) => Object.fromEntries(Object.entries(levels).map(([id, lv]) => [id, { lv, at: Date.now() - hours * HOUR }]));
+const today = daily.dayOf(Date.now());
+const SAVES = {
+  new: () => defaultSave(),
+  early: () => playedTo('hawker-4', { level: 5, coins: 240 }),
+  // the stall is finished and trades, the coffee shop is half way
+  mid: () => playedTo('kopitiam-6', {
+    level: 14, coins: 3860, shops: shops(3.4, { hawker: 2 }), stamina: { have: 23, at: Date.now() - 20000 }, gifts: 2,
+    hero: { who: 'mei', xp: xpFor(14) + 60, spent: { strength: 8, agility: 6, charm: 4 } },
+    daily: { day: today, done: { gift: 1, play: 4, serve: 61, star3: 2, combo: 7, perfect: 33, packet: 4, skill: 2, spend: 120 }, chests: [], gift: true, snacks: 1, bags: 4 },
+    kit: { ...defaultSave().kit, skillLv: { freeze: 2 }, shards: { freeze: 8, boost: 3, tea: 1 }, gear: { wok: 3, outfit: 0 }, pieces: { wok: 15, outfit: 7 }, cards: { prawn: 3, egg: 2 }, grades: { egg: 1 } },
+  }),
+  late: () => playedTo('restaurant-7', {
+    level: 38, coins: 184500, stars: 3, shops: shops(30, { hawker: 6, kopitiam: 5, daichow: 1 }), stamina: { have: 2, at: Date.now() - 5000 }, gifts: 11,
+    hero: { who: 'chen', xp: xpFor(38) + 300, spent: { strength: 20, agility: 30, charm: 15, craft: 5 } },
+    daily: { day: today, done: { gift: 1, play: 12, serve: 190, star3: 5, combo: 21, perfect: 140, packet: 9, skill: 14, spend: 5000, endless: 1, income: 2 }, chests: [true, true], gift: true, snacks: 3, bags: 10 },
+    kit: { ...defaultSave().kit, skillLv: { freeze: 8, boost: 6, tea: 6, double: 5, helper: 4 }, shards: { freeze: 30, boost: 9 }, gear: { wok: 9, outfit: 12 }, pieces: { wok: 26, outfit: 11 } },
+  }),
+  full: () => playedTo(null, {
+    level: 100, coins: 12345678, stars: 3, shops: shops(2, { hawker: 20, kopitiam: 20, daichow: 20, restaurant: 20 }),
+    hero: { who: 'hui', xp: xpFor(100), spent: { strength: 90, agility: 90, charm: 18 } },
+    kit: { ...defaultSave().kit, skillLv: { freeze: 15, boost: 15, tea: 15, double: 15, helper: 15 }, gear: { wok: 30, outfit: 30 } },
+  }),
+};
+
+/* ---------------------------------------------------------------- pictures */
+const hueOf = (id) => [...id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 360, 7);
+const cache = new Map();
+function picture(id) {
+  if (query.get('pics') === 'none') return null;
+  if (cache.has(id)) return cache.get(id);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const c = cv.getContext('2d');
+  c.fillStyle = `hsl(${hueOf(id)} 60% 55%)`;
+  c.beginPath(); c.ellipse(48, 50, 42, 36, 0.3, 0, 7); c.fill();
+  cache.set(id, cv.toDataURL());
+  return cache.get(id);
+}
+let icons = { ingredient: picture, dish: picture, look: () => null };
+if (query.get('pics') === 'real') {
+  const { createIcons } = await import('./src/stage/icons.js');
+  icons = createIcons({ data });
+  icons.look = (id) => icons.portrait('look:' + id, () => plus.looks.lookObject(id));
+}
+
+/* ------------------------------------------------------------------- shell */
+const params = query.get('params') ? JSON.parse(query.get('params')) : undefined;
+for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
+await setLanguage(query.get('lang') || 'zh');
+document.documentElement.lang = query.get('lang') === 'th' ? 'th' : 'zh-Hans';
+
+const save = (SAVES[query.get('save')] ?? SAVES.mid)();
+const log = (...args) => console.log(...args);
+const keep = () => { ui.setSave(save); return true; };
+const life = plus.createLife({ data, getSave: () => save, keep });
+life.begin(save);
+const back = document.getElementById('back');
+const booked = (rule) => (id) => { const res = rule(save, id); if (res.ok) keep(); return res; };
+const on = new Proxy({
+  ...life.callbacks,
+  upgradeSkill: booked((s, id) => plus.collection.upgradeSkill(s, id)), craft: booked((s, id) => plus.collection.craft(s, id)), wear: booked((s, id) => plus.collection.wear(s, id)),
+  toHome: () => ui.show('home'), toMap: (stageId) => ui.show('map', stageId ? { stageId } : undefined), toTitle: () => ui.show('title'),
+  openShop: (stageId) => ui.show('shop', { stageId: stageId || 'hawker' }), openRecipes: (stageId) => ui.show('recipes', { stageId }),
+  playNext: () => log('playNext'),
+  setting: (key, value) => { save.settings[key] = value; },
+  // the 3D shop in a window of a menu: its picture stands in
+  front: ({ stageId, el }) => { const place = () => { const r = el.getBoundingClientRect(); Object.assign(back.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', backgroundImage: `url(assets/front/${stageId}.webp)` }); }; place(); requestAnimationFrame(place); return Promise.resolve(true); },
+}, { get: (own, name) => own[name] ?? ((...args) => log('on.' + String(name), ...args)) });
+const ui = createUI({ root: document.getElementById('ui'), data, icons, audio: { play: (name) => log('sfx', name) }, on, keepsProgress: true, plus });
+ui.setSave(save);
+await ui.ready;
+await document.fonts.load('20px "ZCOOL KuaiLe"', '主页体力').catch(() => {});
+window.__tk = { ui, save, data, plus, life, keep, tap: (selector) => { const el = document.querySelector(selector); if (!el) throw new Error('nothing to tap: ' + selector); el.click(); } };
+const names = (query.get('show') || 'home').split(',');
+if (!['home', 'map', 'title', 'myshop', 'intro', 'result'].includes(names[0])) ui.show('home');
+for (const name of names) ui.show(name, params);
+if (query.get('do')) new Function('tk', query.get('do'))(window.__tk);
+setTimeout(() => { window.__ready = true; }, 250);
+</script>
+</body>
+</html>

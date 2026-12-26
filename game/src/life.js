@@ -1,0 +1,100 @@
+// What happens between the levels: the callbacks of the home page and its sheets (stamina, the gift
+// of the day, tasks and chests, the shops that trade, the 头家's points and gear), and what a level
+// costs and brings. The rules are in game/; main.js hands the results to the screens.
+import * as hero from './game/hero.js';
+import * as daily from './game/daily.js';
+import { collect, improveShop, openShops } from './game/business.js';
+
+const HOUR = 3600000;
+
+/**
+ * @param {object} ctx  data, getSave(), keep() stores the save and redraws what shows it
+ * @returns callbacks (`on` in the UI). Those that change something return the result of the rule,
+ *   { ok, reason?, ... }; the save is stored by then. They make no sound: the screens do.
+ */
+export function createLife({ data, getSave, keep, random = Math.random }) {
+  const now = () => daily.clock(getSave());
+  const noted = (counts) => daily.note(getSave(), data, now(), counts);
+  // runs a rule on the save, counts what it is worth for the daily tasks, stores
+  const run = (rule, counts) => {
+    const res = rule(getSave());
+    if (!res.ok) return res;
+    const done = counts ? noted(counts(res)) : null;
+    keep();
+    return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
+  };
+
+  const callbacks = {
+    now,
+    claimGift: () => run((save) => daily.takeGift(save, data, now(), random)),
+    openChest: (index) => run((save) => daily.openChest(save, data, now(), index, random)),
+    buySnack: () => run((save) => daily.buySnack(save, data, now())),
+    openBags: (count) => run((save) => daily.buyBags(save, count, data, now(), random)),
+    collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
+    improveShop: (id) => run((save) => improveShop(save, id, now()), ({ price }) => ({ spend: price })),
+    chooseWho: (who) => run((save) => hero.choose(save, who)),
+    train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
+    retrain: () => run((save) => hero.retrain(save)),
+    raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
+    /** Something is shown to the player once: true the first time it is asked for. */
+    firstTime: (key) => {
+      const { seen } = getSave();
+      if (seen[key]) return false;
+      seen[key] = true;
+      keep();
+      return true;
+    },
+  };
+
+  /* ------------------------------------------------- 试玩版: things to try */
+  // Turns the clock forward, or gives what would take days to earn.
+  const TRY = {
+    hour: (save) => { save.skip += HOUR; },
+    day: (save) => { save.skip += 24 * HOUR; },
+    levels: (save) => {
+      const target = Math.min(hero.MAX_LEVEL, hero.heroLevel(save).level + 10);
+      save.hero.xp = hero.XP_NEXT.slice(1, target).reduce((sum, xp) => sum + xp, 0);
+    },
+    pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
+    coins: (save) => { save.coins += 10000; },
+    who: (save) => { save.hero.who = null; },
+    stamina: (save) => { daily.addStamina(save, data, now(), 60); },
+  };
+  callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
+
+  /* ------------------------------------------------------------ a level */
+
+  /** Before anything is shown: saves from before all this, and venues that trade by now. True when the save was changed. */
+  function begin(save) {
+    const caught = hero.heroCatchUp(save);
+    // whoever has played before there was a home page is told once what is new (ui/news.js)
+    const told = save.seen.home === true;
+    if (!told) {
+      save.seen.home = true;
+      if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
+    }
+    return openShops(save, data, now()).length > 0 || caught || !told;
+  }
+
+  /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
+  const payForLevel = () => daily.spendStamina(getSave(), data, now()).ok;
+  const enough = () => daily.staminaState(getSave(), data, now()).have >= daily.STAMINA.level;
+
+  /**
+   * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
+   * @param {{ level, result, reward, packets: number, skills: number }} run
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[] }}  for the bill (levels before and after, venues that trade from now on)
+   */
+  function finished({ level, result, reward, packets, skills }) {
+    const save = getSave(), from = hero.heroLevel(save).level;
+    const own = hero.addXp(save, hero.playXp({ stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
+    const { tasks, xp } = noted({
+      play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
+      packet: packets, skill: skills, endless: level.endless ? 1 : 0,
+    });
+    const to = hero.heroLevel(save).level;
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, opened: openShops(save, data, now()) };
+  }
+
+  return { callbacks, now, begin, payForLevel, enough, spent: (coins) => noted({ spend: coins }), finished };
+}

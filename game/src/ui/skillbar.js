@@ -180,6 +180,8 @@ export function createSkillBar({ data, on, powers }) {
       show.float('packet:' + evt.pos, anchor, 'tks-float', ...giftLabel(evt.gift));
     } else if (evt.type === 'reject' && evt.kind === 'skill' && REFUSALS[evt.reason]) {
       show.float('hud:skill:' + evt.id, anchor, 'tk-float--reject', REFUSALS[evt.reason]);
+    } else if (evt.type === 'twice') {
+      show.float('slot:' + evt.slotId, anchor, 'tks-float', evt.amount ? t`多出一份，打包卖 +${data.CURRENCY}${evt.amount.toFixed(2)}` : t('多出一份！'));
     } else if (evt.type === 'wave') {
       show.banner(t`第 ${evt.number} 轮，更快了！`, 'tks-banner', 1100, { '--tks-c': '#E5342B' });
     } else if (evt.type === 'greet') {

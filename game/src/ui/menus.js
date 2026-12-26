@@ -191,7 +191,7 @@ export function createMenus(ctx) {
         windowEl,
         h('div', { class: 'tk-title__foot' },
           h('p', { class: 'tk-neon' }, t('从路边炒档到酒楼')),
-          button(t('开档'), { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toMap() }),
+          button(t('开档'), { variant: 'red', cls: 'tk-btn--big', onclick: () => on.toHome() }),
           button(t('怎么玩'), { variant: 'ghost', icon: 'help', cls: 'tk-btn--small', onclick: () => ctx.show('help') }),
           ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, t('这个浏览器存不了进度，关掉页面就要从头玩'))));
       on.front({ stageId: homeStageId(data, ctx.getSave()), el: windowEl, look: 'shop' });
@@ -258,7 +258,7 @@ export function createMenus(ctx) {
 
       this.el.replaceChildren(
         h('header', { class: 'tk-bar' },
-          iconButton('back', t('回到标题'), () => on.toTitle()),
+          iconButton('back', t('回主页'), () => on.toHome()),
           coins(save.coins),
           h('span', { class: 'tk-bar__gap' }),
           shopButton(id, 'tk-btn--small'),
@@ -271,7 +271,6 @@ export function createMenus(ctx) {
             access.open && h('div', { class: 'tk-stagehead__stars' },
               earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, t('满星')),
               glyph('star'), `${earned}/${total}`))),
-        ...[access.open && extra.mapRow()].filter(Boolean),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           access.open ? levelRoad(id, stage) : closedVenue(stage, access.need),
           access.open && extra.endlessPlate(id),
@@ -360,9 +359,13 @@ export function createMenus(ctx) {
         // Building another venue's kitchen takes a moment: show it, and let that be painted first.
         startButton.classList.add('is-busy');
         startButton.querySelector('span').textContent = t('备料中…');
-        requestAnimationFrame(() => requestAnimationFrame(() => { if (!intro.el.hidden) on.play(level.id, how); }));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (intro.el.hidden || on.play(level.id, how) !== false) return;
+          intro.render({ level });     // not enough stamina: the card is as before
+        }));
       };
       const startButton = button(t('开档'), { variant: 'red', cls: 'tk-btn--big', onclick: begin() });
+      startButton.append(extra.levelPrice());
       // Not before a level has been played: until then there is nothing to have an opinion about.
       const played = Object.values(ctx.getSave().stars).some((count) => count > 0);
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
@@ -414,7 +417,7 @@ export function createMenus(ctx) {
           button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
         button(t('摆食材'), { variant: 'paper', icon: 'swap', cls: 'tk-btn--small', onclick: () => on.arrange() }),
         // 不打烊 has no last customer: leaving it closes the shop and brings the bill (main.js)
-        button(inEndless ? t('收档算账') : t('回地图'), { variant: 'ghost', icon: inEndless ? 'star' : 'map', onclick: () => (inEndless ? on.closeShop() : on.toMap()) }),
+        button(inEndless ? t('收档算账') : t('回主页'), { variant: 'ghost', icon: inEndless ? 'star' : 'home', onclick: () => (inEndless ? on.closeShop() : on.toHome()) }),
         h('div', { class: 'tk-panel__toggles' },
           settingToggle('sfx', 'sound', t('音效'), t('音效')),
           settingToggle('music', 'music', t('音乐'), t('音乐')),
@@ -478,17 +481,17 @@ export function createMenus(ctx) {
     // The bill is not redrawn when the save changes (its stamps would replay); only the dot
     // on its 升级 button follows the coins.
     saveChanged() {
-      extra.refreshAlbumButton();
+      extra.refreshGrowButton();
       if (!billShop?.el.isConnected) return;
       const fresh = shopButton(billShop.stageId);
       billShop.el.replaceWith(fresh);
       billShop.el = fresh;
     },
-    render({ level, result: run, reward, gifts, news = null }) {
+    render({ level, result: run, reward, gifts, news = null, gained = null }) {
       this.leave();
       const { stageId, stage, index } = stageOfLevel(data, level.id);
       mapStageId = stageId;
-      if (level.endless) { billShop = null; this.el.replaceChildren(extra.endlessBill({ level, stage, run, reward, gifts })); return; }
+      if (level.endless) { billShop = null; this.el.replaceChildren(extra.endlessBill({ level, stage, run, reward, gifts, gained })); return; }
       const nextLevel = stage.levels[index + 1];
       const canGoOn = nextLevel && (run.stars >= 1 || starsOf(level.id) >= 1);
       const nextVenueId = stageIds[stageIds.indexOf(stageId) + 1];
@@ -529,15 +532,16 @@ export function createMenus(ctx) {
           h('div', { class: 'tk-bill__coins' },
             h('span', null, t('金币')), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
             reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, t('新纪录'))),
+          extra.billLife(reward, gained),
           myShop.billLine(level),
           extra.billGifts(gifts)),
         h('div', { class: 'tk-actions' },
           primary,
-          extra.albumButton(),
+          extra.growButton(),
           h('div', { class: 'tk-actions__row' },
             (canGoOn || moveOn) && retry(false),
             billShop.el,
-            button(t('地图'), { variant: 'paper', icon: 'map', onclick: () => on.toMap() }))))));
+            button(t('主页'), { variant: 'paper', icon: 'home', onclick: () => on.toHome() }))))));
       this.fit();
     },
     // A bill with a new-venue plate can be taller than a short phone: its buttons then stay
@@ -704,6 +708,6 @@ export function createMenus(ctx) {
   }
 
   // the sheets of what comes on top of cooking
-  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }) };
+  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), tryout: extra.tryout };
   return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

@@ -7,7 +7,7 @@
 // flame, a bowl with a leaf, a pair of packets, a kitchen glove in a chef's hat.
 import { svgEl } from './dom.js';
 
-const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '#C98A06', RED = '#E5342B', RED_DARK = '#B01F19';
+export const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '#C98A06', RED = '#E5342B', RED_DARK = '#B01F19';
 
 /** The colour of a skill, for its card, its button and its shards. */
 export const SKILL_COLOURS = { freeze: '#2FA8E6', boost: '#FF7A1A', tea: '#2F9E4F', double: '#E5342B', helper: '#8A56DB' };
@@ -18,23 +18,23 @@ const FACETS = {
   double: ['#FF9A8E', '#A31D18'], helper: ['#C9ABFF', '#5C33A3'],
 };
 
-function picture(cls, body) {
+export function picture(cls, body) {
   const svg = svgEl('svg', { viewBox: '0 0 48 48', class: `tk-icon ${cls}`, 'aria-hidden': 'true', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
   svg.innerHTML = body;
   return svg;
 }
 
 // An outlined shape. `edge` is the width of the ink line.
-const shape = (d, fill, edge = 2.2) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${edge}"/>`;
-const flat = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
-const line = (d, colour, width, more = '') => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" ${more}/>`;
-const disc = (cx, cy, r, fill, edge = 2.2) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="${edge}"/>`;
-const dot = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+export const shape = (d, fill, edge = 2.2) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${edge}"/>`;
+export const flat = (d, fill, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`;
+export const line = (d, colour, width, more = '') => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" ${more}/>`;
+export const disc = (cx, cy, r, fill, edge = 2.2) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="${edge}"/>`;
+export const dot = (cx, cy, r, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
 // A line with an ink edge of its own, for thin things that must read on any ground.
 const cord = (d, colour, width) => line(d, INK, width + 2.8) + line(d, colour, width);
 const turned = (angle, cx, cy, body) => `<g transform="rotate(${angle} ${cx} ${cy})">${body}</g>`;
 
-const STAR = (cx, cy, r) => {
+export const STAR = (cx, cy, r) => {
   const points = Array.from({ length: 10 }, (_, i) => {
     const a = -Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? r * 0.48 : r;
     return `${(cx + Math.cos(a) * k).toFixed(1)} ${(cy + Math.sin(a) * k).toFixed(1)}`;

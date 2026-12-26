@@ -1,5 +1,5 @@
 // Every screen in one language: leftover Chinese, text wider than its box, cut or wrapped buttons.
-// usage: node tools/langshots.cjs <site folder> <live|trial> <th|zh> <WxH> <part> <out folder>   part: shop | menus | cards | bills | hud1 | hud2 | tut | plus
+// usage: node tools/langshots.cjs <site folder> <live|trial> <th|zh> <WxH> <part> <out folder>   part: home | shop | menus | cards | bills | hud1 | hud2 | tut | plus
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');
 const [ROOT,build,lang,size,part,out]=process.argv.slice(2);fs.mkdirSync(out,{recursive:true});const [W,H]=size.split('x').map(Number);const KEY=build==='trial'?'towkay.trial.v1':'towkay.save.v1';
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
@@ -8,8 +8,9 @@ srv.listen(0,async()=>{const b=await chromium.launch();const c=await b.newContex
  const found=new Map();const add=(k,w)=>{found.has(k)||found.set(k,w);};
  p.on('pageerror',e=>add('PAGEERROR '+e.message,'-'));p.on('console',m=>{if(m.type()==='error'&&!/ERR_|Failed to load/.test(m.text()))add('CONSOLE '+m.text().slice(0,160),'-');});
  const stars={};for(const [v,n] of [['hawker',10],['kopitiam',10],['daichow',10],['restaurant',7]])for(let i=1;i<=n;i++)stars[v+'-'+i]=(i%3)+1;
- const kit={skillLv:{freeze:7,boost:15,tea:1,double:14,helper:8},shards:{freeze:24,boost:9,tea:5,double:31,helper:3},cards:{prawn:2,egg:3,noodle:1},grades:{},looks:{enamel:true},wear:{},hearts:{fook:1,ahwei:3},bestMoney:{hawker:210},bestServed:{hawker:23},sinceLook:13};
- await p.addInitScript(([k,s])=>localStorage.setItem(k,s),[KEY,JSON.stringify({v:1,coins:1234,stars,best:{},upgrades:{},settings:{sfx:false,music:false,hints:true,unlockAll:false,lang},seen:{trial:true,plus:true},opened:[],kit})]);
+ const kit={skillLv:{freeze:7,boost:15,tea:1,double:14,helper:8},shards:{freeze:24,boost:9,tea:5,double:31,helper:3},cards:{prawn:2,egg:3,noodle:1},grades:{},gear:{wok:9,outfit:12},pieces:{wok:30,outfit:4},wear:{},hearts:{fook:1,ahwei:3},bestMoney:{hawker:210},bestServed:{hawker:23}};
+ const now=Date.now(),hour=3600000,more={hero:{who:'mei',xp:9000,spent:{strength:12,agility:9,charm:3}},stamina:{have:18,at:now},shops:{hawker:{lv:6,at:now-3*hour},kopitiam:{lv:11,at:now-40*hour}},gifts:3};
+ await p.addInitScript(([k,s])=>localStorage.setItem(k,s),[KEY,JSON.stringify({v:1,coins:1234,stars,best:{},upgrades:{},settings:{sfx:false,music:false,hints:true,unlockAll:false,lang},seen:{trial:true,trialLife:true,plus:true,home:true,hero:true},opened:[],kit,...more})]);
  await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&seed=7`);await p.waitForFunction('window.__ready===true',null,{timeout:90000});
  await p.evaluate(()=>document.fonts.ready);if(!/hud|plus|tut/.test(part))await p.evaluate(()=>{const s=window.__tk.stage;try{s.render=()=>{};}catch{}});
  const dump=[];const audit=async(name)=>{if(process.env.DUMP)dump.push(name+'\t'+await p.evaluate(()=>[...document.querySelectorAll('.tk-screen:not([hidden]),.tk-sheet:not([hidden]),.tk-pause:not([hidden]),.tkx-sheet:not([hidden])')].map(e=>e.innerText.replace(/\s+/g,' ')+' # '+[...e.querySelectorAll('[aria-label]')].map(x=>x.getAttribute('aria-label')).join('|')).join(' ## ')));const list=await p.evaluate((lang)=>{const out=[],HAN=/[\u3000-\u303f\u3400-\u9fff\uff01-\uff5e]/,root=document.querySelector('.tk-root');
@@ -25,7 +26,7 @@ srv.listen(0,async()=>{const b=await chromium.launch();const c=await b.newContex
       if((T<q.top-4||B>q.bottom+4)&&!/auto|scroll/.test(cs.overflowY))out.push(`TALL ${s.slice(0,50)} <${el.className||el.tagName} in ${a.className}> ${Math.round(Math.max(q.top-T,B-q.bottom))}px`);
       for(let z=a.parentElement;z&&z!==root;z=z.parentElement){const zc=getComputedStyle(z);if(/auto|scroll/.test(zc.overflowY)&&zc.overflowX!=='hidden')break;if(zc.overflowX==='hidden'||zc.overflowX==='clip'){const y=z.getBoundingClientRect();if(L<y.left-1||R>y.right+1||(!/auto|scroll/.test(zc.overflowY)&&(T<y.top-3||B>y.bottom+3)))out.push(`CLIPPED ${s.slice(0,50)} <${el.className||el.tagName} in ${z.className}>`);break;}}
       break;}
-    const pill=el.closest('.tk-btn,.tk-tag,.tk-stamp,.tk-grade,.tk-venue__name,.tk-price,.tkx-rarity,.tks-mapbtn');
+    const pill=el.closest('.tk-btn,.tk-tag,.tk-stamp,.tk-grade,.tk-venue__name,.tk-price,.tkx-rarity');
     if(pill&&new Set(rs.map(q=>Math.round(q.top/8))).size>1&&B-T>parseFloat(getComputedStyle(el).fontSize)*2)out.push(`WRAP ${s.slice(0,50)} <${pill.className}>`);}
    if(lang!=='zh')for(const e of root.querySelectorAll('[aria-label]'))if(HAN.test(e.getAttribute('aria-label'))&&!e.closest('[lang=zh]'))out.push('CHINESE label '+e.getAttribute('aria-label'));
    return out;},lang);for(const l of list)add(l.replace(/ \d+px$/,''),name+(/ \d+px$/.exec(l)||[''])[0]);};
@@ -35,7 +36,9 @@ srv.listen(0,async()=>{const b=await chromium.launch();const c=await b.newContex
  const V=['hawker','kopitiam','daichow','restaurant'];
  const slots=await p.evaluate(()=>import('./src/game/growth.js').then(g=>window.__tk.data.STAGE_ORDER.flatMap(s=>g.decorSlots(window.__tk.data,s).map(x=>[s,x.id]))));
  try{
- if(part==='shop'){await show('title',null,'title');for(const v of V)await show('map',{stageId:v},'map-'+v);
+ if(part==='home'){const again=()=>p.evaluate(()=>window.__tk.ui.show('home'));await show('home',null,'home',{wait:900});for(const v of V.slice(0,2)){await show('venue',{stageId:v},'venue-'+v,{wait:600});await again();}
+  await show('hero',null,'hero',{wait:600});await again();for(const slot of ['wok','outfit']){await show('hero',{slot},'hero-'+slot,{wait:600});await again();}await show('daily',null,'daily',{wait:600});await again();await show('stamina',{need:true},'stamina',{wait:500});await again();if(build==='trial')await show('tryout',null,'tryout');
+ }else if(part==='shop'){await show('title',null,'title');for(const v of V)await show('map',{stageId:v},'map-'+v);
   await show('map',{stageId:'hawker'},'map-again',{pic:false});await show('settings',null,'settings');await show('help',{stageId:'hawker'},'help');await show('help',{stageId:'restaurant'},'help4',{pic:false});
 }else if(part==='menus'){
   for(const v of V){await show('recipes',{stageId:v},'recipes-'+v);await show('shop',{stageId:v},'shop-'+v,{foot:v==='hawker'});}
@@ -58,8 +61,8 @@ srv.listen(0,async()=>{const b=await chromium.launch();const c=await b.newContex
    for(let i=0;i<steps.length;i++){await p.evaluate(([k,i])=>{const {ui,data,G,stage,anchor}=window.__tk;G.paused=true;const v=data.TUTORIALS[k],st=(Array.isArray(v)?v:v.steps||Object.values(v))[i];ui.tutorial.hide=()=>{};window.__real??=ui.tutorial.show;ui.tutorial.show=()=>{};clearInterval(window.__iv);window.__iv=setInterval(()=>window.__real(st,(key)=>anchor(key||st.target)),30);},[k,i]);await p.waitForTimeout(250);await audit('tut-'+k+'-'+i);if(!await p.evaluate(()=>document.querySelector('.tk-coach__bubble')?.checkVisibility()))add('NO BUBBLE',k+i);if(i<9)await shot(k+'-'+i);}
    await p.evaluate(()=>{clearInterval(window.__iv);window.__tk.G.paused=false;window.__tk.ui.show('map',{stageId:'hawker'});});await p.waitForTimeout(200);}
  }else if(part==='plus'){await show('map',{stageId:'restaurant'},'map');await show('bag',null,'bag',{wait:1200});
-  for(let r=0;r<4;r++){await p.evaluate(()=>{window.__tk.G.save.coins=99999;window.__tk.ui.setSave(window.__tk.G.save);window.__tk.ui.show('bag');});await p.waitForTimeout(250);await p.evaluate(()=>document.querySelector('[data-tkx="open-5"],[data-tkx="again-5"]')?.click());for(let i=0;i<7;i++){await p.waitForTimeout(450);await p.evaluate(()=>document.querySelector('.tkx-bags .tkx-show')?.click());await audit('bag-open');}await shot('open'+r);}
-  for(const tab of ['skills','materials','looks'])await show('album',{tab},'album-'+tab,{wait:700});
+  for(let r=0;r<4;r++){await p.evaluate(()=>{window.__tk.G.save.coins=99999;window.__tk.G.save.daily.bags=0;window.__tk.ui.setSave(window.__tk.G.save);window.__tk.ui.show('bag');});await p.waitForTimeout(250);await p.evaluate(()=>document.querySelector('[data-tkx="open-5"],[data-tkx="again-5"]')?.click());for(let i=0;i<7;i++){await p.waitForTimeout(450);await p.evaluate(()=>document.querySelector('.tkx-bags .tkx-show')?.click());await audit('bag-open');}await shot('open'+r);}
+  for(const tab of ['skills','materials'])await show('album',{tab},'album-'+tab,{wait:700});
   await show('friends',null,'friends');await show('news',null,'news');await p.evaluate(()=>window.__tk.ui.show('map',{stageId:'hawker'}));
   await p.evaluate(()=>[...document.querySelectorAll('.tks-endless')].at(-1).click());await p.waitForTimeout(500);await audit('endless-card');await shot('endless-card');
   await p.evaluate(()=>{const c=document.querySelectorAll('.tk-intro .tk-btn--big');c[0].click();});await p.waitForFunction(()=>window.__tk.G.mode==='play',null,{timeout:60000});await p.waitForTimeout(500);

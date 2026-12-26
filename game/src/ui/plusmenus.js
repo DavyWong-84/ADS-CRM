@@ -7,12 +7,15 @@ import { stageOfLevel } from './venues.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
 import { isUnlocked } from '../game/save.js';
+import { staminaIcon, homeIcon, pieceIcon, chestIcon } from './lifeicons.js';
+import { bar } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
-export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel, plus }) {
-  const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = plus.powers;
+export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus }) {
+  const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
   const { newIn, openSkills, levelSkills, skillInfo, bagOpen, bagSize, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
   // the first level that can be played once the first 不打烊 is open
+  const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[1]].levels[0].id;
   const ENDLESS_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[ENDLESS.openAfter].id;
   // extra uses chosen on the card of a level; paid for when that level starts (main.js)
   let shelfLevel = null, bought = {};
@@ -22,21 +25,6 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
   const titleBadge = () => h('p', { class: 'tks-trial' }, t('试玩版'));
 
   /* -------------------------------------------------------------------- map */
-  // It stays under the picture of the shop while the road scrolls. Before the packets are open it
-  // says when they will be.
-  function mapRow() {
-    const save = getSave();
-    if (!bagOpen(save, data)) {
-      const at = stageOfLevel(data, BAG.from);
-      return h('div', { class: 'tks-maprow' }, h('p', { class: 'tks-mapsoon' }, bagIcon(), h('b', null, t('福袋抽卡')), t`第 ${levelNumber(data, at.stageId, at.index)} 关起开放`));
-    }
-    return h('div', { class: 'tks-maprow' },
-      h('button', { class: 'tks-mapbtn tks-mapbtn--bag tk-on', type: 'button', onclick: () => show('bag') }, bagIcon(), t('福袋')),
-      h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('album') }, skillIcon('freeze'), t('收藏'),
-        canGrow(save, data) && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': t('有东西可以升级') })),
-      regularsOpen(save, data) && h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('friends') }, heart(), REGULARS.name));
-  }
-
   // On a level's plate: what appears there for the first time.
   function plateTag(level) {
     const fresh = newIn(level.id);
@@ -70,7 +58,7 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
     h('p', { class: 'tk-board__meta' }, ENDLESS.line));
   const stageIdOf = (level) => level.id.replace(/-endless$/, '');
 
-  function endlessBill({ level, stage, run, reward, gifts }) {
+  function endlessBill({ level, stage, run, reward, gifts, gained }) {
     const time = Math.round(run.time), minutes = Math.floor(time / 60), seconds = time % 60;
     const line = (label, value) => h('div', { class: 'tk-bill__line' }, h('dt', null, label), h('i'), h('dd', null, value));
     return h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
@@ -88,16 +76,20 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
         h('div', { class: 'tk-bill__coins' }, h('span', null, t('金币')), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
           reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, t('新纪录'))),
         h('p', { class: 'tks-billnote' }, t`${ENDLESS.name}：收入的 ${Math.round(ENDLESS.coinShare * 100)}% 换成金币`),
+        billLife(reward, gained),
         billGifts(gifts)),
       h('div', { class: 'tk-actions' },
         button(t('再来一次'), { variant: 'red', icon: 'retry', cls: 'tk-btn--big', onclick: () => on.retry() }),
-        albumButton(),
+        growButton(),
         h('div', { class: 'tk-actions__row' },
           button(t('升级'), { variant: 'yellow', icon: 'upgrade', onclick: () => on.openShop(stageIdOf(level)) }),
-          button(t('地图'), { variant: 'paper', icon: 'map', onclick: () => on.toMap() })))));
+          button(t('主页'), { variant: 'paper', icon: 'home', onclick: () => on.toHome() })))));
   }
 
   /* ----------------------------------------------------------- level card */
+  /** What a level costs, on the button that starts it. */
+  const levelPrice = () => h('span', { class: 'tks-price5', 'aria-label': t`体力 ${plus.daily.STAMINA.level}` }, staminaIcon(), String(plus.daily.STAMINA.level));
+
   const note = (tag, icon, name, sub, text) => h('div', { class: 'tk-note tks-note' },
     h('span', { class: 'tk-note__tag' }, tag),
     h('div', { class: 'tk-note__head' }, h('span', { class: 'tks-note__icon' }, icon),
@@ -108,10 +100,10 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
     const fresh = newIn(level.id);
     if (fresh.skill) return note(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, t('每一关可以用一次'), SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value));
     if (fresh.temper) return note(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, null, TEMPERS[fresh.temper].line);
-    if (fresh.bag) return note(t('新玩意'), bagIcon(), t('福袋'), t`在地图上，${bagSize(getSave(), data).price} 金币抽一次`, t('里面有金币、技能碎片、食材卡，还有镬和头家的衣服。'));
+    if (fresh.bag) return note(t('新玩意'), bagIcon(), t('福袋'), t`在主页，${bagSize(getSave(), data).price} 金币抽一次`, t('里面有金币、技能碎片、食材卡，还有镬和时装的碎片。'));
     if (fresh.greet) return note(t('新玩意'), h('span', { class: 'tks-helpsay' }, t('马上来！')), GREET.name, null, GREET.line);
     if (fresh.regulars) return note(t('新客人'), heart(), REGULARS.name, Object.values(REGULARS.people).map((person) => person.name).join(t('、')), REGULARS.line);
-    if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在地图的「收藏」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
+    if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在主页的「收藏」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
     return null;
   }
 
@@ -151,6 +143,21 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
   }
 
   /* ------------------------------------------------------------------- bill */
+  // What the level brought outside the kitchen: the share from the clothes, experience, tasks done,
+  // a venue that trades from now on (life.js finished).
+  function billLife(reward, gained) {
+    if (!gained) return null;
+    const { level, into, need } = plus.hero.heroLevel(getSave());
+    const names = gained.tasks.map((id) => plus.daily.TASKS.find((task) => task.id === id).text);
+    return h('div', { class: 'tkl-bill' },
+      reward.extra > 0 && h('p', { class: 'tkl-bill__line' }, pieceIcon('outfit'), t`时装加成，多赚 ${reward.extra} 金币`),
+      h('div', { class: 'tkl-bill__xp' }, homeIcon('hero'),
+        h('b', null, t`头家 ${level} 级`), bar(need ? into : 1, need ?? 1), h('span', null, t`经验 +${gained.xp}`)),
+      gained.to > gained.from && h('p', { class: 'tkl-bill__up' }, h('b', { class: 'tk-stamp tk-stamp--big' }, t('升级了！')), t`多 ${gained.points} 点属性可以加`),
+      names.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成：${names.join(t('、'))}`),
+      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开始自己做生意了，到主页收钱！`)));
+  }
+
   // What the red packets of the run held, sums per thing.
   function billGifts(gifts) {
     const sums = new Map();
@@ -167,26 +174,56 @@ export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel
       [...sums.values()].map((gift) => h('span', { class: 'tks-gifts__item' }, giftLabel(gift))));
   }
 
-  let billAlbum = null;      // the button on the bill; it goes once there is nothing left to do
-  function albumButton() {
-    billAlbum = canGrow(getSave(), data) && button(t('收藏里有东西可以升'), { variant: 'paper', icon: 'star', cls: 'tk-btn--small', onclick: () => show('album') });
-    return billAlbum;
+  // The one button on the bill for what can be improved right now; the next thing takes its place
+  // once that is done, and it goes when nothing is left.
+  let billGrow = null;
+  function growthNow() {
+    const save = getSave();
+    if (plus.hero.freePoints(save) > 0 && isUnlocked(save, 'hawker-3', data)) return { id: 'points', label: t`有 ${plus.hero.freePoints(save)} 点属性还没加`, go: () => show('hero') };
+    if (canGrow(save, data)) return { id: 'album', label: t('收藏里有东西可以升'), go: () => show('album') };
+    const slot = Object.keys(LOOK_SLOTS).find((one) => plus.hero.gearState(save, one).next?.ready);
+    return slot ? { id: slot, label: t`${LOOK_SLOTS[slot].name}可以升级了`, go: () => show('hero', { slot }) } : null;
   }
-  function refreshAlbumButton() {
-    if (billAlbum && !canGrow(getSave(), data)) { billAlbum.remove(); billAlbum = null; }
+  function growButton() {
+    const now = growthNow();
+    billGrow = now && { id: now.id + now.label, el: button(now.label, { variant: 'paper', icon: 'star', cls: 'tk-btn--small', onclick: now.go }) };
+    return billGrow && billGrow.el;
+  }
+  function refreshGrowButton() {
+    const now = growthNow();
+    if (!billGrow || (now && billGrow.id === now.id + now.label)) return;
+    const { el } = billGrow, fresh = growButton();
+    if (fresh) el.replaceWith(fresh); else el.remove();
   }
 
   /* ------------------------------------------------------------------- help */
   const helpPicture = (...content) => h('div', { class: 'tks-helppic' }, content);
   /** One step for each thing the player has reached: a beginner is not told about what comes later. */
   const helpSteps = () => [
+    { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
+    { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
+    { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('打完一间店，自己会赚钱'), text: t('一间店的关全部过了，就会在主页的街上开起来，每小时都有收入。钱箱会满，记得回来收；金币多了还可以把房子升级。') },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
     { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋。碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋，一天最多 ${BAG.perDay} 包。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => isUnlocked(getSave(), from, data));
 
-  return { helpSteps, titleBadge, mapRow, plateTag, newNote, shelf, takeBought, billGifts, albumButton, refreshAlbumButton, endlessPlate, endlessBoard, endlessBill };
+  /* ------------------------------------------------- 试玩版: things to try */
+  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), who: t('再选一次人物') };
+  const tryout = {
+    el: h('section', { class: 'tk-overlay', hidden: true }),
+    render() {
+      this.el.replaceChildren(h('div', { class: 'tk-panel' },
+        h('h2', { class: 'tk-panel__title' }, t('试玩工具')),
+        h('p', null, t('只有试玩版才有，让你马上看到几天以后的样子。')),
+        h('div', { class: 'tks-tries' }, Object.entries(TRIES).map(([what, label]) => button(label, { variant: 'paper', cls: 'tk-btn--small', onclick: () => { on.tryOut(what); sfx('buy'); if (what === 'who') on.toHome(); else toast(label); } }))),
+        button(t('好了'), { variant: 'red', onclick: () => closeSheet() })));
+    },
+  };
+
+  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, billLife, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
 }

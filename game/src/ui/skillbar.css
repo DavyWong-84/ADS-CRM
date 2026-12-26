@@ -86,19 +86,6 @@
 
 /* ---------------------------------------------- the additions to the menus */
 .tks-trial { position: absolute; left: calc(var(--tk-safe-l, 0px) + 14px); top: calc(var(--tk-safe-t) + 20px); margin: 0; padding: 1px 12px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-jade); color: #fff; font: 400 15px/1.5 var(--tk-font-display); }
-/* the way to the packets, the album and the regulars: one line under the picture of the shop */
-.tks-maprow { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 9px var(--tk-sp-3) 11px; border-bottom: 3px solid var(--tk-ink); background: #1B1535; }
-.tks-mapbtn {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 4px 8px;
-  border: 2px solid var(--tk-ink); border-radius: 12px; background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge); color: var(--tk-ink);
-  font: 400 var(--tk-fs-4)/1.1 var(--tk-font-display); white-space: nowrap;
-}
-.tks-mapbtn--bag { background: var(--tk-red); color: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-red-edge); }
-.tks-mapbtn svg { flex: none; width: 32px; height: 32px; }
-.tks-mapbtn:active { translate: 0 3px; box-shadow: none; }
-.tks-mapsoon { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border: 2px dashed rgba(255, 244, 220, 0.4); border-radius: 12px; color: rgba(255, 244, 220, 0.85); font-size: var(--tk-fs-3); }
-.tks-mapsoon b { font: 400 var(--tk-fs-3)/1.1 var(--tk-font-display); }
-.tks-mapsoon svg { width: 26px; height: 26px; }
 .tk-street .tk-plate { position: relative; }
 .tks-platetag {
   position: absolute; right: -2px; top: -20px; display: flex; align-items: center; gap: 3px; padding: 0 8px 0 4px; rotate: 1.5deg; --tk-icon: 18px;
@@ -207,5 +194,3 @@
 .is-looking :is(.tk-title, .tk-map, .tk-intro, .tk-result) { visibility: hidden; }
 
 /* Thai: longer words on the three buttons of the map */
-.tk-root:lang(th) .tks-mapbtn { gap: 4px; padding: 4px; font-size: 15px; }
-.tk-root:lang(th) .tks-mapbtn svg { width: 26px; height: 26px; }
