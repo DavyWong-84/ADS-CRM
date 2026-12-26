@@ -25,7 +25,9 @@ PLACES = [
     ('ui/home', '主页'), ('ui/heropanel', '头家（人物面板）'), ('ui/dailysheet', '每日任务 / 体力'), ('ui/collection', '福袋 / 收藏'), ('ui/friends', '熟客'),
     ('ui/myshop', '我的店'), ('ui/help', '怎么玩'), ('ui/news', '新东西说明'), ('ui/coach', '新手教学'), ('ui/hud', '煮菜画面'), ('ui/skillbar', '煮菜画面：技能'), ('ui/plusmenus', '关卡卡片 / 收档单'),
     ('ui/menus', '标题、地图、升级、设置'), ('ui/', '菜单'), ('front/names', '店里的装饰'), ('game/hero', '头家（人物面板）'), ('game/daily', '每日任务'), ('game/powers', '技能、福袋、时装'), ('game/growth', '店的成长'),
+    ('game/story', '关卡故事：章节、关卡名、剧情'), ('game/coming', '以后的大关（等更新）'), ('game/staff', '员工'), ('game/rounds', '三轮关卡'), ('game/dishlesson', '新菜教学'), ('game/gems', '钻石商店'), ('game/unlocks', '开通礼'),
     ('data-kopitiam', '茶室：菜、关卡、升级、教学'), ('data-daichow', '大炒：菜、关卡、升级、教学'), ('data-restaurant', '酒楼：菜、关卡、升级、教学'), ('game/data', '路边炒档：菜、关卡、升级、教学'), ('main', '煮菜时的提示'),
+    ('', '其他'),      # a file that has no name here yet: still in the sheet
 ]
 ENTRY = re.compile(r"^(\s*)'((?:[^'\\]|\\.)*)':\s*'((?:[^'\\]|\\.)*)',?\s*$")
 

@@ -143,5 +143,5 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened, presents: takePresents(save, data, now(), random) };
   }
 
-  return { callbacks, now, begin, payForLevel, enough, spent: (coins) => noted({ spend: coins }), finished };
+  return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };
 }
