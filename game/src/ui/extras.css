@@ -140,12 +140,17 @@
 /* turning rays must not make the page scroll sideways */
 .tkx-bags .tk-scroll { overflow-x: hidden; }
 .tkx-bagcol { align-items: stretch; gap: var(--tk-sp-3); padding-top: var(--tk-sp-3); }
+@media (max-height: 1000px) {
+  .tkx-bagcol { gap: var(--tk-sp-2); padding-top: var(--tk-sp-2); padding-bottom: var(--tk-sp-3); }
+  .tkx-bagcol .tkx-odds { gap: 4px; padding-block: var(--tk-sp-2) var(--tk-sp-3); }
+  .tkx-bagcol .tkx-odds__row { padding: 4px 0; }
+}
 .tkx-bigbag {
   position: relative;
   display: grid;
   place-items: center;
   align-self: center;
-  --tkx-bag: clamp(150px, 31vh, 250px);
+  --tkx-bag: clamp(96px, calc(100vh - 712px), 250px);     /* what the rest of the page leaves: the page fits without scrolling */
   width: calc(var(--tkx-bag) * 1.1);
   height: var(--tkx-bag);
   padding: 0;

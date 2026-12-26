@@ -28,7 +28,7 @@ let saves;
 let growth;
 let createTutorial;
 let powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
-let heroOf, dailyOf, businessOf, staffOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
+let heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
 
@@ -2210,6 +2210,36 @@ function shopTests() {
     assert.ok(heroOf.addHero(saves.computeLoadout(fast, stageId, data), fast, data).cookMul >= balance.COOK_FLOOR - 1e-9);
   });
 
+  test('staff: a change of the team empties the till first, nobody is paid for hours he did not stand there', () => {
+    // nine hours with the 学徒 who came with the shop (the till holds 8 + 1 hours), then the best there is steps in
+    const start = () => { const save = finish(saveAt(1), 'hawker', 1); businessOf.openShops(save, data, Date.now()); save.skip = 9 * HOUR; return save; };
+    const lifeFor = (save) => lifeOf.createLife({ data, getSave: () => save, keep: () => {} }).callbacks;
+    {
+      const save = start(), on = lifeFor(save), trainee = save.staff.posts.hawker[0], chef = hired(save, 4), earned = businessOf.shopState(save, 'hawker', on.now()).till, coins = save.coins;
+      assert.ok(earned > 0);
+      // swapping the two pays out what the 学徒 earned, not nine hours at the rate of the 厨神
+      assert.equal(on.unpostStaff(trainee).coins, earned);
+      assert.ok(on.postStaff('hawker', chef.id).ok);
+      assert.deepEqual([save.coins, businessOf.shopState(save, 'hawker', on.now()).till, on.collectShop('hawker').reason], [coins + earned, 0, 'empty']);
+      // and from now on the hours count with the new team
+      save.skip += 2 * HOUR;
+      near(businessOf.shopState(save, 'hawker', on.now()).till, 2 * Math.round(businessOf.SHOPS.hawker.hour * 1.24), 2);
+    }
+    {
+      // taking somebody out loses nothing either
+      const save = start(), on = lifeFor(save), earned = businessOf.shopState(save, 'hawker', on.now()).till, coins = save.coins;
+      assert.ok(on.unpostStaff(save.staff.posts.hawker[0]).ok);
+      assert.equal(save.coins, coins + earned);
+      // a change that does not happen pays nothing out
+      assert.deepEqual([on.unpostStaff(99).ok, on.postStaff('kopitiam', 1).ok, save.coins], [false, false, coins + earned]);
+    }
+    // a damaged save: grades are whole numbers, staff never add agility, and only one of the four counts as chosen
+    const items = new Map(), storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } };
+    items.set('towkay.save.v1', JSON.stringify({ v: 1, hero: { who: 'constructor', xp: 5 }, staff: { next: 3, list: [{ id: 1, grade: 2.5, perk: 'keeper', face: 1, attr: 'agility' }], posts: { hawker: [1] }, jobs: [] } }));
+    const odd = saves.createStore(storage).load();
+    assert.deepEqual([odd.hero.who, odd.staff.list[0].grade, odd.staff.list[0].attr], [null, 2, 'craft']);
+  });
+
   test('staff: what they add where they mind a shop, three of a grade make one of the next', () => {
     const save = finish(saveAt(1), 'hawker', 1), random = seededRandom(5);
     businessOf.openShops(save, data, NOON);
@@ -3044,6 +3074,7 @@ async function loadAll() {
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');
   staffOf = await load('staff.js');
+  lifeOf = await load('../life.js');
   stage = data.STAGES.hawker;
 }
 

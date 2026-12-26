@@ -80,12 +80,15 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     const res = on.postStaff(stageId, one.id);
     if (!res.ok) { sfx('error'); toast(res.reason === 'seats' ? t('这间店的位置满了') : t('这位员工现在没空')); return; }
     sfx('buy');
-    toast(t`${nameOf(one)}去「${data.STAGES[stageId].name}」看店了`);
+    toast(t`${nameOf(one)}去「${data.STAGES[stageId].name}」看店了` + tillNote(res));
   }
+  // the till of a shop is emptied when its team changes (life.js)
+  const tillNote = (res) => (res.coins ? t`，钱箱的 ${big(res.coins)} 金币先收了` : '');
   function recall(one) {
-    if (!on.unpostStaff(one.id).ok) return;
+    const res = on.unpostStaff(one.id);
+    if (!res.ok) return;
     sfx('tap');
-    toast(t`${nameOf(one)}回来了，现在空闲`);
+    toast(t`${nameOf(one)}回来了，现在空闲` + tillNote(res));
   }
 
   // One venue that trades: its seats, taken or free.

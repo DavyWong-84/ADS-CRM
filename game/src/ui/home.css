@@ -159,8 +159,10 @@
 
 /* ------------------------------------------------ the sheet of one venue */
 .tkh-venue__body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.tkh-venue__col { min-height: 100%; gap: 14px; }
-.tkh-show { position: relative; flex: 1 1 200px; display: flex; min-height: 170px; padding-bottom: 26px; }
+/* as tall as the page: the picture gives way to the cards, which keep their size */
+.tkh-venue__col { height: 100%; min-height: 0; gap: 14px; }
+.tkh-venue__col > :not(.tkh-show) { flex-shrink: 0; }
+.tkh-show { position: relative; flex: 1 1 200px; display: flex; min-height: 116px; padding-bottom: 26px; }
 .tkh-show.is-site { padding: 0; }
 .tkh-show__scene { position: relative; flex: 1; overflow: hidden; border: 3px solid var(--tk-ink); border-radius: 16px; background: #2C4A3C; box-shadow: 0 0 0 2px rgba(255, 244, 220, 0.22); }
 .tkh-show__scene::after { content: ''; position: absolute; inset: 0; border-radius: 13px; box-shadow: inset 0 0 34px 8px rgba(18, 13, 38, 0.55); }
@@ -225,7 +227,7 @@
   .tkh-dock { padding-top: 6px; padding-bottom: calc(var(--tk-safe-b) + 7px); }
   .tkh-dock__one { min-height: 58px; --tk-icon: 32px; }
   .tkh-venue__col { gap: 11px; padding-block: 4px 18px; }
-  .tkh-show { flex-basis: 150px; min-height: 150px; }
+  .tkh-show { flex-basis: 150px; min-height: 112px; }
   .tkh-card { padding: 10px 12px; }
   .tkh-improve { gap: 8px; }
 }

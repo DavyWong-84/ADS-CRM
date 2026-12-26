@@ -30,6 +30,16 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
   };
 
+  // A change of the team of a shop: what its till holds was earned with the team that stood there, so it
+  // goes to the purse first, and only the time from now on counts with the new team.
+  const banked = (save, stageId, before, change) => {
+    const res = change();
+    if (!res.ok || !before || before.till <= 0) return res;
+    save.coins += before.till;
+    save.shops[stageId].at = now();
+    return { ...res, coins: before.till };
+  };
+
   const callbacks = {
     now,
     claimGift: () => run((save) => daily.takeGift(save, data, now(), random)),
@@ -47,8 +57,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     buyCrate: () => run((save) => staff.buyCrate(save, now(), random), ({ price }) => ({ spend: price })),
     hireStaff: () => run((save) => staff.hire(save, now(), random), ({ price }) => ({ spend: price })),
     trainStaff: (grade) => run((save) => staff.train(save, grade)),
-    postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? staff.post(save, stageId, id, shop.level) : { ok: false, reason: 'closed' }; }),
-    unpostStaff: (id) => run((save) => staff.unpost(save, id)),
+    postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
+    unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
     sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
     // back from an errand: skill shards and stamina are booked here, the rest by the rule
     collectErrand: (index) => run((save) => {

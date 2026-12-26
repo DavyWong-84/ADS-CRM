@@ -3,7 +3,7 @@
 //   node tools/shellshot.cjs <out dir> [--size 390x844] [--lang zh] [--wait 300] name=query ...
 //     e.g.  node tools/shellshot.cjs /tmp/x home=show=home "hero=show=hero&save=late"
 //   Prints every error of the page, and what is wider than the screen or cut off: text that does not
-//   fit its box, buttons under 40 px. Exit code 1 when the page had an error.
+//   fit its box, buttons under 40 px, and what has to be scrolled. Exit code 1 when the page had an error.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +26,12 @@ const audit = () => {
     if (text && cs.overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) && !['auto', 'scroll'].includes(cs.overflowY)) found.push('CUT OFF ' + name(el));
     if (el.tagName === 'BUTTON' && !covered(el) && (r.height < 40 || r.width < 40)) found.push(`SMALL BUTTON ${Math.round(r.width)}x${Math.round(r.height)} ` + name(el));
     if (text && parseFloat(cs.fontSize) < 11) found.push(`TINY TEXT ${cs.fontSize} ` + name(el));
+  }
+  // what has to be scrolled, and by how much: a page that nearly fits should fit
+  for (const el of document.querySelectorAll('#ui *')) {
+    if (!el.checkVisibility()) continue;
+    const flow = getComputedStyle(el).overflowY;
+    if ((flow === 'auto' || flow === 'scroll') && el.scrollHeight > el.clientHeight + 1) found.push(`SCROLLS ${el.scrollHeight - el.clientHeight} px of ${el.clientHeight}: ${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`);
   }
   return [...new Set(found)];
 };

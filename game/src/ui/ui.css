@@ -157,6 +157,11 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+/* Pages are moved with the finger (or the wheel): no bar at the side, anywhere. Where a page goes on
+   below, its lower edge fades out instead (is-goes-on: ui.js). */
+.tk-root, .tk-root * { scrollbar-width: none; -ms-overflow-style: none; }
+.tk-root *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.tk-root .is-goes-on { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.25)); mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.25)); }
 /* Menus stay a phone-width column on tablets and desktop. */
 .tk-col {
   display: flex;
@@ -165,7 +170,7 @@
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-6);
+  padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-5);
 }
 .tk-col--middle { min-height: 100%; justify-content: center; }
 

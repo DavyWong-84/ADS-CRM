@@ -85,3 +85,5 @@
 .tkm-seat, .tkh-team__seat { position: relative; }
 .tkm-seat .tkm-letter, .tkh-team__seat .tkm-letter { position: absolute; top: -5px; right: -5px; }
 .tkm-odds b { display: inline-flex; align-items: center; gap: 5px; }
+.tkm-col.tkm-col { padding-bottom: var(--tk-sp-3); }
+@media (max-height: 700px) { .tkm-col.tkm-col { gap: 7px; padding-block: 6px 8px; } }

@@ -90,6 +90,18 @@ export function uiInsets(width, height) {
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
 /** `plus`: what comes on top of cooking (src/plus.js). */
+/** No bars at the side: what can be scrolled further down is marked is-goes-on, and its lower edge fades (ui.css). */
+function markScrolls(root) {
+  const mark = (el) => el.classList.toggle('is-goes-on', el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  const all = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen):not([hidden]) :is(.tk-scroll, .tkd-ways, .tkx-merge__in, .tk-settings .tk-panel)').forEach(mark);
+  let due = false;
+  const soon = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; all(); }); };
+  root.addEventListener('scroll', (event) => { if (event.target instanceof Element) mark(event.target); }, { capture: true, passive: true });
+  new MutationObserver(soon).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('resize', soon);
+  soon();
+}
+
 export function createUI({ root, data, icons, audio, on, keepsProgress = true, plus }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
@@ -102,6 +114,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
+  markScrolls(root);
   root.style.visibility = 'hidden';
   const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });
 

@@ -3,7 +3,8 @@
 // touched only through the injected { getItem, setItem }.
 
 import { stageOpen } from './growth.js';
-import { incomeShare } from './hero.js';
+import { incomeShare, CHARACTER_ORDER } from './hero.js';
+import { STAFF_ATTRS } from './staff.js';
 import { LEVELS_IN_VENUE } from './balance.js';
 
 const SAVE_KEY = 'towkay.save.v1';
@@ -88,7 +89,7 @@ function readSave(text) {
     save.kit.wear = cleanMap(raw.kit.wear, word);
   }
   if (isRecord(raw.hero)) {
-    save.hero = { who: word(raw.hero.who) ?? null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)) };
+    save.hero = { who: CHARACTER_ORDER.includes(raw.hero.who) ? raw.hero.who : null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)) };
   }
   if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
   if (isRecord(raw.daily)) {
@@ -101,7 +102,7 @@ function readSave(text) {
   if (isRecord(raw.staff)) {
     const { next, list, posts, jobs, day, done, crates, hires } = raw.staff, ids = new Set();
     const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
-      .map(({ id, grade, perk, face, attr }) => ({ id, grade, perk, face: count(face) ?? 0, attr: word(attr) ?? 'craft' }));
+      .map(({ id, grade, perk, face, attr }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft' }));
     save.staff = {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
