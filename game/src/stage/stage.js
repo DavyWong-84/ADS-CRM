@@ -154,7 +154,8 @@ export function createStage({ canvas, styleName = 'night' }) {
   // Trial build: makeWok builds the wok the player has chosen (without it the iron one);
   // greets: a tap on a customer counts too; upgrades = { owned, fresh, dress }: the bought upgrades
   // of this venue shown as things, `fresh` = ids bought since the player last saw the shop.
-  function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null }) {
+  // trayOrder: the ingredients in the order the player put them on the counter.
+  function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null, trayOrder = stageDef.trays }) {
     unload();
     const want = wanted || stageDef.style || 'night';
     if (!style || style.name !== want) setStyle(want);
@@ -189,18 +190,13 @@ export function createStage({ canvas, styleName = 'night' }) {
     const trayInfo = tray({ w: grid.w }).userData;
     b.trayW = grid.w;
     b.trayHalfW = D.counterW / grid.cols / 2;
-    stageDef.trays.forEach((id, i) => {
-      const [x, z] = grid.at(i);
-      const active = used.has(id);
-      let pile = null;
-      if (active) {
-        pile = add(Foods.pile(id, { w: trayInfo.innerW, d: trayInfo.innerD }), x, D.counterY + trayInfo.foodY, z);
-      } else {
-        const lid = trayLid(grid.w);
-        lid.position.set(x, D.counterY, z);
-        statics.add(lid);
-      }
-      b.trays.set(id, { id, x, z, pile, active, bump: null });
+    b.grid = grid;
+    trayOrder.forEach((id, home) => {
+      const [x, z] = grid.at(home);
+      const active = used.has(id), y = D.counterY + (active ? trayInfo.foodY : 0);
+      const obj = add(active ? Foods.pile(id, { w: trayInfo.innerW, d: trayInfo.innerD }) : bake(trayLid(grid.w)), x, y, z);
+      // home = number of its place on the counter; obj = the food or the lid; lift = how far it is held up
+      b.trays.set(id, { id, home, x, y, z, lift: 0, obj, pile: active ? obj : null, active, moving: null });
     });
 
     // cooking stations, left to right in the order the stage lists them (the rules use the same order and ids)
@@ -707,7 +703,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       rr(hole, w / 2 - t, d / 2 - t, 0.035);
       shape.holes.push(hole);
       geo = new THREE.ShapeGeometry(shape, 6);
-      at = [tr.x, D.counterY + D.trayH + 0.012, tr.z];
+      const [x, z] = b.grid.at(tr.home);
+      at = [x, D.counterY + D.trayH + 0.012, z];
     } else if (kind === 'hold') {
       const h = b.holds[hint.id];
       if (!h) return;
@@ -722,20 +719,100 @@ export function createStage({ canvas, styleName = 'night' }) {
     b.world.add(ring);
   }
 
+  /* ------------------------------------------------------------ arranging */
+  // The player moves the trays about (src/arrange.js). The steel stands still: what lies in it,
+  // or the lid over it, changes places. Taps, hints and name tags follow the tray records.
+  const LIFTED = 0.09;
+
+  function placeTray(tr, x, z, lift) {
+    tr.x = x; tr.z = z; tr.lift = lift;
+    tr.obj.position.set(x, tr.y + lift, z);
+  }
+
+  function glide(tr, x, z, lift, immediate = false) {
+    tweens.cancel(tr.moving);
+    if (immediate) { placeTray(tr, x, z, lift); return; }
+    const from = { x: tr.x, z: tr.z, lift: tr.lift }, far = Math.hypot(x - tr.x, z - tr.z);
+    if (far < 1e-4 && Math.abs(lift - tr.lift) < 1e-4) return;
+    tr.moving = tweens.add({
+      dur: 0.2, easing: ease.out,
+      // one that has a way to go hops over its neighbours
+      update: (e, k) => placeTray(tr, from.x + (x - from.x) * e, from.z + (z - from.z) * e, from.lift + (lift - from.lift) * e + Math.sin(k * Math.PI) * Math.min(0.16, far * 0.3)),
+    });
+  }
+
+  const allHome = (immediate) => { for (const tr of b.trays.values()) glide(tr, ...b.grid.at(tr.home), 0, immediate); };
+  const trayList = () => [...b.trays.values()].sort((a, c) => a.home - c.home).map((tr) => tr.id);
+
+  // Where a finger points on the counter, and whose place that is (null beside the trays).
+  function placeUnder(clientX, clientY) {
+    const point = onCounter(clientX, clientY);
+    if (!point) return { point: null, id: null };
+    const halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
+    let id = null, best = 1.15;       // a little beyond the edge still counts
+    for (const tr of b.trays.values()) {
+      const [x, z] = b.grid.at(tr.home), far = Math.max(Math.abs(point[0] - x) / b.trayHalfW, Math.abs(point[1] - z) / halfD);
+      if (far < best) { best = far; id = tr.id; }
+    }
+    return { point, id };
+  }
+
+  const trays = {
+    at: (clientX, clientY) => placeUnder(clientX, clientY).id,
+    lift(id) {
+      allHome();
+      const tr = b.trays.get(id);
+      glide(tr, ...b.grid.at(tr.home), LIFTED);
+      setHint({ kind: 'ingredient', id });
+    },
+    /** Moves the tray to the finger. Returns the one it would change places with, or null. */
+    drag(id, clientX, clientY) {
+      const tr = b.trays.get(id), { point, id: over } = placeUnder(clientX, clientY);
+      tweens.cancel(tr.moving);
+      if (point) {
+        const [left, back] = b.grid.at(0), [right, front] = b.grid.at(b.trays.size - 1);
+        placeTray(tr, clamp(point[0], left, right), clamp(point[1], back - 0.12, front + 0.12), LIFTED);
+      }
+      setHint(over ? { kind: 'ingredient', id: over } : null);
+      return over && over !== id ? over : null;
+    },
+    /** Two trays change places. Returns the new order. */
+    swap(one, other) {
+      const a = b.trays.get(one), c = b.trays.get(other);
+      [a.home, c.home] = [c.home, a.home];
+      setHint(null);
+      allHome();
+      return trayList();
+    },
+    setOrder(ids) {
+      ids.forEach((id, home) => { b.trays.get(id).home = home; });
+      setHint(null);
+      allHome();
+    },
+    settle(immediate = false) { setHint(null); allHome(immediate); },
+  };
+
   /* -------------------------------------------------------------- picking */
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  // What is under a tap? -> { kind: 'slot'|'hold'|'ingredient', id } or null.
-  // Tested against generous zones on the counter rather than exact meshes: fingers are fat.
-  function pick(clientX, clientY) {
-    if (!b) return null;
+  // Aims the picking ray at a point of the screen; returns where it meets a height: (y) => [x, z] or null.
+  function aim(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1));
     raycaster.setFromCamera(ndc, camera);
     const o = raycaster.ray.origin, d = raycaster.ray.direction;
-    const at = (y) => { const t = (y - o.y) / d.y; return t > 0 ? [o.x + d.x * t, o.z + d.z * t] : null; };
+    return (y) => { const t = (y - o.y) / d.y; return t > 0 ? [o.x + d.x * t, o.z + d.z * t] : null; };
+  }
+  const TRAY_TOP = D.counterY + 0.05;
+  const onCounter = (clientX, clientY) => aim(clientX, clientY)(TRAY_TOP);
+
+  // What is under a tap? -> { kind: 'slot'|'hold'|'ingredient', id } or null.
+  // Tested against generous zones on the counter rather than exact meshes: fingers are fat.
+  function pick(clientX, clientY) {
+    if (!b) return null;
+    const rect = canvas.getBoundingClientRect(), at = aim(clientX, clientY);
     let best = null, bestScore = 1;
     const consider = (kind, id, score) => { if (score < bestScore) { bestScore = score; best = { kind, id }; } };
     for (const s of b.slots) {
@@ -744,7 +821,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       const dx = p[0] - zone.x, dz = p[1] - zone.z;
       consider('slot', s.id, zone.r ? Math.hypot(dx, dz) / zone.r : Math.max(Math.abs(dx) / zone.hw, Math.abs(dz) / zone.hd));
     }
-    const top = at(D.counterY + 0.05);
+    const top = at(TRAY_TOP);
     if (top) {
       b.holds.forEach((h, i) => consider('hold', i, Math.hypot(top[0] - h.x, top[1] - D.passZ) / (D.plateR * 1.35)));
       const halfW = b.trayHalfW, halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
@@ -807,7 +884,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       const tr = b.trays.get(parts[1]);
       if (!tr) return HIDDEN;
       // ':tag' = the middle of the tray's front edge, where its name tag hangs
-      p = project(tr.x, D.counterY + D.trayH, tr.z + (parts[2] === 'tag' ? D.trayD / 2 : 0));
+      p = project(tr.x, D.counterY + D.trayH + tr.lift, tr.z + (parts[2] === 'tag' ? D.trayD / 2 : 0));
     } else return HIDDEN;
     p.s = scale;
     return p;
@@ -848,7 +925,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     get atFront() { return atFront; },
     set onContextLost(fn) { onContextLost = fn; },
     load, unload, resize, setView, setQuality, setStyle,
-    frame, render, onEvent, setHint, pick, anchor, setAmbient,
+    frame, render, onEvent, setHint, pick, anchor, setAmbient, trays,
     get scale() { return clamp(view.pxCounter / BASE_PX_PER_UNIT, 0.7, 1.7); },
     get info() { return renderer.info.render; },
     get loaded() { return !!b; },

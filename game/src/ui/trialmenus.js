@@ -9,7 +9,7 @@ import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillico
 
 export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabel, trial }) {
   const { SKILLS, TEMPERS, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = trial.powers;
-  const { newIn, levelSkills, skillInfo, bagOpen, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
+  const { newIn, levelSkills, skillInfo, bagOpen, bagSize, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
   // extra uses chosen on the card of a level; paid for when that level starts (main.js)
   let shelfLevel = null, bought = {};
   const owing = () => Object.entries(bought).reduce((sum, [id, count]) => sum + count * SKILLS[id].price, 0);
@@ -104,7 +104,7 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
     const fresh = newIn(level.id);
     if (fresh.skill) return note('新技能', skillIcon(fresh.skill), SKILLS[fresh.skill].name, '每一关可以用一次', SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value));
     if (fresh.temper) return note('新客人', temperIcon(fresh.temper), TEMPERS[fresh.temper].name, null, TEMPERS[fresh.temper].line);
-    if (fresh.bag) return note('新玩意', bagIcon(), '福袋', `在地图上，${BAG.price} 金币抽一次`, '里面有技能碎片、食材卡、镬和头家的衣服。');
+    if (fresh.bag) return note('新玩意', bagIcon(), '福袋', `在地图上，${bagSize(getSave(), data).price} 金币抽一次`, '里面有金币、技能碎片、食材卡，还有镬和头家的衣服。');
     if (fresh.greet) return note('新玩意', h('span', { class: 'tks-helpsay' }, '马上来！'), GREET.name, null, GREET.line);
     if (fresh.regulars) return note('新客人', heart(), REGULARS.name, Object.values(REGULARS.people).map((person) => person.name).join('、'), REGULARS.line);
     if (fresh.craft) return note('新玩意', glyph('star'), '合成食材', '在地图的「收藏」里', `${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
@@ -123,7 +123,7 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
       h('ul', { class: 'tks-shelf__row' }, ids.map((id) => {
         const extra = bought[id] ?? 0;
         return h('li', { class: 'tks-shelf__item' },
-          h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${1 + extra}`)),
+          h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${skillInfo(getSave(), id).uses + extra}`)),
           h('span', { class: 'tks-shelf__name' }, SKILLS[id].short),
           extra < MAX_EXTRA_USES
             ? h('button', { class: 'tks-shelf__buy tk-on' + (left < SKILLS[id].price ? ' is-poor' : ''), type: 'button', 'aria-label': `多带一次${SKILLS[id].name}，${SKILLS[id].price} 金币`,
@@ -176,10 +176,10 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
   const helpPicture = (...content) => h('div', { class: 'tks-helppic' }, content);
   const helpSteps = () => [
     { picture: helpPicture(skillIcon('freeze'), skillIcon('boost')), title: '技能：急的时候点一下', text: '第 5 关开始，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。' },
-    { picture: helpPicture(packetIcon()), title: '红包：快点拿', text: '上菜够快，客人可能会留红包。里面有技能、碎片、食材卡或小费。' },
+    { picture: helpPicture(packetIcon()), title: '红包：快点拿', text: '上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。' },
     { picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: '客人等久了，喊一声', text: GREET.line },
     { picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, '老样子')), title: '熟客：记得爱吃什么', text: REGULARS.line },
-    { picture: helpPicture(bagIcon()), title: '福袋和收藏', text: `金币可以抽福袋。碎片够了，技能升级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
+    { picture: helpPicture(bagIcon()), title: '福袋和收藏', text: `金币可以抽福袋。碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
     { picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ];
 

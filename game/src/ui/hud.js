@@ -138,7 +138,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   /* ----------------------------------------------------------------- layers */
   const ringLayer = h('div', { class: 'tk-layer' });
   const holdLayer = h('div', { class: 'tk-layer' });
-  const tagLayer = h('div', { class: 'tk-layer' });
+  const tagLayer = h('div', { class: 'tk-layer tk-tags' });
   const slipLayer = h('div', { class: 'tk-layer' });
   const floatLayer = h('div', { class: 'tk-layer' });
   const feverEdge = h('div', { class: 'tk-fever-edge' });
@@ -193,10 +193,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   /* ------------------------------------------------- name tags on the trays */
-  // Every tray that is open today says what is in it, in the ingredient's own colour.
+  // Every tray that is open today says what is in it, in the ingredient's own colour. The
+  // covered ones do so only while the player arranges the trays (ui.css .is-arranging).
   function buildTrayTags() {
-    const ids = stage?.nameTags ? stage.trays.filter((id) => recipesTaking(data, level, id).length > 0) : [];
-    trayTags = ids.map((id) => ({ id, el: h('div', { class: 'tk-traytag' }, nameTag(data, id)), shown: true }));
+    const inUse = (id) => recipesTaking(data, level, id).length > 0;
+    trayTags = (stage?.nameTags ? stage.trays : []).map((id) => ({ id, el: h('div', { class: 'tk-traytag' + (inUse(id) ? '' : ' is-idle') }, nameTag(data, id)), shown: true }));
     tagLayer.replaceChildren(...trayTags.map((rec) => rec.el));
   }
 

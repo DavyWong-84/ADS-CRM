@@ -7,33 +7,42 @@
 
 /* ----------------------------------------------------------------- skills */
 
-// A skill is owned for good from the level it appears in. Every level gives one use of
-// each; red packets and coins (`price`, before a level) give more. `values` is what it does
-// at level 1, 2, ...; shards of the same skill raise its level.
+// A skill is owned for good from the level it appears in. Every level gives a free use of each
+// (FREE_USES); coins (`price`, before a level) and now and then a red packet give more. `values`
+// is what it does at level 1, 2, ... 15; shards of the same skill raise its level.
+const SECONDS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 14];
+// The helper gets another portion at some levels; at the others his portions cook faster.
+const HELPER = [[1, 0], [1, 0.1], [1, 0.2], [2, 0.2], [2, 0.25], [2, 0.3], [2, 0.35], [2, 0.4], [3, 0.4], [3, 0.45], [3, 0.5], [3, 0.55], [4, 0.55], [4, 0.6], [5, 0.7]]
+  .map(([dishes, quick]) => ({ dishes, quick }));
+const percent = (share) => `${Math.round(share * 100)}%`;
 export const SKILLS = {
   freeze: {
-    name: '冻结时间', short: '冻结', from: 'hawker-5', price: 40, values: [6, 7, 8, 10, 12],
+    name: '冻结时间', short: '冻结', from: 'hawker-5', price: 40, values: SECONDS,
     line: (v) => `时间停住 ${v} 秒：客人不会等急，熟了也不会烧焦，你照样可以煮。`, gain: (v) => `${v} 秒`,
   },
   boost: {
-    name: '猛火', short: '猛火', from: 'hawker-9', price: 40, values: [6, 7, 8, 10, 12],
+    name: '猛火', short: '猛火', from: 'hawker-9', price: 40, values: SECONDS,
     line: (v) => `${v} 秒内火力全开，煮什么都快 3 倍。`, gain: (v) => `${v} 秒`,
   },
   tea: {
-    name: '凉茶', short: '凉茶', from: 'kopitiam-5', price: 50, values: [0.4, 0.55, 0.7, 0.85, 1],
-    line: (v) => `请每位客人喝一杯，耐心回 ${Math.round(v * 100)}%。`, gain: (v) => `回 ${Math.round(v * 100)}%`,
+    name: '凉茶', short: '凉茶', from: 'kopitiam-5', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
+    line: (v) => `请每位客人喝一杯，耐心回 ${percent(v)}。`, gain: (v) => `回 ${percent(v)}`,
   },
   double: {
-    name: '双倍红包', short: '双倍', from: 'kopitiam-7', price: 60, values: [6, 7, 8, 10, 12],
+    name: '双倍红包', short: '双倍', from: 'kopitiam-7', price: 60, values: SECONDS,
     line: (v) => `${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => `${v} 秒`,
   },
   helper: {
-    name: '帮手', short: '帮手', from: 'daichow-3', price: 50, values: [1, 2, 3],
-    line: (v) => `帮手替你下料，把最急的 ${v} 份做好放上火。`, gain: (v) => `${v} 份`,
+    name: '帮手', short: '帮手', from: 'daichow-3', price: 50, values: HELPER,
+    line: ({ dishes, quick }) => `帮手替你下料，把最急的 ${dishes} 份做好放上火${quick ? `，还熟得快 ${percent(quick)}` : ''}。`,
+    gain: ({ dishes, quick }) => `${dishes} 份${quick ? `，快 ${percent(quick)}` : ''}`,
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
-export const SHARDS_FOR_LEVEL = [3, 6, 10, 16];   // shards to go from level 1 to 2, 2 to 3, ...
+// Shards to go from level 1 to 2, 2 to 3, ... 14 to 15 (363 in all). The first steps come quickly;
+// an ordinary player who has been through the forty levels stands at about level 5 or 6.
+export const SHARDS_FOR_LEVEL = [4, 6, 8, 10, 13, 16, 20, 24, 29, 34, 40, 46, 53, 60];
+export const FREE_USES = [1, 8, 15];              // the levels at which a skill comes along once, twice, three times
 export const BOOST_COOK_MUL = 1 / 3;
 export const MAX_EXTRA_USES = 2;                  // of one skill, bought before one level
 
@@ -42,8 +51,8 @@ export const MAX_EXTRA_USES = 2;                  // of one skill, bought before
 // Difficulty by the kind of customer. Which customers have a temper follows from their type.
 export const TEMPERS = {
   rush: {
-    name: '赶时间', from: 'hawker-7', types: ['office', 'rider'], patienceMul: 0.85, packetPatience: 0.4,
-    line: '等得比别人短。趁他还没急就上菜，一定会留红包！',
+    name: '赶时间', from: 'hawker-7', types: ['office', 'rider'], patienceMul: 0.85, quickTipMul: 3, quickPatience: 0.4,
+    line: '等得比别人短。趁他还没急就上菜，小费给三倍！',
   },
   picky: {
     name: '嘴刁', from: 'kopitiam-9', types: ['tourist', 'grandma'], perfectTipMul: 2,
@@ -91,15 +100,16 @@ export const ENDLESS = {
 
 /* ------------------------------------------------------------ red packets */
 
-// A customer who is served while still in a good mood may leave one on the counter.
+// A customer who is served while still in a good mood may leave one on the counter: one or two
+// in a level, so that it stays a surprise. What a player can count on comes from the bags.
 export const PACKET = {
   from: 'hawker-5',
-  minPatience: 0.5, chance: 0.28, perfectBonus: 0.14,
-  every: 4,               // at the latest every 4th customer who qualifies leaves one
-  perLevel: 5, seconds: 9,
-  billShare: 0.5,         // a packet with money holds this share of the bill
+  minPatience: 0.5, chance: 0.12, perfectBonus: 0.06,
+  every: 8,               // at the latest every 8th customer who qualifies leaves one
+  perLevel: 3, seconds: 9,
+  billShare: 0.4,         // a packet with money holds this share of the bill
   // what is inside, by weight; a kind that is not open yet is left out
-  inside: { use: 30, shards: 32, card: 24, money: 14 },
+  inside: { use: 10, shards: 26, card: 16, money: 48 },
   shards: [1, 2],
 };
 
@@ -133,14 +143,23 @@ export const RARITY_NAMES = ['', '普通', '稀有', '传说'];
 /* ------------------------------------------------------------- lucky bags */
 
 // Bought with the coins of the game only. The odds are shown to the player as they are here.
+// The bags grow with the shop: an evening in the restaurant earns ten times what the stall does,
+// so a bag there costs more and holds more (`sizes`, by the venue the shop has grown into).
 export const BAG = {
   from: 'hawker-6',
-  price: 80, five: 360,
-  odds: { shards: 50, card: 38, look: 12 },   // percent
-  shards: [2, 4], cards: [1, 2],
+  odds: { coins: 45, shards: 28, card: 21, look: 6 },   // percent
+  // the coins inside: a little back most of the time, now and then the big one. On average
+  // about a third of the price comes back, so bags never pay for themselves
+  coinSizes: [{ name: '小包', weight: 70 }, { name: '中包', weight: 25 }, { name: '大奖', weight: 5 }],
+  sizes: {
+    hawker: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2], double: 5 },
+    kopitiam: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2], double: 5 },
+    daichow: { price: 200, five: 900, coins: [[40, 120], [168, 268], [688, 688]], shards: [3, 5], cards: [1, 3], double: 6 },
+    restaurant: { price: 400, five: 1800, coins: [[80, 240], [328, 528], [1388, 1388]], shards: [4, 7], cards: [2, 3], double: 8 },
+  },
   rarityWeights: { 1: 60, 2: 30, 3: 10 },
-  lookEvery: 10,                               // at the latest the 10th bag holds a look
-  shardsForDouble: 4, sameCard: 0.7,                          // a look the player already has becomes shards
+  lookEvery: 20,                               // at the latest the 20th bag holds a look
+  sameCard: 0.7,                               // (a look the player already has becomes `double` shards)
 };
 
 /* ---------------------------------------------------------------- targets */
@@ -148,24 +167,24 @@ export const BAG = {
 // With skills and better ingredients a level earns more, so the star targets go up with
 // them. Worked out with the test players (tools/simtest.cjs --trial --suggest).
 export const TARGETS = {
-  'hawker-5': [103, 154, 172], 'hawker-6': [118, 173, 193],
-  'hawker-7': [154, 228, 257], 'hawker-8': [148, 210, 234],
-  'hawker-9': [187, 264, 301], 'hawker-10': [283, 403, 478],
-  'kopitiam-1': [20, 31, 35], 'kopitiam-2': [36, 53, 59],
-  'kopitiam-3': [45, 70, 78], 'kopitiam-4': [53, 77, 86],
-  'kopitiam-5': [63, 86, 96], 'kopitiam-6': [86, 119, 133],
-  'kopitiam-7': [98, 148, 165], 'kopitiam-8': [144, 217, 253],
-  'kopitiam-9': [180, 251, 279], 'kopitiam-10': [230, 330, 385],
-  'daichow-1': [85, 141, 157], 'daichow-2': [151, 248, 276],
-  'daichow-3': [193, 313, 348], 'daichow-4': [234, 402, 479],
-  'daichow-5': [300, 503, 564], 'daichow-6': [407, 656, 729],
-  'daichow-7': [450, 693, 770], 'daichow-8': [570, 843, 937],
-  'daichow-9': [645, 895, 995], 'daichow-10': [791, 1184, 1577],
-  'restaurant-1': [266, 412, 458], 'restaurant-2': [398, 667, 742],
-  'restaurant-3': [467, 783, 870], 'restaurant-4': [531, 806, 896],
-  'restaurant-5': [649, 1072, 1245], 'restaurant-6': [771, 1220, 1443],
-  'restaurant-7': [989, 1519, 1726], 'restaurant-8': [1192, 1804, 2136],
-  'restaurant-9': [1466, 2145, 2812], 'restaurant-10': [1668, 2540, 3384],
+  'hawker-5': [94, 135, 175], 'hawker-6': [105, 150, 195],
+  'hawker-7': [159, 228, 296], 'hawker-8': [147, 210, 273],
+  'hawker-9': [210, 300, 389], 'hawker-10': [305, 442, 574],
+  'kopitiam-1': [18, 27, 35], 'kopitiam-2': [37, 54, 70],
+  'kopitiam-3': [50, 72, 93], 'kopitiam-4': [49, 71, 92],
+  'kopitiam-5': [66, 95, 123], 'kopitiam-6': [84, 120, 156],
+  'kopitiam-7': [112, 161, 209], 'kopitiam-8': [169, 241, 313],
+  'kopitiam-9': [182, 260, 338], 'kopitiam-10': [249, 356, 462],
+  'daichow-1': [105, 151, 196], 'daichow-2': [174, 249, 323],
+  'daichow-3': [234, 335, 435], 'daichow-4': [280, 431, 560],
+  'daichow-5': [340, 485, 630], 'daichow-6': [489, 698, 906],
+  'daichow-7': [497, 709, 921], 'daichow-8': [596, 851, 1105],
+  'daichow-9': [681, 999, 1298], 'daichow-10': [833, 1308, 1699],
+  'restaurant-1': [270, 385, 500], 'restaurant-2': [468, 668, 867],
+  'restaurant-3': [514, 733, 952], 'restaurant-4': [628, 896, 1163],
+  'restaurant-5': [751, 1072, 1392], 'restaurant-6': [826, 1179, 1531],
+  'restaurant-7': [1009, 1440, 1870], 'restaurant-8': [1282, 1829, 2375],
+  'restaurant-9': [1442, 2057, 2672], 'restaurant-10': [1587, 2263, 2939],
 };
 
 /* ----------------------------------------------------------------- lesson */

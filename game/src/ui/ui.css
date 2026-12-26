@@ -1195,6 +1195,13 @@
 .tk-traytag { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 .tk-traytag .tk-tag { position: absolute; translate: -50% -58%; border-color: rgba(255, 244, 220, 0.9); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45); }
 .tk-traytag .tk-tag.is-light { border-color: var(--tk-ink); }
+/* Arranging the trays (menus.js arrange): everything of the HUD but the names steps back. */
+.tk-traytag.is-idle { visibility: hidden; }
+.is-arranging .tk-traytag.is-idle { visibility: visible; opacity: 0.72; }
+.is-arranging .tk-hud > :not(.tk-tags) { visibility: hidden; }
+.tk-arrange { position: absolute; inset: 0; padding: calc(var(--tk-safe-t) + 12px) var(--tk-sp-4) 0; background: linear-gradient(180deg, rgba(17, 12, 36, 0.86) 34%, rgba(17, 12, 36, 0) 60%); }
+.tk-arrange__board { width: min(100%, 380px); margin: 0 auto; padding: var(--tk-sp-4); gap: var(--tk-sp-2); text-align: center; pointer-events: auto; }
+.tk-arrange__board .tk-panel__title { margin: 0; font-size: var(--tk-fs-5); }
 
 /* Chit with one big "next ingredient": its picture, how far along the dish is, and its name. */
 .tk-slip__paper--guide { --tk-w: var(--tk-guide-w); }

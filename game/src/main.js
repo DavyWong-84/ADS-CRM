@@ -2,11 +2,12 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
+import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
 import { ownedDecor, shopNews, openedOnce } from './game/growth.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
+import { createArranger } from './arrange.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
 import { homeStageId } from './ui/venues.js';
@@ -73,6 +74,8 @@ const G = {
   tallSlips: false, // the level in play has customers who order two dishes (taller order slips)
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
+  arranger: null,  // while the player arranges the trays: takes the fingers (src/arrange.js)
+  arrangeThen: null, // what follows: 'start' = the level begins, 'pause' = back to the pause panel
   paidUses: {},    // trial build: extra skill uses paid for the level in play
   front: null,     // the shop seen from the street: { stageId, el, look, clip, foot }, el = the window a menu leaves for it
   looking: null,   // trial build: the shop page is open; gives the rectangle its window leaves free
@@ -100,6 +103,7 @@ async function start(kept) {
   G.save = store.load();
   if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
   if (trial && trial.prepareSave(G.save)) store.save(G.save);
+  if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
 
   audio = createAudio();
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
@@ -236,7 +240,7 @@ function showStall() {
   speed.settle = 1;
   const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
   audio.music(true, stageId); // each venue has its own tune
-  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
+  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data) });
   // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
   stage.setAmbient(true, G.trial ? { types: ['auntie', 'uncle', 'student'], makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
   stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
@@ -252,7 +256,7 @@ function stopLevel() {
   clearTimeout(G.resultTimer);
   cookingLoops(false);
   audio.setLoop('fever', 'main', false);
-  G.sim = null; G.tutorial = null; G.ended = false; G.paused = false; G.press = null; G.stuck = null; G.billShown = false;
+  G.sim = null; G.tutorial = null; G.ended = false; G.paused = false; G.press = null; G.stuck = null; G.billShown = false; G.arranger = null;
   if (ui) ui.tutorial.hide();
 }
 
@@ -295,11 +299,25 @@ function startLevel(levelId, paidUses = {}) {
   audio.music(true, stageId);
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet) });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: trayOrder(G.save, stageId, data) });
   stage.setView('play');
   G.mode = 'play';
   app.dataset.screen = 'hud';
   ui.show('hud', { level, stage: stageDef, powers });
+  if (Object.values(G.save.stars).filter((count) => count > 0).length >= 2) tipOnce('trayTip', '食材位置不顺手？按暂停，点「摆食材」自己换');
+}
+
+// The kitchen stands still and the player moves the trays about. then: see G.arrangeThen.
+function arrangeTrays(then) {
+  if (G.mode !== 'play' || G.ended) return;
+  const { stageId } = G.entry;
+  G.paused = true;
+  G.arrangeThen = then;
+  G.arranger = createArranger({
+    trays: stage.trays, sound: (name) => audio.play(name),
+    onChange: (order) => { G.save.trays[stageId] = order; G.save.seen.trayTip = true; keep(null); },
+  });
+  ui.show('arrange', { start: then === 'start' });
 }
 
 // The guided steps of a level: its own, or the trial build's lesson about skills.
@@ -361,7 +379,19 @@ function finishLevel() {
 }
 
 const callbacks = {
-  play: (levelId) => startLevel(levelId),
+  play: (levelId, { arrange = false } = {}) => {
+    if (arrange) G.save.seen.trayTip = true;    // the player knows where it is
+    startLevel(levelId);
+    if (arrange) arrangeTrays('start');
+  },
+  arrange: () => arrangeTrays('pause'),
+  arrangeReset: () => G.arranger && G.arranger.reset([...G.entry.stageDef.trays]),
+  arrangeDone: () => {
+    if (!G.arranger) return;
+    G.arranger.stop();
+    G.arranger = null;
+    if (G.arrangeThen === 'start') callbacks.resume(); else ui.show('pause');
+  },
   retry: () => {
     if (!G.entry) return;
     // begun again before its end: the extra skill uses paid for it are still the player's
@@ -496,6 +526,11 @@ function act(hit) {
 
 function bindInput() {
   canvas.addEventListener('pointerdown', (e) => {
+    if (G.arranger) {
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
+      G.arranger.down(e);
+      return;
+    }
     if (G.mode !== 'play' || G.paused || G.ended) return;
     if (G.swallowTap) return; // this tap closed a tutorial bubble: it must not also act in the kitchen
     const step = G.tutorial && G.tutorial.current;
@@ -520,11 +555,15 @@ function bindInput() {
     if ((hit.kind === 'slot' || hit.kind === 'hold') && !res.ok && canDump(hit)) G.press = { hit, at: performance.now(), x: e.clientX, y: e.clientY, pointer: e.pointerId };
   });
   // only the finger that holds may end the hold: the other thumb is free to keep cooking
-  const release = (e) => { if (G.press && e.pointerId === G.press.pointer) G.press = null; };
+  const release = (e) => {
+    if (G.arranger && e.type !== 'pointerleave') G.arranger.up(e, e.type === 'pointercancel');
+    if (G.press && e.pointerId === G.press.pointer) G.press = null;
+  };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerleave', release);
   canvas.addEventListener('pointermove', (e) => {
+    if (G.arranger) G.arranger.move(e);
     if (G.press && e.pointerId === G.press.pointer && Math.hypot(e.clientX - G.press.x, e.clientY - G.press.y) > 24) G.press = null;
   });
   // no browser menu on a long press, in the kitchen or on a picture in the menus
@@ -693,8 +732,8 @@ function frame(now) {
   // Behind a level's intro and the bill the scene is almost blacked out: draw it
   // only every few frames there, which spares the phone's battery while the player reads.
   // A paused scene stands still, so it gets the same treatment.
-  const covered = !G.looking && ((G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused);
-  const sceneDt = G.paused ? 0 : dt;
+  const covered = !G.looking && !G.arranger && ((G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused);
+  const sceneDt = G.paused && !G.arranger ? 0 : dt;
   dimmed.dt += sceneDt;
   if (!covered || ++dimmed.skipped >= DIMMED_EVERY) {
     stage.frame(playing ? G.sim.state : null, covered ? dimmed.dt : sceneDt, { closed: G.ended });

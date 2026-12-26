@@ -189,14 +189,13 @@
 .tkx-nomoney { color: rgba(255, 244, 220, 0.85); text-align: center; }
 
 .tkx-promise { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--tk-sp-3); border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.1); text-align: center; }
-.tkx-promise__row { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 2vw, 9px); }
-.tkx-promise__row i { width: 15px; height: 15px; border: 2px solid rgba(255, 200, 50, 0.7); border-radius: 50%; }
-.tkx-promise__row i.is-on { border-color: var(--tk-ink); background: var(--tk-yellow); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5); }
-.tkx-promise__row i.is-look { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--tk-yellow); border-radius: 10px; background: rgba(255, 200, 50, 0.16); --tk-icon: 28px; }
+.tkx-promise__row { display: flex; align-items: center; align-self: stretch; gap: 10px; }
+.tkx-promise__row .tkx-meter { flex: 1; background: rgba(255, 244, 220, 0.16); }
+.tkx-promise__row > i { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 2px solid var(--tk-yellow); border-radius: 10px; background: rgba(255, 200, 50, 0.16); --tk-icon: 28px; }
 
 .tkx-odds { display: flex; flex-direction: column; gap: 6px; padding: var(--tk-sp-3) var(--tk-sp-4) var(--tk-sp-4); border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); }
 .tkx-odds__title { color: var(--tk-red); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
-.tkx-odds__row { display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: 8px; border-bottom: 2px dashed rgba(42, 26, 20, 0.22); --tk-icon: 34px; }
+.tkx-odds__row { display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: 8px; border-bottom: 2px dashed rgba(42, 26, 20, 0.22); --tk-icon: 34px; }
 .tkx-odds__row li { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .tkx-odds__row li + li { border-left: 2px dashed rgba(42, 26, 20, 0.22); }
 .tkx-odds__row .tkx-minicard { width: 27px; height: 34px; }
@@ -257,6 +256,7 @@
 
 .tkx-gift__pic { position: relative; display: grid; place-items: center; flex: none; border-right: 2px solid var(--tk-ink); background: radial-gradient(circle at 50% 40%, #FFF3DA, #D9BB8C); overflow: hidden; }
 .tkx-gift__pic.is-shards { background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.28)), var(--tkx-tone); }
+.tkx-gift__pic.is-coins { background: radial-gradient(circle at 50% 40%, #FFF6D2, #F2B933); }
 .tkx-gift__pic.is-look { background: radial-gradient(circle at 50% 40%, #DCE6DF, var(--tkx-r1)); }
 .tkx-gift__pic.is-look.is-r2 { background: radial-gradient(circle at 50% 40%, #CFE2FF, var(--tkx-r2)); }
 .tkx-gift__pic.is-look.is-r3 { background: radial-gradient(circle at 50% 40%, #FFF3C4, #F0A81A); }
@@ -316,9 +316,13 @@
 .tkx-skill__name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); white-space: nowrap; }
 .tkx-level { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tk-fs-3); }
 .tkx-level b { font-weight: 400; color: var(--tk-red); }
-.tkx-level .tk-pips { gap: 3px; }
-.tkx-level .tk-pips i { width: 11px; height: 11px; border-color: rgba(42, 26, 20, 0.45); }
-.tkx-level .tk-pips i.is-on { border-color: var(--tk-ink); background: var(--tk-yellow); }
+.tkx-level { gap: 0; }
+.tkx-level small { font-size: var(--tk-fs-2); opacity: 0.7; }
+.tkx-steps { display: flex; align-items: center; gap: 2px; }
+.tkx-steps i { flex: 1; min-width: 0; width: auto; height: 9px; border: 1.5px solid rgba(42, 26, 20, 0.45); }
+.tkx-steps i.is-big { flex-grow: 1.7; height: 15px; }
+.tkx-steps i.is-on { border-color: var(--tk-ink); background: var(--tk-yellow); }
+.tkx-uses { white-space: nowrap; }
 .tkx-skill__grow { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--tk-sp-3); padding: 10px var(--tk-sp-3) var(--tk-sp-3); border-top: 2px dashed rgba(42, 26, 20, 0.25); background: rgba(42, 26, 20, 0.05); }
 .tkx-skill__grow .tkx-top { min-height: 24px; padding: 0; color: #0C7A55; }
 .tkx-skill__bar { flex: 1; min-width: 0; }

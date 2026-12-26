@@ -22,6 +22,7 @@ export function defaultSave() {
     upgrades: {},
     settings: { sfx: true, music: true, hints: true, unlockAll: false },
     seen: {},
+    trays: {},       // per venue, the ingredients in the order the player put them on the counter
     opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
     // what the trial build adds (collection.js); stays empty in the game itself
     kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
@@ -62,6 +63,7 @@ function readSave(text) {
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
   save.seen = cleanMap(raw.seen, flag);
+  save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
     for (const key of ['skillLv', 'shards', 'cards', 'grades', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
@@ -198,6 +200,31 @@ export function nextLevelId(levelId, data) {
   const ids = builtStages(data).flatMap((stage) => stage.levels.map((level) => level.id));
   const at = ids.indexOf(levelId);
   return at >= 0 ? ids[at + 1] ?? null : null;
+}
+
+/**
+ * The ingredients of a venue in the order they stand on its counter: the player's own, or the
+ * one of the data table. One that does not name each ingredient once (the venue was changed
+ * since) counts as none.
+ */
+export function trayOrder(save, stageId, data) {
+  const { trays } = data.STAGES[stageId], own = save.trays[stageId];
+  return own && own.length === trays.length && trays.every((id) => own.includes(id)) ? [...own] : [...trays];
+}
+
+/**
+ * Gives every level the stars its best takings are worth by today's targets; none is ever lost.
+ * Called once at start, for saves from before the targets were changed. True when a star was added.
+ */
+export function restar(save, data) {
+  let added = false;
+  for (const stageId of data.STAGE_ORDER) {
+    for (const { id, stars } of data.STAGES[stageId]?.levels ?? []) {
+      const worth = stars.filter((needed) => (save.best[id] ?? 0) >= needed).length;
+      if (worth > (save.stars[id] ?? 0)) { save.stars[id] = worth; added = true; }
+    }
+  }
+  return added;
 }
 
 /**

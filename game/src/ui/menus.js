@@ -352,13 +352,16 @@ export function createMenus(ctx) {
       mapStageId = stageId;        // "back to the map" returns to this level's venue
       const menu = unbroken(level.recipes.map((id) => data.RECIPES[id].name), '、');
       const shownAt = performance.now();
-      const startButton = button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: () => {
+      const begin = (how) => () => {
         if (performance.now() - shownAt < INTRO_GUARD_MS || startButton.classList.contains('is-busy')) return;
         // Building another venue's kitchen takes a moment: show it, and let that be painted first.
         startButton.classList.add('is-busy');
         startButton.querySelector('span').textContent = '备料中…';
-        requestAnimationFrame(() => requestAnimationFrame(() => { if (!intro.el.hidden) on.play(level.id); }));
-      } });
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (!intro.el.hidden) on.play(level.id, how); }));
+      };
+      const startButton = button('开档', { variant: 'red', cls: 'tk-btn--big', onclick: begin() });
+      // Not before a level has been played: until then there is nothing to have an opinion about.
+      const played = Object.values(ctx.getSave().stars).some((count) => count > 0);
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         level.endless ? extra.endlessBoard(level, stage) : h('div', { class: 'tk-board' },
           h('p', { class: 'tk-board__no' }, `${stage.name} · 第 ${levelNumber(data, stageId, index)} 关`),
@@ -372,7 +375,9 @@ export function createMenus(ctx) {
         extra && extra.shelf(level, () => rerenderIntro(level)),
         h('div', { class: 'tk-actions' },
           startButton,
-          button('回地图', { variant: 'ghost', icon: 'back', onclick: () => on.toMap() })))));
+          h('div', { class: 'tk-actions__row' },
+            button('回地图', { variant: 'ghost', icon: 'back', onclick: () => on.toMap() }),
+            played && button('摆食材', { variant: 'ghost', icon: 'swap', onclick: begin({ arrange: true }) }))))));
       this.fit();
     },
     // A new dish plus a tip can be taller than a short phone. The buttons then stick to the
@@ -404,12 +409,27 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-panel__row' },
           button('看菜谱', { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
           button('怎么玩', { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
+        button('摆食材', { variant: 'paper', icon: 'swap', cls: 'tk-btn--small', onclick: () => on.arrange() }),
         // 不打烊 has no last customer: leaving it closes the shop and brings the bill (main.js)
         button(inEndless ? '收档算账' : '回地图', { variant: 'ghost', icon: inEndless ? 'star' : 'map', onclick: () => (inEndless ? on.closeShop() : on.toMap()) }),
         h('div', { class: 'tk-panel__toggles' },
           settingToggle('sfx', 'sound', '音效', '音效'),
           settingToggle('music', 'music', '音乐', '音乐'),
           settingToggle('hints', 'bulb', '菜谱提示', '提示'))));
+    },
+  };
+
+  /* ------------------------------------------------------- arranging the trays */
+  // A board over the customers; the trays below it are moved on the canvas (src/arrange.js).
+  const arrange = {
+    el: h('section', { class: 'tk-arrange', hidden: true }),
+    render({ start = false } = {}) {
+      this.el.replaceChildren(h('div', { class: 'tk-panel tk-arrange__board' },
+        h('h2', { class: 'tk-panel__title' }, '摆食材'),
+        h('p', null, '按住一盘，拖到你顺手的位置，两盘就会对调。'),
+        h('div', { class: 'tk-panel__row' },
+          button('恢复原样', { variant: 'paper', icon: 'retry', onclick: () => on.arrangeReset() }),
+          button(start ? '摆好，开档' : '摆好了', { variant: 'red', icon: 'check', onclick: () => on.arrangeDone() }))));
     },
   };
 
@@ -677,5 +697,5 @@ export function createMenus(ctx) {
 
   // the trial build's sheets come with the others
   const more = ctx.trial ? { ...ctx.trial.createCollection(ctx), friends: ctx.trial.createFriends(ctx) } : {};
-  return { title, map, ...myShop.screens, intro, pause, result, shop, recipes, help, settings, ...more, extra, levelStarted };
+  return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

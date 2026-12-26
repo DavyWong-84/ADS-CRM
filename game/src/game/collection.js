@@ -10,10 +10,12 @@
 //
 // A Gift (from a bag or a red packet) is one of
 //   { kind: 'shards', skill, count }   { kind: 'card', ingredient, count }
+//   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look, isNew, skill?, count? }   a look owned already: isNew false + shards
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, BOOST_COOK_MUL, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, BAG, TARGETS, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BOOST_COOK_MUL, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, BAG, TARGETS, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, computeLoadout } from './save.js';
+import { stageOpen } from './growth.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -49,13 +51,18 @@ export const levelSkills = (levelId, data) => SKILL_ORDER.filter((id) => reached
 
 /* ----------------------------------------------------------------- skills */
 
-/** { level, max, value, next, shards, need, ready }; next and need are null at the top level. */
+const freeUses = (level) => FREE_USES.filter((from) => level >= from).length;
+
+/** { level, max, value, next, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
 export function skillInfo(save, id) {
   const { values } = SKILLS[id];
   const level = Math.min(Math.max(save.kit.skillLv[id] ?? 1, 1), values.length);
   const need = level < values.length ? SHARDS_FOR_LEVEL[level - 1] : null;
   const shards = save.kit.shards[id] ?? 0;
-  return { level, max: values.length, value: values[level - 1], next: need === null ? null : values[level], shards, need, ready: need !== null && shards >= need };
+  return {
+    level, max: values.length, value: values[level - 1], next: need === null ? null : values[level],
+    uses: freeUses(level), nextUses: freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
+  };
 }
 
 export function upgradeSkill(save, id) {
@@ -166,24 +173,34 @@ function cardGift(save, data, random, count) {
   return { kind: 'card', ingredient: pick(from, random), count };
 }
 
+/** The bags sold now, by the size of the shop: { price, five, coins, shards, cards, double }. */
+export const bagSize = (save, data) => BAG.sizes[data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)).at(-1)];
+export const bagCost = (save, count, data) => { const { price, five } = bagSize(save, data); return count === 5 ? five : price * count; };
+
 function openBag(save, data, random) {
+  const bag = bagSize(save, data);
   const due = (save.kit.sinceLook ?? 0) + 1 >= BAG.lookEvery;
   const rolled = due ? 'look' : pickWeighted(BAG.odds, random);
   // shards nobody needs any more become cards
   const kind = rolled === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null) ? 'card' : rolled;
   if (kind !== 'look') {
     save.kit.sinceLook = (save.kit.sinceLook ?? 0) + 1;
-    return kind === 'card' ? cardGift(save, data, random, between(BAG.cards, random)) : shardGift(save, data, random, between(BAG.shards, random));
+    if (kind === 'coins') {
+      const size = Number(pickWeighted(Object.fromEntries(BAG.coinSizes.map(({ weight }, i) => [i, weight])), random));
+      return { kind, size, amount: between(bag.coins[size], random) };
+    }
+    return kind === 'card' ? cardGift(save, data, random, between(bag.cards, random)) : shardGift(save, data, random, between(bag.shards, random));
   }
   save.kit.sinceLook = 0;
   const rarity = Number(pickWeighted(BAG.rarityWeights, random));
   const look = pick(Object.keys(LOOKS).filter((id) => LOOKS[id].rarity === rarity), random);
   if (!ownsLook(save, look)) return { kind: 'look', look, isNew: true };
-  return { ...shardGift(save, data, random, BAG.shardsForDouble), kind: 'look', look, isNew: false };
+  return { ...shardGift(save, data, random, bag.double), kind: 'look', look, isNew: false };
 }
 
 /** Books a gift that lasts beyond the level. */
 export function keepGift(save, gift) {
+  if (gift.kind === 'coins') save.coins += gift.amount;
   if (gift.kind === 'card') save.kit.cards[gift.ingredient] = (save.kit.cards[gift.ingredient] ?? 0) + gift.count;
   if (gift.kind === 'look') save.kit.looks[gift.look] = true;
   if (gift.kind === 'shards' || (gift.kind === 'look' && !gift.isNew)) save.kit.shards[gift.skill] = (save.kit.shards[gift.skill] ?? 0) + gift.count;
@@ -191,7 +208,7 @@ export function keepGift(save, gift) {
 
 /** Opens 1 or 5 bags; free = without paying (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
 export function openBags(save, count, data, random, { free = false } = {}) {
-  const cost = free ? 0 : count === 5 ? BAG.five : BAG.price * count;
+  const cost = free ? 0 : bagCost(save, count, data);
   if (save.coins < cost) return { ok: false, reason: 'coins', missing: cost - save.coins };
   save.coins -= cost;
   const gifts = [];
@@ -281,7 +298,10 @@ export function levelPowers(save, level, data, bought = {}) {
   const growing = used.filter((id) => materialInfo(save, id).need !== null);
   return {
     boostCookMul: BOOST_COOK_MUL,
-    skills: Object.fromEntries(skills.map((id) => [id, { uses: 1 + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value: skillInfo(save, id).value }])),
+    skills: Object.fromEntries(skills.map((id) => {
+      const { uses, value } = skillInfo(save, id);
+      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value }];
+    })),
     tempers: Object.fromEntries(tempers.map((id) => [id, TEMPERS[id]])),
     greet: reached(rulesId(level), GREET.from, data) ? GREET.patience : 0,
     regulars: reached(rulesId(level), REGULARS.from, data) ? { perLevel: REGULARS.perLevel, among: level.endless?.regularsAmong, tellAt: REGULARS.tellAt, packetTimes: REGULARS.packetTimes, people: levelRegulars(save, level) } : null,

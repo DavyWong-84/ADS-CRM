@@ -128,7 +128,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   const sheetNames = trial ? [...SHEETS, 'bag', 'album', 'friends'] : SHEETS;
   const sheetLayer = h('div', { class: 'tk-sheets' }, sheetNames.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
-    menus.pause.el, sheetLayer, coach.el, toastBox);
+    menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox);
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
@@ -155,6 +155,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     paused = value;
     menus.pause.el.hidden = !value;
     if (value) menus.pause.render();
+  }
+
+  // The player arranges the trays: the kitchen stands still, only the trays and their names show.
+  function setArranging(value, params) {
+    root.classList.toggle('is-arranging', value);
+    menus.arrange.el.hidden = !value;
+    if (value) { toastBox.replaceChildren(); menus.arrange.render(params); }     // the board stands where toasts appear
   }
 
   function openSheet(name, params) {
@@ -199,13 +206,20 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
       return;
     }
     if (screen === 'pause') {
+      setArranging(false);
       setPaused(true);
+      return;
+    }
+    if (screen === 'arrange') {
+      setPaused(false);
+      setArranging(true, params);
       return;
     }
     if (!BASE_SCREENS.includes(screen)) throw new Error(`ui.show: unknown screen "${screen}"`);
 
     closeAllSheets();
     setPaused(false);
+    setArranging(false);
     // show('hud') without a level returns to the level in progress (after pause);
     // with a level it starts a fresh HUD for a new run.
     const resumeHud = screen === 'hud' && !params.level && base?.name === 'hud';

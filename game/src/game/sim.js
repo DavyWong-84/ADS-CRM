@@ -295,7 +295,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       state.slots.push({
         id: station.type + index, station: station.type, index, state: 'empty',
         contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false,
-        match: null, next: [...roots[station.type].children.keys()], dish: null, cleanT: 0,
+        match: null, next: [...roots[station.type].children.keys()], dish: null, cleanT: 0, cookMul: 1,
       });
     }
   }
@@ -485,11 +485,13 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     addHeat(perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE);
   }
 
-  // A picky customer tips for the right moment only. A dish that is not cooked has no such moment.
+  // A customer in a hurry pays well for not being kept waiting. A picky one tips for the right
+  // moment only; a dish that is not cooked has no such moment.
   function tipByTemper(customer, dish, perfect) {
-    const mul = powers?.tempers[customer.temper]?.perfectTipMul;
-    if (!mul || !stationOf(dish).heat) return 1;
-    return perfect ? mul : 0;
+    const { quickTipMul, quickPatience, perfectTipMul } = powers?.tempers[customer.temper] ?? {};
+    if (quickTipMul) return customer.patience >= quickPatience ? quickTipMul : 1;
+    if (!perfectTipMul || !stationOf(dish).heat) return 1;
+    return perfect ? perfectTipMul : 0;
   }
 
   /* ------------------------------------------------------- red packets */
@@ -506,14 +508,10 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       return;
     }
     if (!rules) return;
-    const sureFrom = powers.tempers[customer.temper]?.packetPatience;
-    const sure = sureFrom !== undefined && customer.patience >= sureFrom;      // promised: given even when the others are used up
-    if (!sure) {
-      if (packetsLeft <= 0 || customer.patience < rules.minPatience) return;
-      const due = packetsMissed + 1 >= rules.every || (rules.firstSure && packetsLeft === rules.perLevel);
-      if (!due && packetDice() >= rules.chance + (perfect ? rules.perfectBonus : 0)) { packetsMissed++; return; }
-      packetsMissed = 0;
-    }
+    if (packetsLeft <= 0 || customer.patience < rules.minPatience) return;
+    const due = packetsMissed + 1 >= rules.every || (rules.firstSure && packetsLeft === rules.perLevel);
+    if (!due && packetDice() >= rules.chance + (perfect ? rules.perfectBonus : 0)) { packetsMissed++; return; }
+    packetsMissed = 0;
     packetsLeft--;
     putPacket(customer, fillPacket(rules, bill), rules);
   }
@@ -590,6 +588,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       emit('helped', { slotId: slot.id });
       if (!heat && !findOutlet(item.key)) return true;
       slot.dish = slot.match;
+      slot.cookMul = 1 - powers.skills.helper.value.quick;
       refresh(slot);
       if (isSettled(slot)) fire(slot);
       return true;
@@ -622,7 +621,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         if (customer && customer.state === 'waiting') customer.patience = Math.min(1, customer.patience + value);
       }
     } else if (id === 'helper') {
-      state.skills.helping = value;
+      state.skills.helping = value.dishes;
     } else {
       state.skills.on[id] = value;
     }
@@ -677,7 +676,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   }
 
   function reset(slot, toState) {
-    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0 });
+    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0, cookMul: 1 });
     refresh(slot);
   }
 
@@ -759,7 +758,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         if (slot.pending.length) enter(slot, slot.pending.shift());
         else if (slot.dish) fire(slot);
       } else if (slot.state === 'cooking') {
-        left = advance(slot, 'cookT', cookSeconds(slot.dish), left);
+        left = advance(slot, 'cookT', cookSeconds(slot.dish) * slot.cookMul, left);
         if (slot.cookT < 1) break;
         slot.state = 'done';
         slot.perfect = true;

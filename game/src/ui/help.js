@@ -2,7 +2,7 @@
 // each. The pictures are the HUD's own parts (hudparts.js) and the game's dish icons,
 // frozen in the state the step talks about; the wording takes the station's name and
 // verbs from the data tables, so the guide reads right in every venue.
-import { h } from './dom.js';
+import { h, glyph } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { button, stars, sheetBar } from './parts.js';
 import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
@@ -68,6 +68,11 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
         text: stage.nameTags
           ? '单子上写着客人要吃什么。亮着的那一样，就是现在要放的：点下面同一个名字、同一个颜色的那一盘。'
           : '客人头上的单子写着要吃什么。照上面的顺序，一样一样点食材。',
+      },
+      {
+        picture: h('div', { class: 'tk-help__reward' }, glyph('swap')),
+        title: '食材位置，自己摆',
+        text: '开档前或暂停时点「摆食材」，按住一盘拖到顺手的位置。每间店会记住你的摆法。',
       },
       {
         picture: ringPicture(cooker, dish, 'ready', { pips: recipe.steps.length }),
