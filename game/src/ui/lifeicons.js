@@ -75,6 +75,13 @@ const HOME_ART = {
   friends: () => shape('M24 43.5C10 34.5 4 26.5 5.5 17.5C7 9.5 18 7 24 15.5C30 7 41 9.5 42.5 17.5C44 26.5 38 34.5 24 43.5Z', RED, 2.5) + flat('M10 17.5C11 13.5 14 12 17 12.5C14 14 12 17 12 21Z', '#FFB3AB'),
   tools: () => shape('M30 5L43 18L38 23L25 10ZM26 14L34 22L15 41C12.5 43.5 9.5 43.5 7 41S4.5 35.5 7 33Z', PURPLE, 2.4) + flat('M11 34L25.5 19.5L28 22L13 37Z', '#CDB0FF'),
 };
+/** 背包: a canvas knapsack with a pocket and a strap. */
+export const packPicture = () => picture('tkl-svg', line('M17 11C17 3.500 31 3.500 31 11', INK, 5.4) + line('M17 11C17 4 31 4 31 11', '#8A5A2C', 2.4)
+  + shape('M10 22C10 13 15 9 24 9S38 13 38 22V38A5 5 0 0 1 33 43H15A5 5 0 0 1 10 38Z', '#3DAE8B', 2.4) + shape('M10 25H6.500A2.500 2.500 0 0 0 4 27.500V36A2.500 2.500 0 0 0 6.500 38.500H10ZM38 25H41.500A2.500 2.500 0 0 1 44 27.500V36A2.500 2.500 0 0 1 41.500 38.500H38Z', '#2B8A6D', 2.2)
+  + shape('M10.500 20C16 25.500 32 25.500 37.500 20C38 12.500 33 9 24 9S10 12.500 10.500 20Z', '#57CBA6', 2.2) + shape('M15.500 29H32.500V38.500H15.500Z', '#2B8A6D', 2.2) + shape('M21 21.500H27V28A3 3 0 0 1 21 28Z', GOLD, 2));
+/** 食材卡: two cards, a leaf on the upper one. */
+export const cardIcon = () => picture('tkl-svg', `<g transform="rotate(-13 24 24)">${shape('M8 9H29V38H8Z', '#F2B46A', 2.4)}</g>` + shape('M18 9.500H41V42H18Z', CREAM, 2.4)
+  + shape('M29.500 34C22 30 22.500 21.500 32.500 17.500C38.500 24.500 37 32 29.500 34Z', JADE, 2.2) + line('M29.500 35.500C29.500 29 30.500 25 32.500 21.500', INK, 1.6));
 /** map | daily | album | shop | hero | recipes | friends | tools */
 export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 

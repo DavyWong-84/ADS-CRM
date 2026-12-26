@@ -4,7 +4,7 @@
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { button, iconButton, sheetBar } from './parts.js';
 import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
-import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, GRADE_COLOURS } from './lifeicons.js';
+import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, packPicture, GRADE_COLOURS } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
@@ -108,6 +108,8 @@ export function createHome(ctx) {
   const DOCK = [
     { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
     { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: (save) => daily.openingState(save, data, on.now()).ready && t('今天的免费福袋还没抽'), go: () => show('bag') },
+    // not there before there is anything to put into it
+    { id: 'pack', icon: packPicture, label: t('背包'), from: null, hidden: (save) => !unlocked(powers.SKILLS.freeze.from)(save), open: () => true, dot: () => false, go: () => show('pack') },
     { id: 'album', icon: () => homeIcon('album'), label: t('收藏'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
     { id: 'hero', icon: () => homeIcon('hero'), label: t('头家'), from: HERO_FROM, open: unlocked(HERO_FROM), dot: (save) => (heroRules.freePoints(save) > 0 ? t('有点数可以加') : heroRules.gearReady(save) && t('有东西可以升级')), go: () => show('hero') },
     // staff and building materials: nothing of it shows before the first venue trades

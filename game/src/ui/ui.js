@@ -10,7 +10,7 @@
 //   base screens   title | who | home | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
 //   sheets         shop | recipes | help | settings | bag | album | friends | news | venue | hero | daily |
-//                  stamina | gems | giftcode | staff | tryout    open on top of whatever is showing,
+//                  stamina | gems | giftcode | staff | pack | tryout    open on top of whatever is showing,
 //                  also on top of each other (settings -> help); closing one returns to
 //                  what is underneath
 import { h } from './dom.js';
@@ -22,7 +22,7 @@ import { prefersLessMotion } from './dom.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'tryout'];
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
