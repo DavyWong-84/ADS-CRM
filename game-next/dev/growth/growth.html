@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>一锅端：一家店的成长（开发查看页）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1535; overflow: hidden; font: 14px sans-serif; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: rgba(0, 0, 0, .45); color: #fff; }
+  .bare #bar { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<script type="module">
+// Dev-only: the player's shop as src/art/front/front.js builds it, in any state of growth.
+//   ?stage=hawker|kopitiam|daichow|restaurant
+//   &decor=kopitiam-3:1,daichow-3:0   what the player owns (0 普通, 1 升级, 2 满星)
+//   &focus=daichow-3                  close-up of one prize
+//   &boss=batik                       another figure in place of the ordinary 头家
+//   &prize=hawker-3:2                 one prize alone, as in the small pictures of the UI
+//   &live=1                           moving; &bare=1 without the bar
+// tools/frontshots.cjs uses window.viewer to make pictures.
+import { THREE, fontsReady } from '../../src/art/kit.js';
+import { applyStyle } from '../../src/art/style.js';
+import { boss } from '../../src/art/looks.js';
+import { buildFront, TEXT, VENUE_DECOR, decorNames } from '../../src/art/front/front.js';
+import { buildDecor } from '../../src/art/front/decor.js';
+import { pack } from '../../src/art/front/pack.js';
+
+const PI = Math.PI, AZ = 26 * PI / 180, EL = 11.5 * PI / 180, HALF = Math.tan(PI / 15);
+const q = new URLSearchParams(location.search);
+const parse = (s) => Object.fromEntries((s || '').split(',').filter(Boolean).map((x) => { const [id, v] = x.split(':'); return [id, +v]; }));
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+const tick = () => new Promise((r) => setTimeout(r));
+
+/* --------------------------------------------------------------- the shop */
+
+let now = null; // { front, scene, style, state }
+
+async function build(state) {
+  if (now) { now.front.dispose(); now.style.dispose(); now = null; }
+  const t0 = performance.now(); let waited = 0;
+  const front = await buildFront(state, { breathe: async () => { const t = performance.now(); await tick(); waited += performance.now() - t; } });
+  const ms = performance.now() - t0 - waited, scene = new THREE.Scene(), { cam } = front;
+  const style = applyStyle({ scene, renderer }, front.style, { bounds: Math.max(5.5, cam.w * 0.85), center: [cam.x, 0, 0], shadowSize: 2048 });
+  const base = [style.hemi.intensity, style.key.intensity];
+  if (front.light.keyPos) style.key.position.set(cam.x + front.light.keyPos[0], front.light.keyPos[1], front.light.keyPos[2]);
+  scene.background = front.sky;
+  front.sky.wrapS = THREE.MirroredRepeatWrapping;
+  scene.fog = new THREE.Fog(front.fog, 1, 100);
+  scene.add(front.root, ...front.inSky.map((s) => s.object));
+  now = { front, scene, style, base, ms, state };
+  return now;
+}
+
+// The 3:4 picture `cam` describes, its middle at cy of the height of a w x h screen.
+function draw(w, h, { focus = null, cy = h * 0.75 > w * 1.05 ? 0.46 : 0.5, zoom = 1 } = {}) {
+  const { front, scene, style, base } = now, camera = new THREE.PerspectiveCamera(24, 0.75, 1, 160);
+  const aim = (cam, v) => { const d = Math.max(7, v.w / 1.5 / HALF); cam.position.set(v.x + Math.sin(AZ) * Math.cos(EL) * d, v.y + Math.sin(EL) * d, (v.z || 0) + Math.cos(AZ) * Math.cos(EL) * d); cam.lookAt(v.x, v.y, v.z || 0); cam.updateMatrixWorld(); return d; };
+  aim(camera, front.cam);
+  for (const { object, u, v, d } of front.inSky) { object.position.copy(new THREE.Vector3(u, v, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position)); object.quaternion.copy(camera.quaternion); }
+  const view = focus ? front.focus[focus] : front.cam, dist = aim(camera, view), ppu = zoom * Math.min(w / view.w, h / view.w / 0.8);
+  camera.fov = 2 * Math.atan(h / 2 / ppu / dist) * 180 / PI; camera.aspect = w / h;
+  camera.setViewOffset(w, h, 0, h / 2 - h * cy, w, h);
+  scene.fog.near = dist + 6; scene.fog.far = dist + front.fogFar;
+  const pw = ppu * view.w, ph = pw / 0.75;
+  front.sky.repeat.set(w / pw, h / ph); front.sky.offset.set((pw - w) / 2 / pw, 1 - (h - h * cy + ph / 2) / ph);
+  style.hemi.intensity = base[0] * front.light.hemi; style.key.intensity = base[1] * front.light.key;
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+}
+
+// Triangles, draw calls of a picture (without the shadow map), real lights, ms of building.
+function stats() {
+  let calls = 0, lights = 0, triangles = 0;
+  now.scene.traverseVisible((o) => {
+    if (o.isPointLight) lights++;
+    if (!o.isMesh && !o.isSprite && !o.isPoints) return;
+    calls++; if (o.isMesh) triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  });
+  return { triangles: Math.round(triangles), calls, lights, build: Math.round(now.ms) };
+}
+
+/* ------------------------------------------------------- one prize alone */
+
+// Where the camera stands (degrees; near: < 1 lets the ends of a long thing run out of the
+// picture), and the ground behind: [middle, edge].
+const LOOK = {
+  'hawker-3': { az: 14, el: 4 }, 'hawker-6': { az: 18, el: 16 }, 'hawker-9': { az: 16, el: 0, near: 0.66 },
+  'kopitiam-3': { az: 12, el: 3 }, 'kopitiam-6': { az: 14, el: -14 }, 'kopitiam-9': { az: 16, el: 10 },
+  'daichow-3': { az: 18, el: 16 }, 'daichow-6': { az: 16, el: 22 }, 'daichow-9': { az: 14, el: 0 },
+  'restaurant-3': { az: 0, el: -4 }, 'restaurant-6': { az: 18, el: 14 }, 'restaurant-9': { az: 12, el: 2 },
+};
+const GROUND = { day: ['#ffe9bd', '#e9b878'], night: ['#a2573a', '#4a2224'] };
+const measured = {};
+
+async function prize(id, v, size) {
+  const day = id.startsWith('kopitiam'), look = LOOK[id], az = look.az * PI / 180, el = look.el * PI / 180;
+  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), back = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), up = new THREE.Vector3().crossVectors(back, right), p = new THREE.Vector3();
+  const frame = (o) => { // what the eye sees of it
+    const b = [Infinity, -Infinity, Infinity, -Infinity]; o.updateMatrixWorld(true);
+    o.traverse((m) => { if (!m.isMesh || m.material.blending === THREE.AdditiveBlending) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); const x = p.dot(right), y = p.dot(up); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); } });
+    return b;
+  };
+  const make = (n) => { const o = pack(buildDecor(id, n)); o.traverse((m) => { if (m.name === 'puddle') m.visible = false; }); return o; };
+  if (!measured[id]) measured[id] = [0, 1, 2].map((n) => frame(make(n)));
+  // framed alike: a small version keeps some of its smallness next to the big one
+  const span = (b) => Math.max(b[1] - b[0], b[3] - b[2]), b = measured[id][v], most = Math.max(...measured[id].map(span)), s = Math.max(span(b), most * 0.72) * 1.12 * (look.near || 1);
+  const scene = new THREE.Scene(), style = applyStyle({ scene, renderer }, day ? 'day' : 'night', { bounds: 3.2, center: [0, 1, 0], shadowSize: 1024 });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const x = cv.getContext('2d'), g = x.createRadialGradient(128, 120, 10, 128, 128, 180), [c0, c1] = GROUND[day ? 'day' : 'night'];
+  g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  scene.background = new THREE.CanvasTexture(cv); scene.background.colorSpace = THREE.SRGBColorSpace; scene.fog = null;
+  style.hemi.intensity *= day ? 1 : 1.25; style.key.intensity *= day ? 1 : 1.35;
+  scene.add(make(v));
+  const lamp = new THREE.PointLight(0xffc890, day ? 0 : 14, 12, 1.2); scene.add(lamp);
+  const camera = new THREE.PerspectiveCamera(16, 1, 0.1, 80), d = s / 2 / Math.tan(8 * PI / 180), mid = right.clone().multiplyScalar((b[0] + b[1]) / 2).addScaledVector(up, (b[2] + b[3]) / 2);
+  camera.position.copy(mid).addScaledVector(back, d); camera.lookAt(mid);
+  lamp.position.copy(mid).addScaledVector(back, 2.6).addScaledVector(up, 1.6).addScaledVector(right, -1);
+  renderer.setSize(size, size, false);
+  renderer.render(scene, camera);
+  style.dispose();
+}
+
+/* ------------------------------------------------------------------ page */
+
+window.viewer = {
+  build: async (state) => { await build({ ...state, boss: state.boss ? () => boss(state.boss) : undefined }); },
+  draw: (w, h, o) => draw(w, h, o),
+  setDecor: (id, v) => { const t = performance.now(), o = now.front.setDecor(id, v); return { ms: Math.round(performance.now() - t), object: !!o }; },
+  update: (t) => now.front.update(0.03, t),
+  stats, prize,
+  /** The canvas as a data: URL. */
+  url: (type = 'image/png', quality) => renderer.domElement.toDataURL(type, quality),
+  VENUE_DECOR,
+};
+
+function bar(stage, have, focus) {
+  const el = document.getElementById('bar'), pick = (label, options, value, set) => {
+    const l = document.createElement('label'), s = document.createElement('select'); l.append(label + ' ', s);
+    for (const [v, text] of options) s.append(new Option(text, v, false, String(v) === String(value)));
+    s.onchange = () => { set(s.value); const u = new URLSearchParams(location.search); u.set('stage', stage); u.set('decor', Object.entries(have).map(([k, v]) => `${k}:${v}`).join(',')); u.set('focus', focus); location.search = u; };
+    el.append(l);
+  };
+  pick('店', Object.keys(VENUE_DECOR).map((s) => [s, s]), stage, (v) => { stage = v; });
+  for (const id of Object.values(VENUE_DECOR).flat()) pick(id, [['', '无'], ...decorNames(id).map((n, i) => [i, n])], have[id] ?? '', (v) => { if (v === '') delete have[id]; else have[id] = v; });
+  pick('近看', [['', '全店'], ...VENUE_DECOR[stage].map((id) => [id, id])], focus, (v) => { focus = v; });
+}
+
+try {
+  await fontsReady(TEXT || '一锅端');
+  if (q.has('bare')) document.body.className = 'bare';
+  if (q.has('prize')) { const [id, v] = q.get('prize').split(':'); await prize(id, +v, Math.min(innerWidth, innerHeight)); document.getElementById('bar').remove(); } else if (!q.has('idle')) {
+    const have = parse(q.get('decor')), stage = q.get('stage') || 'hawker', focus = q.get('focus') || '';
+    renderer.setPixelRatio(Math.min(3, devicePixelRatio));
+    bar(stage, have, focus);
+    await viewer.build({ stage, decor: have, boss: q.get('boss') });
+    const show = () => draw(innerWidth, innerHeight, { focus: focus || null });
+    show(); addEventListener('resize', show);
+    console.log(JSON.stringify(stats()));
+    if (q.has('live')) { let last = 0; const loop = (ms) => { now.front.update((ms - last) / 1000, ms / 1000); last = ms; show(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  }
+  window.__ready = true;
+} catch (e) {
+  console.error((e && e.stack) || e);
+  window.__ready = true; window.__failed = true;
+}
+</script>
+</body>
+</html>

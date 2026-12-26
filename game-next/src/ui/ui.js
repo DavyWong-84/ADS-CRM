@@ -1,0 +1,374 @@
+// The game's DOM overlay (see the "ui.js" section of game/types.js). This file is the
+// shell: it loads the stylesheet, owns which screen is showing and hands the work to
+//   hud.js    the in-level HUD (drawn parts: hudparts.js)
+//   menus.js  every other screen (the 怎么玩 guide: help.js)
+//   coach.js  the tutorial overlay
+// venues.js holds the rules of which venue and level is open; parts.js, dishes.js and
+// dom.js are the shared builders.
+//
+// Screen model
+//   base screens   title | who | home | map | intro | result | hud     exactly one is showing
+//   pause          an overlay on top of the hud
+//   sheets         shop | recipes | help | settings | bag | album | friends | news | venue | hero | daily |
+//                  stamina | gems | giftcode | staff | pack | tryout    open on top of whatever is showing,
+//                  also on top of each other (settings -> help); closing one returns to
+//                  what is underneath
+import { h } from './dom.js';
+import { createHud, hudScale } from './hud.js';
+import { createMenus } from './menus.js';
+import { createCoach } from './coach.js';
+import { stageOfLevel } from './venues.js';
+import { prefersLessMotion } from './dom.js';
+import { BRIGHT } from '../upcoming.js';
+import { t } from '../lang/lang.js';
+
+const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'draw', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'mail', 'pass', 'court', 'delivery', 'tryout'];
+const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
+const TOAST_MS = [1500, 95, 3800];      // so long, and so long per character, but no longer than
+const DOUBLE_TAP_MS = 380, DOUBLE_TAP_PX = 24;
+const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
+
+// Body text uses the device's own Chinese font (see --tk-font-body in ui.css).
+const FONT_LINKS = {
+  'ZCOOL+KuaiLe': 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap',
+};
+
+// Adds ui.css (and the display font, unless the page already links it). Resolves when
+// the stylesheet is applied, or failed: the UI must never wait forever on the network.
+// One more stylesheet, resolved when it applies (or cannot be had).
+function loadSheet(href) {
+  if (document.querySelector(`link[href="${href}"]`)?.sheet) return Promise.resolve();     // the screens are built anew for another language
+  return new Promise((done) => {
+    const link = h('link', { rel: 'stylesheet', href });
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+    document.head.append(link);
+  });
+}
+
+function loadStyles() {
+  for (const [family, href] of Object.entries(FONT_LINKS)) {
+    if (!document.querySelector(`link[href*="${family}"]`)) {
+      document.head.append(h('link', { rel: 'stylesheet', href }));
+    }
+  }
+  const existing = document.querySelector('link[data-tk-ui]');
+  if (existing) return existing.sheet ? Promise.resolve() : new Promise((done) => existing.addEventListener('load', done, { once: true }));
+  return new Promise((done) => {
+    const link = h('link', { rel: 'stylesheet', href: new URL('./ui.css', import.meta.url).href, 'data-tk-ui': true });
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+    document.head.append(link);
+  });
+}
+
+/**
+ * Room the overlay needs over the 3D picture, in CSS px on top of the device safe areas.
+ * These are the stage's camera-fit insets (stage.resize(w, h, safe)); measured from ui.css.
+ *   hud          bottom edge of the HUD's top bar on a phone (see uiInsets for larger screens)
+ *   slip         room over a customer's head, at scale 1, for the tallest chit with one dish
+ *                (two requests and two rows of ingredients; a plain one needs 100)
+ *   slipTall     the same for the tallest chit with two dishes; for levels with twoItems > 0
+ *   titleTop     bottom edge of the title signboard
+ *   titleBottom  height of the tagline, the 开档 button and the 怎么玩 button at the bottom of the title
+ */
+export const UI_INSETS = { hud: 66, slip: 146, slipTall: 170, titleTop: 216, titleBottom: 222 };
+
+const BAR_TOP = 8;             // gap above the HUD's top bar; the bar below it grows with the screen
+// ui.css drops the title's tagline on screens this short, to leave the stall some room
+const SHORT_SCREEN = 700, TITLE_BOTTOM_SHORT = 156;
+
+/**
+ * UI_INSETS for a screen of the given size: the HUD's top bar is larger on tablets and
+ * desktop (hud.js hudScale), so the camera has to leave more room for it there; the
+ * title's foot is lower on short phones.
+ */
+export function uiInsets(width, height) {
+  return {
+    ...UI_INSETS,
+    hud: Math.round(BAR_TOP + (UI_INSETS.hud - BAR_TOP) * hudScale(width, height)),
+    titleBottom: height <= SHORT_SCREEN ? TITLE_BOTTOM_SHORT : UI_INSETS.titleBottom,
+  };
+}
+
+const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
+
+/** `plus`: what comes on top of cooking (src/plus.js). */
+/** No bars at the side: what can be scrolled further down is marked is-goes-on, and its lower edge fades (ui.css). */
+function markScrolls(root) {
+  const mark = (el) => el.classList.toggle('is-goes-on', el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+  const all = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen):not([hidden]) :is(.tk-scroll, .tkd-ways, .tkx-merge__in, .tk-settings .tk-panel)').forEach(mark);
+  let due = false;
+  const soon = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; all(); }); };
+  root.addEventListener('scroll', (event) => { if (event.target instanceof Element) mark(event.target); }, { capture: true, passive: true });
+  new MutationObserver(soon).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('resize', soon);
+  soon();
+}
+
+const CHEER_MS = 2300;             // how long a level-up stays without a tap
+const CHEER_COLOURS = ['#FFD65C', '#FF6B5E', '#7CC7FF', '#8FE388', '#FFF6E0'];
+
+export function createUI({ root, data, icons, audio, on, keepsProgress = true, plus }) {
+  let save = EMPTY_SAVE;
+  let settings = { ...EMPTY_SAVE.settings };
+  let base = null;               // { name, params } of the base screen showing
+  let sheets = [];               // { name, params } of the open sheets, bottom to top
+  let paused = false;
+  let toastTimer = 0;
+  let toastAt = -1e9;
+
+  const sfx = (name) => { if (audio) audio.play(name); };
+
+  // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
+  root.classList.add('tk-root');
+  root.classList.toggle('is-lit', BRIGHT);
+  markScrolls(root);
+  root.style.visibility = 'hidden';
+  const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });
+
+  const extras = plus.createSkillBar({ data, on, powers: plus.powers });
+  const hud = createHud({ data, icons, on, hintsOn: () => settings.hints, extras });
+  const coach = createCoach({ on, hudAnchor: hud.anchorOf });
+  const toastBox = h('div', { class: 'tk-toasts', 'aria-live': 'polite' });
+
+  // A level of the hero is a moment: rays, confetti and a fanfare over whatever is showing. It asks
+  // nothing of the player and goes by itself; a tap sends it away sooner.
+  const cheerBox = h('div', { class: 'tk-levelup', hidden: true });
+  let cheerTimer = 0;
+  const endCheer = () => { clearTimeout(cheerTimer); cheerBox.hidden = true; cheerBox.replaceChildren(); };
+  cheerBox.addEventListener('pointerdown', () => { endCheer(); holdTaps(); });       // the tap that sends it away does nothing else
+  function levelUp(level, points) {
+    clearTimeout(cheerTimer);
+    const bits = prefersLessMotion() ? [] : Array.from({ length: 34 }, (_, i) => {
+      const turn = (i / 34) * Math.PI * 2, out = 90 + ((i * 53) % 110);
+      return h('i', { class: 'tk-levelup__bit', style: { background: CHEER_COLOURS[i % CHEER_COLOURS.length], '--x': `${Math.round(Math.cos(turn) * out)}px`, '--y': `${Math.round(Math.sin(turn) * out - 60)}px`, '--turn': `${(i * 131) % 720 - 360}deg`, 'animation-delay': `${(i % 6) * 28}ms` } });
+    });
+    cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
+      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`)));
+    cheerBox.hidden = false;
+    sfx('levelup');
+    cheerTimer = setTimeout(endCheer, CHEER_MS);
+  }
+  // Experience from outside a level (a daily task, a chest): a chip that rises and fades.
+  const xpBox = h('div', { class: 'tk-xpchips', 'aria-hidden': 'true' });
+  function xpChip(amount) {
+    const chip = h('b', { class: 'tk-xpchip' }, t`经验 +${amount}`);
+    xpBox.replaceChildren(chip);
+    sfx('xp');
+    setTimeout(() => chip.remove(), 1600);
+  }
+  // The hero's level and experience as last seen. In a level and on its bill nothing is said here: the
+  // bill shows both itself (plusmenus.js billLife). Nor over the sheet of a gift code, which lists the level it brought.
+  let heroSeen = null;
+  function watchHero() {
+    if (!save.hero) return;
+    const before = heroSeen, { level } = plus.hero.heroLevel(save), xp = save.hero.xp;
+    heroSeen = { level, xp };
+    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who' || sheets.some(({ name }) => name === 'giftcode')) return;
+    xpChip(xp - before.xp);
+    if (level > before.level) setTimeout(() => levelUp(level, (level - before.level) * plus.hero.POINTS_PER_LEVEL), 450);
+  }
+
+  const menus = createMenus({
+    data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
+    holdTaps: (ms) => holdTaps(ms),
+    markTrays: (steps) => hud.markTrays(steps),
+    getSave: () => save,
+    getSettings: () => settings,
+    keepsProgress,                 // false: this browser forgets the save when the page closes
+    setSetting(key, value) {
+      // Apply at once so the switch answers the tap; main.js persists it and may call setSave.
+      settings = { ...settings, [key]: value };
+      on.setting(key, value);
+      refresh();
+    },
+    show: (screen, params) => show(screen, params),
+    closeSheet,
+    toast,
+    levelUp,
+  });
+
+  // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
+  const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
+  root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
+    menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
+
+  // One place for the button click sound instead of a call in every handler.
+  root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
+  // A double tap is one tap: when the first one has changed what lies under the finger, the second does not
+  // press the big button that is there now (the next step to buy, a window that opens again).
+  let lastTap = { at: -1e9, x: 0, y: 0, on: null };
+  window.addEventListener('click', (e) => {
+    const on = root.contains(e.target) ? e.target.closest('button') : null, now = performance.now(), near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
+    const again = now - lastTap.at < DOUBLE_TAP_MS && near && e.detail > 0;
+    if (again && on && on !== lastTap.on && on.matches('.tk-btn, [data-once]')) { e.stopPropagation(); e.preventDefault(); return; }
+    lastTap = { at: now, x: e.clientX, y: e.clientY, on };
+  }, { capture: true });
+
+  // Re-render a screen in place, keeping the scroll position of its list.
+  function rerender(screen, params) {
+    const scroller = screen.el.querySelector('.tk-scroll');
+    const top = scroller ? scroller.scrollTop : 0;
+    screen.render(params);
+    if (top) screen.el.querySelector('.tk-scroll').scrollTop = top;
+  }
+
+  // Redraw what is showing after the save or a setting changed. The result bill is left
+  // alone: it shows one finished run and re-rendering would replay its stamps (it only
+  // updates the dot on its 升级 button).
+  function refresh() {
+    if (base && ['title', 'home', 'journey', 'map', 'myshop'].includes(base.name)) rerender(menus[base.name], base.params);
+    if (base && base.name === 'result') menus.result.saveChanged();
+    if (paused) menus.pause.render();
+    for (const sheet of sheets) rerender(menus[sheet.name], sheet.params);
+  }
+
+  function setPaused(value) {
+    paused = value;
+    menus.pause.el.hidden = !value;
+    if (value) menus.pause.render();
+  }
+
+  // The player arranges the trays: the kitchen stands still, only the trays and their names show.
+  function setArranging(value, params) {
+    root.classList.toggle('is-arranging', value);
+    menus.arrange.el.hidden = !value;
+    if (!value) hud.markTrays(null);
+    if (value) { toastBox.replaceChildren(); menus.arrange.render(params); }     // the board stands where toasts appear
+  }
+
+  function openSheet(name, params) {
+    // A sheet is open at most once: showing it again (the shop for another venue) redraws
+    // it with the new params and brings it to the top.
+    sheets = sheets.filter((sheet) => sheet.name !== name);
+    sheets.push({ name, params });
+    const { el } = menus[name];
+    menus[name].render(params);
+    el.hidden = false;
+    if (sheetLayer.lastElementChild !== el) sheetLayer.append(el);
+    menus[name].opened?.();
+    holdTaps();
+  }
+
+  /** Closes the sheet on top and returns to what is underneath. */
+  function closeSheet() {
+    const top = sheets.pop();
+    if (!top) return;
+    menus[top.name].el.hidden = true;
+    menus[top.name].closed?.();
+    holdTaps();
+    // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
+    // return to: the home page is the natural place.
+    if (!sheets.length && !base) on.toHome();
+  }
+
+  function closeAllSheets() {
+    for (const sheet of sheets) { menus[sheet.name].el.hidden = true; menus[sheet.name].closed?.(); }
+    sheets = [];
+  }
+
+  // A second tap of a hasty finger must not land on whatever has just appeared under it.
+  let tapTimer = 0;
+  let heldUntil = 0;
+  function holdTaps(ms = 300) {
+    const until = performance.now() + ms;
+    if (until <= heldUntil) return;            // a longer hold is running
+    heldUntil = until;
+    root.classList.add('is-changing');
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => root.classList.remove('is-changing'), ms);
+  }
+
+  function show(screen, params = {}) {
+    if (performance.now() - toastAt > 400) toastBox.replaceChildren();       // what was said on the page before stays there
+    if (SHEETS.includes(screen)) {
+      openSheet(screen, params);
+      return;
+    }
+    if (screen === 'pause') {
+      setArranging(false);
+      setPaused(true);
+      return;
+    }
+    if (screen === 'arrange') {
+      setPaused(false);
+      setArranging(true, params);
+      return;
+    }
+    if (!BASE_SCREENS.includes(screen)) throw new Error(`ui.show: unknown screen "${screen}"`);
+
+    closeAllSheets();
+    setPaused(false);
+    setArranging(false);
+    // show('hud') without a level returns to the level in progress (after pause);
+    // with a level it starts a fresh HUD for a new run.
+    const resumeHud = screen === 'hud' && !params.level && base?.name === 'hud';
+    if (!resumeHud) {
+      // a screen with timers of its own (the bill stamps its stars one by one) stops them
+      if (base && menus[base.name]?.leave) menus[base.name].leave();
+      for (const name of BASE_SCREENS) {
+        const el = name === 'hud' ? hud.el : menus[name].el;
+        el.hidden = name !== screen;
+      }
+      // the bill comes up under a hand that was cooking a moment ago: its buttons wait until it has been seen
+      holdTaps(screen === 'result' ? BILL_HOLD_MS : 300);
+      if (screen === 'reward') toastBox.replaceChildren();     // a tip left over from the bill: this moment is about the shop
+      if (screen === 'hud') {
+        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null, params.sheets ?? [], !!params.flat);
+        menus.levelStarted(params.level);
+      } else {
+        menus[screen].render(params);
+        menus[screen].arrive?.();
+      }
+      base = { name: screen, params };
+    }
+    if (screen !== 'hud') coach.hide();
+  }
+
+  // On the menus a toast sits near the foot of the screen. Three screens have their busiest
+  // place there, so on them it goes to the top instead (px below the safe area): during a
+  // level, right under the HUD's top bar and clear of the ingredient trays; on the bill and
+  // on a level's card, clear of the buttons (the tip about 升级 must not cover that button).
+  function toastTop() {
+    if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
+    if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
+    if (base?.name === 'home') return 62;     // under the top bar, clear of the big button
+    return base?.name === 'result' || base?.name === 'intro' ? TOAST_GAP : null;
+  }
+
+  function toast(text) {
+    clearTimeout(toastTimer);
+    const top = toastTop();
+    toastBox.classList.toggle('is-top', top !== null);
+    toastBox.style.top = top === null ? '' : `calc(var(--tk-safe-t) + ${top}px)`;
+    toastBox.replaceChildren(h('div', { class: 'tk-toast' }, text));
+    toastAt = performance.now();
+    toastTimer = setTimeout(() => toastBox.replaceChildren(), Math.min(TOAST_MS[2], TOAST_MS[0] + TOAST_MS[1] * String(text).length));
+  }
+
+  return {
+    /** Resolves when the stylesheet is applied; show() may be called before, the UI stays hidden until then. */
+    ready,
+    /** What is on screen, to be shown again by screens built for another language. */
+    get here() { return { ...base, sheets: [...sheets] }; },
+    setSave(next) {
+      save = next;
+      settings = { ...next.settings };
+      watchHero();
+      refresh();
+    },
+    show,
+    /** The extra skill uses chosen on a level's card and their price, handed over when it starts. */
+    takeBought: (levelId) => menus.extra.takeBought(levelId),
+    hud: { frame: hud.frame, event: hud.event },
+    /** Something opaque lies over the screen: a sheet or the pause panel. */
+    get covered() { return sheets.length > 0 || paused; },
+    tutorial: { show: (step, anchor) => { if (base?.name === 'hud') coach.show(step, anchor); },      // never over the bill
+      hide: coach.hide, nudge: coach.nudge },
+    toast,
+    /** The UI's own tutorial targets ('hud:money', 'hud:heat') in the stage's anchor shape, or null. */
+    anchor: hud.anchorOf,
+  };
+}

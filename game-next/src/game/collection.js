@@ -1,0 +1,422 @@
+// What the player owns besides coins and upgrades (save.kit) and everything done with it between
+// levels: skill levels, lucky bags, better ingredients, looks. Pure functions on the Save
+// object, like save.js; the tables are in powers.js. `random` is a function returning 0..1.
+//
+//   kit.skillLv { freeze: 2 }   kit.shards { freeze: 4 }   kit.cards { prawn: 2 }
+//   kit.grades  { prawn: 1 }    kit.gear   { wok: 12 }     kit.pieces { wok: 7 }   level and pieces per slot (hero.js)
+//   kit.wear    { wok: 'gold' } the look the player chose
+//   kit.hearts  { fook: 2 }     how well each regular knows the 头家
+//   kit.bestMoney, kit.bestServed { hawker: 312 }   the records of 不打烊, per venue
+//
+// A Gift (from a bag or a red packet) is one of
+//   { kind: 'shards', skill, count }   { kind: 'card', ingredient, count }
+//   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
+//   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
+//   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
+import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
+import { isUnlocked, cameTo, computeLoadout } from './save.js';
+import { stageOpen, chestSlots, chestState } from './growth.js';
+import { LEVELS_IN_ROUND, dishesAtOnce } from './balance.js';
+import { addStock, dealOf, legendPowers } from './staff.js';
+import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
+import { cardExtras } from './cards.js';
+
+const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
+
+// 不打烊 is played by the rules of the level it is made from.
+const rulesId = (level) => level.like ?? level.id;
+
+/** Has the level `levelId` reached the point where something that starts at `from` exists? */
+export function reached(levelId, from, data) {
+  const ids = allLevelIds(data);
+  return ids.indexOf(levelId) >= ids.indexOf(from);
+}
+
+/** Is this open to the player between levels (its first level can be played)? */
+const isOpen = cameTo;
+export const bagOpen = (save, data) => isOpen(save, BAG.from, data);
+export const regularsOpen = (save, data) => isOpen(save, REGULARS.from, data);
+export const craftOpen = (save, data) => isOpen(save, CRAFT_FROM, data);
+export const openSkills = (save, data) => SKILL_ORDER.filter((id) => isOpen(save, SKILLS[id].from, data));
+
+/** The tempers of a level: { id, told: is it known what it pays, news: does the card of this very level say it }. */
+export function levelTempers(levelId) {
+  const [venue, n] = levelId.split('-');
+  return (TEMPERS_AT[venue] ?? []).map((id) => {
+    const { news } = TEMPERS[id], first = Object.keys(TEMPERS_AT).find((one) => TEMPERS_AT[one].includes(id)) === venue;
+    return { id, told: !!news && (!first || Number(n) >= news), news: first && Number(n) === news };
+  });
+}
+
+/** What is new in this level: { skill, temper, bag, craft, greet, regulars } (ids / true, or absent). */
+export function newIn(levelId) {
+  const out = {};
+  for (const id of SKILL_ORDER) if (SKILLS[id].from === levelId) out.skill = id;
+  for (const { id, news } of levelTempers(levelId)) if (news) out.temper = id;
+  if (BAG.from === levelId) out.bag = true;
+  if (CRAFT_FROM === levelId) out.craft = true;
+  if (GREET.from === levelId) out.greet = true;
+  if (REGULARS.from === levelId) out.regulars = true;
+  return out;
+}
+
+export const levelSkills = (levelId, data) => SKILL_ORDER.filter((id) => reached(levelId, SKILLS[id].from, data));
+
+/** How many skills come along into a level. */
+export const bringLimit = (save, now) => BRING + cardExtras(save, now).skills;
+/**
+ * The skills that come along: the ones chosen last (save.kit.bring, the newest at the end), filled up in the
+ * usual order. In the level that brings a new skill that one does, until the level is passed.
+ */
+export function broughtSkills(save, level, data, now) {
+  const open = levelSkills(rulesId(level), data), fresh = save.stars[level.id] > 0 ? null : newIn(level.id).skill;
+  const wanted = [fresh, ...[...save.kit.bring].reverse(), ...open].filter((id) => open.includes(id));
+  const taken = [...new Set(wanted)].slice(0, bringLimit(save, now));
+  return open.filter((id) => taken.includes(id));
+}
+/** Chooses a skill, in place of the one chosen longest ago when there is no room; one that comes along stays. */
+export function bringSkill(save, id) {
+  if (!SKILL_ORDER.includes(id)) return { ok: false };
+  save.kit.bring = [...save.kit.bring.filter((one) => one !== id), id];
+  return { ok: true };
+}
+
+/* ----------------------------------------------------------------- skills */
+
+const freeUses = (level) => FREE_USES.filter((from) => level >= from).length;       // (a passive skill grows by its value alone)
+
+/** { level, max, value, next, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
+export function skillInfo(save, id) {
+  const { values } = SKILLS[id];
+  const level = Math.min(Math.max(save.kit.skillLv[id] ?? 1, 1), values.length);
+  const need = level < values.length ? SHARDS_FOR_LEVEL[level - 1] : null;
+  const shards = save.kit.shards[id] ?? 0;
+  return {
+    level, max: values.length, value: values[level - 1], next: need === null ? null : values[level],
+    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
+  };
+}
+
+export function upgradeSkill(save, id) {
+  const info = skillInfo(save, id);
+  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : 'shards' };
+  save.kit.shards[id] = info.shards - info.need;
+  save.kit.skillLv[id] = info.level + 1;
+  return { ok: true, level: info.level + 1 };
+}
+
+/* ------------------------------------------------------ better ingredients */
+
+/** { grade, max, cards, need, ready }; need is null at the top grade. */
+export function materialInfo(save, id) {
+  const grade = Math.min(save.kit.grades[id] ?? 0, GRADES.length - 1);
+  const need = grade < GRADES.length - 1 ? GRADES[grade + 1].need : null;
+  const cards = save.kit.cards[id] ?? 0;
+  return { grade, max: GRADES.length - 1, cards, need, ready: need !== null && cards >= need };
+}
+
+export function craft(save, id) {
+  const info = materialInfo(save, id);
+  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : 'cards' };
+  save.kit.cards[id] = info.cards - info.need;
+  save.kit.grades[id] = info.grade + 1;
+  return { ok: true, grade: info.grade + 1 };
+}
+
+// Everything that can go up goes up, as often as it can: [{ id, from, to }] of what did.
+const allUp = (ids, now, step) => ids.map((id) => {
+  const from = now(id);
+  while (step(id).ok);
+  return { id, from, to: now(id) };
+}).filter(({ from, to }) => to > from);
+export const craftAll = (save, data) => (craftOpen(save, data) ? allUp(openIngredients(save, data), (id) => materialInfo(save, id).grade, (id) => craft(save, id)) : []);
+export const upgradeAll = (save, data) => allUp(openSkills(save, data), (id) => skillInfo(save, id).level, (id) => upgradeSkill(save, id));
+
+const round10 = (value) => Math.round(value * 10) / 10;
+
+/** RM the better ingredients add to a dish (its base ingredients; `grades` defaults to what is owned). */
+export function dishBonus(save, recipeId, data, grades = save.kit.grades) {
+  const recipe = data.RECIPES[recipeId];
+  const share = [...new Set(recipe.steps)].reduce((sum, id) => sum + GRADES[Math.min(grades[id] ?? 0, GRADES.length - 1)].share, 0);
+  return round10(recipe.price * share);
+}
+
+/** Dishes that get dearer when this ingredient goes up one grade: [{ recipe, from, to }] in RM. */
+export function craftGain(save, ingredient, data) {
+  const { grade, need } = materialInfo(save, ingredient);
+  if (need === null) return [];
+  const better = { ...save.kit.grades, [ingredient]: grade + 1 };
+  const shopPrice = (recipe) => {      // with what the venue's own upgrades add
+    const stageId = data.STAGE_ORDER.find((id) => data.STAGES[id].recipes.includes(recipe));
+    return data.RECIPES[recipe].price + (stageId ? computeLoadout(save, stageId, data).priceAdd[recipe] ?? 0 : 0);
+  };
+  return Object.keys(data.RECIPES)
+    .filter((id) => data.RECIPES[id].steps.includes(ingredient))
+    .map((recipe) => ({ recipe, from: round10(shopPrice(recipe) + dishBonus(save, recipe, data)), to: round10(shopPrice(recipe) + dishBonus(save, recipe, data, better)) }));
+}
+
+/** Ingredients the player can find cards of: those of the venues that are open. */
+export function openIngredients(save, data) {
+  const ids = new Set();
+  for (const stageId of data.STAGE_ORDER) {
+    const stage = data.STAGES[stageId];
+    if (!isUnlocked(save, stage.levels[0].id, data)) continue;
+    for (const recipe of stage.recipes) for (const id of data.RECIPES[recipe].steps) ids.add(id);
+  }
+  return [...ids];
+}
+
+/* ------------------------------------------------------------------ looks */
+
+export { ownsLook, wornLook as worn };
+
+/** Puts a look on; what the gear gives stays the same (hero.js). */
+export function wear(save, id) {
+  if (!LOOKS[id] || !ownsLook(save, id)) return { ok: false, reason: 'not-owned' };
+  save.kit.wear[LOOKS[id].slot] = id;
+  return { ok: true };
+}
+
+/* ------------------------------------------------------------------- bags */
+
+const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+const between = ([lo, hi], random) => lo + Math.min(hi - lo, Math.floor(random() * (hi - lo + 1)));
+
+function pickWeighted(weights, random) {
+  const entries = Object.entries(weights).filter(([, weight]) => weight > 0);
+  let at = random() * entries.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [key, weight] of entries) { at -= weight; if (at < 0) return key; }
+  return entries[entries.length - 1][0];
+}
+
+export const shardGift = (save, data, random, count) => ({ kind: 'shards', skill: pick(neededSkills(save, data), random), count });
+
+// Shards go to skills that can still grow, as long as there is one.
+function neededSkills(save, data) {
+  const open = openSkills(save, data);
+  const growing = open.filter((id) => skillInfo(save, id).need !== null);
+  return growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
+}
+
+// Cards come for the venues the player has cooked in (at first the first one), and more often
+// than not for an ingredient that was begun: spread over forty of them, three alike would take
+// for ever.
+export function cardGift(save, data, random, count) {
+  const played = data.STAGE_ORDER.filter((id, i) => i === 0 || (isUnlocked(save, data.STAGES[id].levels[0].id, data) && data.STAGES[id].levels.some((level) => save.stars[level.id] > 0)));
+  const among = [...new Set(played.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))];
+  const growing = among.filter((id) => materialInfo(save, id).need !== null);
+  const begun = growing.filter((id) => save.kit.cards[id] > 0);
+  const from = begun.length && random() < BAG.sameCard ? begun : growing.length ? growing : among;
+  return { kind: 'card', ingredient: pick(from, random), count };
+}
+
+const roundOpen = (save, data) => {
+  const venues = data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)), { levels } = data.STAGES[venues.at(-1)];
+  const rounds = Math.ceil(levels.length / LEVELS_IN_ROUND), open = Array.from({ length: rounds }, (_, i) => i).filter((i) => isUnlocked(save, levels[i * LEVELS_IN_ROUND].id, data)).length;
+  return (venues.length - 1) * rounds + Math.max(1, open) - 1;
+};
+/** What everything that is drawn for coins goes by (bags; staff and materials: staff.js): the price of one bag now. */
+export const drawPrice = (save, data) => BAG.prices[Math.min(BAG.prices.length - 1, roundOpen(save, data))];
+/** The bags sold now: { price, coins, shards, cards }: the coins inside go with the price, the rest with the venue. */
+export function bagSize(save, data) {
+  const price = drawPrice(save, data), tens = (share) => Math.max(10, Math.round((price * share) / 10) * 10);
+  const coins = BAG.coinSizes.map(({ share: [lo, hi] }) => (lo === hi ? [tens(lo) - 2, tens(lo) - 2] : [tens(lo), tens(hi)]));     // 388, 778: a lucky number
+  return { price, coins, ...BAG.sizes[data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)).at(-1)] };
+}
+export const bagCost = (save, count, data) => dealOf(bagSize(save, data).price, count);
+
+// Pieces a slot can still use, after those the player has.
+const piecesMissing = (save, slot) => GEAR_PIECES.slice(gearLevel(save, slot)).reduce((sum, n) => sum + n, 0) - (save.kit.pieces[slot] ?? 0);
+
+function openBag(save, data, random) {
+  const bag = bagSize(save, data), growing = Object.keys(LOOK_SLOTS).filter((slot) => piecesMissing(save, slot) > 0);
+  let kind = pickWeighted(BAG.odds, random);
+  // what nobody needs any more becomes something else
+  if ((kind === 'pieces' || kind === 'look') && !growing.length) kind = 'shards';
+  if (kind === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null)) kind = 'card';
+
+  if (kind === 'coins') {
+    const size = Number(pickWeighted(Object.fromEntries(BAG.coinSizes.map(({ weight }, i) => [i, weight])), random));
+    return { kind, size, amount: between(bag.coins[size], random) };
+  }
+  if (kind === 'card') return cardGift(save, data, random, between(bag.cards, random));
+  if (kind === 'shards') return shardGift(save, data, random, between(bag.shards, random));
+  const slot = pick(growing, random);
+  if (kind === 'pieces') return { kind, slot, count: between(BAG.pieces, random) };
+  // a whole one is always 普通; whoever has it gets its pieces
+  const look = Object.keys(LOOKS).find((id) => LOOKS[id].slot === slot && LOOKS[id].rarity === 1);
+  return gearLevel(save, slot) > 0 ? { kind: 'pieces', slot, count: WHOLE_PIECES, whole: look } : { kind, look };
+}
+
+/** Books a gift that lasts beyond the level. */
+export function keepGift(save, gift) {
+  if (gift.kind === 'coins') save.coins += gift.amount;
+  if (gift.kind === 'card') save.kit.cards[gift.ingredient] = (save.kit.cards[gift.ingredient] ?? 0) + gift.count;
+  if (gift.kind === 'look') { const { slot } = LOOKS[gift.look]; save.kit.gear[slot] = Math.max(1, gearLevel(save, slot)); save.kit.wear[slot] = gift.look; }
+  if (gift.kind === 'pieces') save.kit.pieces[gift.slot] = (save.kit.pieces[gift.slot] ?? 0) + gift.count;
+  if (gift.kind === 'shards') save.kit.shards[gift.skill] = (save.kit.shards[gift.skill] ?? 0) + gift.count;
+  if (gift.kind === 'stock') addStock(save, gift.id, gift.count);
+}
+
+/** Opens 1 or 5 bags; free = without paying (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
+export function openBags(save, count, data, random, { free = false } = {}) {
+  const cost = free ? 0 : bagCost(save, count, data);
+  if (save.coins < cost) return { ok: false, reason: 'coins', missing: cost - save.coins };
+  save.coins -= cost;
+  const gifts = [];
+  for (let i = 0; i < count; i++) {
+    const gift = openBag(save, data, random);
+    keepGift(save, gift);
+    gifts.push(gift);
+  }
+  return { ok: true, gifts };
+}
+
+/* ---------------------------------------------------------------- chests */
+
+/** What the three parts of a chest hold: coins (a share of what three stars ask in its last level), shards, pieces of gear. */
+export const CHEST = { coins: 0.75, shards: 4, pieces: 4, stock: [['brick', 2], ['wood', 2], ['tile', 1]] };
+const CHEST_PARTS = [
+  (save, slot) => ({ kind: 'coins', amount: Math.round((slot.levels.at(-1).stars[2] * CHEST.coins) / 10) * 10 }),
+  (save, slot, data, random) => shardGift(save, data, random, CHEST.shards),
+  (save, slot, data, random) => ({ kind: 'pieces', slot: pick(Object.keys(LOOK_SLOTS), random), count: CHEST.pieces }),
+];
+
+/**
+ * After a finished level: the parts of its chest that the new stars have opened are booked.
+ * @returns {{ slot: object, state: object, gifts: object[] }|null}  null: the level belongs to no chest
+ */
+export function roundChest(save, starsBefore, levelId, data, random) {
+  for (const stageId of data.STAGE_ORDER) for (const round of [1, 2]) {
+    const slot = data.STAGES[stageId] && chestSlots(data, stageId, round).find(({ levels }) => levels.some(({ id }) => id === levelId));
+    if (!slot) continue;
+    const had = chestState({ stars: starsBefore }, slot).got, state = chestState(save, slot);
+    const gifts = CHEST_PARTS.slice(had, state.got).map((part) => part(save, slot, data, random));
+    // from the second venue on (there is a building to build up by then) each part comes with a little building material
+    if (data.STAGE_ORDER.indexOf(stageId) > 0) for (let part = had; part < state.got; part++) { const [id, count] = CHEST.stock[part]; gifts.push({ kind: 'stock', id, count }); }
+    for (const gift of gifts) keepGift(save, gift);
+    return { slot, state, gifts };
+  }
+  return null;
+}
+
+/** Is there something to do in 收藏 (a skill or an ingredient that can go up)? For the gear: hero.js gearReady. */
+export function canGrow(save, data) {
+  return openSkills(save, data).some((id) => skillInfo(save, id).ready)
+    || (craftOpen(save, data) && openIngredients(save, data).some((id) => materialInfo(save, id).ready));
+}
+
+/* --------------------------------------------------------------- regulars */
+
+export const hearts = (save, id) => Math.min(save.kit.hearts[id] ?? 0, REGULARS.maxHearts);
+
+/** A regular was served: one more heart. Returns the new number, or null when it was full. */
+export function befriend(save, id) {
+  if (hearts(save, id) >= REGULARS.maxHearts) return null;
+  save.kit.hearts[id] = hearts(save, id) + 1;
+  return save.kit.hearts[id];
+}
+
+// The regulars whose favourite is sold in this level: { id, type, seed, hearts, recipe, secret }.
+const levelRegulars = (save, level) => Object.entries(REGULARS.people)
+  .map(([id, person]) => ({ id, type: person.type, seed: person.seed, hearts: hearts(save, id), secret: hearts(save, id) >= REGULARS.knowsAt, recipe: person.likes.find((dish) => level.recipes.includes(dish)) }))
+  .filter((person) => person.recipe);
+
+/* ------------------------------------------------------------------ 不打烊 */
+
+/** The level object of a venue's 不打烊: made from the last level of its first round. As many dishes as in a level of
+ * the venue; every day the next ones of its menu take their turn. */
+export function endlessLevel(stageId, data, now = 0) {
+  const { recipes: menu, levels } = data.STAGES[stageId], last = levels[LEVELS_IN_ROUND - 1];
+  const today = Math.floor(new Date(now).setHours(12, 0, 0, 0) / 86400000), count = Math.min(menu.length, dishesAtOnce(data.STAGE_ORDER.indexOf(stageId)));
+  const recipes = Array.from({ length: count }, (_, i) => menu[(today + i) % menu.length]);
+  const mods = [...new Set(levels.flatMap((level) => level.mods))].filter((mod) => recipes.includes(mod.split('.')[0]));
+  return {
+    ...last, id: `${stageId}-endless`, like: last.id, name: ENDLESS.name, intro: null, tutorial: null, tip: null,
+    recipes, mods, twoItems: Math.min(last.twoItems, ENDLESS.twoItems),
+    modChance: last.modChance * ENDLESS.mods, customers: ENDLESS.customers, stars: [],
+    arrive: last.arrive.map((gap) => gap * ENDLESS.arrive), patience: last.patience * ENDLESS.patience,
+    endless: ENDLESS,
+  };
+}
+
+export const endlessOpen = (save, stageId, data) => save.settings.unlockAll === true || (save.stars[data.STAGES[stageId].levels[ENDLESS.openAfter - 1].id] ?? 0) >= 1;
+
+export const endlessRecord = (save, stageId) => ({ money: save.kit.bestMoney[stageId] ?? 0, served: save.kit.bestServed[stageId] ?? 0 });
+
+/** Books a finished 不打烊. Returns { coins, newBest, before } with `before` = the record it had to beat. */
+export function applyEndless(save, stageId, result) {
+  const before = endlessRecord(save, stageId);
+  const money = Math.round(result.money);
+  const extra = Math.round(result.money * ENDLESS.coinShare * (incomeShare(save) + legendPowers(save).endless)), coins = Math.round(result.money * ENDLESS.coinShare) + extra;
+  save.coins += coins;
+  save.kit.bestMoney[stageId] = Math.max(before.money, money);
+  save.kit.bestServed[stageId] = Math.max(before.served, result.served);
+  return { coins, extra, newBest: money > before.money, before };
+}
+
+/* ------------------------------------------------------------- one level */
+
+/** Adds the better ingredients to a loadout from save.js computeLoadout (changes and returns it). */
+export function addKit(loadout, save, stageId, data) {
+  for (const recipe of data.STAGES[stageId].recipes) {
+    const bonus = dishBonus(save, recipe, data);
+    if (bonus > 0) loadout.priceAdd[recipe] = round10((loadout.priceAdd[recipe] ?? 0) + bonus);
+  }
+  return loadout;
+}
+
+/**
+ * The `powers` a level is played with (sim.js createSim), or null when none of it has started.
+ * @param {Object<string, number>} [bought]  extra uses bought for this level, per skill
+ * @param {{packetSure?: boolean, now?: number}} [options]  packetSure: one early red packet is certain (the lesson points at it); now: is there a 月卡
+ */
+export function levelPowers(save, level, data, bought = {}, { packetSure = false, now = 0 } = {}) {
+  const skills = levelSkills(rulesId(level), data);
+  const tempers = levelTempers(rulesId(level));
+  const packets = reached(rulesId(level), PACKET.from, data);
+  if (!skills.length && !tempers.length && !packets) return null;
+  const used = [...new Set(level.recipes.flatMap((id) => data.RECIPES[id].steps))];
+  const growing = used.filter((id) => materialInfo(save, id).need !== null);
+  return {
+    skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
+      const { uses, value } = skillInfo(save, id);
+      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value, ...(SKILLS[id].passive && { passive: SKILLS[id].passive }) }];
+    })),
+    tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
+    nerve: tempers.length ? NERVE : 0,
+    greet: reached(rulesId(level), GREET.from, data) ? GREET.patience : 0,
+    regulars: reached(rulesId(level), REGULARS.from, data) ? { perLevel: REGULARS.perLevel, among: level.endless?.regularsAmong, tellAt: REGULARS.tellAt, packetTimes: REGULARS.packetTimes, people: levelRegulars(save, level) } : null,
+    packet: packets ? {
+      ...PACKET,
+      ...(level.endless && { perLevel: level.endless.packets }),
+      firstSure: packetSure || level.id === PACKET.from,     // the level that explains packets always has one early
+      shardSkills: skills.filter((id) => skillInfo(save, id).need !== null),
+      cards: reached(rulesId(level), CRAFT_FROM, data) ? growing.flatMap((id) => (save.kit.cards[id] > 0 ? [id, id, id] : [id])) : [],   // those begun come more often
+    } : null,
+  };
+}
+
+/* ------------------------------------------------- saves from before all this */
+
+const CATCH_UP_SHARDS = 1;      // per level: a little more than an ordinary player has found by then
+
+/**
+ * For a save from before there were skills and bags: the shards its player would have found in the
+ * levels played so far, evenly over the skills of each level, so that the later levels are as hard
+ * as for everybody else. save.seen.newsDue asks for the sheet that says what is new (ui/news.js).
+ * Once per save; true when the save was changed.
+ */
+export function catchUp(save, data) {
+  if (save.seen.plus) return false;
+  save.seen.plus = true;
+  const played = allLevelIds(data).filter((id) => save.stars[id] > 0 && levelSkills(id, data).length);
+  if (!played.length || Object.keys(save.kit.skillLv).length || Object.keys(save.kit.shards).length) return true;
+  let turn = 0;
+  for (const id of played) {
+    const skills = levelSkills(id, data);
+    for (let i = 0; i < CATCH_UP_SHARDS; i++) keepGift(save, { kind: 'shards', skill: skills[turn++ % skills.length], count: 1 });
+  }
+  save.seen.newsDue = true;
+  return true;
+}

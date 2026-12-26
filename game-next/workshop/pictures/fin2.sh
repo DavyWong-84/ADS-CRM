@@ -1,0 +1,3 @@
+cd /tmp/claude-0/s/131350770848/scratchpad/key; P=../clay/venv/bin/python
+(nice $P food2.py fin 448 36 i_bread i_kaya i_butter i_kopi i_teh i_milk i_noodle i_wonton i_charsiu i_curry i_taupok d_toast d_toast:butter d_eggs d_wantan d_currymee d_currymee:charsiu d_kopi d_kopi:o d_teh d_cham i_rice i_kangkung i_pork i_pineapple i_sweetsour i_ribs i_herbs i_fish i_ginger > fin2a.log 2>&1 &
+nice $P food2.py fin 448 36 d_friedrice d_friedrice:prawn d_kangkung d_gulurou d_sambalprawn d_bkt d_steamfish i_curryleaf i_crab i_kamheong i_duck i_porkstrip i_glaze i_buns i_veg i_salmon i_crackers d_butterprawn d_butterprawn:noleaf d_kamheongcrab d_roastduck d_bbqpork d_roastcombo d_peachbuns d_yeesang d_yeesang:nosalmon > fin2b.log 2>&1; wait); echo FINISHED

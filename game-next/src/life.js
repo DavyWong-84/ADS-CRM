@@ -1,0 +1,187 @@
+// What happens between the levels: the callbacks of the home page and its sheets (stamina, the gift
+// of the day, tasks and chests, the shops that trade, the 头家's points and gear), and what a level
+// costs and brings. The rules are in game/; main.js hands the results to the screens.
+import * as hero from './game/hero.js';
+import * as daily from './game/daily.js';
+import { collect, improveShop, openShops, closeUnfinished, shopState } from './game/business.js';
+import { roundChest, shardGift, keepGift, drawPrice, bringSkill } from './game/collection.js';
+import * as staff from './game/staff.js';
+import { countOver, takeMail } from './game/mail.js';
+import { remember } from './game/records.js';
+import { buyGood, swapCoins } from './game/gems.js';
+import { takePresents } from './game/unlocks.js';
+import { redeem } from './game/codes.js';
+import { sweep, collectAll, sendAll } from './game/pass.js';
+import { CARD_IDS, turnOn, openCard } from './game/cards.js';
+import { takeTicket, applyDelivery, placeAt, placeAll, promote, centreOf } from './game/delivery.js';
+
+const HOUR = 3600000;
+
+/**
+ * @param {object} ctx  data, getSave(), keep() stores the save and redraws what shows it
+ * @returns callbacks (`on` in the UI). Those that change something return the result of the rule,
+ *   { ok, reason?, ... }; the save is stored by then. They make no sound: the screens do.
+ */
+export function createLife({ data, getSave, keep, random = Math.random }) {
+  const now = () => daily.clock(getSave());
+  const noted = (counts, dishes) => {
+    remember(getSave(), counts, dishes);
+    return daily.note(getSave(), data, now(), counts);
+  };
+  // runs a rule on the save, counts what it is worth for the daily tasks, stores
+  const run = (rule, counts) => {
+    countOver(getSave(), data, now());         // before anything touches the stamina
+    const res = rule(getSave());
+    if (!res.ok) return res;
+    const done = counts ? noted(counts(res)) : null;
+    keep();
+    return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
+  };
+
+  // A change of the team of a shop: what its till holds was earned with the team that stood there, so it
+  // goes to the purse first, and only the time from now on counts with the new team.
+  const banked = (save, stageId, before, change) => {
+    const res = change();
+    if (!res.ok || !before || before.till <= 0) return res;
+    save.coins += before.till;
+    save.shops[stageId].at = now();
+    return { ...res, coins: before.till };
+  };
+
+  // A card of a member (game/cards.js) with what it gives at once. For now only 试玩版 asks for it.
+  const buyCard = (save, id) => openCard(save, data, now(), id);
+
+  const callbacks = {
+    now,
+    claimGift: () => run((save) => daily.takeGift(save, data, now(), random)),
+    openChest: (index) => run((save) => daily.openChest(save, data, now(), index, random)),
+    openWeekChest: (index) => run((save) => daily.openWeekChest(save, data, now(), index, random)),
+    takeOpening: () => run((save) => daily.takeOpening(save, data, now(), random)),
+    buyGood: (id) => run((save) => buyGood(save, data, now(), id, random)),
+    // 礼包码 (game/codes.js): what was typed, as it was typed
+    redeemCode: (text) => run((save) => redeem(save, data, now(), random, text)),
+    buySnack: () => run((save) => daily.buySnack(save, data, now())),
+    swapCoins: () => run((save) => swapCoins(save, now())),
+    takeMail: () => run((save) => takeMail(save, data, now())),
+    openBags: (count) => run((save) => daily.buyBags(save, count, data, now(), random)),
+    bringSkill: (id) => run((save) => bringSkill(save, id)),
+    // 终身卡 (game/pass.js)
+    sweep: (levelId, times) => {
+      const level = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels).find(({ id }) => id === levelId);
+      const res = run((save) => sweep(save, data, now(), random, level, times), (done) => ({ play: done.times, serve: done.served, star3: done.times }));
+      if (res.ok && takePresents(getSave(), data, now(), random).length) keep();
+      return res;
+    },
+    collectAll: () => run((save) => collectAll(save, data, now()), ({ shops }) => ({ income: shops.length })),
+    sendAll: () => run((save) => sendAll(save, now())),
+    collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
+    improveShop: (id) => run((save) => improveShop(save, id, now()), ({ price }) => ({ spend: price })),
+    chooseWho: (who) => run((save) => hero.choose(save, who)),
+    train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
+    retrain: () => run((save) => hero.retrain(save)),
+    raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
+    raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
+    // staff and building materials (game/staff.js)
+    buyCrates: (count) => run((save) => staff.buyCrates(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
+    hireStaff: (count) => run((save) => staff.hire(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
+    mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead)),
+    postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
+    arrangeStaff: (stageId) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.arrange(save, stageId, shop.level)) : { ok: false, reason: 'closed' }; }),
+    unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
+    sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
+    // back from an errand: skill shards and stamina are booked here, the rest by the rule
+    collectErrand: (index) => run((save) => {
+      const res = staff.collectJob(save, now(), index, drawPrice(save, data));
+      if (!res.ok) return res;
+      const gifts = res.gifts.map(({ what, count }) => {
+        if (what === 'shards') { const gift = shardGift(save, data, random, count); keepGift(save, gift); return { what, count, skill: gift.skill }; }
+        if (what === 'stamina') daily.addStamina(save, data, now(), count);
+        return { what, count };
+      });
+      return { ...res, gifts };
+    }),
+    // 外卖中心 (game/delivery.js): a run is paid with a ticket
+    startDelivery: () => run((save) => takeTicket(save, now())),
+    finishDelivery: (result) => run((save) => ({ ok: true, ...applyDelivery(save, result) })),
+    placeHelper: (seat, index, id) => run((save) => placeAt(save, seat, index, id)),
+    placeHelpers: () => run((save) => placeAll(save)),
+    promote: (id, step) => run((save) => promote(save, id, step)),
+    /** Something is shown to the player once: true the first time it is asked for. */
+    firstTime: (key) => {
+      const { seen } = getSave();
+      if (seen[key]) return false;
+      seen[key] = true;
+      keep();
+      return true;
+    },
+  };
+
+  /* ------------------------------------------------- 试玩版: things to try */
+  // Turns the clock forward, or gives what would take days to earn.
+  const TRY = {
+    hour: (save) => { save.skip += HOUR; },
+    day: (save) => { save.skip += 24 * HOUR; },
+    levels: (save) => {
+      const target = Math.min(hero.MAX_LEVEL, hero.heroLevel(save).level + 10);
+      save.hero.xp = hero.XP_NEXT.slice(1, target).reduce((sum, xp) => sum + xp, 0);
+    },
+    pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
+    coins: (save) => { save.coins += 10000; },
+    gems: (save) => { save.gems += 100; },
+    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, 20); },
+    who: (save) => { save.hero.who = null; },
+    pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
+    month: (save) => buyCard(save, 'month'),
+    stamina: (save) => { daily.addStamina(save, data, now(), 60); },
+    delivery: (save) => { save.delivery.done = centreOf(save).next?.from ?? save.delivery.done; save.delivery.tickets += 5; },
+  };
+  callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
+
+  /* ------------------------------------------------------------ a level */
+
+  /** Before anything is shown: saves from before all this, and venues that trade by now. True when the save was changed. */
+  function begin(save) {
+    // the day the player began; for those who have played before it was written down: three levels were a day
+    const dated = !save.since;
+    if (dated) save.since = daily.dayOf(now() - 24 * HOUR * Math.min(30, Math.floor(Object.values(save.stars).filter((stars) => stars > 0).length / 3)));
+    const caught = hero.heroCatchUp(save), closed = closeUnfinished(save, data);
+    // whoever has played before there was a home page is told once what is new (ui/news.js)
+    const told = save.seen.home === true;
+    if (!told) {
+      save.seen.home = true;
+      if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
+    }
+    const opened = openShops(save, data, now()).length > 0;
+    // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
+    const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
+    // the testers' code was used before the cards were in it
+    if (save.seen['code:tester1'] && !save.pass.life) { for (const id of CARD_IDS) turnOn(save, now(), id); keep(); }
+    // what opened before there were presents for it: given without a word
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || !told;
+  }
+
+  /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
+  const payForLevel = () => { countOver(getSave(), data, now()); return daily.spendStamina(getSave(), data, now()).ok; };
+  const refundLevel = () => daily.addStamina(getSave(), data, now(), daily.STAMINA.level);
+  const enough = () => daily.staminaState(getSave(), data, now()).have >= daily.STAMINA.level;
+
+  /**
+   * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
+   * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, presents: object[] }}  for the bill: levels
+   *   before and after, venues that trade from now on, collection.js roundChest, what came with something that opened (unlocks.js)
+   */
+  function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
+    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
+    const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
+    const { tasks, xp } = noted({
+      play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
+      packet: packets, skill: skills, endless: level.endless ? 1 : 0,
+    }, result.dishes);
+    const to = hero.heroLevel(save).level;
+    const opened = openShops(save, data, now());
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened, presents: takePresents(save, data, now(), random) };
+  }
+
+  return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };
+}

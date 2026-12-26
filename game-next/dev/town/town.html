@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>街景（开发用：主页那张街的图从这里拍）</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>html, body { margin: 0; background: #1b1535; } canvas { display: block; width: 450px; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the street of the home page as a model. tools/townshots.cjs takes its pictures.
+//   ?hawker=open&kopitiam=site&daichow=grand&restaurant=empty   to look at it here
+import { town } from './town.js';
+try {
+  window.town = await town(document.getElementById('c'));
+  const q = new URLSearchParams(location.search);
+  if (!q.has('idle')) { await window.town.set(Object.fromEntries(q)); window.town.render(null, 1); }
+  window.__ready = true;
+} catch (e) { console.error((e && e.stack) || e); window.__ready = window.__failed = true; }
+</script>
+</body>
+</html>

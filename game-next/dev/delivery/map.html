@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><title>外卖中心的地图（开发用）</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#fff}canvas{display:block;width:800px}canvas.r{width:384px;background:#7a8292}</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the pictures of 外卖中心. tools: node ../deliv.cjs (scratch) takes window.shot() as PNG.
+import { map, riders } from './map.js';
+try {
+  const c = document.getElementById('c');
+  if (location.search.includes('riders')) { const o = await riders(c); o.className = 'r'; c.replaceWith(o); window.shot = () => o.toDataURL('image/png'); } else { await map(c); window.shot = () => c.toDataURL('image/png'); }
+} catch (e) { console.error(e.stack || e); }
+window.__ready = true;
+</script></body></html>

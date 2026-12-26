@@ -1,0 +1,151 @@
+/* 抽卡 (drawsheet.js): big rows, one for each kind, and the show over the whole screen. Prefix tkd3-. The stage itself is the 头家's (heropanel.css). */
+.tkd3 { display: flex; flex-direction: column; }
+.tkd3-show { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--tk-night); animation: tkd3-open 0.22s ease-out both; }
+@keyframes tkd3-open { from { opacity: 0; scale: 1.06; } }
+.tkd3-stage.tkd3-stage { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border: 0; border-radius: 0; }
+.tkd3-stage .tkp-stage__floor { bottom: 30%; height: 46px; }
+.tkd3-purse { position: absolute; top: calc(var(--tk-safe-t) + 10px); right: calc(var(--tk-safe-r) + 12px); }
+.tkd3-corner { position: absolute; top: calc(var(--tk-safe-t) + 10px); left: calc(var(--tk-safe-l, 0px) + 14px); }
+.tkd3-right { display: flex; align-items: center; gap: 10px; }
+.tkd3-skip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--tk-paper); font: 500 var(--tk-fs-2)/1.1 var(--tk-font-body); white-space: nowrap; }
+.tkd3-skip i { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid rgba(255, 244, 220, 0.7); border-radius: 6px; }
+.tkd3-skip .tk-glyph { font-size: 15px; color: var(--tk-ink); visibility: hidden; }
+.tkd3-skip[aria-checked="true"] i { background: var(--tk-yellow); border-color: var(--tk-yellow); }
+.tkd3-skip[aria-checked="true"] .tk-glyph { visibility: visible; }
+.tkd3-show.is-still *, .tkd3-show.is-still *::before, .tkd3-show.is-still *::after { animation: none !important; transition: none !important; }
+.tkd3-after { position: absolute; left: 0; right: 0; bottom: calc(var(--tk-safe-b) + 22px); display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; width: min(100% - 36px, 400px); margin: 0 auto; }
+.tkd3-after > * { min-height: 58px; animation: tkm-up 0.2s ease-out both; }
+.tkd3-back { font: 700 var(--tk-fs-4)/1.2 var(--tk-font-body); }
+
+/* what waits there: the thing of the card drawn last */
+.tkd3-idle { position: absolute; left: 50%; bottom: calc(30% + 20px); display: grid; place-items: center; width: 210px; height: 230px; translate: -50% 0; transform-origin: 50% 92%; --tk-icon: 190px; }
+.tkd3-idle > * { grid-area: 1 / 1; }
+.tkd3-idle .tkx-bagpic { max-height: 100%; }
+.tkd3-idle .tkl-svg { position: relative; filter: drop-shadow(0 7px 0 rgba(0, 0, 0, 0.35)); }
+.tkd3-idle .tkx-rays { inset: auto; width: 420px; height: 420px; }
+.tkd3-idle > :last-child { animation: tkx-sway 2.6s ease-in-out infinite alternate; }
+
+/* the show: it charges, bursts, deals */
+.is-charging .tkd3-idle > :last-child { animation: tkd3-charge 0.76s cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+.is-charging .tkp-stage__beam { animation: tkd3-light 0.76s ease-in both; }
+.is-burst .tkd3-idle > :last-child { animation: tkx-burst 0.26s ease-out both; }
+.is-burst .tkd3-idle .tkx-rays { opacity: 0.85; scale: 2.6; transition: scale 0.5s ease-out; }
+.is-burst .tkp-stage__back { filter: blur(4px) brightness(0.32) saturate(0.7); }
+.is-burst .tkp-stage__floor { opacity: 0; transition: opacity 0.3s; }
+.tkd3-field { position: absolute; inset: 0; display: grid; place-items: center; }
+.tkd3-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 56%, #fff, rgba(255, 236, 170, 0.75) 34%, rgba(255, 200, 50, 0) 72%); opacity: 0; pointer-events: none; }
+.is-burst .tkd3-flash { animation: tkd3-flash 0.5s ease-out both; }
+.tkd3-ring { position: absolute; left: 50%; top: 56%; width: 120px; height: 120px; border: 9px solid #FFE08A; border-radius: 50%; translate: -50% -50%; opacity: 0; pointer-events: none; }
+.is-burst .tkd3-ring { animation: tkd3-ring 0.6s ease-out both; }
+.is-burst .tkd3-ring.is-late { border-color: #fff; border-width: 4px; animation-delay: 0.1s; }
+.is-best2 .tkd3-ring.is-late { border-color: #FF8A7E; }
+@keyframes tkd3-charge { 0% { transform: none; } 18% { transform: scale(1.08, 0.88); } 34% { transform: translateY(-14px) rotate(-7deg) scale(0.98, 1.06); } 48% { transform: rotate(8deg) scale(1.06); } 60% { transform: rotate(-9deg) scale(1.1); } 72% { transform: rotate(9deg) scale(1.15); } 84% { transform: rotate(-9deg) scale(1.2); } 100% { transform: rotate(0) scale(1.34); filter: brightness(1.7); } }
+@keyframes tkd3-light { to { filter: brightness(1.8); } }
+@keyframes tkd3-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tkd3-ring { 0% { opacity: 1; scale: 0.3; } 100% { opacity: 0; scale: 4.6; } }
+
+/* what came out: ten lie three, four and three; one alone in the middle */
+.tkd3-grid { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-content: center; gap: 14px 8px; width: min(100%, 470px); height: 100%; margin: 0 auto; padding: 56px 12px 104px; visibility: hidden; perspective: 900px; }
+.tkd3-grid > * { grid-column: span 2; }
+.tkd3-grid > :nth-child(1), .tkd3-grid > :nth-child(8) { grid-column: 2 / span 2; }
+.tkd3-grid.is-one { grid-template-columns: 210px; justify-content: center; }
+.tkd3-grid.is-one > * { grid-column: 1; }
+.is-dealt .tkd3-grid { visibility: visible; }
+.tkd3-card { min-width: 0; height: clamp(104px, 17.5vh, 158px); }
+.is-one .tkd3-card { height: 262px; }
+.is-dealt .tkd3-card { animation: tkd3-deal 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) calc(var(--i) * 32ms) both; }
+@keyframes tkd3-deal { from { transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100% + 60px)) rotate(var(--turn)) scale(0.2); opacity: 0; } }
+.tkd3-card__turn { display: grid; height: 100%; transform-style: preserve-3d; transition: transform 0.34s cubic-bezier(0.4, 0.1, 0.3, 1.25); }
+.tkd3-card.is-up .tkd3-card__turn { transform: rotateY(180deg); }
+.tkd3-card__turn > * { grid-area: 1 / 1; min-width: 0; border: 2px solid var(--tk-ink); border-radius: 11px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.tkd3-card__back { display: grid; place-items: center; background: repeating-linear-gradient(45deg, #A8221B 0 7px, #C92C23 7px 14px); box-shadow: inset 0 0 0 3px var(--tk-yellow), 0 3px 0 rgba(0, 0, 0, 0.45); --tk-icon: 44px; }
+.is-one .tkd3-card__back { --tk-icon: 110px; }
+.tkd3-card__front { position: relative; display: flex; flex-direction: column; transform: rotateY(180deg); background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); }
+.tkd3-card__pic { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 9px 9px 0 0; background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.3)), var(--tone); --tk-icon: clamp(48px, 8vh, 68px); }
+.is-one .tkd3-card__pic { --tk-icon: 150px; }
+.tkd3-card__pic.is-food .tk-icon { border-radius: 8px; object-fit: cover; }
+.tkd3-card__pic .tk-icon { position: relative; }
+.tkd3-card__pic .tkx-rays { inset: -40%; background: repeating-conic-gradient(rgba(255, 255, 255, 0.6) 0 12deg, transparent 12deg 24deg); }
+.tkd3-card__front > b { flex: none; overflow: hidden; padding: 3px 1px 4px; font: 700 var(--tk-fs-2)/1.3 var(--tk-font-body); text-align: center; text-overflow: clip; white-space: nowrap; }
+.is-one .tkd3-card__front > b { font-size: var(--tk-fs-4); padding-block: 7px 8px; }
+.tkd3-card__front .tkm-letter { position: absolute; top: -6px; right: -5px; min-width: 21px; height: 21px; font-size: var(--tk-fs-2); }
+.tkd3-card.is-p1.is-up .tkd3-card__front { box-shadow: 0 3px 0 var(--tk-paper-edge), 0 0 0 2.5px var(--tk-yellow); }
+.tkd3-card.is-p2 .tkd3-card__back { animation: tkd3-hint 0.5s ease-in-out infinite alternate; }
+.tkd3-card.is-p2.is-up { z-index: 1; animation: tkd3-win 0.6s ease-out both; }
+.tkd3-card.is-p2.is-up .tkd3-card__front { box-shadow: 0 3px 0 var(--tk-yellow-edge), 0 0 0 3px var(--tk-yellow), 0 0 26px 8px rgba(255, 200, 50, 0.75); }
+@keyframes tkd3-hint { to { box-shadow: inset 0 0 0 3px #fff, 0 0 18px 6px rgba(255, 214, 92, 0.9); } }
+@keyframes tkd3-win { 0% { scale: 1; } 40% { scale: 1.24; } 100% { scale: 1; } }
+
+/* ------------------------------------------------ one row for each kind */
+/* three fill the page; more make it scroll */
+.tkd3-rows { display: grid; flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(min(31%, 210px), 1fr); gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; padding: 12px calc(var(--tk-safe-r) + 12px) calc(var(--tk-safe-b) + 18px) calc(var(--tk-safe-l) + 12px); overflow-y: auto; list-style: none; scrollbar-width: none; }
+.tkd3-rows::-webkit-scrollbar { display: none; }
+.tkd3-kind { position: relative; display: grid; grid-template-columns: 34% minmax(0, 1fr) 34px; grid-template-rows: auto minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 146px; padding: 4px 12px 12px 0; border: 2px solid var(--tk-ink); border-radius: 18px; background: var(--tk-paper); box-shadow: 0 6px 0 var(--tk-paper-edge); color: var(--tk-ink); }
+.tkd3-kind__pic { position: relative; grid-row: 1 / -1; align-self: stretch; display: grid; place-items: center; margin: -4px 0 -12px; border-radius: 16px 0 0 16px; background: #F6DCA0; overflow: hidden; --tk-icon: min(108px, 14vh); }
+.tkd3-kind__pic > * { grid-area: 1 / 1; }
+.tkd3-kind__pic .tkx-rays { inset: auto; width: 320px; height: 320px; opacity: 0.55; background: repeating-conic-gradient(rgba(255, 255, 255, 0.75) 0 12deg, transparent 12deg 24deg); animation: none; }
+.tkd3-kind__pic .tkx-bagpic { position: relative; height: min(128px, 16vh); max-width: 94%; }
+.tkd3-kind__pic > :last-child { position: relative; filter: drop-shadow(0 5px 0 rgba(42, 26, 20, 0.22)); }
+.tkd3-kind h3 { min-width: 0; margin: 0 0 0 4px; font: 700 var(--tk-fs-6)/1.25 var(--tk-font-body); white-space: nowrap; }
+.tkd3-kind:lang(th) h3 { font-size: var(--tk-fs-5); }
+.tkd3-kind__when { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; margin: 0 0 0 4px; font-size: var(--tk-fs-3); color: rgba(255, 244, 220, 0.8); }
+.tkd3-kind__go { grid-column: 2 / -1; align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-bottom: 4px; }
+.tkd3-go.tkd3-go { flex-direction: column; gap: 0; width: 100%; min-height: 58px; padding: 3px 4px; }
+.tkd3-go b { font: 700 var(--tk-fs-5)/1.25 var(--tk-font-body); }
+.tkd3-go span { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--tk-fs-4)/1.25 var(--tk-font-body); font-variant-numeric: tabular-nums; --tk-icon: 18px; }
+/* the two big ones fill the row: one thing to draw, or a handful of it */
+.tkd3-kind__go .tkd3-go { height: 100%; justify-content: center; gap: 2px; border-radius: 16px; }
+.tkd3-kind__go .tkd3-go b { font-size: var(--tk-fs-6); }
+.tkd3-kind__go .tkd3-go span { font-size: var(--tk-fs-5); }
+.tkd3-go__pic { display: flex; justify-content: center; margin-bottom: 3px; --tk-icon: clamp(26px, 5.4vh, 46px); }
+.tkd3-go__pic > * { flex: none; width: var(--tk-icon); height: var(--tk-icon); }
+.tkd3-go__pic > * + * { margin-left: calc(var(--tk-icon) * -0.42); }
+.tkd3-go.tk-btn--paper { --face: #fff; --edge: #DCC89C; }
+.tkd3-go.is-short { --face: #E9D9B4; --edge: #BDA878; }
+.tkd3-go.is-short span { color: var(--tk-red); }
+.tkd3-kind.is-closed { background: var(--tk-night-up); border-style: dashed; border-color: rgba(255, 244, 220, 0.32); box-shadow: none; color: var(--tk-paper); }
+.tkd3-kind.is-closed .tkd3-kind__pic { background: rgba(255, 255, 255, 0.06); }
+.tkd3-kind.is-closed .tkd3-kind__pic > :last-child { filter: grayscale(0.9) brightness(0.7); }
+.tkd3-kind.is-closed .tkx-rays { display: none; }
+
+/* the 「！」 of a card, of a page's title, and the note behind it */
+.tkd3-info, .tk-info { display: grid; place-items: center; border: 0; background: none; color: var(--tk-ink); font: 700 var(--tk-fs-3)/1 var(--tk-font-body); }
+.tkd3-info::before, .tk-info::before { content: ''; position: absolute; inset: 0; margin: auto; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 50%; }
+.tkd3-info { position: relative; width: 44px; height: 44px; margin: 0 -10px; padding: 0; }
+.tkd3-kind.is-closed .tkd3-info, .tk-info { color: rgba(255, 244, 220, 0.85); }
+.tk-info { position: relative; width: 44px; height: 44px; margin-left: -6px; padding: 0; }
+.tk-note-over { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 18px; background: rgba(12, 8, 28, 0.74); animation: tkm-dim 0.16s ease-out both; }
+.tk-notewin { display: flex; flex-direction: column; width: 100%; max-width: 400px; max-height: 100%; padding: 8px 14px 14px; border: 2px solid var(--tk-ink); border-radius: 14px; background: var(--tk-paper); box-shadow: 0 6px 0 var(--tk-paper-edge), 0 6px 0 2px var(--tk-ink); color: var(--tk-ink); animation: tkm-up 0.2s ease-out both; }
+.tk-notewin header { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.tk-notewin h3 { margin: 0; font: 700 var(--tk-fs-4)/1.3 var(--tk-font-body); }
+.tk-notewin__close { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--tk-ink); font-size: var(--tk-fs-4); }
+.tk-notewin__in { display: grid; gap: 8px; overflow-y: auto; scrollbar-width: none; font-size: var(--tk-fs-3); line-height: 1.5; }
+.tk-notewin__in p { margin: 0; }
+.tkd3-odds { display: grid; margin: 0; padding: 0; list-style: none; }
+.tkd3-odds li { display: grid; grid-template-columns: 30px auto 1fr 52px; align-items: center; gap: 0 9px; min-height: 40px; border-top: 1px solid rgba(42, 26, 20, 0.16); --tk-icon: 27px; }
+.tkd3-odds__pic { display: grid; place-items: center; }
+.tkd3-odds b { font-weight: 700; }
+.tkd3-odds span:not(.tkd3-odds__pic) { color: rgba(42, 26, 20, 0.72); font-size: var(--tk-fs-2); text-align: right; font-variant-numeric: tabular-nums; }
+.tkd3-odds em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.tkd3-small.tkd3-small { color: rgba(42, 26, 20, 0.72); font-size: var(--tk-fs-2); }
+@media (max-height: 700px) {
+  .tkd3-rows { gap: 11px; padding-block: 8px 14px; }
+  .tkd3-grid { gap: 10px 7px; padding-top: 50px; padding-bottom: 92px; }
+  .tkd3-after { bottom: calc(var(--tk-safe-b) + 14px); }
+}
+@media (prefers-reduced-motion: reduce) { .tkd3 * { animation: none !important; transition: none !important; } }
+
+/* lists in the note behind a 「！」 */
+.tk-about, .tkp-about { display: grid; margin: 0; padding: 0; list-style: none; }
+.tk-about li { padding: 6px 0; border-top: 1px solid rgba(42, 26, 20, 0.16); }
+.tk-about b, .tkp-about b { display: block; font-weight: 700; }
+.tk-about span { font-size: var(--tk-fs-2); }
+.tkp-about li { display: grid; grid-template-columns: 32px 3.2em 1fr; align-items: center; gap: 8px; min-height: 42px; border-top: 1px solid rgba(42, 26, 20, 0.16); --tk-icon: 28px; }
+.tk-about li:first-child, .tkp-about li:first-child { border-top: 0; }
+.tkd3-show.is-still .tkd3-idle { visibility: hidden; }
+.tkd3 .tk-bar__title { white-space: nowrap; }
+@media (max-width: 375px) { .tkd3-right { gap: 6px; } .tkd3 .tk-bar { gap: 6px; } .tkd3 .tk-bar__title { font-size: var(--tk-fs-4); } }
+/* the portrait stands at the foot of its card, as large as the card is wide */
+.tkd3-card__pic .tkl-staff { align-self: end; width: 118%; height: auto; max-height: 100%; aspect-ratio: 1; margin: 0 -9%; object-fit: contain; object-position: 50% 100%; }
+.is-one .tkd3-card__pic .tkl-staff { width: 100%; margin: 0; }
+.tkd3-kind__pic .tkl-staff { align-self: end; width: 122%; height: auto; max-height: 94%; aspect-ratio: 1; margin: 0 -11%; }

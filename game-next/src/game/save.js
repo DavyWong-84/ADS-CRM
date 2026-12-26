@@ -1,0 +1,335 @@
+// Player progress (coins, stars, upgrades, settings) and what a level starts with.
+// Contract: ./types.js ("save.js"). Pure functions on a plain Save object; storage is
+// touched only through the injected { getItem, setItem }.
+
+import { stageOpen } from './growth.js';
+import { incomeShare, CHARACTER_ORDER } from './hero.js';
+import { STAFF_ATTRS } from './staff.js';
+import { LEVELS_IN_VENUE } from './balance.js';
+
+const SAVE_KEY = 'towkay.save.v1';
+export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
+const SAVE_VERSION = 1;
+const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
+
+// How an upgrade effect value joins the loadout (see data.js UPGRADES).
+const ADDED = ['holds', 'feverTime', 'priceMul'];
+const MULTIPLIED = ['cookMul', 'doneWindowMul', 'patienceMul', 'tipMul'];
+
+export function defaultSave() {
+  return {
+    v: SAVE_VERSION,
+    coins: 0,
+    gems: 0,         // 钻石, the second money (gems.js): given, never found in a level
+    stars: {},
+    best: {},
+    upgrades: {},
+    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, lang: '' },     // lang: '' = the phone's
+    seen: {},
+    trays: {},       // per venue, the ingredients in the order the player put them on the counter
+    decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
+    layouts: {},     // per venue, how the counter is set out (layouts.js)
+    opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
+    road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
+    // skills, cards, looks and records (collection.js)
+    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
+    hero: { who: null, xp: 0, spent: {}, talent: 1 },                              // hero.js; who: null until one of the four is chosen
+    stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
+    daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 },
+    gifts: 0,
+    pass: { life: false, month: '', sent: { life: '', month: '' } },     // 终身卡, 月卡 (cards.js)
+    mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
+    week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
+    opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
+    sheets: [],                                                         // 小抄 (cheatsheet.js)
+    court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
+    since: '',                                                          // the day the player began (life.js begin)
+    delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
+    shops: {},                                                          // business.js
+    stock: {},                                                          // building materials (staff.js)
+    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },      // staff.js
+    ever: { counts: {}, dishes: {} },                                   // records.js
+    skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
+  };
+}
+
+/* ---------------------------------------------------------------- storage */
+
+const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// Keeps the entries of a stored map whose value passes `clean` (returns undefined to drop).
+function cleanMap(value, clean) {
+  const out = {};
+  if (!isRecord(value)) return out;
+  for (const [key, entry] of Object.entries(value)) {
+    const cleaned = clean(entry);
+    if (cleaned !== undefined) out[key] = cleaned;
+  }
+  return out;
+}
+
+const amount = (value) => (Number.isFinite(value) && value >= 0 ? value : undefined);
+const count = (value) => (amount(value) === undefined ? undefined : Math.floor(value));
+const starCount = (value) => (count(value) === undefined ? undefined : Math.min(3, count(value)));
+const flag = (value) => (typeof value === 'boolean' ? value : undefined);
+const word = (value) => (typeof value === 'string' ? value : undefined);
+
+const FOUND_LOOKS = { enamel: ['wok', 1], porcelain: ['wok', 10], gold: ['wok', 20], apron: ['outfit', 1], batik: ['outfit', 10], fortune: ['outfit', 20] };
+
+// Stored text can be anything (another version, a hand-edited or cut-off value): take
+// what has the right shape and fill the rest with defaults.
+function readSave(text) {
+  const save = defaultSave();
+  let raw = null;
+  try { raw = JSON.parse(text); } catch { return save; }
+  if (!isRecord(raw) || raw.v !== SAVE_VERSION) return save;
+  save.coins = count(raw.coins) ?? 0;
+  save.gems = count(raw.gems) ?? 0;
+  save.stars = cleanMap(raw.stars, starCount);
+  save.decor = cleanMap(raw.decor, (version) => ([0, 1, 2].includes(version) ? version : undefined));
+  save.best = cleanMap(raw.best, amount);
+  save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
+  Object.assign(save.settings, cleanMap(raw.settings, flag));
+  save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
+  save.seen = cleanMap(raw.seen, flag);
+  save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
+  save.layouts = cleanMap(raw.layouts, word);
+  save.road = count(raw.road) ?? 10;
+  save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
+  if (isRecord(raw.kit)) {
+    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
+    // looks used to be found whole, each by itself
+    for (const [look, [slot, level]] of Object.entries(FOUND_LOOKS)) if (isRecord(raw.kit.looks) && raw.kit.looks[look] === true) save.kit.gear[slot] = Math.max(save.kit.gear[slot] ?? 0, level);
+    save.kit.wear = cleanMap(raw.kit.wear, word);
+    if (Array.isArray(raw.kit.bring)) save.kit.bring = raw.kit.bring.filter((id) => word(id) !== undefined).slice(-5);
+  }
+  if (isRecord(raw.hero)) {
+    save.hero = { who: CHARACTER_ORDER.includes(raw.hero.who) ? raw.hero.who : null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)) };
+  }
+  if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
+  if (isRecord(raw.daily)) {
+    const { day, done, chests, gift, snacks, swaps } = raw.daily;
+    save.daily = { day: word(day) ?? '', done: cleanMap(done, amount), chests: Array.isArray(chests) ? chests.map((taken) => taken === true) : [], gift: gift === true, snacks: count(snacks) ?? 0, swaps: count(swaps) ?? 0 };
+  }
+  save.gifts = count(raw.gifts) ?? 0;
+  if (isRecord(raw.mail)) {
+    const { day, at, over, box } = raw.mail;
+    save.mail = { day: word(day) ?? '', at: amount(at) ?? 0, over: count(over) ?? 0, box: (Array.isArray(box) ? box : []).filter((letter) => isRecord(letter) && word(letter.id) !== undefined && (count(letter.stamina) >= 1 || count(letter.nest) >= 1))
+      .map(({ id, day: sent, stamina, nest, gems, coins }) => ({ id, day: word(sent) ?? '', stamina: count(stamina) ?? 0, ...(count(nest) && { nest: count(nest) }), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }) })) };
+  }
+  if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
+  if (isRecord(raw.pass)) {
+    const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
+    save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') } };
+  }
+  if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
+  if (Array.isArray(raw.sheets)) save.sheets = [...new Set(raw.sheets.filter((id) => word(id) !== undefined))].slice(0, 3);
+  if (isRecord(raw.court)) {
+    const { best, paid, menu, day } = raw.court;
+    save.court = { best: count(best) ?? 0, paid: count(paid) ?? 0, menu: (Array.isArray(menu) ? menu : []).filter((id) => word(id) !== undefined).slice(0, 8), day: word(day) ?? '' };
+  }
+  save.since = word(raw.since) ?? '';
+  if (isRecord(raw.delivery)) {
+    const { tickets, day, done, best, cooks, riders, promo, rating } = raw.delivery, steps = isRecord(promo) ? promo : {}, ids = (list) => (Array.isArray(list) ? list : []).slice(0, 4).map((id) => count(id) ?? 0);
+    save.delivery = { tickets: count(tickets) ?? 0, day: word(day) ?? '', done: count(done) ?? 0, best: count(best) ?? 0, cooks: ids(cooks), riders: ids(riders),
+      promo: Object.fromEntries(['ads', 'rank', 'ride', 'deal'].filter((id) => [0, 1, 2, 3].includes(steps[id])).map((id) => [id, steps[id]])), rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, rating)) : 4.5 };
+  }
+  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
+  save.stock = cleanMap(raw.stock, count);
+  if (isRecord(raw.staff)) {
+    const { next, list, posts, jobs, day, done, sent } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
+    const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
+      .map(({ id, grade, perk, face, attr }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft' }));
+    save.staff = {
+      next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
+      posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
+      jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
+      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') },
+    };
+  }
+  if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
+  save.skip = amount(raw.skip) ?? 0;
+  return save;
+}
+
+// In a sandboxed frame even reading window.localStorage can throw.
+function browserStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+
+/**
+ * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void, removeItem: (key: string) => void}} [storage]
+ * @returns {{load: () => object, save: (save: object) => void, persistent: boolean}} Neither ever throws.
+ */
+export function createStore(storage = browserStorage(), key = SAVE_KEY) {
+  // The last text written through this store. It is what load() returns from then on,
+  // so progress survives until the page closes even when storage is missing or full.
+  let written = null;
+  // Can anything be kept past this visit? One test write tells: a blocked or full storage throws.
+  let persistent = false;
+  try {
+    if (storage) {
+      storage.setItem(key + '.probe', '1');
+      storage.removeItem(key + '.probe');
+      persistent = true;
+    }
+  } catch { /* stays false */ }
+  const stored = () => {
+    try { return storage ? storage.getItem(key) : null; } catch { return null; }
+  };
+  return {
+    load() {
+      return readSave(written ?? stored());
+    },
+    save(save) {
+      try {
+        written = JSON.stringify(save);
+        if (storage) storage.setItem(key, written);
+      } catch { persistent = false; /* the copy in `written` is all there is */ }
+    },
+    /** False when progress lasts only until the page is closed. */
+    get persistent() { return persistent; },
+  };
+}
+
+/* ---------------------------------------------------------------- loadout */
+
+const boughtLevels = (save, stageId, upgrade) =>
+  Math.min(save.upgrades[stageId]?.[upgrade.id] ?? 0, upgrade.levels.length);
+
+function applyEffect(loadout, effect) {
+  for (const [key, value] of Object.entries(effect)) {
+    if (key === 'slots') {
+      for (const [type, extra] of Object.entries(value)) loadout.slots[type] = (loadout.slots[type] ?? 0) + extra;
+    } else if (key === 'priceAdd') {
+      for (const [recipe, rm] of Object.entries(value)) loadout.priceAdd[recipe] = (loadout.priceAdd[recipe] ?? 0) + rm;
+    } else if (ADDED.includes(key)) {
+      loadout[key] += value;
+    } else if (MULTIPLIED.includes(key)) {
+      loadout[key] *= value;
+    }
+  }
+}
+
+export function computeLoadout(save, stageId, data) {
+  const stage = data.STAGES[stageId];
+  const loadout = {
+    slots: Object.fromEntries(stage.stations.map((station) => [station.type, station.base])),
+    holds: stage.baseHolds,
+    cookMul: 1,
+    doneWindowMul: 1,
+    patienceMul: 1,
+    tipMul: 1,
+    priceMul: 1,
+    priceAdd: {},
+    feverTime: BASE_FEVER_TIME,
+  };
+  for (const upgrade of data.UPGRADES[stageId] ?? []) {
+    const bought = boughtLevels(save, stageId, upgrade);
+    for (let i = 0; i < bought; i++) applyEffect(loadout, upgrade.levels[i].effect);
+  }
+  // the stall only has room for so many burners, whatever the upgrade table says
+  for (const station of stage.stations) loadout.slots[station.type] = Math.min(loadout.slots[station.type], station.max);
+  return loadout;
+}
+
+/* --------------------------------------------------------------- upgrades */
+
+/** The upgrades on sale in a venue. */
+export const upgradesOn = (save, stageId, data) => (data.UPGRADES[stageId] ?? []).filter(({ from }) => !from || cameTo(save, from, data));
+
+export function upgradeState(save, stageId, upgradeId, data) {
+  const upgrade = (data.UPGRADES[stageId] ?? []).find((entry) => entry.id === upgradeId);
+  if (!upgrade) return { level: 0, max: 0, nextCost: null, affordable: false };
+  const level = boughtLevels(save, stageId, upgrade);
+  const nextCost = level < upgrade.levels.length ? upgrade.levels[level].cost : null;
+  return { level, max: upgrade.levels.length, nextCost, affordable: nextCost !== null && save.coins >= nextCost };
+}
+
+export function buyUpgrade(save, stageId, upgradeId, data) {
+  const { level, nextCost, affordable } = upgradeState(save, stageId, upgradeId, data);
+  if (nextCost === null) return { ok: false, reason: 'max' };
+  if (!affordable) return { ok: false, reason: 'coins' };
+  save.coins -= nextCost;
+  save.upgrades[stageId] = { ...save.upgrades[stageId], [upgradeId]: level + 1 };
+  return { ok: true };
+}
+
+/* ----------------------------------------------------------------- levels */
+
+// The stages that are built, in the order the player meets them.
+const builtStages = (data) => data.STAGE_ORDER.map((stageId) => data.STAGES[stageId]).filter(Boolean);
+
+/**
+ * When a stage opens: growth.js stageOpen. Inside an open stage the first level is always
+ * open, each next one needs a star on the one before.
+ * The "unlock everything" setting (for looking around) opens every level there is.
+ */
+export function isUnlocked(save, levelId, data) {
+  for (const stageId of data.STAGE_ORDER) {
+    const stage = data.STAGES[stageId];
+    const index = stage ? stage.levels.findIndex((level) => level.id === levelId) : -1;
+    if (index < 0) continue;
+    if (save.settings.unlockAll) return true;
+    if (!stageOpen(save, stageId, data)) return false;
+    return index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
+  }
+  return false;
+}
+
+/**
+ * Has the player come as far as something that starts at the level `from`? Also whoever has played a
+ * level that comes later on the road (older saves: the first venue has grown by twenty levels since).
+ */
+export function cameTo(save, from, data) {
+  if (isUnlocked(save, from, data)) return true;
+  const ids = builtStages(data).flatMap((stage) => stage.levels.map((level) => level.id));
+  return ids.slice(ids.indexOf(from) + 1).some((id) => save.stars[id] > 0);
+}
+
+/** The level played after this one, which may be the first of the next stage (see isUnlocked); null after the last. */
+export function nextLevelId(levelId, data) {
+  const ids = builtStages(data).flatMap((stage) => stage.levels.map((level) => level.id));
+  const at = ids.indexOf(levelId);
+  return at >= 0 ? ids[at + 1] ?? null : null;
+}
+
+/**
+ * The ingredients of a venue in the order they stand on its counter: the player's own, or the
+ * one of the data table. One that does not name each ingredient once (the venue was changed
+ * since) counts as none.
+ */
+export function trayOrder(save, stageId, data) {
+  const { trays } = data.STAGES[stageId], own = save.trays[stageId];
+  return own && own.length === trays.length && trays.every((id) => own.includes(id)) ? [...own] : [...trays];
+}
+
+/**
+ * Gives every level the stars its best takings are worth by today's targets; none is ever lost.
+ * Called once at start, for saves from before the targets were changed. True when a star was added.
+ */
+export function restar(save, data) {
+  let added = false;
+  for (const stageId of data.STAGE_ORDER) {
+    for (const { id, stars } of data.STAGES[stageId]?.levels ?? []) {
+      const worth = stars.filter((needed) => (save.best[id] ?? 0) >= needed).length;
+      if (worth > (save.stars[id] ?? 0)) { save.stars[id] = worth; added = true; }
+    }
+  }
+  return added;
+}
+
+/**
+ * Books a finished level into the save. Every run pays its money as coins, replays
+ * included, and what the 头家 wears adds its share (`extra` of them); stars and best money only ever go up.
+ * @param {{money: number, stars: number}} result  sim.result()
+ */
+export function applyResult(save, levelId, result) {
+  const extra = Math.round(result.money * incomeShare(save)), coins = Math.round(result.money) + extra;
+  const starsBefore = save.stars[levelId] ?? 0;
+  const hadBest = (save.best[levelId] ?? 0) > 0, newBest = result.money > (save.best[levelId] ?? 0);
+  save.coins += coins;
+  save.stars[levelId] = Math.max(starsBefore, result.stars);
+  if (newBest) save.best[levelId] = result.money;
+  return { coins, extra, stars: result.stars, newBest, hadBest, firstClear: starsBefore === 0 && result.stars > 0 };
+}

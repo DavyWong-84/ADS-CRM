@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Food court picture (dev)</title>
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#eee}canvas{width:100%;height:100%;display:block}</style></head><body><canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the picture over the page of 美食中心 (assets/court/hall.webp): its hall with guests, without the player's stall.
+//   node tools/shot.cjs dev/courtpic.html out.png --size 1000x420
+import { THREE, fontsReady } from '../src/art/kit.js';
+import { applyStyle, finishForStyle } from '../src/art/style.js';
+import { courtHall } from '../src/art/foodcourt.js';
+import { customer } from '../src/art/people.js';
+try {
+  await fontsReady('云吞面肉骨茶烧腊饭煎蕊冰鸡饭酿豆腐水果汁0123456789');
+  const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight, false);
+  const scene = new THREE.Scene(), style = applyStyle({ scene, renderer }, 'court', { bounds: 6, center: [0, 0, -2] });
+  const root = courtHall({ seed: 1, calm: 0.04 });
+  const guests = [['auntie', -1.55, -3.45, 0.5], ['uncle', 1.0, -3.3, -0.6], ['student', -2.95, -2.6, 1.0], ['tourist', 2.95, -2.5, -0.9], ['grandma', 0.15, -4.35, 0.1], ['office', -4.9, -3.2, 0.9], ['auntie', 4.9, -3.1, -0.9]];
+  for (const [type, x, z, ry] of guests) { const one = customer(type, 3); one.position.set(x, 0, z); one.rotation.y = ry; root.add(one); }
+  finishForStyle(root, style); scene.add(root);
+  const camera = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(0, 2.3, 5.2); camera.lookAt(0, 0.98, -4.2);
+  root.updateMatrixWorld(true);
+  renderer.render(scene, camera); await new Promise((r) => setTimeout(r, 200)); renderer.render(scene, camera);
+  window.__ready = true;
+} catch (e) { console.error(e.stack || e); }
+</script></body></html>

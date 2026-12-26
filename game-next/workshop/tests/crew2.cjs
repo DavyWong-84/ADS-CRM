@@ -1,0 +1,6 @@
+(async()=>{const l=process.argv[2]||'zh';const g=await require('./lib.cjs')('../trialsite',{out:'shots/crew',lang:l,size:process.argv[3]||'390x844'});await g.hero();
+await g.ev(async()=>{const {G,data}=window.__tk;const s=await import('./src/game/staff.js');for(let f=0;f<12;f++)for(const gr of [0,1,2,3,4])s.recruit(G.save,{grade:gr,perk:['keeper','runner','buyer'][(f+gr)%3],face:f});data.STAGES.hawker.levels.forEach(l=>G.save.stars[l.id]=3);s.addStock(G.save,'nest',20);G.save.coins=90000;window.__tk.ui.setSave(G.save);});
+await g.show('staff',{tab:'team'});await g.tap('.tkm-seat');await g.tap('.tkm-gradetab:nth-child(2)');await g.shot(l+'-w');
+await g.show('staff',{tab:'merge'});await g.ev(()=>[...document.querySelectorAll('.tkm-step button.tk-btn')].at(-2).click());await g.wait(600);await g.shot(l+'-r');
+await g.show('draw',{},800);await g.ev(()=>[...document.querySelectorAll('.tk-sheet:not([hidden]) button.tk-btn')].map(b=>b.innerText)).then(console.log);
+const n=await g.ev(()=>{const b=[...document.querySelectorAll('.tk-sheet:not([hidden]) button.tk-btn')];const t=b.filter(x=>/10/.test(x.innerText))[1];t?.click();return t?.innerText;});console.log('draw',n);await g.wait(6500);await g.shot(l+'-d');await g.end();})();

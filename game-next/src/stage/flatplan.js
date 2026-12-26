@@ -1,0 +1,94 @@
+// Where everything stands in the picture kitchen (flatstage.js): plain numbers in px, no DOM.
+// Two halves: above, what is looked at (order cards, customers); below, within reach of a thumb, what is
+// tapped (stoves, trays). The trays that are in use fill the counter in the layout the player has chosen
+// (game/layouts.js) and keep the order they were put in; the fewer there are, the bigger they get.
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+
+export const TRAY_RATIO = 1.26;      // width : height of a tray's picture
+export const WOK = { w: 3.173, h: 2.72, cx: 0.5, cy: 0.419, rx: 1.03, ry: 0.745 };   // the stove's picture, in radii of the wok: its size, where the rim's middle is, the rim
+export const CARD = { w: 118, h: 172 };                                                // an order card at scale 1
+const EDGE = 5, GAP = 5;             // px at scale 1: beside the outer trays, between two of them
+const WOK_ROOM = 2.02;               // height a stove needs (its front panel may go under the trays)
+const WOK_WIDE = 2.62;               // and its width with both ears
+
+// How many trays go where. Rows are cut so that no tray is much smaller than another.
+const twoRows = (n) => (n <= 3 ? [n] : [Math.ceil(n / 2), Math.floor(n / 2)]);
+const threeRows = (n) => (n <= 5 ? twoRows(n) : n % 3 === 1 ? [(n - 1) / 3, (n + 2) / 3, (n - 1) / 3] : n % 3 === 2 ? [(n + 1) / 3, (n - 2) / 3, (n + 1) / 3] : [n / 3, n / 3, n / 3]);
+function around(n) {
+  const side = n <= 5 ? 1 : n <= 8 ? 2 : 3;
+  return [side, side, n - 2 * side];
+}
+
+/**
+ * @param {{ w: number, h: number, top: number, bottom: number, trays: number, woks: number, layout: string, people: number, holds: number }} ask
+ *   top, bottom: px taken by the bar above and by whatever lies below; people: how many customers may stand there at once
+ */
+export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, holds }) {
+  const U = h - top - bottom, s = clamp(Math.min(w / 390, U / 760), 0.72, 1.7);
+  const W = Math.min(w, U * 0.86), x0 = (w - W) / 2, edge = EDGE * s, gap = GAP * s, inner = W - 2 * edge;
+  const shelf = holds ? 50 * Math.max(s, 0.92) : 0;
+  const tall = (cell) => Math.min(cell / TRAY_RATIO, 118 * s) + gap;               // height of a row of trays this wide
+
+  // what the lower half would like to have
+  const cols = layout === 'sides', ring = layout === 'around' && n > 2;
+  const rows = cols ? [] : ring ? [around(n)[2]] : layout === 'three' ? threeRows(n) : twoRows(n);
+  const perRow = Math.max(1, ...rows), cell = inner / Math.max(perRow, 3);
+  const beside = cols || ring ? Math.min(inner * 0.29, 134 * s) : 0;                // width of a column of trays
+  const middle = inner - 2 * beside;
+  const stacked = cols || ring;
+  const uWide = stacked ? middle / 2.5 : W / woks / WOK_WIDE, pairs = !stacked && woks > 3;
+  const wish = shelf + (stacked
+    ? Math.max(uWide * WOK_ROOM * woks, (cols ? Math.ceil(n / 2) : around(n)[0]) * tall(beside)) + rows.length * tall(cell)
+    : (pairs ? 118 * s : Math.min(uWide, 86 * s)) * WOK_ROOM + rows.length * tall(cell)) + 10 * s;
+  const low = clamp(wish, U * 0.5, U * (woks > 3 ? (U < 600 ? 0.62 : 0.65) : stacked ? 0.62 : 0.59));
+  const counterY = top + U - low, floor = top + U - 4 * s;
+  let y = counterY + shelf + 4 * s;
+
+  // rows of trays under (and with 'between' also over) the stoves; what is left over goes to the stoves
+  const room = floor - y, places = [], stoves = [];
+  const need = stacked ? woks * 1.86 : 1.86, leastStoves = stacked ? Math.min(room * 0.55, middle / 2.5 * need) : Math.min(uWide, 60 * s) * need;
+  const rowH = rows.length ? Math.min(tall(cell) * 1.12, (room - leastStoves) / rows.length) : 0;
+  const line = (count, top_) => { const c = inner / Math.max(count, 2.6); for (let i = 0; i < count; i++) places.push({ x: x0 + W / 2 + (i - (count - 1) / 2) * c, y: top_ + rowH / 2, w: c, h: rowH }); };
+  const column = (count, x, from, height) => { for (let i = 0; i < count; i++) places.push({ x, y: from + height * (i + 0.5) / count, w: beside, h: Math.min(height / count, tall(beside) * 1.25) }); };
+  let from = y, to = floor;
+  if (cols) {
+    const left = Math.ceil(n / 2);
+    column(left, x0 + edge + beside / 2, y, room); column(n - left, x0 + W - edge - beside / 2, y, room);
+  } else if (ring) {
+    const [l, r, b] = around(n); to = floor - rowH;
+    column(l, x0 + edge + beside / 2, y, to - y); column(r, x0 + W - edge - beside / 2, y, to - y); line(b, to);
+  } else if (layout === 'between' && rows.length > 1) {
+    line(rows[0], y); from = y + rowH; to = floor - rowH; line(rows[1], to);
+  } else {
+    to = floor - rows.length * rowH; rows.forEach((count, r) => line(count, to + r * rowH));
+  }
+  const area = to - from;
+  // four stoves stand two by two where that makes them bigger
+  const line1 = stacked ? Math.min(middle / 2.5, area / woks / 1.86) : Math.min(W / woks / WOK_WIDE, area / 1.86), broad = stacked ? middle : W;
+  const square = woks > 3 ? Math.min(broad / 2 / (stacked ? 2.45 : WOK_WIDE), area / 2 / 1.7) : 0;
+  if (square > line1) {
+    const u = Math.min(square, 92 * s), wide = Math.min(broad / 2, u * 3.3), pitch = Math.min(area / 2, u * 2.7), y0 = from + (area - pitch * 2) / 2;
+    for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i % 2 - 0.5) * wide, y: y0 + pitch * (i >> 1) + Math.max(pitch * 0.47, u * 0.78), u });
+  } else if (stacked) {
+    const u = Math.min(middle / 2.5, area / woks / 1.86, 92 * s), pitch = Math.min(area / woks, u * 2.3), y0 = from + (area - pitch * woks) / 2;
+    for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2, y: y0 + pitch * i + pitch * 0.47, u });
+  } else {
+    const u = Math.min(W / woks / WOK_WIDE, area / 1.86, 92 * s), pitch = Math.min(W / woks, u * 3.1);
+    for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i - (woks - 1) / 2) * pitch, y: from + Math.max(area * 0.47, u * 0.88), u });
+  }
+
+  // the upper half: a strip of awning, the cards hanging from it, the customers behind the counter
+  const up = counterY - top, stand = Math.min(W / people, 205 * s);
+  const head = Math.min(stand / 2.72, up * 0.185, 66 * s);                          // px of one unit of a customer's picture (a head is two wide)
+  const card = Math.min((W - (people + 1) * 4) / people / CARD.w, (up - head * 1.92) / CARD.h, 1.32 * s);
+  const awning = Math.min(up * 0.17, 62 * s), xs = Array.from({ length: people }, (_, i) => x0 + W / 2 + (i - (people - 1) / 2) * stand);
+  return {
+    s, x0, W, counterY, floor, awning, head, card,
+    trays: places.map((p) => { const wide = Math.min(p.w - gap, (p.h - gap) * TRAY_RATIO); return { ...p, pw: wide, ph: wide / TRAY_RATIO }; }),
+    stoves,
+    people: xs.map((x) => ({ x, y: counterY + head * 0.34, card: Math.max(top + 9 * s + CARD.h * card, counterY - head * 2.0) })),    // y: where the counter hides them; card: lower edge of the order card
+    holds: Array.from({ length: holds }, (_, i) => ({ x: x0 + W / 2 + (i - (holds - 1) / 2) * Math.min(W / 3.2, 110 * s), y: counterY + shelf * 0.5, r: shelf * 0.62 })),
+  };
+}

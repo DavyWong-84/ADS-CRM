@@ -1,0 +1,86 @@
+/* The level page in the bright look: a street that is walked along (street.js). --w is the width of the street;
+   everything on it is placed by --p, the number of its stop (0 is the first), and --x. */
+.tkr-page { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: #3A2D68; container-type: size; --w: min(100cqw, 66cqh); --step: calc(var(--w) * 0.44444); --under: calc(var(--w) * 0.2 + 172px); --haze: 74, 52, 120; }
+.tkr-page.is-kopitiam { --haze: 250, 214, 160; } .tkr-page.is-daichow { --haze: 246, 178, 138; } .tkr-page.is-restaurant { --haze: 190, 92, 112; }
+.tkr-page > .tkb-bar { order: -1; }
+.tkr-page > .tkb-bar .tkh-purse { margin-left: 0; }
+.tkr-scroll { position: absolute; z-index: 0; inset: calc(var(--tk-safe-t, 0px) + 58px) 0 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; background: rgb(var(--haze)); }
+.tkr-scroll::-webkit-scrollbar { display: none; }
+.tkr-road { position: relative; width: var(--w); min-height: 100%; height: calc(var(--under) + var(--stops) * var(--step)); margin: 0 auto; }
+.tkr-road > .tkr-pave { position: absolute; inset: 0 calc((100cqw - var(--w)) / -2); translate: none; background: 50% calc(100% - var(--under) + var(--w) * 0.2222) / var(--w) auto repeat; }
+/* on a wide window the street stands in the middle, its own picture goes on dimly at the sides */
+@media (min-aspect-ratio: 66 / 100) { .tkr-road::after { content: ''; position: absolute; inset: 0 calc((100cqw - var(--w)) / -2); background: linear-gradient(90deg, rgba(30, 20, 56, 0.72), rgba(30, 20, 56, 0.45) calc((100cqw - var(--w)) / 2 - 1px), transparent calc((100cqw - var(--w)) / 2), transparent calc((100cqw + var(--w)) / 2), rgba(30, 20, 56, 0.45) calc((100cqw + var(--w)) / 2 + 1px), rgba(30, 20, 56, 0.72)); pointer-events: none; } }
+.tkr-road > :not(.tkr-pave) { position: absolute; left: var(--x); bottom: calc(var(--under) + var(--p) * var(--step)); translate: -50% 50%; }
+
+/* ------------------------------------------------------------------ the stops */
+.tkr-stop { display: grid; place-items: center; width: calc(var(--w) * 0.34); height: calc(var(--w) * 0.2267); padding: 0; border: 0; background: none; color: #FFF3CF; }
+.tkr-stop > * { grid-area: 1 / 1; }
+.tkr-stop > :is(b, .tkr-stars, .tkr-hard) { position: relative; z-index: 1; }
+.tkr-stop__plate { width: 100%; height: 100%; filter: drop-shadow(0 5px 4px rgba(30, 10, 40, 0.35)); }
+.tkr-stop b { position: relative; margin-top: -9%; font: 900 clamp(20px, calc(var(--w) * 0.068), 34px)/1 var(--tk-font-display); letter-spacing: 0.02em; transform: scaleY(0.84); text-shadow: 0 2px 0 #8E1512, 0 0 6px rgba(90, 10, 10, 0.5); }
+.tkr-stop.is-ahead b { color: #E4DBFF; text-shadow: 0 2px 0 #3A2F6A; }
+.tkr-stop.is-hard .tkr-stop__plate { scale: 1.12; }
+.tkr-stop:active { scale: 0.96; }
+.tkr-stars { align-self: end; display: flex; gap: 1px; margin-bottom: -1%; padding: 1px 7px 2px; border-radius: 12px; background: #FFF6E2; box-shadow: inset 0 -2px 0 #E8CF9C, 0 2px 0 #8A5A24; font-size: clamp(14px, calc(var(--w) * 0.043), 20px); line-height: 1; }
+.tkr-stars i { display: grid; color: #D9CBB0; }
+.tkr-stars i.is-on { color: #FFB800; filter: drop-shadow(0 1px 0 #B06A00); }
+.tkr-hard { align-self: end; margin-bottom: 0; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid #FFF3CF; border-radius: 50%; background: #E2331F; color: #FFE27A; font-size: 17px; box-shadow: 0 2px 0 #7C1013; }
+/* what they are hungry for, two stops ahead */
+.tkr-wish { position: absolute; left: 50%; bottom: 62%; display: grid; place-items: center; width: calc(var(--w) * 0.155); height: calc(var(--w) * 0.155); translate: -50% 0; border-radius: 50%; background: #FFFDF6; box-shadow: inset 0 0 0 2px #FFFFFF, inset 0 -4px 0 #EBDcC0, 0 3px 6px rgba(40, 16, 50, 0.4); animation: tkr-bob 2.4s ease-in-out infinite; }
+.tkr-wish::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 10px; translate: -50% 0; background: #F3E7CF; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.tkr-wish img { width: 84%; height: 84%; object-fit: contain; }
+.tkr-wish.is-new { box-shadow: inset 0 0 0 3px #FFC21C, 0 0 0 4px rgba(255, 210, 70, 0.4), 0 3px 6px rgba(40, 16, 50, 0.4); }
+@keyframes tkr-bob { 50% { transform: translateY(-5px); } }
+
+/* ------------------------------------------------------------------ what lies between the stops */
+.tkr-gift { display: grid; place-items: center; width: 60px; height: 56px; padding: 0; border: 0; background: none; }
+.tkr-gift__chest { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(30, 10, 40, 0.45)); }
+.tkr-gift.is-decor { width: 54px; height: 54px; border: 3px solid #FFF6E2; border-radius: 16px; background: linear-gradient(180deg, #CFC3F2, #A594DE); box-shadow: 0 3px 0 #4A3787, 0 6px 8px rgba(30, 10, 40, 0.4); }
+.tkr-gift.is-decor.is-got { background: linear-gradient(180deg, #FFE488, #F7B733); box-shadow: 0 3px 0 #A66A0C, 0 6px 8px rgba(30, 10, 40, 0.4); }
+.tkr-gift__decor { width: 48px; height: 48px; border-radius: 13px; object-fit: cover; }
+.tkr-gift:not(.is-got) .tkr-gift__decor { filter: saturate(0.35) brightness(0.8); opacity: 0.75; }
+.tkr-gift > .tk-glyph { position: absolute; right: -7px; bottom: -5px; padding: 2px; border: 2px solid #FFF6E2; border-radius: 50%; background: #1FA67A; color: #FFFFFF; font-size: 17px; }
+.tkr-gift:not(.is-got) .tkr-gift__chest { animation: tkr-call 3.2s ease-in-out infinite; }
+@keyframes tkr-call { 0%, 78%, 100% { transform: none; } 83% { transform: rotate(-7deg) scale(1.06); } 88% { transform: rotate(7deg) scale(1.06); } 93% { transform: rotate(-4deg); } }
+.tkr-chapter { padding: 6px 20px 8px; border: 2px solid #8C5A2E; border-radius: 11px; background: linear-gradient(180deg, #FFF8E4, #F7DEAC); box-shadow: 0 4px 0 #6E3F20, 0 8px 10px rgba(30, 10, 40, 0.35); color: #8E2A14; white-space: nowrap; }
+.tkr-chapter b { font: 900 clamp(16px, calc(var(--w) * 0.05), 22px)/1.25 var(--tk-font-display); }
+.tkr-end { width: 74%; }
+
+/* ------------------------------------------------------------------ the stall that moves on */
+.tkr-road > .tkr-shop { translate: -50% calc(100% - 73.5%); width: calc(var(--w) * 0.572); height: calc(var(--w) * 0.572); padding: 0; border: 0; background: none; pointer-events: none; }
+.tkr-shop > * { pointer-events: auto; }
+.tkr-shop__hop { position: absolute; inset: 0; transform: translateY(calc(var(--hop, 0) * -7%)); }
+.tkr-shop__hop img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tkr-shop__stall { filter: drop-shadow(0 8px 6px rgba(30, 10, 40, 0.35)); }
+.tkr-shop__hero { transform-origin: 69% 90%; animation: tkr-cook 0.9s ease-in-out infinite alternate; }
+@keyframes tkr-cook { from { transform: rotate(-1.4deg) scaleY(0.988); } to { transform: rotate(1.2deg) scaleY(1.006); } }
+.tkr-shop__shade { position: absolute; left: 58%; top: 82.5%; width: 21%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgba(70, 6, 10, 0.55), transparent); }
+.tkr-shop__sign { position: absolute; left: 43.6%; top: 37.2%; width: 25.5%; translate: -50% -50%; container-type: inline-size; color: #A3271F; font: 900 10px/1 var(--tk-font-display); text-align: center; white-space: nowrap; }
+.tkr-shop.is-restaurant .tkr-shop__sign { color: #FFE08A; }
+.tkr-steam { position: absolute; left: 29%; top: 41%; width: 9%; height: 14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0)); animation: tkr-steam 2.1s ease-out infinite; }
+.tkr-steam.is-two { left: 36%; animation-delay: 1s; }
+@keyframes tkr-steam { from { opacity: 0; transform: translateY(20%) scale(0.6); } 25% { opacity: 1; } to { opacity: 0; transform: translateY(-130%) scale(1.9); } }
+/* the level that has just been passed turns to gold behind the stall, its stars drop in */
+.is-walking .tkr-stop.is-fresh .tkr-stars i.is-on { animation: tkr-star 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+.is-walking .tkr-stop.is-fresh .tkr-stars i:nth-child(1) { animation-delay: 0.45s; } .is-walking .tkr-stop.is-fresh .tkr-stars i:nth-child(2) { animation-delay: 0.62s; } .is-walking .tkr-stop.is-fresh .tkr-stars i:nth-child(3) { animation-delay: 0.79s; }
+@keyframes tkr-star { from { opacity: 0; transform: translateY(-26px) scale(2.2); } }
+
+/* ------------------------------------------------------------------ what stands over the street */
+.tkr-fog { position: absolute; z-index: 1; inset: calc(var(--tk-safe-t, 0px) + 58px) 0 auto; height: 30cqh; background: linear-gradient(180deg, rgb(var(--haze)) 14%, rgba(var(--haze), 0.8) 42%, rgba(var(--haze), 0)); pointer-events: none; }
+.is-end .tkr-fog { height: 17cqh; }
+.is-closed .tkr-stop { display: none; }
+.is-closed .tkr-fog { height: 100%; background: rgba(36, 24, 66, 0.55); }
+.tkr-top { position: absolute; z-index: 2; top: calc(var(--tk-safe-t, 0px) + 66px); left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 7px; padding: 0 8px; pointer-events: none; }
+.tkr-top > * { pointer-events: auto; }
+.tkr-count { flex: none; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 13px 0 8px; border: 2px solid #7A64BE; border-radius: 18px; background: #1F1742; color: #FFF6E4; font: 700 18px/1 var(--tk-font-body); font-variant-numeric: tabular-nums; }
+.tkr-count .tk-glyph { color: #FFC21C; font-size: 21px; }
+.tkr-top .tks-joker { flex: none; order: 1; margin: 0; padding: 4px; }
+.tkr-tale { flex: 0 1 auto; min-width: 0; max-width: 480px; margin: 0; padding: 4px 11px 5px; border-radius: 12px; background: rgba(255, 249, 234, 0.95); box-shadow: 0 2px 0 rgba(120, 84, 40, 0.8); color: #3A231A; font: 500 var(--tk-fs-2)/1.4 var(--tk-font-body); text-align: center; text-wrap: balance; pointer-events: none; }
+.tkr-page:lang(th) .tkr-tale { font-size: 12px; line-height: 1.45; }
+.tkr-foot { position: absolute; z-index: 2; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 30px 10px calc(var(--tk-safe-b, 0px) + 14px); background: linear-gradient(0deg, rgba(30, 20, 56, 0.95) 120px, rgba(36, 24, 66, 0)); pointer-events: none; }
+.tkr-foot > * { pointer-events: auto; }
+.tkr-tools { display: flex; justify-content: center; gap: 9px; width: 100%; }
+.tkr-tools .tkh-side__one { flex: 0 1 68px; width: auto; min-width: 0; }
+.tkr-shut { position: absolute; z-index: 2; inset: calc(var(--tk-safe-t, 0px) + 58px) 0 0; display: grid; place-items: center; padding: 16px; }
+@media (max-height: 700px) { .tkr-foot { gap: 8px; padding-bottom: calc(var(--tk-safe-b, 0px) + 9px); } .tkr-tools .tkh-side__one { height: 54px; } }
+@media (prefers-reduced-motion: reduce) { .tkr-wish, .tkr-gift__chest, .tkr-shop__hero, .tkr-steam { animation: none !important; } }

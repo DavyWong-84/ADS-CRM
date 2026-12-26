@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>声音试听</title>
+<style>body{margin:0;padding:14px;background:#1b1440;color:#fff4dc;font:16px/1.4 sans-serif}button{margin:3px;padding:12px 14px;border:0;border-radius:10px;background:#ffc832;font:inherit}button.on{background:#3ecf8e}</style>
+<h3>音乐</h3><div id="music"></div><h3>音效</h3><div id="shots"></div><h3>持续声</h3><div id="loops"></div>
+<script type="module">
+// Every sound of the game through its own engine, to listen to. tools/soundcheck.cjs measures them.
+import { createAudio, SFX_NAMES, LOOP_NAMES, MUSIC_THEMES } from '../src/audio/audio.js';
+const audio = createAudio(), add = (to, name, fn) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { audio.unlock(); fn(b); }; document.getElementById(to).append(b); return b; };
+let on = null;
+for (const name of MUSIC_THEMES) add('music', name, (b) => { const stop = on === b; on?.classList.remove('on'); on = stop ? null : b; on?.classList.add('on'); audio.music(!stop, name); });
+for (const name of SFX_NAMES) add('shots', name, () => audio.play(name));
+for (const name of LOOP_NAMES) add('loops', name, (b) => audio.setLoop(name, 'a', b.classList.toggle('on')));
+window.ready = true;
+</script></html>

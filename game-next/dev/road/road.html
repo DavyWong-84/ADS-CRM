@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8"><base href="../../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关卡页：往前走的路（开发用）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<link rel="stylesheet" href="src/ui/ui.css"><link rel="stylesheet" href="src/ui/life.css"><link rel="stylesheet" href="src/ui/extras.css"><link rel="stylesheet" href="src/ui/home.css"><link rel="stylesheet" href="dev/road/road.css">
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1535; } canvas { position: fixed; inset: 0; width: 100%; height: 100%; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="over" class="tk-root"></div>
+<script type="module">
+import { road, D } from './dev/road/road.js';
+import * as data from './src/game/data.js';
+import { h, glyph } from './src/ui/dom.js';
+import { homeIcon, chestIcon, staminaIcon } from './src/ui/lifeicons.js';
+import { coinIcon } from './src/ui/skillicons.js';
+import { createIcons } from './src/stage/icons.js';
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
+try {
+  const now = num('now', 5), stageId = q.get('stage') || 'hawker', levels = data.STAGES[stageId].levels, W = innerWidth, H = innerHeight;
+  const some = (k, d) => (!q.has(k) ? d : q.get(k) === 'none' ? null : Number(q.get(k)));
+  const r = await road(document.getElementById('c'), { now, ahead: num('ahead', 6), who: q.get('who') || 'mei', sign: some('sign', 2), lights: some('lights', 1), goods: num('goods', 3) });
+  r.frame(W, H, { pitch: num('pitch', 32), down: num('down', 0), wide: num('wide', 7.2), fov: num('fov', 38), ratio: devicePixelRatio });
+  r.stand(now, 0, num('t', 1.3)); r.render();
+  window.road = r;
+  if (!q.has('bare')) {
+    const over = document.getElementById('over'), icons = createIcons({ data }), level = levels[now];
+    const pinned = [], put = (el, i, x, y, z, from = 60) => { pinned.push([el, i, x, y, z, from]); over.append(el); };
+    const starRow = (n) => h('button', { class: 'rd-stars tk-on', type: 'button' }, [0, 1, 2].map((k) => { const g = glyph('star'); if (k >= n) g.classList.add('is-off'); return g; }));
+    for (let i = Math.max(0, now - 3); i < now; i++) put(starRow([3, 2, 3, 3, 2][(i * 7) % 5]), i, 0, 0.12, 0);
+    window.passed = starRow(3); window.passed.hidden = true; put(window.passed, now, 0, 0.12, 0);
+    for (const i of [now + 1, now + 2]) { const out = r.spot(i)[0] > 0 ? 1 : -1, list = levels[i].recipes, pic = await icons.dish(list[(i * 3) % list.length]); if (pic) put(h('span', { class: 'rd-wish' + (i > now + 1 ? ' is-later' : '') }, h('img', { src: pic, alt: '' })), i, out * 1.45, 1.62, 0.25); }
+    if (q.has('chest')) put(h('button', { class: 'rd-chest tk-on', type: 'button' }, chestIcon('ready')), now + num('chest'), 0, 0.35, 0);
+    window.sync = () => { for (const [el, i, x, y, z] of pinned) { const [sx, sz] = r.spot(i), [px, py, d] = r.on(sx + x, y, sz + z); el.style.left = px + 'px'; el.style.top = py + 'px'; el.style.visibility = d < 0 || py < 118 || py > H - 128 ? 'hidden' : ''; } };
+    window.wishes = pinned.filter(([el]) => el.classList.contains('rd-wish')).map(([el]) => el);
+    window.sync();
+    window.nextTitle = () => { document.querySelector('.tkh-play__text b').textContent = levels[now + 1].name; document.querySelector('.rd-tale').textContent = levels[now + 1].story; };
+    const round = Math.floor(now / 10), story = data.STORY[stageId].rounds[round], side = (icon, label) => h('button', { class: 'tkh-side__one tk-on', type: 'button' }, h('span', null, icon), h('b', null, label));
+    over.append(...[
+      h('header', { class: 'rd-top' }, h('button', { class: 'tk-iconbtn tk-on', type: 'button' }, glyph('back')), h('span', { class: 'tk-coins' }, coinIcon(), h('b', null, q.get('coins') || '3860')), h('span', { class: 'tk-bar__gap' }),
+        h('button', { class: 'tk-btn tk-btn--yellow tk-btn--small tk-on', type: 'button' }, h('span', null, '升级')), h('button', { class: 'tk-btn tk-btn--paper tk-btn--small tk-on', type: 'button' }, h('span', null, '菜谱')), h('button', { class: 'tk-iconbtn tk-on', type: 'button' }, glyph('gear'))),
+      h('div', { class: 'rd-place' }, h('h2', null, data.STAGES[stageId].name), h('p', null, now % 10 === 0 ? story.start : '目标：' + story.goal)),
+      h('nav', { class: 'rd-side' }, side(homeIcon('shop'), '我的店'), side(homeIcon('map'), '换店')),
+      now > 4 && h('nav', { class: 'rd-side is-left' }, side(glyph('flame'), '不打烊')),
+      h('div', { class: 'rd-foot' }, h('p', { class: 'rd-tale' }, level.story),
+        h('button', { class: 'tkh-play tk-on', type: 'button' }, h('i', { class: 'tkh-play__go' }, glyph('play')), h('span', { class: 'tkh-play__text' }, h('b', null, level.name), h('span', null, '开档')), h('span', { class: 'tkh-play__price' }, staminaIcon(), h('b', null, '5'))))].filter(Boolean));
+  }
+} catch (e) { console.error((e && e.stack) || e); }
+window.__ready = true;
+</script>
+</body>
+</html>
