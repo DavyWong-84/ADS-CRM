@@ -1153,7 +1153,7 @@ function hintTests() {
 
 // the part of a fresh save that belongs to the 头家, the day and the shops
 const EMPTY_LIFE = {
-  hero: { who: null, xp: 0, spent: {} }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
+  hero: { who: null, xp: 0, spent: {}, talent: 1 }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 30,
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], crates: 0, hires: 0 },
 };
@@ -1227,7 +1227,7 @@ function saveTests() {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
       settings: { sfx: true, music: false, hints: true, unlockAll: false, lang: '' }, seen: { tip: true }, trays: { hawker: ['egg'] }, opened: null,
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
-      hero: { who: null, xp: 12, spent: { charm: 3 } }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, bags: 0 },
+      hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1 }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, bags: 0 },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], crates: 2, hires: 0 },
     });
@@ -2161,6 +2161,53 @@ function shopTests() {
     for (const id of data.STAGE_ORDER) { finish(save, id, 1); save.shops[id] = { lv: businessOf.SHOP_MAX, at: NOON }; save.staff.posts[id] = [0, 1, 2, 3].map(() => hired(save, 3).id); }
     const day = data.STAGE_ORDER.reduce((sum, id) => sum + businessOf.shopState(save, id, NOON).hour * 24, 0), last = data.STAGES[data.STAGE_ORDER.at(-1)].levels.at(-1);
     assert.ok(day < 20 * last.stars[2], `${day} coins a day, ${last.stars[2]} for the last level`);
+  });
+
+  test('talents: one for each of the four, small, raised with coins once the 头家 has the level', () => {
+    const { TALENT, TALENT_STEPS } = balance, { CHARACTER_ORDER } = heroOf;
+    assert.equal(heroOf.talentState(saveAt(1)), null, 'nobody chosen: no talent');
+    const keys = new Set();
+    for (const who of CHARACTER_ORDER) {
+      const save = saveAt(1);
+      heroOf.choose(save, who);
+      const plain = heroOf.heroEffects(save, data), first = heroOf.talentState(save);
+      keys.add(first.key);
+      assert.deepEqual([first.level, first.max, first.by], [1, 5, TALENT[first.key][0]], who);
+      // it reaches the level beside the attributes
+      const stageId = data.STAGE_ORDER[0], bare = saves.computeLoadout(save, stageId, data), loadout = heroOf.addHero(saves.computeLoadout(save, stageId, data), save, data);
+      const expected = { quick: [loadout.cookMul, bare.cookMul * (1 - plain.quick) * (1 - first.by)], tip: [loadout.tipMul, bare.tipMul * (1 + plain.tip) * (1 + first.by)],
+        wait: [loadout.patienceMul, bare.patienceMul * (1 + plain.wait) * (1 + first.by)], heat: [loadout.heatMul, 1 + first.by] }[first.key];
+      assert.ok(Math.abs(expected[0] - expected[1]) < 1e-9, `${who}: ${expected}`);
+      if (first.key !== 'heat') assert.equal(loadout.heatMul, 1, who);
+      // the next level: the 头家 must have the level, then the coins
+      assert.deepEqual(heroOf.raiseTalent(save), { ok: false, reason: 'hero', need: TALENT_STEPS[1].hero });
+      save.hero.xp = saveAt(100).hero.xp;
+      save.coins = TALENT_STEPS[1].cost - 1;
+      assert.deepEqual(heroOf.raiseTalent(save), { ok: false, reason: 'coins', missing: 1 });
+      assert.equal(heroOf.talentReady(save), false);
+      save.coins = TALENT_STEPS.slice(1).reduce((sum, step) => sum + step.cost, 0);
+      for (let level = 2; level <= 5; level++) assert.deepEqual(heroOf.raiseTalent(save), { ok: true, level, price: TALENT_STEPS[level - 1].cost });
+      assert.equal(save.coins, 0);
+      const top = heroOf.talentState(save);
+      assert.deepEqual([top.level, top.by, top.next], [5, TALENT[top.key][4], null]);
+      assert.equal(heroOf.raiseTalent(save).reason, 'max');
+      assert.ok(top.by <= 0.18 && top.by > first.by, 'small, and more than at the start');
+      // kept by the save, and never past the top
+      const items = new Map(), storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } };
+      const store = saves.createStore(storage);
+      store.save(save);
+      assert.equal(store.load().hero.talent, 5);
+      store.save({ ...save, hero: { ...save.hero, talent: 99 } });
+      assert.equal(saves.createStore(storage).load().hero.talent, 5);
+    }
+    assert.equal(keys.size, 4, 'four different talents');
+    // the fastest cook there can be still keeps to the floor of the cooking time
+    const fast = saveAt(100, { agility: 90 });
+    heroOf.choose(fast, 'chen');
+    fast.hero.talent = 5;
+    const stageId = data.STAGE_ORDER.at(-1);
+    for (const upgrade of data.UPGRADES[stageId]) fast.upgrades[stageId] = { ...fast.upgrades[stageId], [upgrade.id]: upgrade.levels.length };
+    assert.ok(heroOf.addHero(saves.computeLoadout(fast, stageId, data), fast, data).cookMul >= balance.COOK_FLOOR - 1e-9);
   });
 
   test('staff: what they add where they mind a shop, three of a grade make one of the next', () => {

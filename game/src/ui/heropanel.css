@@ -262,3 +262,14 @@ button.tkp-from:active { background: #3A2E69; }
 }
 .tkp-hero:lang(th) .tkp-attr__head small { display: none; }
 .tkp-hero:lang(th) .tkp-page { font-size: 15px; }
+
+/* 天赋: what this person was born with */
+.tkp-talent { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 10px; border: 2.5px solid var(--tk-ink); border-radius: 14px; background: #FFF1C2; color: var(--tk-ink); }
+.tkp-talent__pic { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-yellow); color: #B3540B; font-size: 22px; }
+.tkp-talent__text { min-width: 0; }
+.tkp-talent h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkp-talent h3 small { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-body, inherit); opacity: 0.75; }
+.tkp-talent p { margin: 1px 0 0; font-size: var(--tk-fs-2); line-height: 1.4; }
+.tkp-talent em { color: #0C7A55; font-style: normal; }
+.tkp-talent__wait, .tkp-talent__full { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(42, 26, 20, 0.1); font-size: var(--tk-fs-2); white-space: nowrap; }
+.tkp-talent .tk-btn.is-short { --face: #E9D9B4; --edge: #BDA878; }

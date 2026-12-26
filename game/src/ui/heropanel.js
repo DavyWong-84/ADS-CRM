@@ -175,6 +175,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
         h('p', null, withNumber(t`还有 ${free} 点没加`, free)),
         free > 1 && h('div', { class: 'tkp-steps', role: 'group', 'aria-label': t('一次加几点') }, STEPS.map((n) =>
           h('button', { class: 'tk-on' + (n === step ? ' is-current' : ''), type: 'button', 'aria-pressed': String(n === step), onclick: () => { step = n; redraw(); } }, n === Infinity ? t('全部') : `×${n}`)))),
+      talentCard(save),
       h('ul', { class: 'tkp-attrs' + (free > 0 ? '' : ' is-quiet') }, ATTR_ORDER.map((id) => attrRow(id, all[id], free))),
       h('div', { class: 'tkp-rule' },
         h('p', null, h('i', { class: 'is-own' }), t`自己的点：每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.HALF_FROM} 点效果减半`),
@@ -183,13 +184,36 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       totals(save), skills(save)];
   }
 
+  // 天赋: what this person was born with, its level, and the next one for coins.
+  function talentCard(save) {
+    const talent = hero.talentState(save);
+    if (!talent) return null;
+    const { next } = talent, short = next && save.coins < next.cost;
+    const raise = () => {
+      const res = on.raiseTalent();
+      if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'hero' ? t`头家 ${res.need} 级才能强化` : t('天赋已经满级')); return; }
+      sfx('buy');
+      toast(t`天赋「${talent.name}」到 ${res.level} 级了`);
+      redraw();
+    };
+    return h('section', { class: 'tkp-talent' },
+      h('span', { class: 'tkp-talent__pic' }, glyph('star')),
+      h('div', { class: 'tkp-talent__text' },
+        h('h3', null, t`天赋：${talent.name}`, h('small', null, t`${talent.level}/${talent.max} 级`)),
+        h('p', null, talent.line, next && h('em', null, ' → ', next.line))),
+      !next ? h('span', { class: 'tkp-talent__full' }, t('满级'))
+        : !next.ready ? h('span', { class: 'tkp-talent__wait' }, glyph('lock'), t`头家 ${next.hero} 级`)
+        : h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tk-on' + (short ? ' is-short' : ''), type: 'button', onclick: raise }, h('span', null, t('强化')), h('span', { class: 'tkp-price' }, h('i', { class: 'tk-coin' }), big(next.cost))));
+  }
+
   // What it all comes to, on one sheet of paper: in a level, and between the levels.
   function totals(save) {
-    const { twice, quick, price, wait, tip, stamina, rest } = hero.heroEffects(save, data), income = hero.incomeShare(save);
+    const { twice, quick, price, wait, tip, stamina, rest, heat } = hero.allEffects(save, data), income = hero.incomeShare(save);
     const lines = [
       [attrIcon('strength'), t('多出一份'), twice, percent(twice)], [attrIcon('agility'), t('煮得快'), quick, percent(quick)],
       [attrIcon('craft'), t('菜卖贵'), price, `+${percent(price)}`], [attrIcon('charm'), t('客人多等'), wait, `+${percent(wait)}`],
       [attrIcon('charm'), t('小费'), tip, `+${percent(tip)}`], [coinIcon(), t('金币收入'), income, `+${percent(income)}`],
+      [glyph('flame'), t('镬气涨快'), heat, `+${percent(heat)}`],
       [attrIcon('energy'), t('体力上限'), Math.round(stamina), `+${Math.round(stamina)}`], [attrIcon('energy'), t('体力回快'), rest, percent(rest)],
     ].filter(([, , value]) => value > 0);
     return lines.length > 0 && h('section', { class: 'tkp-total' },

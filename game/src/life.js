@@ -42,6 +42,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
     retrain: () => run((save) => hero.retrain(save)),
     raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
+    raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
     // staff and building materials (game/staff.js)
     buyCrate: () => run((save) => staff.buyCrate(save, now(), random), ({ price }) => ({ spend: price })),
     hireStaff: () => run((save) => staff.hire(save, now(), random), ({ price }) => ({ spend: price })),

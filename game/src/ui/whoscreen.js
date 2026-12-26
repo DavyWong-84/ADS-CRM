@@ -17,7 +17,7 @@ const corner = (i, share) => { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; re
 const outline = (shares) => shares.map((share, i) => corner(i, share).map((n) => n.toFixed(1)).join()).join(' ');
 
 export function createWhoScreen({ on, plus, getSave }) {
-  const { CHARACTERS, CHARACTER_ORDER, ATTR_ORDER, ATTRS } = plus.hero;
+  const { CHARACTERS, CHARACTER_ORDER, ATTR_ORDER, ATTRS, TALENTS, talentLine } = plus.hero;
   let who = CHARACTER_ORDER[0], drawn = null, run = 0;
   const el = h('section', { class: 'tk-screen tkw-who', hidden: true });
 
@@ -83,7 +83,8 @@ export function createWhoScreen({ on, plus, getSave }) {
       h('div', { class: 'tkw-card' },
         h('div', { class: 'tkw-card__text' },
           h('h3', null, name), h('p', { class: 'tkw-was' }, was),
-          h('p', { class: 'tkw-best', style: { '--c': ATTR_COLOURS[strong] } }, h('b', null, t`${ATTRS[strong].name}最高`), h('span', null, ATTRS[strong].does))),
+          h('p', { class: 'tkw-best', style: { '--c': ATTR_COLOURS[strong] } }, h('b', null, t`${ATTRS[strong].name}最高`), h('span', null, ATTRS[strong].does)),
+          h('p', { class: 'tkw-talent' }, h('b', null, t`天赋：${TALENTS[who].name}`), h('span', null, talentLine(who)))),
         chart()),
       h('div', { class: 'tkw-row', role: 'group', 'aria-label': t('先选一位头家') }, CHARACTER_ORDER.map((id) =>
         h('button', { class: 'tkw-pick tk-on' + (id === who ? ' is-current' : ''), type: 'button', 'aria-pressed': String(id === who), 'aria-label': `${CHARACTERS[id].name}，${CHARACTERS[id].was}`, onclick: () => choose(id) },
@@ -91,7 +92,7 @@ export function createWhoScreen({ on, plus, getSave }) {
           h('b', null, CHARACTERS[id].name)))),
       h('footer', { class: 'tkw-foot' },
         button(t`就选${name}`, { variant: 'red', cls: 'tk-btn--big', onclick: () => on.chooseWho(who) }),
-        h('p', null, t('选好就不换了。以后每升一级，可以自己加点'))));
+        h('p', null, t('选好就不换了。以后每升一级，可以自己加点；天赋也能强化'))));
   }
 
   return { el, render: () => { drawn = null; render(); } };

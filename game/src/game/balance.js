@@ -63,6 +63,20 @@ export const DECOR_POINTS = [1, 2, 3];                           // of a decorat
 export const GRADE_SHARES = [0, 0.05, 0.12];                     // how much dearer 普通, 上等, 极品 ingredients make a dish, each of them
 export const COOK_FLOOR = 0.6;                                   // a dish never cooks in less than this share of its time, stoves included
 
+/**
+ * 天赋: what each of the four people is born with, by its level 1 to 5 (hero.js TALENTS says whose it is).
+ * Small on purpose: at the top it is worth about what 30 points of an attribute are, and it stands
+ * beside the attributes, outside their ceiling below.
+ */
+export const TALENT = {
+  quick: [0.02, 0.03, 0.04, 0.05, 0.06],                         // cooks faster
+  tip: [0.04, 0.06, 0.08, 0.10, 0.12],                           // more tips
+  wait: [0.02, 0.03, 0.04, 0.05, 0.06],                          // customers wait longer
+  heat: [0.06, 0.09, 0.12, 0.15, 0.18],                          // 镬气 fills faster with every dish served
+};
+/** TALENT_STEPS[n]: what the step from level n to n + 1 asks: the level of the 头家, coins. */
+export const TALENT_STEPS = [null, { hero: 15, cost: 800 }, { hero: 30, cost: 3000 }, { hero: 45, cost: 9000 }, { hero: 60, cost: 25000 }];
+
 /** The most that everything together may ever come to. simtest.cjs builds a player who owns it all and compares. */
 export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wait: 0.15, tip: 0.225, income: 0.1 };
 

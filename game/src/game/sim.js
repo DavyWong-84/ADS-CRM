@@ -485,7 +485,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     } else {
       customer.patience = Math.min(1, customer.patience + PATIENCE_BACK);
     }
-    addHeat(perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE);
+    addHeat((perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE) * (loadout.heatMul ?? 1));
   }
 
   // A customer in a hurry pays well for not being kept waiting. A picky one tips for the right

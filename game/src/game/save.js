@@ -29,7 +29,7 @@ export function defaultSave() {
     road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
     // skills, cards, looks and records (collection.js)
     kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
-    hero: { who: null, xp: 0, spent: {} },                              // hero.js; who: null until one of the four is chosen
+    hero: { who: null, xp: 0, spent: {}, talent: 1 },                              // hero.js; who: null until one of the four is chosen
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
     gifts: 0,
@@ -88,7 +88,7 @@ function readSave(text) {
     save.kit.wear = cleanMap(raw.kit.wear, word);
   }
   if (isRecord(raw.hero)) {
-    save.hero = { who: word(raw.hero.who) ?? null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count) };
+    save.hero = { who: word(raw.hero.who) ?? null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)) };
   }
   if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
   if (isRecord(raw.daily)) {

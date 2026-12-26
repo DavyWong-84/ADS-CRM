@@ -4,7 +4,7 @@
 //   save.hero { who: 'mei', xp: 1250, spent: { strength: 6 } }
 //
 // The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
-import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, daysFor } from './balance.js';
+import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { staffPoints } from './staff.js';
 import { ownedDecor } from './growth.js';
@@ -33,6 +33,18 @@ export const ATTRS = {
 export const ATTR_ORDER = ['strength', 'agility', 'craft', 'energy', 'charm'];
 
 const share = (part) => `${Math.round(part * 1000) / 10}%`;
+
+// 天赋: what each of them is born with. Level 1 from the first day; the levels after it cost coins and
+// ask a level of the 头家 (balance.js TALENT, TALENT_STEPS). save.hero.talent holds the level.
+export const TALENTS = {
+  chen: { name: '十年老手', key: 'quick', line: (by) => t`煮快 ${share(by)}` },
+  lin: { name: '人缘好', key: 'tip', line: (by) => t`小费 +${share(by)}` },
+  mei: { name: '贴心', key: 'wait', line: (by) => t`客人多等 ${share(by)}` },
+  hui: { name: '快手快脚', key: 'heat', line: (by) => t`上菜利落，镬气涨快 ${share(by)}` },
+};
+export const TALENT_MAX = TALENT_STEPS.length;
+/** What the talent of one of the four does at a level, in words. */
+export const talentLine = (who, level = 1) => TALENTS[who].line(TALENT[TALENTS[who].key][level - 1]);
 
 // What hangs or stands in the shop, by version (普通款, 升级款, 满星款). None of it adds 敏捷: how
 // fast the 头家 cooks is up to the points he gives it himself (and the stoves of the shop).
@@ -192,9 +204,42 @@ export function attributes(save, data) {
 /** All effects in one object: { twice, quick, price, stamina, rest, wait, tip }. */
 export const heroEffects = (save, data) => Object.assign({}, ...Object.values(attributes(save, data)).map(({ effect }) => effect));
 
+/** { id, name, key, level, max, by, line, next: { by, line, cost, hero, ready } | null }; null as long as nobody is chosen. */
+export function talentState(save) {
+  if (!chosen(save)) return null;
+  const id = save.hero.who, talent = TALENTS[id], level = Math.min(TALENT_MAX, Math.max(1, save.hero.talent ?? 1)), step = TALENT_STEPS[level] ?? null;
+  return {
+    id, name: talent.name, key: talent.key, level, max: TALENT_MAX, by: TALENT[talent.key][level - 1], line: talentLine(id, level),
+    next: step && { by: TALENT[talent.key][level], line: talentLine(id, level + 1), cost: step.cost, hero: step.hero, ready: heroLevel(save).level >= step.hero },
+  };
+}
+/** Pays the coins and takes the talent up one level. */
+export function raiseTalent(save) {
+  const state = talentState(save);
+  if (!state?.next) return { ok: false, reason: 'max' };
+  if (!state.next.ready) return { ok: false, reason: 'hero', need: state.next.hero };
+  if (save.coins < state.next.cost) return { ok: false, reason: 'coins', missing: state.next.cost - save.coins };
+  save.coins -= state.next.cost;
+  save.hero.talent = state.level + 1;
+  return { ok: true, level: state.level + 1, price: state.next.cost };
+}
+export const talentReady = (save) => { const next = talentState(save)?.next; return !!next && next.ready && save.coins >= next.cost; };
+
+/** Attributes and talent together, as a level gets them: { twice, quick, price, stamina, rest, wait, tip, heat }. */
+export function allEffects(save, data) {
+  const all = heroEffects(save, data), born = talentState(save);
+  all.heat = 0;
+  if (born?.key === 'quick') all.quick = 1 - (1 - all.quick) * (1 - born.by);
+  if (born?.key === 'wait') all.wait = (1 + all.wait) * (1 + born.by) - 1;
+  if (born?.key === 'tip') all.tip = (1 + all.tip) * (1 + born.by) - 1;
+  if (born?.key === 'heat') all.heat = born.by;
+  return all;
+}
+
 /** Adds the 头家 to a loadout from save.js computeLoadout (changes and returns it). */
 export function addHero(loadout, save, data) {
-  const { twice, quick, price, wait, tip } = heroEffects(save, data);
+  const { twice, quick, price, wait, tip, heat } = allEffects(save, data);
+  loadout.heatMul = 1 + heat;
   loadout.cookMul = Math.max(Math.min(loadout.cookMul, COOK_FLOOR), loadout.cookMul * (1 - quick));
   loadout.patienceMul *= 1 + wait;
   loadout.tipMul *= 1 + tip;

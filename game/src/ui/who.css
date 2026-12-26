@@ -33,6 +33,8 @@
 .tkw-was { margin: 3px 0 0; font: 500 var(--tk-fs-3)/1.35 var(--tk-font-body); }
 .tkw-best { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; padding-left: 9px; border-left: 4px solid var(--c); font: 400 var(--tk-fs-2)/1.35 var(--tk-font-body); }
 .tkw-best b { font: 400 var(--tk-fs-4)/1.15 var(--tk-font-display); }
+.tkw-talent { display: flex; flex-direction: column; gap: 1px; margin: 7px 0 0; padding: 4px 8px; border-radius: 8px; background: #FFF1C2; font: 400 var(--tk-fs-2)/1.35 var(--tk-font-body); }
+.tkw-talent b { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); color: #B3540B; }
 
 /* the chart: a web of 104 px and the five names around it */
 .tkw-chart { --half: clamp(38px, 11.5vw, 48px); position: relative; flex: none; width: calc(var(--half) * 2 + 104px); height: calc(var(--half) * 2 + 62px); }
