@@ -103,7 +103,7 @@ export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 /* ------------------------------------------------- staff and building materials */
 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
-export const GRADE_COLOURS = ['#F4EFE3', '#3DBE6E', '#FFD23F', '#E5342B', '#F2A100'];
+export const GRADE_COLOURS = ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100'];
 /** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
 export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
 /** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): twelve people as in STAFF_NAMES, each in the clothes of the five grades. */
