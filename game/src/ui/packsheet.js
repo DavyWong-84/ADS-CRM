@@ -23,7 +23,7 @@ function packSections(save, plus) {
       ...Object.keys(LOOK_SLOTS).map((slot) => ({ id: slot, icon: () => pieceIcon(slot), name: LOOK_SLOTS[slot].name, count: kit.pieces[slot] ?? 0, open: ['hero', { slot }] })),
       { id: 'cards', icon: cardIcon, name: t('食材卡'), count: cards, open: ['album', { tab: 'materials' }] },
     ] },
-    { id: 'stock', title: t('建材'), things: [...MATERIAL_IDS, 'nest'].map((id) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id), open: id === 'nest' ? ['staff', { tab: 'merge' }] : ['draw', { kind: 'stock' }] })) },
+    { id: 'stock', title: t('建材'), things: [...MATERIAL_IDS, 'nest', 'jokerA'].map((id) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id), open: !MATERIAL_IDS.includes(id) ? ['staff', { tab: 'merge' }] : ['draw', { kind: 'stock' }] })) },
     { id: 'staff', title: t('员工'), things: GRADES.map(({ letter, name }, grade) => ({
       id: 'grade' + grade, icon: () => staffIcon({ grade, face: grade }), name, letter, colour: GRADE_COLOURS[grade],
       count: save.staff.list.filter((one) => one.grade === grade).length, open: ['staff', { tab: 'team' }],

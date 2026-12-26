@@ -306,7 +306,7 @@ export function createMenus(ctx) {
             h('h2', { class: 'tk-stagehead__name' }, stage.name),
             access.open && h('div', { class: 'tk-stagehead__stars' },
               earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, t('满星')),
-              glyph('star'), `${earned}/${total}`),
+              glyph('star'), `${earned}/${total}`, extra.jokerPrize(earned === total)),
             story)),
         access.open ? roundTabs(id, stage, shown) : '',       // (replaceChildren would write a bare false out)
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },

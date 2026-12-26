@@ -83,7 +83,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // staff and building materials (game/staff.js)
     buyCrates: (count) => run((save) => staff.buyCrates(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
     hireStaff: (count) => run((save) => staff.hire(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
-    mergeStaff: (grade, face, picked) => run((save) => staff.merge(save, grade, face, picked)),
+    mergeStaff: (grade, face, picked, card) => run((save) => staff.merge(save, grade, face, picked, card)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
     unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
     sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
@@ -140,10 +140,12 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
     const opened = openShops(save, data, now()).length > 0;
+    // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
+    const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
     // the testers' code was used before the cards were in it
     if (save.seen['code:tester1'] && !save.pass.life) { for (const id of CARD_IDS) turnOn(save, now(), id); keep(); }
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */

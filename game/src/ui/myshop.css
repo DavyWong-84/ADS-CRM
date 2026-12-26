@@ -258,3 +258,11 @@ html[lang="th"] .tk-round b { overflow: hidden; max-width: 100%; font-size: var(
 .tk-board__story { font-size: var(--tk-fs-2); }
 /* a long name on a narrow tile takes two lines */
 @media (max-width: 389px) { .tk-map .tk-plate__name.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: var(--tk-fs-1); line-height: 1.12; } }
+
+/* A short screen leaves the picture little room: the line of the story goes, so that nothing lies over 「我的店」. */
+.tk-map .tk-mapwindow { container: mapwindow / size; }
+@container mapwindow (max-height: 118px) {
+  .tk-mapwindow .tk-stagehead.has-story { inset: auto 0 2px; padding-top: 0; padding-bottom: 0; background: none; }
+  .tk-mapwindow .tk-stagehead__story { display: none; }
+  .tk-mapwindow .tk-window__tag { inset: 3px 6px auto auto; padding-block: 2px; }
+}

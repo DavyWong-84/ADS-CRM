@@ -8,6 +8,9 @@ import { addStock } from './staff.js';
 
 const SKILL_SHARDS = 4;          // enough for its first level up
 
+/** Three stars in each level of a venue. */
+export const allStars = (save, stage) => stage.levels.every(({ id }) => save.stars[id] === 3);
+
 /** [{ id, reward }] of everything that can be open; `when(save, data)` says whether it is. */
 export function presents(data) {
   const reached = (from) => (save) => cameTo(save, from, data);
@@ -19,6 +22,8 @@ export function presents(data) {
     // a new venue: 钻石, and with the second one the first building materials (staff.js MATERIALS)
     ...venues.slice(1).map((id, i) => ({ id: 'venue:' + id, when: reached(data.STAGES[id].levels[0].id), reward: { gems: 20, ...(i === 0 ? { stock: [['brick', 3], ['wood', 3]] } : {}) } })),
     // a venue that begins to trade (its first 学徒 comes with it, business.js openShops)
+    // every star of a venue: the only 小丑卡 it has to give
+    ...venues.map((id) => ({ id: 'stars:' + id, when: (save) => allStars(save, data.STAGES[id]), reward: { stock: [['jokerA', 1]] } })),
     ...venues.map((id) => ({ id: 'shop:' + id, when: (save) => !!save.shops[id], reward: { gems: 20 } })),
   ];
 }

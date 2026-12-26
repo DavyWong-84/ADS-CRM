@@ -27,7 +27,7 @@ import { CARD_IDS, turnOn } from './cards.js';
  *   everyCard   cards for each ingredient of the venues that are open
  *   pieces      { slot: count } of powers.js LOOK_SLOTS
  *   stock       { material: count } of staff.js MATERIALS
- *   staff       [grade, perk] of each who comes to work (staff.js GRADES, PERKS); their faces go round by turns
+ *   staff       [grade, perk, face] of each who comes to work (staff.js GRADES, PERKS); without a face they go round by turns
  *   heroLevel   the 头家 is brought up to this level, if he is below it
  *   cards       the 终身卡 and a 月卡 (cards.js); what they give at once is in the pack anyway
  *   unlockAll   the switch 全部解锁 of the settings is turned on
@@ -43,10 +43,12 @@ const CODES = [
     everySkill: 400,
     everyCard: 9,
     pieces: { wok: 800, outfit: 800 },
-    stock: { brick: 250, wood: 120, tile: 60, neon: 20 },
+    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3 },
     staff: [
       [4, 'keeper'], [4, 'buyer'], [3, 'keeper'], [3, 'runner'], [3, 'buyer'], [2, 'keeper'], [2, 'runner'], [2, 'buyer'],
       [1, 'keeper'], [1, 'runner'], [0, 'runner'], [0, 'buyer'],
+      // with two of the 名厨 above and a 小丑卡: one more 厨神 to make
+      [3, 'keeper', 2], [3, 'runner', 6], [3, 'buyer', 9],
     ],
     heroLevel: 60,
     unlockAll: true,
@@ -116,7 +118,7 @@ export function redeem(save, data, now, random, text) {
   if (code.everyCard) for (const ingredient of openIngredients(save, data)) keep({ kind: 'card', ingredient, count: code.everyCard });
   for (const [slot, count] of Object.entries(code.pieces ?? {})) keep({ kind: 'pieces', slot, count });
   for (const [id, count] of Object.entries(code.stock ?? {})) keep({ kind: 'stock', id, count });
-  (code.staff ?? []).forEach(([grade, perk], face) => { if (recruit(save, { grade, perk, face: face % STAFF_NAMES.length })) result.gifts.push({ kind: 'staff', grade, count: 1 }); });
+  (code.staff ?? []).forEach(([grade, perk, own], turn) => { if (recruit(save, { grade, perk, face: own ?? turn % STAFF_NAMES.length })) result.gifts.push({ kind: 'staff', grade, count: 1 }); });
   if (bag) result.gifts.push(...giveReward(save, data, now, random, { bag }));
   return result;
 }

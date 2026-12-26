@@ -30,6 +30,8 @@ export const MATERIALS = {
   // 升级食材: no building asks for it. It is what the ten 师傅 (名厨) need besides themselves to become one
   // 名厨 (厨神), and comes from two places only: one of the errands, and the last chest of the week.
   nest: { name: '燕窝', from: null },
+  // 小丑卡: stands in for anybody of its grade when 厨神 are made (MERGE). One for each venue with all of its stars (unlocks.js).
+  jokerA: { name: 'A 级小丑卡', from: null },
 };
 export const MATERIAL_IDS = Object.keys(MATERIALS).filter((id) => MATERIALS[id].from !== null);
 /** Ten in one go cost a tenth less, whatever is drawn: bags, staff or materials. */
@@ -123,9 +125,10 @@ export function legendPowers(save) {
 export const HIRE = { price: 1, most: 99 };
 /**
  * By the grade that is given: so many of it, all free, become one of the next; `same`: how many of them must be the
- * same person, the one who rises among them (0: anybody will do); `nest`: the 燕窝 that step asks for besides.
+ * same person, the one who rises among them (0: anybody will do); `nest`: the 燕窝 that step asks for besides; `joker`: the
+ * 小丑卡 that may go in the place of one of them, whoever it is, but never of the one who rises: one card each time.
  */
-export const MERGE = { people: [10, 10, 6, 6], same: [0, 0, 2, 3], nest: [0, 0, 5, 5] };
+export const MERGE = { people: [10, 10, 6, 6], same: [0, 0, 2, 3], nest: [0, 0, 5, 5], joker: [null, null, null, 'jokerA'] };
 
 /** Seats in a building of that level: 1, from level 6 two, from 11 three, from 16 four. */
 export const seatsOf = (level) => 1 + Math.floor((Math.max(1, level) - 1) / 5);
@@ -197,13 +200,15 @@ export function hire(save, bag, random, count = 1) {
 
 /**
  * The four steps from a grade to the next: [{ grade, have, need, same: { have, need } | null, nest: { have, need } | null,
- * ready }]. have: the free ones (whoever minds a venue or is on an errand is not taken); same: the most there are of one person.
+ * joker, ready }]. have: the free ones (whoever minds a venue or is on an errand is not taken); same: the most there are of one
+ * person; joker: how many cards there are for this step, null when it takes none; ready: with the help of a card, if there is one.
  */
 export function mergeState(save) {
   const free = freeStaff(save), nest = stockOf(save, 'nest');
   return MERGE.nest.map((need, grade) => {
     const have = free.filter((one) => one.grade === grade).length, people = MERGE.people[grade], alike = MERGE.same[grade], most = risers(save, grade)[0]?.ones.length ?? 0;
-    return { grade, have, need: people, same: alike ? { have: most, need: alike } : null, nest: need ? { have: nest, need } : null, ready: have >= people && most >= alike && nest >= need };
+    const joker = MERGE.joker[grade] ? stockOf(save, MERGE.joker[grade]) : null, help = joker > 0 && most > 0 ? 1 : 0;
+    return { grade, have, need: people, same: alike ? { have: most, need: alike } : null, nest: need ? { have: nest, need } : null, joker, ready: have + help >= people && most + help >= alike && nest >= need };
   });
 }
 export const mergeable = (save) => mergeState(save).filter(({ ready }) => ready).map(({ grade }) => grade);
@@ -214,33 +219,41 @@ export function risers(save, grade) {
   return [...people].map(([face, ones]) => ({ face, ones })).sort((a, b) => b.ones.length - a.ones.length || a.face - b.face);
 }
 /**
- * Who goes when a person rises: { alike: [himself, the same ones], any: [the others], pool }. pool: everybody who can be
- * one of the others, first those there are fewest of, so that nobody's pair is broken up without need; `picked`: ids chosen for them.
+ * Who goes when a person rises: { alike: [himself, the same ones], any: [the others], pool, joker, full }. pool: everybody who can be
+ * one of the others, first those there are fewest of, so that nobody's pair is broken up without need; `picked`: ids chosen for them. `card`: a 小丑卡 goes too; joker: in whose place,
+ * 'same' (when there are too few of him) or 'any'; full: nobody is missing.
  */
-export function party(save, grade, face, picked = []) {
+export function party(save, grade, face, picked = [], card = false) {
   const people = risers(save, grade), own = people.find((one) => one.face === face)?.ones ?? [], alike = own.slice(0, MERGE.same[grade]);
+  const joker = !card || !own.length ? null : alike.length < MERGE.same[grade] ? 'same' : 'any', others = MERGE.people[grade] - MERGE.same[grade] - (joker === 'any' ? 1 : 0);
   const pool = [...people.filter((one) => one.face !== face).reverse().flatMap(({ ones }) => ones), ...own.slice(alike.length)];
   const wanted = picked.map((id) => pool.find((one) => one.id === id)).filter(Boolean), rest = pool.filter((one) => !wanted.includes(one));
-  return { alike, any: [...wanted, ...rest].slice(0, MERGE.people[grade] - MERGE.same[grade]), pool };
+  const any = [...wanted, ...rest].slice(0, others);
+  return { alike, any, pool, joker, full: alike.length + (joker === 'same' ? 1 : 0) === MERGE.same[grade] && any.length === others };
 }
-/** Free ones of a grade become one of the next: he keeps the name and the perk of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are. */
-export function merge(save, grade, face, picked) {
-  const step = mergeState(save)[grade];
-  if (!step || step.have < step.need) return { ok: false, reason: 'few' };
-  const { alike, any } = step.same ? party(save, grade, face ?? risers(save, grade)[0].face, picked) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need) };
+/** Free ones of a grade become one of the next: he keeps the name and the perk of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are, `card` that a 小丑卡 goes for one of them. */
+export function merge(save, grade, face, picked, card = false) {
+  const step = mergeState(save)[grade], help = card ? 1 : 0;
+  if (card && !(step?.joker > 0)) return { ok: false, reason: 'joker' };
+  if (!step || step.have + help < step.need) return { ok: false, reason: 'few' };
+  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need), full: true };
   const given = [...alike, ...any];
-  if (step.same && alike.length < step.same.need) return { ok: false, reason: 'same' };
+  if (!full) return { ok: false, reason: 'same' };
   if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };
   save.staff.list = save.staff.list.filter((one) => !given.includes(one));
   if (step.nest) addStock(save, 'nest', -step.nest.need);
+  if (card) addStock(save, MERGE.joker[grade], -1);
   return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face) };
 }
 
+/** Is the same person minding that venue already, whatever the grade? One venue never has anybody twice; `but`: the id of one who leaves it. */
+export const twinIn = (save, stageId, face, but = null) => (save.staff.posts[stageId] ?? []).some((id) => id !== but && member(save, id)?.face === face);
 /** Puts a free member of staff into a venue that trades and has a seat left (`level`: of its building). */
 export function post(save, stageId, id, level) {
   const one = member(save, id), ids = staffOf(save, stageId).ids;
   if (!one || whereabouts(save, id)) return { ok: false, reason: 'busy' };
   if (ids.length >= seatsOf(level)) return { ok: false, reason: 'seats' };
+  if (twinIn(save, stageId, one.face)) return { ok: false, reason: 'twin' };
   save.staff.posts[stageId] = [...ids, id];
   return { ok: true };
 }
@@ -249,6 +262,15 @@ export function unpost(save, id) {
   if (!at?.post) return { ok: false, reason: 'free' };
   save.staff.posts[at.post] = save.staff.posts[at.post].filter((other) => other !== id);
   return { ok: true, stageId: at.post };
+}
+
+/** For a save from before that rule: of each person the best one stays in the venue, the others are free again. */
+export function partTwins(save, stageId) {
+  const best = new Map(), ids = staffOf(save, stageId).ids;
+  for (const one of ids.map((id) => member(save, id))) if (!(best.get(one.face)?.grade >= one.grade)) best.set(one.face, one);
+  if (best.size === ids.length) return { ok: false };
+  save.staff.posts[stageId] = ids.filter((id) => [...best.values()].some((one) => one.id === id));
+  return { ok: true };
 }
 
 /** A venue begins to trade: its first 学徒 stands in it. (Materials are not given: they come from crates, errands and chests.) */

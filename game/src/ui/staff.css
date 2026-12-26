@@ -189,3 +189,19 @@ button.tkm-slot:active { translate: 0 2px; }
 .tkm-rise__go { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 4px; }
 .tkm-rise__go .tkm-nest { font-size: var(--tk-fs-4); --tk-icon: 34px; }
 .tkm-rise__go b.is-short { color: #FF9A8F; }
+
+/* 小丑卡: a jester on a card of the colour of its grade; in the window it is laid out and taken back with a tap */
+.tkl-joker { display: block; box-sizing: border-box; object-fit: contain; object-position: 50% 100%; border: 2px solid var(--tk-ink); border-radius: 22%; background: linear-gradient(160deg, #fff, var(--grade) 45%); pointer-events: none; }
+.tkm-slot.is-joker .tkm-slot__face { border: 0; background: none; }
+.tkm-slot.is-joker .tkl-joker { width: 100%; height: 100%; border-color: var(--tk-yellow); border-radius: 12px; }
+.tkm-card { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: auto; padding: 0 12px 0 4px; border: 2px solid rgba(255, 244, 220, 0.45); border-radius: 14px; background: none; color: var(--tk-paper); --tk-icon: 34px; }
+.tkm-card b { font: 700 var(--tk-fs-3)/1 var(--tk-font-display); }
+.tkm-card.is-on { border-color: var(--tk-yellow); background: rgba(255, 200, 50, 0.18); }
+.tkm-card:disabled { border-style: dashed; opacity: 0.45; }
+li.tkm-step .tkm-step__side { position: relative; }
+.tkm-step__joker { position: absolute; top: -6px; left: -6px; --tk-icon: 26px; }
+.tks-joker { display: inline-grid; margin: -10px -6px -10px 2px; padding: 7px; border: 0; background: none; --tk-icon: 30px; }
+.tks-joker:not(.is-got) .tkl-joker { filter: grayscale(0.85); opacity: 0.75; }
+/* the same person minds this shop already */
+.tkm-person.is-here > * { opacity: 0.42; }
+.tkm-person.is-here > small { opacity: 1; color: var(--tk-red); font-weight: 700; }

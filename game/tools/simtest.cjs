@@ -2272,6 +2272,21 @@ function dailyTests() {
     const gems = save.gems, later = finish(save, 'hawker');
     unlocksOf.takePresents(later, data, NOON, random);
     assert.ok(later.gems >= gems + 20 && later.stock.brick >= 3, 'the second venue: 钻石 and the first building materials');
+    // every star of a venue: one 小丑卡, once, and with one star less none
+    const stars = saves.defaultSave();
+    for (const level of stage.levels) stars.stars[level.id] = 3;
+    stars.stars[stage.levels[4].id] = 2;
+    unlocksOf.takePresents(stars, data, NOON, random);
+    assert.equal(stars.stock.jokerA ?? 0, 0);
+    stars.stars[stage.levels[4].id] = 3;
+    assert.ok(unlocksOf.takePresents(stars, data, NOON, random).some(({ kind, id, count }) => kind === 'stock' && id === 'jokerA' && count === 1));
+    assert.deepEqual([stars.stock.jokerA, unlocksOf.takePresents(stars, data, NOON, random).length], [1, 0]);
+    // and it is in no draw, on no errand and in no chest
+    const luck = saves.defaultSave(), draws = [];
+    luck.coins = 1e9;
+    for (const level of [...stage.levels, ...data.STAGES.kopitiam.levels]) luck.stars[level.id] = 2;
+    for (let i = 0; i < 300; i++) draws.push(...collection.openBags(luck, 5, data, random).gifts, ...staffOf.buyCrates(luck, 1, random, 10).gifts);
+    assert.ok(draws.length >= 4500 && !JSON.stringify([draws, staffOf.CRATE, staffOf.ERRANDS, collection.CHEST, dailyOf.WEEK_CHESTS ?? null]).includes('jokerA') && !(luck.stock.jokerA > 0));
   });
 
   test('stamina for 钻石: 10 buy 60, three a day; not on a full stomach, not without 钻石, never for coins', () => {
@@ -2542,7 +2557,7 @@ function dailyTests() {
 
 function codeTests() {
   const CODE = 'VIP888888';        // the testers' code; the game's source holds its hash only
-  const PACK = { gems: 5000, coins: 1000000, stamina: 500, bags: 50, shards: 400, cards: 9, pieces: 800, stock: { brick: 250, wood: 120, tile: 60, neon: 20 }, staff: [4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0], level: 60 };
+  const PACK = { gems: 5000, coins: 1000000, stamina: 500, bags: 50, shards: 400, cards: 9, pieces: 800, stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3 }, staff: [4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0, 3, 3, 3], level: 60 };
   const everyFood = [...new Set(data.STAGE_ORDER.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))], venues = data.STAGE_ORDER;
   const { SKILL_ORDER, LOOK_SLOTS } = powersOf, { MATERIAL_IDS } = staffOf;
   // in the second round of the stall, as a player is after a week or two
@@ -2569,7 +2584,7 @@ function codeTests() {
       ...SKILL_ORDER.map((skill) => ({ kind: 'shards', skill, count: PACK.shards })),
       ...everyFood.map((ingredient) => ({ kind: 'card', ingredient, count: PACK.cards })),
       ...Object.keys(LOOK_SLOTS).map((slot) => ({ kind: 'pieces', slot, count: PACK.pieces })),
-      ...MATERIAL_IDS.map((id) => ({ kind: 'stock', id, count: PACK.stock[id] })),
+      ...Object.entries(PACK.stock).map(([id, count]) => ({ kind: 'stock', id, count })),
       ...PACK.staff.map((grade) => ({ kind: 'staff', grade, count: 1 })),
     ]);
     assert.ok(bagged.every(({ kind }) => ['coins', 'shards', 'card', 'pieces', 'look'].includes(kind)), 'bags hold what bags hold');
@@ -2587,7 +2602,7 @@ function codeTests() {
       const more = save.kit.pieces[slot] - (before.kit.pieces[slot] ?? 0);
       assert.deepEqual([more >= PACK.pieces, more], [true, sum(res.gifts, 'pieces', (gift) => gift.slot === slot)], slot);
     }
-    for (const id of MATERIAL_IDS) assert.equal(save.stock[id] - (before.stock[id] ?? 0), PACK.stock[id], id);
+    for (const id of Object.keys(PACK.stock)) assert.equal(save.stock[id] - (before.stock[id] ?? 0), PACK.stock[id], id);
     // every venue trades, a first 学徒 in each; the twelve who came are free, every name and perk is met
     assert.deepEqual([businessOf.shopsOpen(before, data), res.shops, Object.keys(save.shops)], [[], venues, venues]);
     const free = staffOf.freeStaff(save);
@@ -2711,7 +2726,7 @@ function codeTests() {
     const save = midSave(), gifts = codesOf.redeem(save, data, NOON, seededRandom(5), CODE).gifts, merged = codesOf.mergeGifts(gifts);
     assert.ok(merged.length < 30 && new Set(merged.map((gift) => JSON.stringify([gift.kind, gift.skill ?? gift.slot ?? gift.id ?? gift.ingredient ?? gift.look ?? gift.grade]))).size === merged.length);
     assert.equal(sum(merged, 'coins') + sum(merged, 'shards') + sum(merged, 'pieces') + sum(merged, 'cards'), sum(gifts, 'coins') + sum(gifts, 'shards') + sum(gifts, 'pieces') + sum(gifts, 'card'));
-    assert.equal(gifts.length, 3 + SKILL_ORDER.length + everyFood.length + 2 + MATERIAL_IDS.length + PACK.staff.length + PACK.bags, 'the gifts themselves stay as they were booked');
+    assert.equal(gifts.length, 3 + SKILL_ORDER.length + everyFood.length + 2 + Object.keys(PACK.stock).length + PACK.staff.length + PACK.bags, 'the gifts themselves stay as they were booked');
   });
 
   test('礼包码: the home page takes it through life.js, and the save is stored only when something was given', () => {
@@ -2749,7 +2764,7 @@ function shopTests() {
   });
 
   // staff of a grade, minding nothing
-  const hired = (save, grade, perk = 'keeper') => { const one = { id: save.staff.next++, grade, perk, face: 0, attr: 'charm' }; save.staff.list.push(one); return one; };
+  const hired = (save, grade, perk = 'keeper', face = 0) => { const one = { id: save.staff.next++, grade, perk, face, attr: 'charm' }; save.staff.list.push(one); return one; };
   const stocked = (save, count = 999) => { for (const id of staffOf.MATERIAL_IDS) save.stock[id] = count; };
 
   test('buildings go up for coins and materials, with the 头家 and with staff; what is in the till stays', () => {
@@ -2774,7 +2789,7 @@ function shopTests() {
       if (!next.staff.ok) {
         assert.ok(next.seat && [6, 11, 16].includes(level + 1), `level ${level + 1}`);
         assert.deepEqual(businessOf.improveShop(save, 'hawker', NOON), { ok: false, reason: 'staff', need: staff.seats });
-        assert.ok(staffOf.post(save, 'hawker', hired(save, 0).id, level).ok);
+        assert.ok(staffOf.post(save, 'hawker', hired(save, 0, 'keeper', 1 + level / 5).id, level).ok);
       }
       assert.ok(businessOf.improveShop(save, 'hawker', NOON).ok);
     }
@@ -2987,6 +3002,25 @@ function shopTests() {
       assert.deepEqual([one.grade, one.face, save.stock.nest, left().length, left().includes(wish)], [grade + 1, 3, 0, had - 6, false]);
     }
     assert.equal(staffOf.merge(save, 4).ok, false);
+    // 小丑卡: for one of the six that make a 厨神, whoever is missing, one each time; never for the one who rises, and not for a 名厨
+    assert.deepEqual(MERGE.joker, [null, null, null, 'jokerA']);
+    const chefs = (faces) => { save.staff.list = save.staff.list.filter((one) => one.grade !== 3); faces.forEach((face) => person(3, face)); save.stock.nest = 5; save.stock.jokerA = 2; };
+    const best = () => staffOf.mergeState(save)[3];
+    chefs([7, 7, 1, 2, 4]);         // one of the same person is missing
+    assert.deepEqual([best().have, best().joker, best().ready, staffOf.merge(save, 3, 7).reason], [5, 2, true, 'few']);
+    assert.deepEqual([staffOf.party(save, 3, 7).full, staffOf.party(save, 3, 7, [], true).joker, staffOf.party(save, 3, 7, [], true).full, staffOf.merge(save, 3, 1, [], true).reason], [false, 'same', true, 'same']);
+    const risen = staffOf.merge(save, 3, 7, [], true);
+    assert.deepEqual([risen.one.grade, risen.one.face, save.stock.jokerA, save.stock.nest, free(3)], [4, 7, 1, 0, 0]);
+    chefs([7, 7, 7, 2, 4]);         // one of the others is missing
+    assert.deepEqual([staffOf.party(save, 3, 7, [], true).joker, best().ready, staffOf.merge(save, 3, 7, [], true).ok, free(3)], ['any', true, true, 0]);
+    chefs([7, 1, 2, 4, 5]);         // two are missing: one card is not enough, however many there are
+    assert.deepEqual([best().ready, staffOf.merge(save, 3, 7, [], true).reason, save.stock.jokerA], [false, 'same', 2]);
+    chefs([7, 7, 7, 1, 2, 4]);      // nobody is missing: it stays with the player unless he plays it, and then one more person does
+    assert.deepEqual([staffOf.merge(save, 3, 7, [], true).ok, save.stock.jokerA, free(3)], [true, 1, 1]);
+    chefs([7, 7, 1, 2, 4]); save.stock.jokerA = 0;
+    assert.deepEqual([best().ready, staffOf.merge(save, 3, 7, [], true).reason], [false, 'joker']);
+    save.staff.list = save.staff.list.filter((one) => one.grade !== 2); [7, 1, 2, 4, 5].forEach((face) => person(2, face)); save.stock.jokerA = 2;
+    assert.deepEqual([staffOf.mergeState(save)[2].joker, staffOf.merge(save, 2, 7, [], true).reason], [null, 'joker']);
     // hiring: as many as there are coins for, ten are a tenth cheaper, and the house has room for so many
     const bag = 200, price = staffOf.HIRE.price * bag;
     save.coins = price * 14 + 10;
@@ -2997,6 +3031,26 @@ function shopTests() {
     while (staffOf.hire(save, bag, random).ok);
     assert.deepEqual([save.staff.list.length, staffOf.hire(save, bag, random).reason], [staffOf.HIRE.most, 'full']);
     near(staffOf.GRADES.reduce((sum, { odds }) => sum + odds, 0), 100, 1e-9);
+  });
+
+  test('nobody minds a venue twice, of whatever grade; a save from before that rule is put right and paid', () => {
+    const save = finish(saveAt(1), 'hawker', 1);
+    businessOf.openShops(save, data, NOON);
+    save.staff.list = []; save.staff.posts = {};
+    const [one, twin, other, better] = [[0, 3], [0, 3], [0, 4], [2, 3]].map(([grade, face]) => hired(save, grade, 'keeper', face));
+    assert.ok(staffOf.post(save, 'hawker', one.id, 20).ok);
+    assert.deepEqual([staffOf.post(save, 'hawker', twin.id, 20).reason, staffOf.post(save, 'hawker', better.id, 20).reason, staffOf.post(save, 'hawker', other.id, 20).ok], ['twin', 'twin', true]);
+    assert.deepEqual([staffOf.twinIn(save, 'hawker', 3), staffOf.twinIn(save, 'hawker', 3, one.id), staffOf.twinIn(save, 'hawker', 5)], [true, false, false]);
+    assert.ok(staffOf.unpost(save, one.id).ok && staffOf.post(save, 'hawker', better.id, 20).ok, 'in the place of himself: yes');
+    save.staff.posts.kopitiam = [];
+    save.staff.posts.hawker = [one.id, other.id, better.id, twin.id];
+    save.shops.hawker.at = Date.now() - 3 * 3600000;
+    const coins = save.coins, life = lifeOf.createLife({ data, getSave: () => save, keep: () => {} });
+    save.seen.home = true;
+    assert.equal(life.begin(save), true);
+    assert.deepEqual([save.staff.posts.hawker, staffOf.freeStaff(save).map(({ id }) => id).sort()], [[other.id, better.id], [one.id, twin.id].sort()]);
+    assert.ok(save.coins > coins, 'what the four earned is paid');
+    assert.equal(staffOf.partTwins(save, 'hawker').ok, false);
   });
 
   test('materials come from crates and errands; each errand once a day, a 跑腿 brings more', () => {
@@ -3091,7 +3145,7 @@ function liveFor(days) {
       }
       while ((seat() || staffOf.freeStaff(save).length < staffOf.ERRANDS_A_DAY) && staffOf.hire(save, price, random).ok);
       for (const grade of [0, 1, 2, 3]) while (staffOf.merge(save, grade).ok);
-      for (let id = seat(); id; id = seat()) { const best = staffOf.freeStaff(save).sort((a, b) => b.grade - a.grade)[0]; if (!best || !staffOf.post(save, id, best.id, businessOf.shopState(save, id, evening).level).ok) break; }
+      for (let id = seat(); id; id = seat()) { const best = staffOf.freeStaff(save).filter((one) => !staffOf.twinIn(save, id, one.face)).sort((a, b) => b.grade - a.grade)[0]; if (!best || !staffOf.post(save, id, best.id, businessOf.shopState(save, id, evening).level).ok) break; }
       const short = () => open.some((id) => { const { next } = businessOf.shopState(save, id, evening); return next && next.ready && !next.stocked; });
       while (short() && staffOf.buyCrates(save, price, random).ok);
     }

@@ -43,6 +43,8 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   const recordText = ({ money, served }) => (money > 0 ? t`最高 ${rm(money, 0)} · ${served} 位客人` : t('还没有纪录'));
 
   const endlessFrom = (stageId) => levelNumber(data, stageId, ENDLESS.openAfter - 1);
+  // Beside the stars of a venue: the 小丑卡 that all of them bring, pale until then.
+  const jokerPrize = (got) => h('button', { class: 'tks-joker tk-on' + (got ? ' is-got' : ''), type: 'button', 'aria-label': t('A 级小丑卡'), onclick: () => { sfx('tap'); toast(got ? t('90 颗星拿满，A 级小丑卡已经拿到') : t('90 颗星拿满，送 1 张 A 级小丑卡')); } }, stockIcon('jokerA'));
   function endlessPlate(stageId) {
     const open = endlessOpen(getSave(), stageId, data);
     return h('button', {
@@ -320,5 +322,5 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     },
   };
 
-  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, countUp, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
+  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, countUp, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, jokerPrize, endlessPlate, endlessBoard, endlessBill };
 }
