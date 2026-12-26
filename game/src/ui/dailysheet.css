@@ -153,8 +153,7 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-way__text small > span { display: flex; flex-wrap: wrap; gap: 0 7px; }
 .tkd-way__text em { color: #0C7A55; font-style: normal; font-weight: 700; }
 .tkd-way .tk-btn { flex: none; min-width: 78px; }
-.tkd-way__buy { gap: 5px; }
-.tkd-way__buy .tk-coin { width: 19px; height: 19px; }
+.tkd-way__buy { gap: 3px; --tk-icon: 20px; }
 .tkd-way__buy.is-short { --face: #CFC4B2; --edge: #A3967F; }
 .tkd-way.is-free { background: #FFF9EA; box-shadow: 0 3px 0 var(--tk-yellow-edge), 0 0 0 3px var(--tk-yellow); }
 .tkd-way.is-free .tkd-way__icon .tk-icon { transform-origin: 50% 90%; animation: tkd-wiggle 1.5s ease-in-out infinite; }
@@ -302,7 +301,7 @@ html[lang="th"] .tkd-task.is-closed small { display: none; }
 .tkd-gemcount { display: flex; align-items: center; justify-content: center; gap: 6px; color: #9BE6FF; font: 400 44px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); --tk-icon: 44px; }
 .tkd-gemcount b { font-weight: 400; }
 .tkd-gemfrom { color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-2); line-height: 1.35; text-align: center; }
-.tkd-gempanel .tkd-way__buy { gap: 3px; min-width: 76px; --tk-icon: 20px; }
+.tkd-gempanel .tkd-way__buy { min-width: 76px; }
 .tkd-gempanel .tkd-way { min-height: 54px; padding: 4px 8px 6px; }
 .tkd-gempanel .tkd-way__icon { --tk-icon: 36px; }
 .tkd-gempanel .tkd-ways { gap: 6px; }

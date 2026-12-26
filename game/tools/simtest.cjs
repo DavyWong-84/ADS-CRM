@@ -2137,6 +2137,7 @@ function dailyTests() {
     const shelf = lifeOf.gems ?? null;
     assert.equal(shelf, null, 'the rules of the shelf are in gems.js, not in life.js');
     assert.ok(gemsOf.GEM_GOODS.every(({ reward }) => !reward.bag), 'no lucky bag for 钻石');
+    dailyOf.spendStamina(save, data, NOON, 30);        // the 体力便当 is 吃点心: not sold when the stamina is full (below)
     const have = dailyOf.staminaState(save, data, NOON).have, bought = gemsOf.buyGood(save, data, NOON, 'stamina', random);
     assert.deepEqual([bought.ok, save.gems, dailyOf.staminaState(save, data, NOON).have - have], [true, 2, 60]);
     assert.deepEqual([gemsOf.buyGood(save, data, NOON, 'coins', random).reason, gemsOf.buyGood(save, data, NOON, 'coins', random).missing], ['gems', 8]);
@@ -2160,21 +2161,110 @@ function dailyTests() {
     assert.ok(later.gems >= gems + 20 && later.stock.brick >= 3, 'the second venue: 钻石 and the first building materials');
   });
 
-  test('stamina for coins and lucky bags: only so many a day', () => {
+  test('stamina for 钻石: 10 buy 60, three a day; not on a full stomach, not without 钻石, never for coins', () => {
+    const save = finish(saves.defaultSave(), 'hawker');
+    const hungry = (now = NOON) => dailyOf.spendStamina(save, data, now, dailyOf.staminaState(save, data, now).have);
+    const state = (now = NOON) => [dailyOf.staminaState(save, data, now).have, save.gems, save.coins, dailyOf.snacksLeft(save, now)];
+    assert.deepEqual(STAMINA.snack, { gives: 60, gems: 10, perDay: 3 });
+    save.coins = 1e6;
+    save.gems = 35;
+    assert.equal(dailyOf.buySnack(save, data, NOON).reason, 'full', 'not on a full stomach');
+    assert.deepEqual(state(), [dailyOf.staminaState(save, data, NOON).max, 35, 1e6, 3], 'and nothing is taken');
+    for (let i = 0; i < STAMINA.snack.perDay; i++) {
+      hungry();
+      assert.deepEqual(dailyOf.buySnack(save, data, NOON), { ok: true, gems: 10, stamina: 60 });
+      assert.deepEqual(state(), [60, 25 - 10 * i, 1e6, 2 - i], 'paid in 钻石, the coins stay');
+    }
+    hungry();
+    assert.deepEqual(dailyOf.buySnack(save, data, NOON), { ok: false, reason: 'limit' });
+    assert.deepEqual(state(), [0, 5, 1e6, 0]);
+    assert.equal(dailyOf.dailyState(save, data, NOON).tasks.find(({ id }) => id === 'spend').have, 0, '钻石 are not coins spent');
+    // the next day there are three again, and 5 钻石 are not enough for one
+    assert.equal(dailyOf.snacksLeft(save, NOON + DAY), 3);
+    hungry(NOON + DAY);
+    assert.deepEqual(dailyOf.buySnack(save, data, NOON + DAY), { ok: false, reason: 'gems', missing: 5 });
+    assert.deepEqual([...state(NOON + DAY), save.daily.snacks], [0, 5, 1e6, 3, 0], 'and nothing is taken');
+    save.gems = 10;
+    assert.ok(dailyOf.buySnack(save, data, NOON + DAY).ok);
+    assert.deepEqual(state(NOON + DAY), [60, 0, 1e6, 2]);
+    assert.equal(dailyOf.snacksLeft(save, NOON), 2, 'a clock set back does not bring the day back');
+  });
+
+  test('吃点心 and the 体力便当 of the shelf are one purchase: one price, one amount, one count for the day', () => {
+    const save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(5);
+    const hungry = (now = NOON) => dailyOf.spendStamina(save, data, now, dailyOf.staminaState(save, data, now).have);
+    const box = (now = NOON) => gemsOf.gemGoods(save, data, now).find(({ id }) => id === 'stamina');
+    save.gems = 100;
+    assert.deepEqual([box().gems, box().reward.stamina, box().left, box().over, box().short], [STAMINA.snack.gems, STAMINA.snack.gives, 3, false, 0]);
+    assert.equal(gemsOf.buyGood(save, data, NOON, 'stamina', random).reason, 'full');
+    hungry();
+    assert.ok(dailyOf.buySnack(save, data, NOON).ok);                              // on the stamina panel
+    assert.deepEqual([box().left, box().over, save.gems], [2, false, 90]);
+    hungry();
+    assert.deepEqual(gemsOf.buyGood(save, data, NOON, 'stamina', random), { ok: true, gems: 10, got: [{ kind: 'stamina', count: 60 }] });      // on the shelf
+    assert.deepEqual([box().left, dailyOf.snacksLeft(save, NOON), save.daily.snacks, save.gems, dailyOf.staminaState(save, data, NOON).have], [1, 1, 2, 80, 60]);
+    hungry();
+    assert.ok(gemsOf.buyGood(save, data, NOON, 'stamina', random).ok);
+    assert.deepEqual([box().left, box().over, box().open], [0, true, true]);
+    hungry();
+    assert.deepEqual([gemsOf.buyGood(save, data, NOON, 'stamina', random), dailyOf.buySnack(save, data, NOON)], [{ ok: false, reason: 'limit' }, { ok: false, reason: 'limit' }]);
+    assert.deepEqual([save.gems, dailyOf.staminaState(save, data, NOON).have], [70, 0]);
+    // what else is on the shelf has no count, and is sold as before
+    assert.ok(gemsOf.gemGoods(save, data, NOON).every(({ id, left, over }) => id === 'stamina' || (left === null && over === false)));
+    assert.ok(gemsOf.buyGood(save, data, NOON, 'coins', random).ok && gemsOf.buyGood(save, data, NOON, 'coins', random).ok);
+    assert.deepEqual([save.gems, box().left], [50, 0]);
+    // the day turns over: three again, here and there
+    assert.deepEqual([box(NOON + DAY).left, box(NOON + DAY).over, dailyOf.snacksLeft(save, NOON + DAY)], [3, false, 3]);
+    hungry(NOON + DAY);
+    save.gems = 4;
+    assert.deepEqual(gemsOf.buyGood(save, data, NOON + DAY, 'stamina', random), { ok: false, reason: 'gems', missing: 6 });
+    assert.deepEqual([box(NOON + DAY).short, box(NOON + DAY).left, save.gems, dailyOf.staminaState(save, data, NOON + DAY).have], [6, 3, 4, 0]);
+  });
+
+  test('the callbacks of the two pages buy the same stamina; a refusal stores nothing', () => {
+    const save = finish(saves.defaultSave(), 'hawker');
+    let kept = 0;
+    const on = lifeOf.createLife({ data, getSave: () => save, keep: () => { kept++; } }).callbacks;
+    const have = () => dailyOf.staminaState(save, data, on.now()).have;
+    save.gems = 25;
+    assert.deepEqual([on.buySnack().reason, on.buyGood('stamina').reason, kept, save.gems], ['full', 'full', 0, 25]);
+    dailyOf.spendStamina(save, data, on.now(), have());
+    assert.deepEqual([on.buySnack().stamina, kept, save.gems, have()], [60, 1, 15, 60]);
+    dailyOf.spendStamina(save, data, on.now(), have());
+    assert.deepEqual([on.buyGood('stamina').got, kept, save.gems, have(), dailyOf.snacksLeft(save, on.now())], [[{ kind: 'stamina', count: 60 }], 2, 5, 60, 1]);
+    dailyOf.spendStamina(save, data, on.now(), have());
+    assert.deepEqual([on.buySnack(), on.buyGood('stamina'), kept, save.gems, have()], [{ ok: false, reason: 'gems', missing: 5 }, { ok: false, reason: 'gems', missing: 5 }, 2, 5, 0]);
+  });
+
+  test('a save from before stamina was sold for 钻石 loads: what was eaten today still counts, its coins stay', () => {
+    const items = new Map(), storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } };
+    // as it was stored then: two 点心 bought with coins today, and a save older still that knows neither 钻石 nor 点心
+    const stars = finish(saves.defaultSave(), 'hawker').stars, day = dailyOf.dayOf(NOON);
+    items.set('towkay.save.v1', JSON.stringify({ v: 1, coins: 5000, gems: 25, stars, stamina: { have: 3, at: NOON }, daily: { day, done: { spend: 200 }, chests: [], gift: true, snacks: 2, bags: 1 } }));
+    const save = saves.createStore(storage).load();
+    assert.deepEqual([save.coins, save.gems, save.daily.snacks, dailyOf.snacksLeft(save, NOON), gemsOf.gemGoods(save, data, NOON)[0].left], [5000, 25, 2, 1, 1]);
+    assert.deepEqual(dailyOf.buySnack(save, data, NOON), { ok: true, gems: 10, stamina: 60 });
+    assert.deepEqual([save.coins, save.gems, dailyOf.staminaState(save, data, NOON).have, dailyOf.snacksLeft(save, NOON)], [5000, 15, 63, 0]);
+    dailyOf.spendStamina(save, data, NOON, 60);
+    assert.equal(gemsOf.buyGood(save, data, NOON, 'stamina', seededRandom(5)).reason, 'limit');
+    assert.equal(dailyOf.snacksLeft(save, NOON + DAY), 3, 'and tomorrow is a day like any other');
+    items.set('towkay.save.v1', JSON.stringify({ v: 1, coins: 5000, stars, stamina: { have: 3, at: NOON } }));
+    const older = saves.createStore(storage).load();
+    assert.deepEqual([older.gems, dailyOf.snacksLeft(older, NOON), dailyOf.buySnack(older, data, NOON)], [0, 3, { ok: false, reason: 'gems', missing: 10 }]);
+    assert.deepEqual([older.coins, dailyOf.staminaState(older, data, NOON).have], [5000, 3], 'no 钻石: nothing is sold, and no coins are taken for it');
+  });
+
+  test('lucky bags: only so many a day, for coins and never for 钻石', () => {
     const save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(5);
     save.coins = 1e6;
-    assert.equal(dailyOf.buySnack(save, data, NOON).reason, 'full', 'not on a full stomach');
-    for (let i = 0; i < STAMINA.snack.perDay; i++) {
-      dailyOf.spendStamina(save, data, NOON, dailyOf.staminaState(save, data, NOON).have);
-      assert.ok(dailyOf.buySnack(save, data, NOON).ok);
-    }
-    assert.equal(dailyOf.buySnack(save, data, NOON).reason, 'limit');
+    save.gems = 500;
     assert.ok(dailyOf.buyBags(save, 5, data, NOON, random).ok && dailyOf.buyBags(save, 1, data, NOON, random).ok);
     assert.deepEqual(dailyOf.buyBags(save, 5, data, NOON, random), { ok: false, reason: 'limit', left: 4 });
     assert.equal(dailyOf.bagsLeft(save, NOON + DAY), powersOf.BAG.perDay);
     save.coins = 0;
     assert.equal(dailyOf.buyBags(save, 1, data, NOON + DAY, random).reason, 'coins');
     assert.equal(dailyOf.bagsLeft(save, NOON + DAY), powersOf.BAG.perDay);
+    assert.equal(save.gems, 500, '钻石 buy no bag');
   });
 }
 

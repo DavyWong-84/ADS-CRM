@@ -17,7 +17,7 @@ import { shopsOpen } from './business.js';
 export const STAMINA = {
   max: 55, level: 5, seconds: 60,      // with the ten 精力 everybody begins with: 60
   most: 999,                           // gifts may fill it past its limit, it only does not come back by itself then
-  snack: { gives: 30, perDay: 3 },     // bought with coins, for the price of one lucky bag
+  snack: { gives: 60, gems: 10, perDay: 3 },     // the one way to buy it: for 钻石, only so many a day
 };
 
 /** The time the game goes by. 试玩版 can turn it forward (save.skip). */
@@ -50,19 +50,19 @@ export function spendStamina(save, data, now, count = STAMINA.level) {
   return { ok: true };
 }
 
-export const snackPrice = (save, data) => bagCost(save, 1, data);
-export const snacksLeft = (save, now) => STAMINA.snack.perDay - today(save, now).snacks;
+// Stamina is bought with 钻石 and nothing else. 「吃点心」 on the stamina panel and the 体力便当 of the diamond
+// shelf (gems.js) are this one purchase: the same price, the same amount, one count for the day.
+export const snacksLeft = (save, now) => Math.max(0, STAMINA.snack.perDay - today(save, now).snacks);
 export function buySnack(save, data, now) {
-  const price = snackPrice(save, data);
+  const { gives, gems } = STAMINA.snack;
   if (snacksLeft(save, now) <= 0) return { ok: false, reason: 'limit' };
   const have = staminaState(save, data, now);
   if (have.have >= have.max) return { ok: false, reason: 'full' };
-  if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
-  save.coins -= price;
+  if (save.gems < gems) return { ok: false, reason: 'gems', missing: gems - save.gems };
+  save.gems -= gems;
   save.daily.snacks++;
-  addStamina(save, data, now, STAMINA.snack.gives);
-  note(save, data, now, { spend: price });
-  return { ok: true, price, stamina: STAMINA.snack.gives };
+  addStamina(save, data, now, gives);
+  return { ok: true, gems, stamina: gives };
 }
 
 /* ------------------------------------------------------------- lucky bags */

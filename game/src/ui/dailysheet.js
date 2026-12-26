@@ -368,22 +368,28 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   const way = (icon, name, line, act, cls = '') => h('li', { class: 'tkd-way ' + cls }, h('span', { class: 'tkd-way__icon' }, icon),
     h('span', { class: 'tkd-way__text' }, h('b', null, name), h('small', null, line)), act);
 
+  /** A button with its price in 钻石; `dim`: it cannot be bought right now. `act(button)` on a tap. */
+  function gemButton(name, gems, dim, act) {
+    const buy = h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tkd-way__buy tk-on' + (dim ? ' is-short' : ''), type: 'button', 'aria-label': t`${name}，${gems} 钻石`, onclick: () => act(buy) },
+      gemIcon(), h('span', null, String(gems)));
+    return buy;
+  }
+  // Why 钻石 did not buy it: said the same way here and on the diamond shelf.
+  const refused = ({ reason, missing }) => (reason === 'gems' ? t`还差 ${missing} 颗钻石` : reason === 'full' ? t('体力是满的，先去开档')
+    : reason === 'limit' ? t('今天吃饱了，明天再来') : t('现在用不上，晚一点再来'));
+  const leftToday = (amount, left) => h('span', null, h('em', null, amount), h('span', { class: 'tk-nowrap' }, t`今天还有 ${left} 份`));
+
+  // The one way to buy stamina (daily.js buySnack): for 钻石, a few a day. The 体力便当 of the diamond shelf is the same purchase.
   function snackWay() {
-    const left = rules.snacksLeft(getSave(), on.now()), price = rules.snackPrice(getSave(), data);
+    const left = rules.snacksLeft(getSave(), on.now()), { gives, gems } = STAMINA.snack;
     if (left <= 0) return way(snackIcon(), t('吃点心'), t('今天吃饱了，明天再来'), null, 'is-over');
-    const buy = button(String(price), {
-      variant: 'yellow', cls: 'tk-btn--small tkd-way__buy' + (getSave().coins < price ? ' is-short' : ''),
-      onclick: () => {
-        const res = on.buySnack();
-        if (res.ok) { sfx('buy'); rise(`+${res.stamina}`); holdTaps(400); return; }
-        sfx('error');
-        shake(buy);
-        toast(res.reason === 'coins' ? t`还差 ${res.missing} 金币，开档赚一点再来` : res.reason === 'full' ? t('体力是满的，先去开档') : t('今天吃饱了，明天再来'));
-      },
-    });
-    buy.prepend(h('i', { class: 'tk-coin' }));
-    buy.setAttribute('aria-label', t`吃点心，${price} 金币`);
-    return way(snackIcon(), t('吃点心'), h('span', null, h('em', null, t`体力 +${STAMINA.snack.gives}`), h('span', { class: 'tk-nowrap' }, t`今天还有 ${left} 份`)), buy);
+    return way(snackIcon(), t('吃点心'), leftToday(t`体力 +${gives}`, left), gemButton(t('吃点心'), gems, getSave().gems < gems, (buy) => {
+      const res = on.buySnack();
+      if (res.ok) { sfx('buy'); rise(`+${res.stamina}`); holdTaps(400); return; }
+      sfx('error');
+      shake(buy);
+      toast(refused(res));
+    }));
   }
 
   function ways() {
@@ -404,10 +410,11 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
           button(t('去看看'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => { closeSheet(); show('daily'); } })));
       }
     }
-    return [...list, snackWay()];
+    // not before the player has seen 钻石 (the rule of the pill at the top of the home page)
+    return save.gems > 0 || rules.dailyOpen(save, data) ? [...list, snackWay()] : list;
   }
 
-  // "+30" goes up beside the number.
+  // "+60" goes up beside the number.
   function rise(text) {
     if (prefersLessMotion()) return;
     const place = panel.querySelector('.tkd-meter__number').getBoundingClientRect(), home = staminaEl.getBoundingClientRect();
@@ -417,7 +424,7 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   }
 
   function drawStamina() {
-    const state = staminaNow(), enough = state.have >= STAMINA.level, full = state.next === null;
+    const state = staminaNow(), enough = state.have >= STAMINA.level, full = state.next === null, day = rules.dayOf(on.now());
     const have = h('b', { class: 'tkd-meter__have' }), fill = h('i'), next = h('span'), whole = h('span');
     const put = (now) => {
       have.textContent = String(now.have);
@@ -427,7 +434,8 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
     };
     const tick = () => {
       const now = staminaNow();
-      if ((now.have >= STAMINA.level) !== enough || (now.next === null) !== full || now.max !== state.max) { drawStamina(); return; }
+      // ... and at midnight, when the 点心 of the day are there again
+      if ((now.have >= STAMINA.level) !== enough || (now.next === null) !== full || now.max !== state.max || rules.dayOf(on.now()) !== day) { drawStamina(); return; }
       put(now);
       fill.style.width = share(now.have, now.max) + '%';
     };
@@ -464,32 +472,33 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   const gemPanel = h('div', { class: 'tk-panel tkd-panel tkd-gempanel' });
   const gemsEl = h('section', { class: 'tk-overlay tkd-gems', hidden: true }, gemPanel);
 
-  function goodRow({ id, name, gems, reward, open, short }) {
+  function goodRow({ id, name, gems, reward, open, short, left, over }) {
     const [[icon, , amount]] = rewardParts(reward);
-    const buy = h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tkd-way__buy tk-on' + (short || !open ? ' is-short' : ''), type: 'button', 'aria-label': t`${name}，${gems} 钻石`,
-      onclick: () => {
-        const res = on.buyGood(id);
-        if (res.ok) { sfx('buy'); holdTaps(400); toast(res.got.map((gift) => giftParts(data, gift)[1]).join(t('、'))); return; }
-        sfx('error');
-        shake(buy);
-        toast(res.reason === 'gems' ? t`还差 ${res.missing} 颗钻石` : t('现在用不上，晚一点再来'));
-      } }, gemIcon(), h('span', null, String(gems)));
-    return way(icon, name, h('em', null, amount), buy, open ? '' : 'is-over');
+    if (over) return way(icon, name, t('今天吃饱了，明天再来'), null, 'is-over');
+    return way(icon, name, left === null ? h('em', null, amount) : leftToday(amount, left), gemButton(name, gems, short || !open, (buy) => {
+      const res = on.buyGood(id);
+      if (res.ok) { sfx('buy'); holdTaps(400); toast(res.got.map((gift) => giftParts(data, gift)[1]).join(t('、'))); return; }
+      sfx('error');
+      shake(buy);
+      toast(refused(res));
+    }), open ? '' : 'is-over');
   }
   const gems = {
     el: gemsEl,
     render() {
-      const save = getSave(), top = gemPanel.querySelector('.tkd-ways')?.scrollTop ?? 0;
+      const save = getSave(), top = gemPanel.querySelector('.tkd-ways')?.scrollTop ?? 0, day = rules.dayOf(on.now());
+      const purse = h('p', { class: 'tkd-gemcount' }, gemIcon(), h('b', null, String(save.gems)));
       gemPanel.replaceChildren(
         h('h2', { class: 'tk-panel__title' }, t('钻石')),
-        h('p', { class: 'tkd-gemcount' }, gemIcon(), h('b', null, String(save.gems))),
+        purse,
         h('p', { class: 'tkd-gemfrom' }, t('每周宝箱、签到第 7 天、新店开张都会送钻石。')),
-        h('ul', { class: 'tkd-ways' }, plus.gems.gemGoods(save, data).map(goodRow)),
+        h('ul', { class: 'tkd-ways' }, plus.gems.gemGoods(save, data, on.now()).map(goodRow)),
         h('div', { class: 'tkd-packs' }, h('h3', null, t('买钻石')),
           h('ul', null, plus.gems.GEM_PACKS.map(({ gems: count }) => h('li', null, gemIcon(), h('b', null, `×${count}`)))),
           h('p', null, t('还没开放，敬请期待。'))),
         button(t('好了'), { variant: 'ghost', onclick: () => closeSheet() }));
       if (top) gemPanel.querySelector('.tkd-ways').scrollTop = top;
+      everySecond(purse, () => { if (rules.dayOf(on.now()) !== day) gems.render(); });      // midnight: the 体力便当 of the day are there again
     },
   };
 
