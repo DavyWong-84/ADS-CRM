@@ -1,6 +1,6 @@
 // 员工: the staff of the venues that trade (game/staff.js). One sheet with three pages: 看店 (the venues
 // and who minds them; whoever is to be chosen or looked at comes up in a window, sorted by grade),
-// 派工 (today's errands), 合成 (ten of a grade become one of the next). New ones come from the page of draws.
+// 派工 (today's errands), 合成 (ten of a grade become one of the next; for A and S a window asks who rises). New ones come from the page of draws.
 // Same shape as the other sheets: { el, render(params) }, redrawn by the shell after every change of the save.
 import { h, glyph } from './dom.js';
 import { button, sheetBar, infoButton } from './parts.js';
@@ -25,6 +25,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
 
   let page = 'team';
   // The window: { post: stageId, seat: id of who sits there | null } | { errand: id } (a tap sends) | { all: true, look: id | null }
+  // | { rise: grade, face, picked: ids of the others }
   let win = null, winGrade = 4;
   let fresh = null;            // who came out of the last 合成: { one }
 
@@ -154,6 +155,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
 
   function windowPart() {
     if (!win) return null;
+    if (win.rise !== undefined) return risePart();
     const save = getSave(), list = choosable(), seated = win.seat && save.staff.list.find(({ id }) => id === win.seat);
     const errand = win.errand && rules.errandsToday(save, on.now(), bag()).find(({ id }) => id === win.errand);
     const key = (one) => (win.errand ? rules.worth(one).errand ?? 0 : 0);
@@ -217,19 +219,51 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   /* ------------------------------------------------------------------- 合成 */
 
   const toDraw = () => { win = null; show('draw', { kind: 'staff' }); };
-  // One step: ten of a grade, 燕窝 for the two highest, and who comes out of it.
-  function mergeRow({ grade, have, need, nest, times }) {
-    const side = (of, line, short) => h('div', { class: 'tkm-step__side', style: { '--grade': GRADE_COLOURS[of] } }, h('span', { class: 'tkm-step__face' }, staffIcon({ grade: of, face: of }), letter(of)), h('b', { class: short ? 'is-short' : '' }, line));
-    return h('li', { class: 'tkm-step' + (times ? ' is-ready' : '') },
-      side(grade, `${have}/${need}`, have < need),
+  // One step: ten of a grade, or for the two highest a few of the same person, some others and 燕窝; and who comes out of it.
+  function mergeRow({ grade, have, need, same, nest, ready }) {
+    const side = (of, line, short, more) => h('div', { class: 'tkm-step__side', style: { '--grade': GRADE_COLOURS[of] } }, h('span', { class: 'tkm-step__face' }, staffIcon({ grade: of, face: of }), letter(of)), h('b', { class: short ? 'is-short' : '' }, line), more);
+    return h('li', { class: 'tkm-step' + (ready ? ' is-ready' : '') },
+      side(grade, `${have}/${need}`, have < need, same && h('small', { class: same.have < same.need ? 'is-short' : '' }, t`一样 ${Math.min(same.have, same.need)}/${same.need}`)),
       nest && [h('i', { class: 'tkm-step__sign' }, '+'), h('div', { class: 'tkm-step__side is-thing' }, h('span', { class: 'tkm-step__face' }, stockIcon('nest')), h('b', { class: nest.have < nest.need ? 'is-short' : '' }, `${nest.have}/${nest.need}`))],
       h('i', { class: 'tkm-step__sign' }, glyph('next')),
       side(grade + 1, GRADES[grade + 1].name),
-      h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tkm-step__go tk-on', type: 'button', disabled: !times, onclick: () => merge(grade) }, t('合成')));
+      same ? h('button', { class: `tk-btn tk-btn--small tk-btn--${ready ? 'yellow' : 'paper'} tkm-step__go tk-on`, type: 'button', disabled: !have, onclick: () => openRise(grade) }, t('选人'))
+        : h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tkm-step__go tk-on', type: 'button', disabled: !ready, onclick: () => merge(grade) }, t('合成')));
   }
-  function merge(grade) {
-    const res = on.mergeStaff(grade);
+  // Who rises to 名厨 or 厨神: all the people of the grade below, and who goes for the one that is chosen.
+  function openRise(grade) { win = { rise: grade, face: rules.risers(getSave(), grade)[0].face, picked: [] }; sfx('tap'); render(); }
+  function risePart() {
+    const save = getSave(), { rise: grade, face } = win, { need, same, nest } = rules.mergeState(save)[grade], { alike, any, pool } = rules.party(save, grade, face, win.picked);
+    const next = { grade: grade + 1, face }, legend = rules.legendOf(next), full = alike.length === same.need && any.length === need - same.need, enough = nest.have >= nest.need;
+    // another one instead of this one: the next in the row who does not go yet
+    const swap = (at) => {
+      const from = pool.indexOf(any[at]), other = [...pool.slice(from + 1), ...pool.slice(0, from)].find((one) => !any.includes(one));
+      if (!other) { sfx('error'); return; }
+      win.picked = any.map((one, i) => (i === at ? other.id : one.id)); sfx('tap'); render();
+    };
+    const slot = (one, word, tap) => h(tap && one ? 'button' : 'div', { class: 'tkm-slot' + (one ? '' : ' is-empty') + (tap && one ? ' tk-on' : ''), ...(tap && one ? { type: 'button', onclick: tap, 'aria-label': t`随意：${plainName(one)}，点一下换人` } : {}), style: { '--grade': GRADE_COLOURS[grade] } },
+      h('span', { class: 'tkm-slot__face' }, one ? staffIcon(one) : '?'), h('small', null, word));
+    return h('div', { class: 'tkm-window', onclick: (event) => { if (event.target === event.currentTarget) closeWindow(); } },
+      h('div', { class: 'tkm-win tkm-rise', role: 'dialog', 'aria-modal': 'true' },
+        h('header', null, h('h3', null, t`升 ${gradeName(grade + 1)}：选谁？`, infoButton(() => el, t('合成'), ABOUT.merge)),
+          h('button', { class: 'tkm-win__close tk-on', type: 'button', 'aria-label': t('关闭'), onclick: closeWindow }, glyph('cross'))),
+        h('div', { class: 'tkm-people' }, rules.risers(save, grade).map((one) => {
+          const count = one.ones.length;
+          return h('button', { class: 'tkm-person tk-on' + (one.face === face ? ' is-current' : ''), type: 'button', 'aria-pressed': String(one.face === face), style: { '--grade': GRADE_COLOURS[grade] },
+            onclick: () => { win.face = one.face; win.picked = []; sfx('tap'); render(); } }, staffIcon({ grade, face: one.face }), h('b', null, plainName(one)), h('span', { class: count < same.need ? 'is-short' : '' }, `${count}/${same.need}`));
+        })),
+        h('div', { class: 'tkm-rise__out', style: { '--grade': GRADE_COLOURS[grade + 1] } },
+          h('span', { class: 'tkm-step__face' }, staffIcon(next), letter(grade + 1)),
+          h('div', null, h('b', null, fullName(next)), h('small', null, legend ? legend.line : t`看店：这间店每小时 +${percent(GRADES[grade + 1].income)}`),
+            legend && save.staff.list.some((one) => one.face === face && one.grade >= rules.LEGEND_FROM) && h('small', { class: 'is-short' }, t('这位厨神已经有了，能力只算一次。')))),
+        h('div', { class: 'tkm-slots' }, Array.from({ length: same.need }, (_, i) => slot(alike[i], i ? t('一样') : t('自己'))), Array.from({ length: need - same.need }, (_, i) => slot(any[i], t('随意'), () => swap(i)))),
+        h('div', { class: 'tkm-rise__go' }, h('span', { class: 'tkm-nest' }, stockIcon('nest'), h('b', { class: enough ? '' : 'is-short' }, `${nest.have}/${nest.need}`)),
+          button(t('合成'), { variant: 'yellow', disabled: !full || !enough, onclick: () => merge(grade, face, any.map(({ id }) => id)) }))));
+  }
+  function merge(grade, face, picked) {
+    const res = on.mergeStaff(grade, face, picked);
     if (!res.ok) return;
+    win = null;
     fresh = { one: res.one };
     sfx(res.one.grade >= 3 ? 'fever' : 'star');
     render();
@@ -258,7 +292,9 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       h('ul', { class: 'tkm-about' }, GRADES.map(({ income, points }, grade) => h('li', null, letter(grade), h('b', null, gradeName(grade)), h('span', null, `+${percent(income)}` + (points ? t`，属性 +${points}` : ''))))),
       h('p', null, Object.values(PERKS).map(({ name }) => name).join(t('、')) + t('：每位员工有一样专长，点开全部员工就看得到。'))],
     errands: () => h('p', null, t('每件差事一天一次，明天换新的。派出去的员工要到回来才有空。')),
-    merge: () => [h('p', null, t('同一级的空闲员工，够数就合成 1 位高一级的。看店和派工中的不会用到。')), h('p', null, t('升 A 级和 S 级还要燕窝：派工「去燕屋采燕窝」和每周最后一个宝箱才有。'))],
+    merge: () => [h('p', null, t('同一级的空闲员工，够数就合成 1 位高一级的。看店和派工中的不会用到。')),
+      [2, 3].map((grade) => h('p', null, t`升 ${GRADES[grade + 1].letter} 级：自己 + ${rules.MERGE.same[grade] - 1} 位一样的 + ${rules.MERGE.people[grade] - rules.MERGE.same[grade]} 位随意的。`)),
+      h('p', null, t('「一样」是同一级的同一位员工。随意的那几位，点一下可以换人。')), h('p', null, t('升 A 级和 S 级还要燕窝：派工「去燕屋采燕窝」和每周最后一个宝箱才有。'))],
   };
 
   /* ------------------------------------------------------------------ sheet */

@@ -94,7 +94,7 @@
 @media (min-height: 760px) { .tkm-seat { min-height: 76px; --tk-icon: 42px; } }
 
 /* the window: who is to go, one grade at a time */
-.tkm-window { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 14px 12px; background: rgba(12, 8, 28, 0.78); animation: tkm-dim 0.16s ease-out both; }
+.tkm-window { position: absolute; inset: 0; z-index: 3; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: 14px 12px; background: rgba(12, 8, 28, 0.78); animation: tkm-dim 0.16s ease-out both; }
 .tkm-win { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; max-height: 100%; padding: 12px 12px 14px; border: 2px solid rgba(255, 244, 220, 0.4); border-radius: 18px; background: var(--tk-night-up); color: var(--tk-paper); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); animation: tkm-up 0.2s ease-out both; }
 .tkm-win header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
 .tkm-win h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 0 4px; color: var(--tk-yellow); font: 700 var(--tk-fs-5)/1.25 var(--tk-font-display); }
@@ -129,6 +129,8 @@
 .tkm-step__side { display: grid; justify-items: center; gap: 2px; flex: 0 0 56px; }
 .tkm-step__side b { font: 700 var(--tk-fs-3)/1.25 var(--tk-font-body); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tkm-step__side b.is-short { color: var(--tk-red); }
+.tkm-step__side small { font-size: var(--tk-fs-1); line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tkm-step__side small.is-short { color: var(--tk-red); font-weight: 700; }
 .tkm-step__face { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--tk-ink); border-radius: 50%; background: color-mix(in srgb, var(--grade) 45%, #fff); --tk-icon: 40px; }
 .tkm-step__face .tkm-letter { position: absolute; top: -6px; right: -7px; }
 .tkm-step__side.is-thing .tkm-step__face { background: none; border-color: transparent; --tk-icon: 46px; }
@@ -163,3 +165,27 @@
 /* 厨神: golden rays behind the head */
 :is(.tkm-seat, .tkm-person, .tkm-face, .tkm-step__face, .tkh-team__seat):has(> .tkl-staff.is-s) { background: radial-gradient(circle at 50% 42%, rgba(255, 246, 204, 0.95), rgba(255, 214, 92, 0.25) 62%), repeating-conic-gradient(from 6deg at 50% 42%, #FFE48A 0 11deg, #F2A100 11deg 22deg); }
 .tkm-person:has(> .tkl-staff.is-s) { background: linear-gradient(rgba(255, 233, 168, 0) 56px, #FFE9A8 70px), radial-gradient(circle at 50% 36px, rgba(255, 246, 204, 0.95), rgba(255, 214, 92, 0.25) 46px), repeating-conic-gradient(from 6deg at 50% 36px, #FFE48A 0 11deg, #F2A100 11deg 22deg); }
+
+/* who rises to 名厨 or 厨神: the people to choose from, who comes out, and who goes for it */
+.tkm-rise h3 .tk-info { flex: none; }
+.tkm-rise .tkm-people { flex: 0 1 auto; grid-auto-rows: max-content; min-height: 104px; }
+.tkm-rise h3:lang(th) { font-size: var(--tk-fs-4); }
+.tkm-rise .tkm-person { min-height: 0; padding-bottom: 4px; }
+.tkm-person span.is-short { color: var(--tk-red); }
+.tkm-rise__out { display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px; border-radius: 14px; background: var(--tk-paper); color: var(--tk-ink); }
+.tkm-rise__out > div { display: grid; gap: 2px; min-width: 0; }
+.tkm-rise__out b { font: 700 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkm-rise__out small.is-short { color: var(--tk-red); }
+.tkm-rise__out small:not(.is-short) { color: #0A6246; }
+.tkm-rise__out small { font-size: var(--tk-fs-2); font-weight: 700; line-height: 1.3; }
+.tkm-rise__out .tkm-step__face { flex: none; }
+.tkm-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.tkm-slot { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: var(--tk-paper); font: inherit; }
+.tkm-slot__face { display: grid; place-items: center; width: 100%; aspect-ratio: 1; overflow: hidden; border: 2px solid var(--tk-ink); border-radius: 12px; background: color-mix(in srgb, var(--grade) 45%, #fff); }
+.tkm-slot__face > .tkl-staff { width: 100%; height: 100%; }
+.tkm-slot small { font-size: var(--tk-fs-1); line-height: 1.2; white-space: nowrap; }
+button.tkm-slot:active { translate: 0 2px; }
+.tkm-slot.is-empty .tkm-slot__face { border-style: dashed; border-color: rgba(255, 244, 220, 0.5); background: none; font: 700 var(--tk-fs-5)/1 var(--tk-font-display); opacity: 0.7; }
+.tkm-rise__go { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-left: 4px; }
+.tkm-rise__go .tkm-nest { font-size: var(--tk-fs-4); --tk-icon: 34px; }
+.tkm-rise__go b.is-short { color: #FF9A8F; }

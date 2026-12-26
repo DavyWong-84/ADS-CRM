@@ -2939,7 +2939,7 @@ function shopTests() {
     assert.deepEqual(store.load().staff.sent, { day: '', week: '' });
   });
 
-  test('staff: what they add where they mind a shop, ten, then five of a grade make one of the next', () => {
+  test('staff: what they add where they mind a shop; ten of a grade, then six with some of the same person, make one of the next', () => {
     assert.deepEqual(staffOf.GRADES.map(({ income }) => income), [0.01, 0.02, 0.04, 0.1, 0.24]);      // the owner's own numbers
     const save = finish(saveAt(1), 'hawker', 1), random = seededRandom(5);
     businessOf.openShops(save, data, NOON);
@@ -2963,14 +2963,28 @@ function shopTests() {
     assert.deepEqual(staffOf.mergeable(save), [0]);
     const before = save.staff.list.length, { one } = staffOf.merge(save, 0);
     assert.deepEqual([one.grade, save.staff.list.length, staffOf.merge(save, 0).ok], [1, before - 9, false]);
-    // A and S: five each, and 燕窝 besides; nothing comes after S
-    assert.deepEqual([MERGE.people, MERGE.nest], [[10, 10, 5, 5], [0, 0, 5, 5]]);
+    // A and S: himself, one or two of the same person, and others to make six; 燕窝 besides; nothing comes after S
+    assert.deepEqual([MERGE.people, MERGE.same, MERGE.nest], [[10, 10, 6, 6], [0, 0, 2, 3], [0, 0, 5, 5]]);
+    const person = (grade, face) => staffOf.recruit(save, { grade, perk: 'keeper', face });
     for (const grade of [2, 3]) {
-      for (let i = free(grade); i < 5; i++) hired(save, grade);
-      save.stock.nest = 4;
-      assert.equal(staffOf.merge(save, grade).reason, 'nest');
+      const alike = MERGE.same[grade], step = () => staffOf.mergeState(save)[grade], left = () => staffOf.freeStaff(save).filter((one) => one.grade === grade);
+      save.staff.list = save.staff.list.filter((one) => one.grade !== grade);
+      for (let face = 0; face < 6; face++) person(grade, face);
       save.stock.nest = 5;
-      assert.deepEqual([staffOf.merge(save, grade).one.grade, save.stock.nest, free(grade)], [grade + 1, 0, 0]);
+      assert.deepEqual([step().have, step().same, step().ready, staffOf.merge(save, grade).reason], [6, { have: 1, need: alike }, false, 'same']);      // six, but no two of one person
+      for (let i = 1; i < alike; i++) person(grade, 3);
+      person(grade, 5);
+      save.stock.nest = 4;
+      assert.deepEqual([staffOf.merge(save, grade).reason, staffOf.mergeable(save).includes(grade)], ['nest', false]);
+      save.stock.nest = 5;
+      assert.ok(staffOf.mergeable(save).includes(grade));
+      assert.equal(staffOf.merge(save, grade, 1).reason, 'same');          // there is only one of that person
+      // the others: those there are fewest of go first, unless somebody else was picked
+      const own = staffOf.party(save, grade, 3), wish = own.pool.at(-1), picked = staffOf.party(save, grade, 3, [wish.id]);
+      assert.deepEqual([own.alike.map(({ face }) => face), own.any.length, new Set([...own.alike, ...own.any]).size], [Array(alike).fill(3), 6 - alike, 6]);
+      assert.ok(own.any.every(({ face }) => face !== 3) && picked.any.includes(wish) && picked.any.length === own.any.length);
+      const had = left().length, { one } = staffOf.merge(save, grade, 3, [wish.id]);
+      assert.deepEqual([one.grade, one.face, save.stock.nest, left().length, left().includes(wish)], [grade + 1, 3, 0, had - 6, false]);
     }
     assert.equal(staffOf.merge(save, 4).ok, false);
     // hiring: as many as there are coins for, ten are a tenth cheaper, and the house has room for so many

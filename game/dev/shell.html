@@ -52,7 +52,7 @@ function playedTo(levelId, { level = 1, stars = 2, coins = 0, kit = {}, ...more 
   return Object.assign(save, more);
 }
 // staff of these grades: the first of them mind the venues in turn, the rest are free
-const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: i * 5 + grade, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [], sent: { day: today, week: '' } }; };
+const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: (i * 5 + grade) % 12, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [], sent: { day: today, week: '' } }; };
 const shops = (hours, levels) => Object.fromEntries(Object.entries(levels).map(([id, lv]) => [id, { lv, at: Date.now() - hours * HOUR }]));
 const SAVES = {
   new: () => defaultSave(),

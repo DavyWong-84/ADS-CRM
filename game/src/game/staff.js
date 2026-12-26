@@ -121,8 +121,11 @@ export function legendPowers(save) {
 
 /** `price`: in lucky bags, like that of a 建材包: all three draws cost the same; `most`: room in the house. */
 export const HIRE = { price: 1, most: 99 };
-/** By the grade that is given: so many of it, all free, become one of the next; `nest`: the 燕窝 that step asks for besides. */
-export const MERGE = { people: [10, 10, 5, 5], nest: [0, 0, 5, 5] };
+/**
+ * By the grade that is given: so many of it, all free, become one of the next; `same`: how many of them must be the
+ * same person, the one who rises among them (0: anybody will do); `nest`: the 燕窝 that step asks for besides.
+ */
+export const MERGE = { people: [10, 10, 6, 6], same: [0, 0, 2, 3], nest: [0, 0, 5, 5] };
 
 /** Seats in a building of that level: 1, from level 6 two, from 11 three, from 16 four. */
 export const seatsOf = (level) => 1 + Math.floor((Math.max(1, level) - 1) / 5);
@@ -193,23 +196,41 @@ export function hire(save, bag, random, count = 1) {
 }
 
 /**
- * The four steps from a grade to the next: [{ grade, have, need, nest: { have, need } | null, times }]. have: the free
- * ones (whoever minds a venue or is on an errand is not taken); times: how often it can be done now.
+ * The four steps from a grade to the next: [{ grade, have, need, same: { have, need } | null, nest: { have, need } | null,
+ * ready }]. have: the free ones (whoever minds a venue or is on an errand is not taken); same: the most there are of one person.
  */
 export function mergeState(save) {
   const free = freeStaff(save), nest = stockOf(save, 'nest');
   return MERGE.nest.map((need, grade) => {
-    const have = free.filter((one) => one.grade === grade).length;
-    const people = MERGE.people[grade];
-    return { grade, have, need: people, nest: need ? { have: nest, need } : null, times: Math.min(Math.floor(have / people), need ? Math.floor(nest / need) : Infinity) };
+    const have = free.filter((one) => one.grade === grade).length, people = MERGE.people[grade], alike = MERGE.same[grade], most = risers(save, grade)[0]?.ones.length ?? 0;
+    return { grade, have, need: people, same: alike ? { have: most, need: alike } : null, nest: need ? { have: nest, need } : null, ready: have >= people && most >= alike && nest >= need };
   });
 }
-export const mergeable = (save) => mergeState(save).filter(({ times }) => times > 0).map(({ grade }) => grade);
-/** The free ones of a grade become one of the next: he keeps the name and the perk of the first. */
-export function merge(save, grade) {
+export const mergeable = (save) => mergeState(save).filter(({ ready }) => ready).map(({ grade }) => grade);
+/** Who can rise from a grade: [{ face, ones }], a person and all the free ones of him, those there are most of first. */
+export function risers(save, grade) {
+  const people = new Map();
+  for (const one of freeStaff(save)) if (one.grade === grade) people.set(one.face, [...(people.get(one.face) ?? []), one]);
+  return [...people].map(([face, ones]) => ({ face, ones })).sort((a, b) => b.ones.length - a.ones.length || a.face - b.face);
+}
+/**
+ * Who goes when a person rises: { alike: [himself, the same ones], any: [the others], pool }. pool: everybody who can be
+ * one of the others, first those there are fewest of, so that nobody's pair is broken up without need; `picked`: ids chosen for them.
+ */
+export function party(save, grade, face, picked = []) {
+  const people = risers(save, grade), own = people.find((one) => one.face === face)?.ones ?? [], alike = own.slice(0, MERGE.same[grade]);
+  const pool = [...people.filter((one) => one.face !== face).reverse().flatMap(({ ones }) => ones), ...own.slice(alike.length)];
+  const wanted = picked.map((id) => pool.find((one) => one.id === id)).filter(Boolean), rest = pool.filter((one) => !wanted.includes(one));
+  return { alike, any: [...wanted, ...rest].slice(0, MERGE.people[grade] - MERGE.same[grade]), pool };
+}
+/** Free ones of a grade become one of the next: he keeps the name and the perk of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are. */
+export function merge(save, grade, face, picked) {
   const step = mergeState(save)[grade];
-  if (!step?.times) return { ok: false, reason: step && step.have >= step.need ? 'nest' : 'few' };
-  const given = freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need);
+  if (!step || step.have < step.need) return { ok: false, reason: 'few' };
+  const { alike, any } = step.same ? party(save, grade, face ?? risers(save, grade)[0].face, picked) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need) };
+  const given = [...alike, ...any];
+  if (step.same && alike.length < step.same.need) return { ok: false, reason: 'same' };
+  if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };
   save.staff.list = save.staff.list.filter((one) => !given.includes(one));
   if (step.nest) addStock(save, 'nest', -step.nest.need);
   return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face) };

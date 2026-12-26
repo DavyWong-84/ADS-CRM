@@ -83,7 +83,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // staff and building materials (game/staff.js)
     buyCrates: (count) => run((save) => staff.buyCrates(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
     hireStaff: (count) => run((save) => staff.hire(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
-    mergeStaff: (grade) => run((save) => staff.merge(save, grade)),
+    mergeStaff: (grade, face, picked) => run((save) => staff.merge(save, grade, face, picked)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
     unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
     sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
