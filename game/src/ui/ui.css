@@ -779,6 +779,7 @@
 .tk-starstamp.is-stamped:nth-child(3) { rotate: 11deg; }
 /* what the next star takes, right under the stars */
 .tk-bill__next { margin-bottom: 2px; color: rgba(42, 26, 20, 0.78); font-size: var(--tk-fs-2); line-height: 28px; text-align: center; }
+.tk-bill__went { margin: 0 0 4px; color: rgba(42, 26, 20, 0.62); font-size: var(--tk-fs-1); line-height: 1.4; text-align: center; }
 .tk-bill__next .tk-glyph { display: inline-block; margin-right: 3px; color: var(--tk-red); vertical-align: -0.12em; }
 .tk-bill__next b { color: var(--tk-red); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
 .tk-bill__verdict { font: 400 var(--tk-fs-4)/1.4 var(--tk-font-display); text-align: center; }
@@ -1231,6 +1232,15 @@
 .is-arranging .tk-hud > :not(.tk-tags) { visibility: hidden; }
 .tk-arrange { position: absolute; inset: 0; padding: calc(var(--tk-safe-t) + 12px) var(--tk-sp-4) 0; background: linear-gradient(180deg, rgba(17, 12, 36, 0.86) 34%, rgba(17, 12, 36, 0) 60%); }
 .tk-arrange__board { width: min(100%, 380px); margin: 0 auto; padding: var(--tk-sp-4); gap: var(--tk-sp-2); text-align: center; pointer-events: auto; }
+/* how a tray is moved: a hand goes from one tray to the next until the player puts a finger down */
+.tk-arrange__hand { position: absolute; left: 0; top: 0; width: 46px; height: 46px; margin: -8px 0 0 -16px; pointer-events: none; color: #fff; font-size: 46px; --tk-icon: 46px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.7)); animation: tk-drag-demo 2.3s ease-in-out infinite; }
+.tk-arrange__hand .tk-glyph { display: block; width: 46px; height: 46px; }
+@keyframes tk-drag-demo {
+  0%, 12% { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(1.2); }
+  22%, 30% { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(0.9); }
+  70%, 84% { opacity: 1; transform: translate(var(--x1), var(--y1)) scale(0.9); }
+  100% { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1.2); }
+}
 .tk-arrange__board .tk-panel__title { margin: 0; font-size: var(--tk-fs-5); }
 
 /* Chit with one big "next ingredient": its picture, how far along the dish is, and its name. */
@@ -1550,6 +1560,23 @@
 .tk-toasts { position: absolute; left: 0; right: 0; bottom: calc(var(--tk-safe-b) + 96px); display: grid; place-items: center; padding: 0 var(--tk-sp-4); }
 /* during a level and on the bill: at the top (ui.js sets `top`), clear of trays and buttons */
 .tk-toasts.is-top { bottom: auto; }
+/* experience from outside a level: a chip that rises under the top row and fades */
+.tk-xpchips { position: absolute; left: 0; right: 0; top: calc(var(--tk-safe-t) + 86px); display: grid; place-items: center; pointer-events: none; }
+.tk-xpchip { padding: 5px 16px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: #7CC7FF; color: var(--tk-ink); font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); box-shadow: 0 3px 0 rgba(12, 8, 28, 0.45); animation: tk-xpchip 1.6s ease-out both; }
+@keyframes tk-xpchip { 0% { opacity: 0; transform: translateY(18px) scale(0.6); } 14% { opacity: 1; transform: translateY(0) scale(1.15); } 24% { transform: scale(1); } 75% { opacity: 1; transform: translateY(-8px); } 100% { opacity: 0; transform: translateY(-34px); } }
+/* a level of the hero: over everything, for a moment */
+.tk-levelup { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(closest-side, rgba(255, 214, 92, 0.28), rgba(12, 8, 28, 0.78)); animation: tk-levelup-in 0.22s ease-out both; }
+.tk-levelup[hidden] { display: none; }
+.tk-levelup__rays { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; background: repeating-conic-gradient(rgba(255, 214, 92, 0.34) 0 10deg, transparent 10deg 20deg); -webkit-mask-image: radial-gradient(closest-side, #000 22%, transparent 72%); mask-image: radial-gradient(closest-side, #000 22%, transparent 72%); animation: tk-levelup-turn 14s linear infinite; }
+.tk-levelup__bit { position: absolute; left: 50%; top: 46%; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: tk-levelup-bit 1.5s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
+.tk-levelup__card { position: relative; display: grid; justify-items: center; gap: 2px; padding: 16px 34px 18px; border: 3px solid var(--tk-ink); border-radius: 22px; background: var(--tk-paper); color: var(--tk-ink); box-shadow: 0 6px 0 rgba(12, 8, 28, 0.5); text-align: center; animation: tk-levelup-card 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.tk-levelup__card small { color: var(--tk-red); font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); letter-spacing: 0.08em; }
+.tk-levelup__card b { font: 400 40px/1.15 var(--tk-font-display); }
+.tk-levelup__card span { margin-top: 4px; padding: 3px 14px; border-radius: var(--tk-r-pill); background: var(--tk-yellow); font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+@keyframes tk-levelup-in { from { opacity: 0; } }
+@keyframes tk-levelup-turn { to { rotate: 360deg; } }
+@keyframes tk-levelup-card { 0% { opacity: 0; transform: scale(0.3) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.12) rotate(2deg); } 100% { transform: none; } }
+@keyframes tk-levelup-bit { 0% { opacity: 1; transform: none; } 55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--turn)); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 110px)) rotate(var(--turn)); } }
 .tk-toast {
   max-width: 320px;
   padding: var(--tk-sp-2) var(--tk-sp-4);

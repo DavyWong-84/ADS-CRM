@@ -16,4 +16,10 @@
 .tkl-bill__line .tk-icon { flex: none; }
 .tkl-bill__xp { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 7px; font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); --tk-icon: 28px; }
 .tkl-bill__xp .tkl-bar { --tkl-bar: #7CC7FF; background: rgba(42, 26, 20, 0.16); }
-.tkl-bill__up { display: flex; align-items: center; gap: 10px; font-size: var(--tk-fs-3); }
+.tkl-bill__xp .tkl-bar i { transition: width 0.65s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.tkl-bill__gain { display: inline-block; min-width: 4.6em; text-align: right; }
+.tkl-bill__xp.is-gaining .tkl-bill__gain { color: #1F6FB5; animation: tkl-gain 0.75s ease-out; }
+.tkl-bill__xp.is-up .tkl-bar { animation: tkl-full 0.5s ease-out; }
+.tkl-bill__xp.is-up > b { color: var(--tk-red); animation: tkl-gain 0.6s ease-out; }
+@keyframes tkl-gain { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes tkl-full { 0% { box-shadow: 0 0 0 0 rgba(124, 199, 255, 0.9); filter: brightness(1.8); } 100% { box-shadow: 0 0 0 14px rgba(124, 199, 255, 0); filter: none; } }

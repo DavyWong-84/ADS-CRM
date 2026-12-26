@@ -2,11 +2,12 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, upgradesOn, TRIAL_SAVE_KEY } from './game/save.js';
+import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
 import { ownedDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
+import { createDishLesson } from './game/dishlesson.js';
 import { createStage } from './stage/stage.js';
 import { createArranger } from './arrange.js';
 import { createIcons } from './stage/icons.js';
@@ -27,6 +28,7 @@ const MAX_ASPECT = 0.72;
 const LONG_PRESS_MS = 520;
 const HINT_LEVELS = 3; // the next ingredient is highlighted on the counter in a venue's first levels...
 // ...and in every level that brings something new to cook (a dish, a request, a station)
+const DISHES_TAUGHT = 3;     // new dishes of a venue whose first helping is made together (game/dishlesson.js)
 const hintsFor = (level, index) => index < HINT_LEVELS || !!level.tutorial || !!(level.intro && (level.intro.dish || level.intro.mod));
 const DUMP_TIP_GAP_MS = 9000;
 
@@ -318,8 +320,9 @@ function startLevel(levelId, paidUses = {}) {
   G.gifts = [];
   G.skillsUsed = 0;
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
-  G.sim = createSim({ level, stage: stageDef, data, loadout, seed, powers });
-  G.tutorial = G.lesson ? createTutorial(G.lesson.script, G.sim) : null;
+  // with a lesson about a dish the first customer orders it (sim.js lessonFirst)
+  G.sim = createSim({ level: G.lesson && G.lesson.dish ? { ...level, tutorial: 'dish' } : level, stage: stageDef, data, loadout, seed, powers });
+  G.tutorial = !G.lesson ? null : G.lesson.dish ? createDishLesson({ sim: G.sim, data, recipe: G.lesson.dish }) : createTutorial(G.lesson.script, G.sim);
   G.hintOn = G.save.settings.hints && hintsFor(level, index);
   speed.settle = 1;
   const tall = level.twoItems > 0;
@@ -333,7 +336,6 @@ function startLevel(levelId, paidUses = {}) {
   G.mode = 'play';
   app.dataset.screen = 'hud';
   ui.show('hud', { level, stage: stageDef, powers });
-  if (Object.values(G.save.stars).filter((count) => count > 0).length >= 2) tipOnce('trayTip', t('食材位置不顺手？按暂停，点「摆食材」自己换'));
 }
 
 // The kitchen stands still and the player moves the trays about. then: see G.arrangeThen.
@@ -344,9 +346,12 @@ function arrangeTrays(then) {
   G.arrangeThen = then;
   G.arranger = createArranger({
     trays: stage.trays, sound: (name) => audio.play(name),
-    onChange: (order) => { G.save.trays[stageId] = order; G.save.seen.trayTip = true; keep(null); },
+    onChange: (order) => { G.save.trays[stageId] = order; G.save.seen.trayTip = true; G.save.seen.trayMoved = true; keep(null); },
   });
-  ui.show('arrange', { start: then === 'start' });
+  // until the player has moved a tray once, a hand shows how: from the first tray to the one beside it
+  const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id));
+  const demo = !G.save.seen.trayMoved && from && to && from.visible && to.visible ? { from, to } : null;
+  ui.show('arrange', { start: then === 'start', demo });
 }
 
 // The guided steps a level begins with, or null: its own, or the lesson about skills and red packets
@@ -357,7 +362,13 @@ function lessonOf(level) {
   const own = level.tutorial && { script: data.TUTORIALS[level.tutorial], seenKey: 'tut:' + level.tutorial };
   if (own && !G.save.seen[own.seenKey]) return own;
   const skills = { script: LESSON.script, seenKey: 'tut:' + LESSON.key, packet: true };
-  return plus.collection.reached(level.id, LESSON.from, data) && !G.save.seen[skills.seenKey] ? skills : null;
+  if (plus.collection.reached(level.id, LESSON.from, data) && !G.save.seen[skills.seenKey]) return skills;
+  // a new dish: its first helping is made together, once, by a player who has not passed this level yet
+  // (the first few of a venue only: after those the player knows how its kitchen works)
+  const dish = !level.tutorial && level.intro && level.intro.dish;
+  if (!dish || G.save.seen['dish:' + dish] || G.save.stars[level.id] > 0) return null;
+  const nth = G.entry.stageDef.levels.filter((l) => !l.tutorial && l.intro && l.intro.dish).findIndex((l) => l.id === level.id);
+  return nth >= 0 && nth < DISHES_TAUGHT ? { dish, seenKey: 'dish:' + dish } : null;
 }
 
 // The bought upgrades of a venue as things in the shop. What was bought since the
@@ -406,10 +417,6 @@ function finishLevel() {
     if (G.mode !== 'play' || !G.ended) return;
     ui.show('result', { level, result, reward, gifts: G.gifts, news, gained });
     G.billShown = true;
-    // the first time the coins are enough for something, say where they can be spent
-    const stageId = G.entry.stageId;
-    const canBuy = upgradesOn(G.save, stageId, data).some((u) => upgradeState(G.save, stageId, u.id, data).affordable);
-    if (canBuy) tipOnce('shopTip', t('金币够了！点「升级」给店里添点装备'));
   }, 1500);
 }
 

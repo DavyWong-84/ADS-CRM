@@ -18,6 +18,8 @@ import { createHud, hudScale } from './hud.js';
 import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
 import { stageOfLevel } from './venues.js';
+import { prefersLessMotion } from './dom.js';
+import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
 const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'staff', 'tryout'];
@@ -102,6 +104,9 @@ function markScrolls(root) {
   soon();
 }
 
+const CHEER_MS = 2300;             // how long a level-up stays without a tap
+const CHEER_COLOURS = ['#FFD65C', '#FF6B5E', '#7CC7FF', '#8FE388', '#FFF6E0'];
+
 export function createUI({ root, data, icons, audio, on, keepsProgress = true, plus }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
@@ -123,6 +128,44 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const coach = createCoach({ on, hudAnchor: hud.anchorOf });
   const toastBox = h('div', { class: 'tk-toasts', 'aria-live': 'polite' });
 
+  // A level of the hero is a moment: rays, confetti and a fanfare over whatever is showing. It asks
+  // nothing of the player and goes by itself; a tap sends it away sooner.
+  const cheerBox = h('div', { class: 'tk-levelup', hidden: true });
+  let cheerTimer = 0;
+  const endCheer = () => { clearTimeout(cheerTimer); cheerBox.hidden = true; cheerBox.replaceChildren(); };
+  cheerBox.addEventListener('pointerdown', endCheer);
+  function levelUp(level, points) {
+    clearTimeout(cheerTimer);
+    const bits = prefersLessMotion() ? [] : Array.from({ length: 34 }, (_, i) => {
+      const turn = (i / 34) * Math.PI * 2, out = 90 + ((i * 53) % 110);
+      return h('i', { class: 'tk-levelup__bit', style: { background: CHEER_COLOURS[i % CHEER_COLOURS.length], '--x': `${Math.round(Math.cos(turn) * out)}px`, '--y': `${Math.round(Math.sin(turn) * out - 60)}px`, '--turn': `${(i * 131) % 720 - 360}deg`, 'animation-delay': `${(i % 6) * 28}ms` } });
+    });
+    cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
+      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`), points > 0 && h('span', null, t`属性点 +${points}`)));
+    cheerBox.hidden = false;
+    sfx('levelup');
+    cheerTimer = setTimeout(endCheer, CHEER_MS);
+  }
+  // Experience from outside a level (a daily task, a chest): a chip that rises and fades.
+  const xpBox = h('div', { class: 'tk-xpchips', 'aria-hidden': 'true' });
+  function xpChip(amount) {
+    const chip = h('b', { class: 'tk-xpchip' }, t`经验 +${amount}`);
+    xpBox.replaceChildren(chip);
+    sfx('xp');
+    setTimeout(() => chip.remove(), 1600);
+  }
+  // The hero's level and experience as last seen. In a level and on its bill nothing is said here: the
+  // bill shows both itself (plusmenus.js billLife).
+  let heroSeen = null;
+  function watchHero() {
+    if (!save.hero) return;
+    const before = heroSeen, { level } = plus.hero.heroLevel(save), xp = save.hero.xp;
+    heroSeen = { level, xp };
+    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who') return;
+    xpChip(xp - before.xp);
+    if (level > before.level) setTimeout(() => levelUp(level, (level - before.level) * plus.hero.POINTS_PER_LEVEL), 450);
+  }
+
   const menus = createMenus({
     data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
     getSave: () => save,
@@ -137,12 +180,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     show: (screen, params) => show(screen, params),
     closeSheet,
     toast,
+    levelUp,
   });
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
   const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
-    menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox);
+    menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
@@ -286,6 +330,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     setSave(next) {
       save = next;
       settings = { ...next.settings };
+      watchHero();
       refresh();
     },
     show,

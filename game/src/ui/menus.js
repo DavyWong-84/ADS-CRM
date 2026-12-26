@@ -21,6 +21,7 @@ import { t, LANGUAGES, language, otherLanguages } from '../lang/lang.js';
 
 const STAR_STAMP_FIRST_MS = 550;   // pause before the first star is stamped on the bill
 const STAR_STAMP_EVERY_MS = 420;
+const COINS_AT_MS = 350;           // when the coins of the bill begin to run up
 
 // What one level of an upgrade gives, as a short tag. Multipliers read as percentages.
 const percent = (mul) => Math.round(Math.abs(mul - 1) * 100) + '%';
@@ -452,11 +453,23 @@ export function createMenus(ctx) {
   };
 
   /* ------------------------------------------------------- arranging the trays */
+  // How a tray is moved, shown by a hand that goes from one tray to the next, over and over, until the
+  // player puts a finger down. It lies over the canvas and takes no touches.
+  function dragHand(screen, { from, to }) {
+    const hand = h('i', { class: 'tk-arrange__hand', 'aria-hidden': 'true', style: { '--x0': from.x + 'px', '--y0': from.y + 'px', '--x1': to.x + 'px', '--y1': to.y + 'px' } }, glyph('hand'));
+    const away = (event) => {
+      if (hand.isConnected && event.target.closest && event.target.closest('button')) return;
+      hand.remove();
+      window.removeEventListener('pointerdown', away, true);
+    };
+    window.addEventListener('pointerdown', away, true);
+    return hand;
+  }
   // A board over the customers; the trays below it are moved on the canvas (src/arrange.js).
   const arrange = {
     el: h('section', { class: 'tk-arrange', hidden: true }),
-    render({ start = false } = {}) {
-      this.el.replaceChildren(h('div', { class: 'tk-panel tk-arrange__board' },
+    render({ start = false, demo = null } = {}) {
+      this.el.replaceChildren(demo && dragHand(this.el, demo), h('div', { class: 'tk-panel tk-arrange__board' },
         h('h2', { class: 'tk-panel__title' }, t('摆食材')),
         h('p', null, t('按住一盘，拖到你顺手的位置，两盘就会对调。')),
         h('div', { class: 'tk-panel__row' },
@@ -467,28 +480,8 @@ export function createMenus(ctx) {
 
   /* ----------------------------------------------------------------- result */
   let stampTimers = [];
-  let billShop = null;           // the bill's 升级 button and its venue, to keep its dot up to date
+  let billShop = null;           // a 升级 button on the bill and its venue, to keep its dot up to date (the bill has none now)
 
-  // One line for each number of stars. It speaks of this venue's shift and its main station.
-  // A run without a slip that still fell short of three stars is told where the rest comes
-  // from: the goals count on upgrades (dearer dishes, better tips), not on faster hands.
-  function verdict(run, stage) {
-    const starCount = run.stars;
-    if (starCount > 0 && starCount < 3 && run.lost === 0 && run.burnt === 0 && run.perfects >= run.served) {
-      return t('零失误！到「升级」添装备，能赚更多。');
-    }
-    const shift = shiftWord(stage);
-    const serveVerb = data.STATIONS[stage.stations[0].type].serveVerb;
-    return [
-      t`${shift}还不够本… 再来一次？`,
-      t('有赚到，继续加油！'),
-      t`生意不错，${serveVerb}再准一点就满星。`,
-      t`头家，${shift}旺到爆！`,
-    ][starCount];
-  }
-
-  // What the next star takes, for a run that ended short of three: the takings it needs
-  // and how much was missing.
   function nextStarLine(level, run) {
     const goal = level.stars[run.stars];
     if (goal === undefined) return null;
@@ -523,15 +516,19 @@ export function createMenus(ctx) {
       const nextVenueId = stageIds[stageIds.indexOf(stageId) + 1];
       const moveOn = !nextLevel && nextVenueId && accessOf(nextVenueId).open ? nextVenueId : null;
 
+      // What moves on the bill, one thing after the other: the stars are stamped, the coins run up, then
+      // the experience (plusmenus.js billLife). Leaving the bill stops what has not happened yet.
+      stampTimers = [];
+      const later = (fn, ms) => { stampTimers.push(setTimeout(fn, ms)); };
       const stamps = [0, 1, 2].map((i) => h('i', { class: 'tk-starstamp' + (i < run.stars ? ' is-earned' : '') }, glyph('star')));
-      // Stars are stamped one by one; each lands with its own sound.
-      stampTimers = stamps.slice(0, run.stars).map((stamp, i) => setTimeout(() => {
+      stamps.slice(0, run.stars).forEach((stamp, i) => later(() => {
         stamp.classList.add('is-stamped');
         ctx.sfx('star');
       }, STAR_STAMP_FIRST_MS + i * STAR_STAMP_EVERY_MS));
+      const coinsGot = h('b', null, '+0');
+      later(() => { if (reward.coins > 0) ctx.sfx('coin'); extra.countUp(coinsGot, reward.coins); }, COINS_AT_MS);
 
-      const line = (label, value) => h('div', { class: 'tk-bill__line' }, h('dt', null, label), h('i'), h('dd', null, value));
-      billShop = { el: shopButton(stageId), stageId };
+      billShop = null;
       const retry = (big) => button(t('再来一次'), { variant: big ? 'red' : 'paper', icon: 'retry', cls: big ? 'tk-btn--big' : '', onclick: () => on.retry() });
       // where the player goes from here; when the shop has got something new, he sees that first
       const onward = canGoOn ? { label: t('下一关'), icon: 'next', go: () => on.next() }
@@ -540,33 +537,28 @@ export function createMenus(ctx) {
       const primary = news
         ? button(news.decor ? t`看新${DECOR_NAMES[news.decor.id].kind}` : t('大装修！'), { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news, onward: { ...onward, map: () => on.toMap() } }) })
         : button(onward.label, { variant: 'red', icon: onward.icon, cls: 'tk-btn--big', onclick: onward.go });
+      // how the shift went, in one quiet line
+      const went = [`${t('上菜')} ${t`${run.served} 位`}`, run.lost > 0 && `${t('跑掉')} ${t`${run.lost} 位`}`, run.perfects > 0 && `${t('刚刚好')} ${t`${run.perfects} 份`}`].filter(Boolean).join(' · ');
 
+      // The bill tells what the level brought and offers one way on. Nothing here sends the player off to
+      // spend points or coins: who wants that knows where the home page is.
       this.el.replaceChildren(h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tk-col--middle' },
         h('div', { class: 'tk-bill' },
           h('div', { class: 'tk-bill__head' }, h('b', null, t('头家来一碟')), h('span', null, t('收档单'))),
           h('p', { class: 'tk-bill__level' }, t`${stage.name} · 第 ${levelNumber(data, stageId, index)} 关 · ${level.name}`),
           h('div', { class: 'tk-bill__stars' }, stamps),
           nextStarLine(level, run),
-          h('p', { class: 'tk-bill__verdict' }, verdict(run, stage)),
-          h('dl', { class: 'tk-bill__lines' },
-            line(t('上菜'), t`${run.served} 位`),
-            line(t('跑掉'), t`${run.lost} 位`),
-            line(t('刚刚好'), t`${run.perfects} 份`),
-            line(t('做坏'), t`${run.burnt} 份`),
-            run.bestCombo >= 2 && line(t('最高连击'), `×${run.bestCombo}`)),
+          h('p', { class: 'tk-bill__went' }, went),
           h('div', { class: 'tk-bill__total' }, h('span', null, t`${shiftWord(stage)}收入`), h('b', null, rm(run.money))),
           h('div', { class: 'tk-bill__coins' },
-            h('span', null, t('金币')), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
+            h('span', null, t('金币')), h('i', { class: 'tk-coin' }), coinsGot,
             reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, t('新纪录'))),
-          extra.billLife(reward, gained),
-          myShop.billLine(level),
+          extra.billLife(reward, gained, later),
           extra.billGifts(gifts)),
         h('div', { class: 'tk-actions' },
           primary,
-          extra.growButton(),
           h('div', { class: 'tk-actions__row' },
             (canGoOn || moveOn) && retry(false),
-            billShop.el,
             button(t('主页'), { variant: 'paper', icon: 'home', onclick: () => on.toHome() }))))));
       this.fit();
     },

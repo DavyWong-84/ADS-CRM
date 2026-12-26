@@ -516,6 +516,19 @@ const SFX = {
     [2349, 3136, 3951].forEach((freq, i) => tone(k, { at: 0.03 + i * 0.04, freq, dur: 0.14, gain: 0.09 }));
   },
 
+  // Experience: quick steps up the scale, like coins poured into a jar.
+  xp(k) {
+    [N.C5, N.D5, N.E5, N.G5, N.A5, N.C6].forEach((freq, i) => tone(k, { at: i * 0.07, type: 'triangle', freq, dur: 0.11, gain: 0.13 }));
+  },
+
+  // A level of the hero: a run up the strings, a bright chord, two bells on top.
+  levelup(k) {
+    [N.C5, N.E5, N.G5, N.C6].forEach((freq, i) => pluck(k, { at: i * 0.09, freq, dur: 0.45, gain: 0.3 }));
+    [N.E5, N.G5, N.C6, N.E6].forEach((freq, i) => pluck(k, { at: 0.42 + i * 0.015, freq, dur: 1.1, gain: 0.28 }));
+    bell(k, { at: 0.42, freq: N.C7, ratio: 3, index: 0.6, dur: 0.9, gain: 0.2, attack: 0.002 });
+    bell(k, { at: 0.64, freq: N.E7, ratio: 3, index: 0.5, dur: 0.8, gain: 0.14, attack: 0.002 });
+  },
+
   // Level cleared: a guzheng sweep up the strings into a ringing chord.
   win(k) {
     [N.G4, N.A4, N.C5, N.D5, N.E5, N.G5].forEach((freq, i) => pluck(k, { at: i * 0.055, freq, dur: 0.5, gain: 0.3 }));

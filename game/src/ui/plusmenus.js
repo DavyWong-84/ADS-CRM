@@ -1,7 +1,7 @@
 // What skills, bags and the rest add to the ordinary menus: a tag
 // on the levels that bring something new, the notes and the skill shelf on a level's card,
 // and the packets' contents on the bill. menus.js asks for each piece where it belongs.
-import { h, glyph, rm } from './dom.js';
+import { h, glyph, rm, prefersLessMotion } from './dom.js';
 import { levelNumber, chestState, roundsDone } from '../game/growth.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
@@ -10,7 +10,7 @@ import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon } from './lifeic
 import { bar } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
-export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus }) {
+export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus, levelUp }) {
   const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
   const { newIn, openSkills, levelSkills, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
   const { LEVELS_IN_ROUND, LEVELS_IN_VENUE } = plus.balance;
@@ -80,9 +80,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
         billGifts(gifts)),
       h('div', { class: 'tk-actions' },
         button(t('再来一次'), { variant: 'red', icon: 'retry', cls: 'tk-btn--big', onclick: () => on.retry() }),
-        growButton(),
         h('div', { class: 'tk-actions__row' },
-          button(t('升级'), { variant: 'yellow', icon: 'upgrade', onclick: () => on.openShop(stageIdOf(level)) }),
           button(t('主页'), { variant: 'paper', icon: 'home', onclick: () => on.toHome() })))));
   }
 
@@ -145,17 +143,50 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   /* ------------------------------------------------------------------- bill */
   // What the level brought outside the kitchen: the share from the clothes, experience, tasks done,
   // a venue that trades from now on (life.js finished).
-  function billLife(reward, gained) {
+  // A number that runs up to its value, as coins and experience do on the bill.
+  function countUp(el, to, text = (n) => `+${n}`, ms = 750) {
+    if (prefersLessMotion() || to <= 0) { el.textContent = text(to); return; }
+    const from = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - from) / ms);
+      el.textContent = text(Math.round(to * (1 - (1 - k) ** 3)));
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // What a level brought besides the coins. Experience comes first: its bar stands where it stood before
+  // the level and fills before the player's eyes; at a new level it runs full, the number of the level
+  // turns over and the whole screen cheers (ui.js levelUp). `later` is the bill's timer, cancelled when it is left.
+  const XP_AT_MS = 1500, XP_FULL_MS = 700;
+  function billLife(reward, gained, later = (fn, ms) => setTimeout(fn, ms)) {
     if (!gained) return null;
-    const { level, into, need } = plus.hero.heroLevel(getSave());
-    const names = gained.tasks.map((id) => plus.daily.TASKS.find((task) => task.id === id).text);
+    const save = getSave(), after = plus.hero.heroLevel(save), before = plus.hero.heroLevel({ hero: { xp: Math.max(0, save.hero.xp - gained.xp) } });
+    const share = ({ into, need }) => `${need ? Math.min(100, (into / need) * 100) : 100}%`;
+    const label = h('b', null, t`头家 ${before.level} 级`), amount = h('span', { class: 'tkl-bill__gain' }, t`经验 +${0}`), xpBar = bar(0, 1), fill = xpBar.firstChild;
+    const row = h('div', { class: 'tkl-bill__xp' }, homeIcon('hero'), label, xpBar, amount);
+    fill.style.width = share(before);
+    later(() => {
+      row.classList.add('is-gaining');
+      sfx('xp');
+      countUp(amount, gained.xp, (n) => t`经验 +${n}`);
+      if (after.level === before.level) { fill.style.width = share(after); return; }
+      fill.style.width = '100%';
+      later(() => {
+        row.classList.add('is-up');
+        label.textContent = t`头家 ${after.level} 级`;
+        fill.style.transition = 'none';
+        fill.style.width = '0%';
+        void fill.offsetWidth;
+        fill.style.transition = '';
+        fill.style.width = share(after);
+        levelUp(after.level, gained.points);
+      }, XP_FULL_MS);
+    }, XP_AT_MS);
     return h('div', { class: 'tkl-bill' },
-      reward.extra > 0 && h('p', { class: 'tkl-bill__line' }, pieceIcon('outfit'), t`时装加成，多赚 ${reward.extra} 金币`),
-      h('div', { class: 'tkl-bill__xp' }, homeIcon('hero'),
-        h('b', null, t`头家 ${level} 级`), bar(need ? into : 1, need ?? 1), h('span', null, t`经验 +${gained.xp}`)),
-      gained.to > gained.from && h('p', { class: 'tkl-bill__up' }, h('b', { class: 'tk-stamp tk-stamp--big' }, t('升级了！')), t`多 ${gained.points} 点属性可以加`),
-      names.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成：${names.join(t('、'))}`),
-      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开张了！到主页收钱，学徒已经来看店`)),
+      row,
+      gained.tasks.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成 ${gained.tasks.length} 个`),
+      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开张了！`)),
       billChest(gained.chest));
   }
 
@@ -267,5 +298,5 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     },
   };
 
-  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
+  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, countUp, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, endlessPlate, endlessBoard, endlessBill };
 }

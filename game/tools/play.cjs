@@ -3,7 +3,7 @@
 // level by tapping the screen where the rules engine's hint says the next move is.
 //
 //   node tools/play.cjs [--level hawker-1] [--size 390x844] [--shots dev/shots/play] [--every 4]
-//        [--react 350] [--max 240] [--save '<json>'] [--speed 1] [--trial 1]
+//        [--react 350] [--max 240] [--save '<json>'] [--keep <file>] [--speed 1] [--trial 1]
 //
 // --every N: screenshot every N seconds of play. --react: ms between bot actions.
 // --save: a save object to start from (written to localStorage before the game boots).
@@ -102,8 +102,15 @@ const serve = (trial) => new Promise((resolve) => {
   }
   await page.waitForTimeout(700);
   await shot('end-banner');
-  await page.waitForTimeout(2600);
+  // the bill comes 1.5 s after the end; on it the stars are stamped, the coins run up, then the experience
+  await page.waitForTimeout(1500);
+  await shot('result-coins');
+  await page.waitForTimeout(1950);
+  await shot('result-xp');
+  await page.waitForTimeout(2800);
   await shot('result');
+  // --keep <file>: the save as the level left it, to start the next run from (--save "$(cat file)")
+  if (opt.keep) fs.writeFileSync(opt.keep, await page.evaluate((key) => localStorage.getItem(key), opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1'));
   const final = await page.evaluate(() => { const { G } = window.__tk; return { result: G.sim ? G.sim.result() : null, coins: G.save.coins, stars: G.save.stars }; });
   console.log('[play] ' + JSON.stringify({ level: levelId, ended, taps, tutTaps, seconds: Math.round((Date.now() - t0) / 1000), ...final }));
   for (const e of errors) console.error('[error] ' + e);
