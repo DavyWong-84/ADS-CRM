@@ -3,7 +3,7 @@
 // 派工 (today's errands), 招聘 (hire for coins), 建材 (the stock, crates for coins).
 // Same shape as the other sheets: { el, render(params) }, redrawn by the shell after every change of the save.
 import { h, glyph } from './dom.js';
-import { button, sheetBar, coins } from './parts.js';
+import { button, sheetBar } from './parts.js';
 import { coinIcon, shardIcon } from './skillicons.js';
 import { staffIcon, stockIcon, crateIcon, staminaIcon, attrIcon, GRADE_COLOURS } from './lifeicons.js';
 import { big, everySecond, longTime } from './lifeparts.js';
@@ -34,7 +34,10 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     return lines;
   }
   const attrTag = (one) => { const { attr, points } = rules.worth(one); return attr && h('span', { class: 'tkm-attr' }, attrIcon(attr), `${ATTRS[attr].name} +${points}`); };
-  const gradeTag = (grade) => h('b', { class: 'tkm-grade', style: { '--grade': GRADE_COLOURS[grade] } }, GRADES[grade].name);
+  // 「S 级厨神」: the letter first, D to S
+  const gradeName = (grade) => t`${GRADES[grade].letter} 级${GRADES[grade].name}`;
+  const gradeTag = (grade) => h('b', { class: 'tkm-grade', style: { '--grade': GRADE_COLOURS[grade] } }, gradeName(grade));
+  const letter = (grade) => h('i', { class: 'tkm-letter', style: { '--grade': GRADE_COLOURS[grade] } }, GRADES[grade].letter);
 
   function whereText(one) {
     const at = rules.whereabouts(getSave(), one.id);
@@ -91,7 +94,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     const seats = Array.from({ length: shop.staff.seats }, (_, i) => {
       const one = save.staff.list.find(({ id }) => id === shop.staff.ids[i]);
       return one
-        ? h('button', { class: 'tkm-seat tk-on', type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] }, 'aria-label': t`${nameOf(one)}，叫回来`, onclick: () => recall(one) }, staffIcon(one), h('small', null, nameOf(one)))
+        ? h('button', { class: 'tkm-seat tk-on', type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] }, 'aria-label': t`${nameOf(one)}，叫回来`, onclick: () => recall(one) }, staffIcon(one), letter(one.grade), h('small', null, nameOf(one)))
         : h('button', { class: 'tkm-seat is-free tk-on' + (picking?.post === stageId ? ' is-picking' : ''), type: 'button', 'aria-label': t('空位，安排员工'), onclick: () => { picking = picking?.post === stageId ? null : { post: stageId }; sfx('tap'); render(); } }, h('i', { class: 'tkm-plus' }, '+'), h('small', null, t('空位')));
     });
     return h('div', { class: 'tkm-venue' },
@@ -107,8 +110,8 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       open.map(venueRow),
       hint && h('p', { class: 'tkm-hint' }, hint),
       rules.trainable(save).map((grade) => h('div', { class: 'tkm-train' },
-        h('p', null, t`${TRAIN} 位空闲的${GRADES[grade].name}，进修成 1 位${GRADES[grade + 1].name}`),
-        button(t('进修'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => { const res = on.trainStaff(grade); if (res.ok) { fresh = { one: res.one }; sfx('star'); toast(t`${nameOf(res.one)}成了${GRADES[res.one.grade].name}！`); } } }))),
+        h('p', null, t`${TRAIN} 位空闲的${gradeName(grade)}，进修成 1 位${gradeName(grade + 1)}`),
+        button(t('进修'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => { const res = on.trainStaff(grade); if (res.ok) { fresh = { one: res.one }; sfx('star'); toast(t`${nameOf(res.one)}成了${gradeName(res.one.grade)}！`); } } }))),
       list.length === 0 && h('p', { class: 'tkm-none' }, t('还没有员工。到「招聘」请一位。')),
       h('ul', { class: 'tkm-list' }, list.map((one) => {
         const at = rules.whereabouts(save, one.id);
@@ -172,12 +175,12 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       fresh?.one && save.staff.list.includes(fresh.one) && [h('h3', { class: 'tkm-head' }, t('新来的')), h('ul', { class: 'tkm-list' }, card(fresh.one, null, 'is-fresh'))],
       h('div', { class: 'tkm-card' },
         h('h3', null, t('招聘启事')),
-        h('p', null, t('来的是谁看运气。每位员工看店，都让那间店每小时多赚；师傅起还加头家的属性。')),
+        h('p', null, t('来的是谁看运气，从 D 级到 S 级。每位员工看店，都让那间店每小时多赚；B 级师傅起还加头家的属性。')),
         h('ul', { class: 'tkm-odds' }, GRADES.map(({ name, odds, income, points }, grade) => h('li', { style: { '--grade': GRADE_COLOURS[grade] } },
-          staffIcon({ grade, face: grade }), h('b', null, name), h('span', null, `${odds}%`), h('small', null, `+${percent(income)}` + (points ? t`，属性 +${points}` : ''))))),
+          staffIcon({ grade, face: grade }), h('b', null, letter(grade), name), h('span', null, `${odds}%`), h('small', null, `+${percent(income)}` + (points ? t`，属性 +${points}` : ''))))),
         h('button', { class: 'tk-btn tk-btn--yellow tkm-buy tk-on' + (short ? ' is-short' : ''), type: 'button', disabled: left < 1, onclick: hire }, h('span', null, t('招 1 位')), coinIcon(), h('b', null, big(HIRE.price))),
         h('p', { class: 'tkm-left' }, left > 0 ? t`今天还能招 ${left} 位` : t('今天招满了，明天再来'), h('span', null, t`员工 ${save.staff.list.length}/${HIRE.most}`))),
-      h('p', { class: 'tkm-note' }, t`${TRAIN} 位同一级的空闲员工，可以在「员工」里进修成高一级：学徒也能一步步变成厨神。`),
+      h('p', { class: 'tkm-note' }, t`${TRAIN} 位同一级的空闲员工，可以在「员工」里进修成高一级：D 级学徒也能一步步变成 S 级厨神。`),
     ];
   }
 
@@ -218,7 +221,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       h('span', null, TABS[id]), id === 'errands' && back && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': t('有人回来了') }));
     const scroll = body.querySelector('.tk-scroll')?.scrollTop ?? 0;
     body.replaceChildren(
-      sheetBar(t('经营'), closeSheet, coins(save.coins)),
+      sheetBar(t('经营'), closeSheet, h('div', { class: 'tk-coins', 'aria-label': t`金币 ${save.coins}` }, h('i', { class: 'tk-coin' }), h('span', null, big(save.coins)))),
       h('nav', { class: 'tkm-tabs' }, PAGES.map(tab)),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkm-col' }, page === 'team' ? teamPage() : page === 'errands' ? errandsPage() : page === 'hire' ? hirePage() : stockPage())));
     body.querySelector('.tk-scroll').scrollTop = scroll;

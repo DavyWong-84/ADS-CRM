@@ -58,11 +58,11 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
  * from an errand, `crate` chance of one thing more in a 建材包.
  */
 export const GRADES = [
-  { id: 'trainee', name: '学徒', odds: 62, income: 0.04, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
-  { id: 'helper', name: '帮厨', odds: 26, income: 0.07, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
-  { id: 'master', name: '师傅', odds: 9, income: 0.11, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
-  { id: 'star', name: '名厨', odds: 2.5, income: 0.16, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
-  { id: 'legend', name: '厨神', odds: 0.5, income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
+  { id: 'trainee', letter: 'D', name: '学徒', odds: 62, income: 0.04, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
+  { id: 'helper', letter: 'C', name: '帮厨', odds: 26, income: 0.07, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
+  { id: 'master', letter: 'B', name: '师傅', odds: 9, income: 0.11, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
+  { id: 'star', letter: 'A', name: '名厨', odds: 2.5, income: 0.16, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
+  { id: 'legend', letter: 'S', name: '厨神', odds: 0.5, income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
 ];
 /** The one more thing a member of staff is good at; each as likely as the others. */
 export const PERKS = {

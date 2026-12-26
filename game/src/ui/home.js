@@ -368,7 +368,7 @@ export function createHome(ctx) {
       h('h3', null, t`看店的员工 ${ids.length}/${seats}`, add && h('small', null, add)),
       h('div', { class: 'tkh-team__seats' }, Array.from({ length: seats }, (_, i) => {
         const one = save.staff.list.find(({ id }) => id === ids[i]);
-        return one ? h('span', { class: 'tkh-team__seat', style: { '--grade': GRADE_COLOURS[one.grade] } }, staffIcon(one)) : h('span', { class: 'tkh-team__seat is-free' }, '+');
+        return one ? h('span', { class: 'tkh-team__seat', style: { '--grade': GRADE_COLOURS[one.grade] } }, staffIcon(one), h('i', { class: 'tkm-letter' }, plus.staff.GRADES[one.grade].letter)) : h('span', { class: 'tkh-team__seat is-free' }, '+');
       })),
       button(t('安排'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => show('staff', { tab: 'team', post: ids.length < seats ? stageId : undefined }) }));
   }
