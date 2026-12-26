@@ -1,4 +1,4 @@
-// The trial build's part of the HUD: the row of skill buttons under the trays, red packets
+// The HUD's part for skills: the row of skill buttons under the trays, red packets
 // on the counter, the look of a running skill and the temper badge on an order slip.
 // hud.js calls into it at four points (frame, event, anchorOf, dressSlip) and works
 // unchanged when it is absent.

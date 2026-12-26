@@ -1,4 +1,4 @@
-// Small colour pictures for what the trial build adds: skills, customer tempers, red
+// Small colour pictures for what comes on top of cooking: skills, customer tempers, red
 // packets, lucky bags, skill shards and (as stand-ins until the 3D pictures are there) the
 // looks. Inline SVG on a 48 x 48 grid with a dark ink outline and flat colours, no gradients
 // and no ids, so any number of them can stand on a page.

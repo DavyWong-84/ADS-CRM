@@ -4,6 +4,7 @@ import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
 import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
 import { ownedDecor, shopNews, openedOnce, VERSION_NAMES } from './game/growth.js';
+import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
@@ -14,7 +15,7 @@ import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
 import { TEXT as FRONT_TEXT } from './art/front/front.js';
-import { t, localize, setLanguage, firstLanguage, addTables } from './lang/lang.js';
+import { t, localize, setLanguage, firstLanguage } from './lang/lang.js';
 import { DECOR_NAMES } from './art/front/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,17 +71,17 @@ const G = {
   sim: null, tutorial: null, entry: null, ended: false,
   save: null, hintOn: false, press: null, resultTimer: 0, swallowTap: false,
   venue: null, // the stage whose shop stands behind the menus
-  seenUpgrades: {}, // trial build: per venue, the upgrades that stood in the shop when it was last shown
-  trial: null, lesson: null, gifts: [], // trial build (src/trial.js): its modules, the level's lesson, what the red packets held
+  seenUpgrades: {}, // per venue, the upgrades that stood in the shop when it was last shown
+  lesson: null, gifts: [], // the level's lesson, what its red packets held
   skillRow: false, // the level in play has a row of skill buttons under the trays
   tallSlips: false, // the level in play has customers who order two dishes (taller order slips)
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
   arranger: null,  // while the player arranges the trays: takes the fingers (src/arrange.js)
   arrangeThen: null, // what follows: 'start' = the level begins, 'pause' = back to the pause panel
-  paidUses: {},    // trial build: extra skill uses paid for the level in play
+  paidUses: {},    // extra skill uses paid for the level in play
   front: null,     // the shop seen from the street: { stageId, el, look, clip, foot }, el = the window a menu leaves for it
-  looking: null,   // trial build: the shop page is open; gives the rectangle its window leaves free
+  looking: null,   // the shop page is open; gives the rectangle its window leaves free
 };
 
 let stage, ui, audio, icons, store;
@@ -91,10 +92,10 @@ function localizeTables(...modules) {
   for (const tables of modules) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, PAINTED);
 }
 
-// The trial build's level without an end, one per venue; its name is written in the language of the moment.
+// 不打烊, the level without an end, one per venue; its name is written in the language of the moment.
 function addEndless() {
-  for (const stageId of G.trial ? BUILT_STAGES : []) {
-    const level = G.trial.collection.endlessLevel(stageId, data);
+  for (const stageId of BUILT_STAGES) {
+    const level = plus.collection.endlessLevel(stageId, data);
     LEVELS.set(level.id, { stageId, stageDef: data.STAGES[stageId], level, index: data.STAGES[stageId].levels.length });
   }
 }
@@ -103,7 +104,7 @@ function addEndless() {
 async function buildScreens() {
   const old = $('ui'), root = ui ? old.cloneNode(false) : old, here = ui && ui.here;
   if (ui) old.after(root);
-  const next = createUI({ root, data, icons, audio, on: callbacks, keepsProgress: store.persistent, trial: G.trial });
+  const next = createUI({ root, data, icons, audio, on: callbacks, keepsProgress: store.persistent, plus });
   next.setSave(G.save);
   await next.ready;
   ui = next;
@@ -116,21 +117,19 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  const trial = TRIAL ? await import('./trial.js') : null;
-  G.trial = trial;
-  if (trial) addTables(trial.LANGUAGE_TABLES);
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, trial ? trial.powers : {});
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
-  if (trial) { trial.collection.applyTargets(data); addEndless(); }
-  store = createStore(undefined, trial ? TRIAL_SAVE_KEY : undefined);
+  addEndless();
+  store = createStore(undefined, TRIAL ? TRIAL_SAVE_KEY : undefined);
   // Progress handed over by the previous version of the page goes through the same
   // checks as a stored one: its shape may be older than this code.
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
   if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
-  if (trial && trial.prepareSave(G.save)) store.save(G.save);
+  if (TRIAL && plus.prepareSave(G.save)) store.save(G.save);
+  if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
   if (G.save.settings.lang) await setLanguage(G.save.settings.lang).catch(() => {});
 
@@ -147,7 +146,7 @@ async function start(kept) {
   await nextFrame();
 
   icons = createIcons({ data });
-  if (trial) icons.look = (id) => icons.portrait('look:' + id, () => trial.looks.lookObject(id));
+  icons.look = (id) => icons.portrait('look:' + id, () => plus.looks.lookObject(id));
   await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.2 + k * 0.4) });
   icons.release();
 
@@ -198,7 +197,7 @@ function safeInsets() {
 const sideways = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
 
 function layout() {
-  // Trial build: while the shop page is open the stall is framed in the window it leaves free.
+  // While the shop page is open the stall is framed in the window it leaves free.
   const hole = G.looking && G.looking();
   if (hole && stage) {
     const { width, height } = app.getBoundingClientRect();
@@ -215,7 +214,7 @@ function layout() {
   // room the overlay needs: the top bar and one order slip above the customers while
   // cooking, the name board and the start button around the stall on the title screen
   stage.resize(w, H, {
-    top: inset.top, bottom: inset.bottom + (G.skillRow ? G.trial.SKILL_BAR_H : 0), hud: room.hud, slip: G.tallSlips ? room.slipTall : room.slip,
+    top: inset.top, bottom: inset.bottom + (G.skillRow ? plus.SKILL_BAR_H : 0), hud: room.hud, slip: G.tallSlips ? room.slipTall : room.slip,
     titleTop: room.titleTop + (w > 430 ? 20 : 0), titleBottom: room.titleBottom,
   });
   if (G.front) frameFront(true);
@@ -236,8 +235,8 @@ function showFront({ stageId, el, look, decor = {}, clip = false, foot = 0 }) {
   if (!G.looking) stage.showFront(true);
   const owned = { ...ownedDecor(G.save, data), ...decor };
   for (const id of Object.keys(owned)) if (owned[id] === null) delete owned[id];
-  const outfit = G.trial ? G.trial.collection.worn(G.save, 'outfit') : '';
-  const state = { stage: stageId, decor: owned, look: outfit, boss: G.trial ? () => G.trial.looks.boss(outfit) : undefined };
+  const outfit = plus.collection.worn(G.save, 'outfit');
+  const state = { stage: stageId, decor: owned, look: outfit, boss: () => plus.looks.boss(outfit) };
   const wait = !stage.front.shows(state);
   if (wait) { app.classList.add('is-building'); speed.settle = 1; }
   frameFront(moved || wait);
@@ -261,22 +260,22 @@ function frameFront(immediate) {
   stage.front.frameIn({ x: box.left - base.left, y: box.top - base.top, w: box.width, h: box.height }, look, { immediate, clip, foot });
 }
 
-// The counter as a backdrop: for the shop page of the trial build, whose upgrades stand on it.
+// The counter as a backdrop: for the shop page, whose upgrades stand on it.
 function showStall() {
   stage.showFront(false);
   speed.settle = 1;
   const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
   audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data) });
-  // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
-  stage.setAmbient(true, G.trial ? { types: ['auntie', 'uncle', 'student'], makeHost: () => G.trial.looks.boss(G.trial.collection.worn(G.save, 'outfit')) } : undefined);
+  // on the title the 头家 stands in the middle, in the outfit he was given
+  stage.setAmbient(true, { types: ['auntie', 'uncle', 'student'], makeHost: () => plus.looks.boss(plus.collection.worn(G.save, 'outfit')) });
   stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
 }
 
 function stopLevel() {
   // a 不打烊 left half way counts as it stands
   if (G.sim && !G.ended && G.entry.level.endless) {
-    const { coins } = G.trial.collection.applyEndless(G.save, G.entry.stageId, G.sim.result());
+    const { coins } = plus.collection.applyEndless(G.save, G.entry.stageId, G.sim.result());
     keep(null);
     if (coins > 0) setTimeout(() => ui.toast(t`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
   }
@@ -296,28 +295,23 @@ function startLevel(levelId, paidUses = {}) {
   G.venue = entry.stageId;
   const { stageId, stageDef, level, index } = entry;
   const loadout = computeLoadout(G.save, stageId, data);
-  // the trial build: what the player owns changes the loadout, and skills come along
-  const kit = G.trial && G.trial.collection;
-  if (kit) kit.addKit(loadout, G.save, stageId, data);
-  let powers = null;
-  if (kit) {
-    const bought = ui.takeBought(levelId);
-    if (bought.price > 0 && bought.price <= G.save.coins) {
-      G.save.coins -= bought.price;
-      keep(null);
-      paidUses = bought.uses;
-    }
-    G.paidUses = paidUses;
-    powers = kit.levelPowers(G.save, level, data, paidUses);
+  // what the player owns changes the loadout, and skills come along
+  const kit = plus.collection;
+  kit.addKit(loadout, G.save, stageId, data);
+  const bought = ui.takeBought(levelId);
+  if (bought.price > 0 && bought.price <= G.save.coins) {
+    G.save.coins -= bought.price;
+    keep(null);
+    paidUses = bought.uses;
   }
+  G.paidUses = paidUses;
+  G.lesson = lessonOf(level);
+  const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true });
   if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
   G.sim = createSim({ level, stage: stageDef, data, loadout, seed, powers });
-  G.lesson = lessonOf(level);
-  const script = G.lesson && G.lesson.script;
-  const seenKey = G.lesson && G.lesson.seenKey;
-  G.tutorial = script && !G.save.seen[seenKey] ? createTutorial(script, G.sim) : null;
+  G.tutorial = G.lesson ? createTutorial(G.lesson.script, G.sim) : null;
   G.hintOn = G.save.settings.hints && hintsFor(level, index);
   speed.settle = 1;
   const tall = level.twoItems > 0;
@@ -347,25 +341,28 @@ function arrangeTrays(then) {
   ui.show('arrange', { start: then === 'start' });
 }
 
-// The guided steps of a level: its own, or the trial build's lesson about skills.
+// The guided steps a level begins with, or null: its own, or the lesson about skills and red packets
+// in the first level played that has them.
 function lessonOf(level) {
-  if (level.tutorial) return { script: data.TUTORIALS[level.tutorial], seenKey: 'tut:' + level.tutorial };
-  const extra = G.trial && G.trial.powers.LESSON;
-  return extra && extra.level === level.id ? { script: extra.script, seenKey: 'tut:' + extra.key } : null;
+  if (level.endless) return null;
+  const { LESSON } = plus.powers;
+  const own = level.tutorial && { script: data.TUTORIALS[level.tutorial], seenKey: 'tut:' + level.tutorial };
+  if (own && !G.save.seen[own.seenKey]) return own;
+  const skills = { script: LESSON.script, seenKey: 'tut:' + LESSON.key, packet: true };
+  return plus.collection.reached(level.id, LESSON.from, data) && !G.save.seen[skills.seenKey] ? skills : null;
 }
 
-// Trial build: the bought upgrades of a venue as things in the shop. What was bought since the
+// The bought upgrades of a venue as things in the shop. What was bought since the
 // shop was last shown drops in, once.
 function shownUpgrades(stageId) {
-  if (!G.trial) return null;
   const owned = { ...G.save.upgrades[stageId] };
   const before = G.seenUpgrades[stageId] ?? owned;
   G.seenUpgrades[stageId] = owned;
-  return { owned, fresh: Object.keys(owned).filter((id) => owned[id] > (before[id] ?? 0)), dress: G.trial.dressUpgrades };
+  return { owned, fresh: Object.keys(owned).filter((id) => owned[id] > (before[id] ?? 0)), dress: plus.dressUpgrades };
 }
 
-// Trial build: the wok the player has chosen. undefined = the ordinary one.
-const chosenWok = () => (G.trial ? () => G.trial.looks.wokLook(G.trial.collection.worn(G.save, 'wok')) : undefined);
+// The wok the player has chosen.
+const chosenWok = () => () => plus.looks.wokLook(plus.collection.worn(G.save, 'wok'));
 
 function toMenu(screen, screenParams) {
   stopLevel();
@@ -373,6 +370,7 @@ function toMenu(screen, screenParams) {
   if (!G.frontBroken) stage.showFront(true);
   app.dataset.screen = screen;
   ui.show(screen, screenParams);
+  if (screen === 'map' && G.save.seen.newsDue) ui.show('news');
 }
 
 function pause() {
@@ -387,7 +385,7 @@ function finishLevel() {
   const { level } = G.entry;
   const result = G.sim.result();
   const starsBefore = { ...G.save.stars };
-  const reward = level.endless ? G.trial.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
+  const reward = level.endless ? plus.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   const news = shopNews(starsBefore, G.save, level.id, data);
   store.save(G.save);
@@ -455,7 +453,7 @@ const callbacks = {
     // the new burner / shelf appears right away, in the shop it was bought for
     if (G.looking && G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
   },
-  // Trial build: the shop page (whereAt gives the rectangle of its window), or null when it closes.
+  // The shop page (whereAt gives the rectangle of its window), or null when it closes.
   look: (stageId, whereAt = null) => {
     if (G.mode === 'play' && !G.billShown) return;     // never while a level is being played
     G.looking = whereAt;
@@ -485,7 +483,6 @@ const callbacks = {
     audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
     if (key === 'hints' && G.entry) G.hintOn = value && hintsFor(G.entry.level, G.entry.index);
   },
-  // the guided first steps run again the next time their levels are played
   // Another language: only offered on the title and in the settings, never while a level is played.
   language: async (id) => {
     try {
@@ -499,25 +496,31 @@ const callbacks = {
     addEndless();
     await buildScreens();
   },
+  // the guided first steps run again the next time their levels are played
   replayTutorial: () => {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
     store.save(G.save);
   },
-  // The trial build only: skills and packets during a level, bags and the collection between levels.
+  // Skills and packets during a level, bags and the collection between levels.
   useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),
   tapPacket: (uid) => extraAct({ kind: 'packet', id: 0 }, () => G.sim.tapPacket(uid)),
   openBags: (count) => {
-    const res = G.trial.collection.openBags(G.save, count, data, Math.random);
+    const res = plus.collection.openBags(G.save, count, data, Math.random);
     if (res.ok) keep(null); else audio.play('error');
     return res;
   },
   // (the sheets play the sound of these two themselves)
-  upgradeSkill: (id) => { const res = G.trial.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
-  craft: (id) => { const res = G.trial.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
+  upgradeSkill: (id) => { const res = plus.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
+  craft: (id) => { const res = plus.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
   wear: (id) => {
-    const res = G.trial.collection.wear(G.save, id);
+    const res = plus.collection.wear(G.save, id);
     if (res.ok) { keep('buy'); if (G.looking) showStall(); }
     return res;
+  },
+  newsRead: () => {
+    if (!G.save.seen.newsDue) return;
+    delete G.save.seen.newsDue;
+    keep(null);
   },
   tutorialTap: () => {
     const step = G.tutorial && G.tutorial.current;
@@ -668,12 +671,12 @@ function handle(evt) {
   else if (SOUND_FOR[evt.type]) audio.play(SOUND_FOR[evt.type]);
   if (evt.type === 'customerPaid') audio.play('happy');
   if (evt.type === 'regularServed') {
-    G.trial.collection.befriend(G.save, evt.id);
+    plus.collection.befriend(G.save, evt.id);
     store.save(G.save);
   }
   if (evt.type === 'packetTaken') {     // what lasts beyond the level is kept at once, whatever happens to the run
     G.gifts.push(evt.gift);
-    G.trial.collection.keepGift(G.save, evt.gift);
+    plus.collection.keepGift(G.save, evt.gift);
     store.save(G.save);
   }
   if (evt.type === 'toHold') tipOnce('holdTip', t('先放上保温架。有客人点这道菜时，点一下它就能上菜'));

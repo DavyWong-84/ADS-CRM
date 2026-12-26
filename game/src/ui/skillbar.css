@@ -1,4 +1,4 @@
-/* The trial build's skill row, red packets, running-skill effects and temper badges.
+/* The skill row, red packets, running-skill effects and temper badges.
    Uses the tokens of ui.css. */
 .tks-bar {
   position: absolute; left: 0; right: 0; bottom: calc(var(--tk-safe-b) + 5px);
@@ -181,6 +181,10 @@
 .tks-helpsay { padding: 1px 8px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px; background: #fff; color: var(--tk-ink); font: 400 17px/1.4 var(--tk-font-display); white-space: nowrap; }
 
 /* ------------------------------------------------------------- 熟客 sheet */
+.tks-newsgift__row { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.tks-newsgift__row li { display: flex; align-items: center; gap: 4px; }
+.tks-newsgift__row svg { width: 34px; height: 34px; }
+.tks-newsgift__row b { font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
 .tks-friends__lead { margin: 0 0 12px; font-size: 14px; }
 .tks-friends__list { display: grid; gap: 12px; margin: 0; padding: 0 0 20px; list-style: none; }
 .tks-friend { display: grid; grid-template-columns: 92px 1fr; gap: 0 12px; padding: 8px; border: 2.5px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-paper); color: var(--tk-ink); }

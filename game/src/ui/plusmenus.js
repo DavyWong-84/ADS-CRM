@@ -1,4 +1,4 @@
-// What the trial build adds to the ordinary menus: the way to 福袋 and 收藏 on the map, a tag
+// What skills, bags and the rest add to the ordinary menus: the way to 福袋 and 收藏 on the map, a tag
 // on the levels that bring something new, the notes and the skill shelf on a level's card,
 // and the packets' contents on the bill. menus.js asks for each piece where it belongs.
 import { h, glyph, rm } from './dom.js';
@@ -6,11 +6,14 @@ import { levelNumber } from '../game/growth.js';
 import { stageOfLevel } from './venues.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
+import { isUnlocked } from '../game/save.js';
 import { t } from '../lang/lang.js';
 
-export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabel, trial }) {
-  const { SKILLS, TEMPERS, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = trial.powers;
-  const { newIn, levelSkills, skillInfo, bagOpen, bagSize, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = trial.collection;
+export function createPlusMenus({ data, on, getSave, show, toast, sfx, giftLabel, plus }) {
+  const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = plus.powers;
+  const { newIn, openSkills, levelSkills, skillInfo, bagOpen, bagSize, regularsOpen, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
+  // the first level that can be played once the first 不打烊 is open
+  const ENDLESS_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[ENDLESS.openAfter].id;
   // extra uses chosen on the card of a level; paid for when that level starts (main.js)
   let shelfLevel = null, bought = {};
   const owing = () => Object.entries(bought).reduce((sum, [id, count]) => sum + count * SKILLS[id].price, 0);
@@ -175,14 +178,15 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
 
   /* ------------------------------------------------------------------- help */
   const helpPicture = (...content) => h('div', { class: 'tks-helppic' }, content);
+  /** One step for each thing the player has reached: a beginner is not told about what comes later. */
   const helpSteps = () => [
-    { picture: helpPicture(skillIcon('freeze'), skillIcon('boost')), title: t('技能：急的时候点一下'), text: t('第 5 关开始，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
-    { picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
-    { picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
-    { picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋。碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
-    { picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
-  ];
+    { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
+    { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
+    { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
+    { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋。碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵；镬和衣服可以换。` },
+    { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
+  ].filter(({ from }) => isUnlocked(getSave(), from, data));
 
   return { helpSteps, titleBadge, mapRow, plateTag, newNote, shelf, takeBought, billGifts, albumButton, refreshAlbumButton, endlessPlate, endlessBoard, endlessBill };
 }

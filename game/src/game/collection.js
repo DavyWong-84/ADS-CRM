@@ -1,4 +1,4 @@
-// What the player owns in the trial build (save.kit) and everything done with it between
+// What the player owns besides coins and upgrades (save.kit) and everything done with it between
 // levels: skill levels, lucky bags, better ingredients, looks. Pure functions on the Save
 // object, like save.js; the tables are in powers.js. `random` is a function returning 0..1.
 //
@@ -13,7 +13,7 @@
 //   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look, isNew, skill?, count? }   a look owned already: isNew false + shards
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BOOST_COOK_MUL, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, BAG, TARGETS, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BOOST_COOK_MUL, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, BAG, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, computeLoadout } from './save.js';
 import { stageOpen } from './growth.js';
 
@@ -288,8 +288,9 @@ export function addKit(loadout, save, stageId, data) {
 /**
  * The `powers` a level is played with (sim.js createSim), or null when none of it has started.
  * @param {Object<string, number>} [bought]  extra uses bought for this level, per skill
+ * @param {{packetSure?: boolean}} [options]  packetSure: one early red packet is certain (the lesson points at it)
  */
-export function levelPowers(save, level, data, bought = {}) {
+export function levelPowers(save, level, data, bought = {}, { packetSure = false } = {}) {
   const skills = levelSkills(rulesId(level), data);
   const tempers = Object.keys(TEMPERS).filter((id) => reached(rulesId(level), TEMPERS[id].from, data));
   const packets = reached(rulesId(level), PACKET.from, data);
@@ -308,14 +309,33 @@ export function levelPowers(save, level, data, bought = {}) {
     packet: packets ? {
       ...PACKET,
       ...(level.endless && { perLevel: level.endless.packets }),
-      firstSure: level.id === PACKET.from,     // the level that explains packets always has one early
+      firstSure: packetSure || level.id === PACKET.from,     // the level that explains packets always has one early
       shardSkills: skills.filter((id) => skillInfo(save, id).need !== null),
       cards: reached(rulesId(level), CRAFT_FROM, data) ? growing.flatMap((id) => (save.kit.cards[id] > 0 ? [id, id, id] : [id])) : [],   // those begun come more often
     } : null,
   };
 }
 
-/** Puts the trial's own star targets into the level tables. Called once at start. */
-export function applyTargets(data) {
-  for (const id of data.STAGE_ORDER) for (const level of data.STAGES[id].levels) if (TARGETS[level.id]) level.stars = TARGETS[level.id];
+/* ------------------------------------------------- saves from before all this */
+
+const CATCH_UP_SHARDS = 1;      // per level: a little more than an ordinary player has found by then
+
+/**
+ * For a save from before there were skills and bags: the shards its player would have found in the
+ * levels played so far, evenly over the skills of each level, so that the later levels are as hard
+ * as for everybody else. save.seen.newsDue asks for the sheet that says what is new (ui/news.js).
+ * Once per save; true when the save was changed.
+ */
+export function catchUp(save, data) {
+  if (save.seen.plus) return false;
+  save.seen.plus = true;
+  const played = allLevelIds(data).filter((id) => save.stars[id] > 0 && levelSkills(id, data).length);
+  if (!played.length || Object.keys(save.kit.skillLv).length || Object.keys(save.kit.shards).length) return true;
+  let turn = 0;
+  for (const id of played) {
+    const skills = levelSkills(id, data);
+    for (let i = 0; i < CATCH_UP_SHARDS; i++) keepGift(save, { kind: 'shards', skill: skills[turn++ % skills.length], count: 1 });
+  }
+  save.seen.newsDue = true;
+  return true;
 }

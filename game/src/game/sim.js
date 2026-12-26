@@ -247,7 +247,7 @@ function seatRegulars(arrivals, { people, perLevel, among = Infinity }, variantB
 
 const CLOSING_SECONDS = 1.2;
 
-/** `powers` (trial build, see types.js Powers): skills, tempers and red packets; null = the plain game. */
+/** `powers` (see types.js Powers): skills, tempers and red packets; null = the plain game. */
 export function createSim({ level, stage, data, loadout, seed, powers = null }) {
   const variants = levelVariants(level, data);
   const variantByKey = new Map(variants.map((variant) => [variant.key, variant]));

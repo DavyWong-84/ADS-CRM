@@ -1,6 +1,6 @@
 // The language of the game. The texts are written in Chinese where they are used; every other
-// language is a table from those texts to its own (th.js: Thai; th-trial.js: what only the
-// trial build says). A text without an entry stays Chinese: tools/langcheck.cjs finds it.
+// language is a table from those texts to its own (th.js: Thai). A text without an entry stays
+// Chinese: tools/langcheck.cjs finds it.
 //
 //   t('开档')             a fixed text
 //   t`再抽 ${n} 个`        with values; its entry is '再抽 {0} 个': 'จับอีก {0} ถุง'
@@ -12,11 +12,7 @@
 /** The languages by the name each gives itself, in the order they are offered. */
 export const LANGUAGES = { zh: '中文', th: 'ไทย' };
 
-const TABLES = { th: [() => import('./th.js')] };
-/** The trial build adds the tables of its own texts. */
-export function addTables(more) {
-  for (const [lang, load] of Object.entries(more)) TABLES[lang].push(load);
-}
+const TABLES = { th: () => import('./th.js') };
 
 // Thai letters come from the web like the Chinese display font: one with a hand-painted look for
 // names and buttons, a plain one for sentences (index.html adds the same link for a Thai phone).
@@ -95,9 +91,9 @@ function addFont(href) {
 export async function setLanguage(next) {
   const id = LANGUAGES[next] ? next : 'zh';
   if (id !== lang) {
-    const loaded = await Promise.all((TABLES[id] ?? []).map((load) => load()));
+    const table = TABLES[id] ? (await TABLES[id]()).default : {};
     lang = id;
-    texts = keepWhole(Object.assign({}, ...loaded.map((table) => table.default)), WHOLE[id]);
+    texts = keepWhole({ ...table }, WHOLE[id]);
     for (const { holder, key, text } of spots) holder[key] = t(text);
   }
   if (!inPage) return;

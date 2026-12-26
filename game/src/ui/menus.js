@@ -13,6 +13,7 @@ import { decorSlots, levelNumber } from '../game/growth.js';
 import { createMyShop } from './myshop.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { createHelp } from './help.js';
+import { TRIAL } from '../flags.js';
 import { t, LANGUAGES, language, otherLanguages } from '../lang/lang.js';
 
 const STAR_STAMP_FIRST_MS = 550;   // pause before the first star is stamped on the bill
@@ -41,12 +42,12 @@ const tidyRm = (amount) => rm(amount, Number.isInteger(amount) ? 0 : 2);
  *   closeSheet()               close the sheet on top
  *   toast(text)
  *   sfx(name)                  play a UI sound if audio is available
- *   trial, giftLabel           the parts only the trial build has (src/trial.js), or null
+ *   plus, giftLabel            what comes on top of cooking (src/plus.js)
  */
 export function createMenus(ctx) {
   const { data, icons, on } = ctx;
   const stageIds = builtStageIds(data);
-  const extra = ctx.trial ? ctx.trial.createTrialMenus(ctx) : null;
+  const extra = ctx.plus.createPlusMenus(ctx);
 
   // The venue the map shows: the one it was opened on last, or that of the level played since.
   // Before either (a fresh page load): the furthest venue the player has opened.
@@ -69,7 +70,7 @@ export function createMenus(ctx) {
     return mapStageId;
   };
   const priceOf = (stageId, recipeId) => data.RECIPES[recipeId].price + priceBonus(data, ctx.getSave(), stageId, recipeId)
-    + (ctx.trial ? ctx.trial.collection.dishBonus(ctx.getSave(), recipeId, data) : 0);
+    + ctx.plus.collection.dishBonus(ctx.getSave(), recipeId, data);
 
   // Leaves the level screens for the map of one venue. main.js owns the way back to the
   // menus (it stops the level), so this goes through its callback.
@@ -186,7 +187,7 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-sign' },
           h('p', { class: 'tk-sign__strip' }, t('夜市现炒 · 镬气十足')),
           h('h1', { class: 'tk-sign__name' }, t('头家来一碟'))),
-        ...(extra ? [extra.titleBadge()] : []),
+        ...(TRIAL ? [extra.titleBadge()] : []),
         windowEl,
         h('div', { class: 'tk-title__foot' },
           h('p', { class: 'tk-neon' }, t('从路边炒档到酒楼')),
@@ -223,7 +224,7 @@ export function createMenus(ctx) {
       h('span', { class: 'tk-plate__no' }, String(number)),
       h('span', { class: 'tk-plate__name' }, level.name),
       open ? stars(starsOf(level.id)) : h('span', { class: 'tk-plate__hint' }, glyph('lock')),
-      extra && extra.plateTag(level)));
+      extra.plateTag(level)));
   }
 
   // The levels of a venue as the shop grows by them: three plates, then what they bring; the last
@@ -270,10 +271,10 @@ export function createMenus(ctx) {
             access.open && h('div', { class: 'tk-stagehead__stars' },
               earned === total && h('span', { class: 'tk-stamp tk-stamp--big' }, t('满星')),
               glyph('star'), `${earned}/${total}`))),
-        ...[extra && access.open && extra.mapRow()].filter(Boolean),
+        ...[access.open && extra.mapRow()].filter(Boolean),
         h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
           access.open ? levelRoad(id, stage) : closedVenue(stage, access.need),
-          extra && access.open && extra.endlessPlate(id),
+          access.open && extra.endlessPlate(id),
           soon.length > 0 && h('h3', { class: 'tk-subhead' }, t('下一站')),
           soon.length > 0 && h('ul', { class: 'tk-soon' }, soon))));
       if (access.open) on.front({ stageId: id, el: windowEl, look: 'map', clip: true, foot: STAGEHEAD_H });
@@ -371,10 +372,10 @@ export function createMenus(ctx) {
           h('ul', { class: 'tk-board__goals' }, level.stars.map((goal, i) =>
             h('li', null, stars(i + 1, 'tk-stars--chalk'), h('i', { class: 'tk-board__dots' }), h('b', null, rm(goal, 0))))),
           h('p', { class: 'tk-board__meta' }, h('span', { class: 'tk-nowrap' }, t`${shiftWord(stage)} ${level.customers} 位客人`), t(' · 卖'), menu)),
-        extra && extra.newNote(level),
+        extra.newNote(level),
         introNote(level),
         tipNote(level),
-        extra && extra.shelf(level, () => rerenderIntro(level)),
+        extra.shelf(level, () => rerenderIntro(level)),
         h('div', { class: 'tk-actions' },
           startButton,
           h('div', { class: 'tk-actions__row' },
@@ -396,7 +397,7 @@ export function createMenus(ctx) {
   new ResizeObserver(() => intro.fit()).observe(intro.el);
 
   /* ------------------------------------------------------------------ pause */
-  let inEndless = false;         // the level in play is a 不打烊 (trial build)
+  let inEndless = false;         // the level in play is a 不打烊
   const pause = {
     el: h('section', { class: 'tk-overlay tk-pause', hidden: true }),
     render() {
@@ -477,7 +478,7 @@ export function createMenus(ctx) {
     // The bill is not redrawn when the save changes (its stamps would replay); only the dot
     // on its 升级 button follows the coins.
     saveChanged() {
-      if (extra) extra.refreshAlbumButton();
+      extra.refreshAlbumButton();
       if (!billShop?.el.isConnected) return;
       const fresh = shopButton(billShop.stageId);
       billShop.el.replaceWith(fresh);
@@ -529,10 +530,10 @@ export function createMenus(ctx) {
             h('span', null, t('金币')), h('i', { class: 'tk-coin' }), h('b', null, `+${reward.coins}`),
             reward.newBest && h('span', { class: 'tk-stamp tk-stamp--big tk-bill__best' }, t('新纪录'))),
           myShop.billLine(level),
-          extra && extra.billGifts(gifts)),
+          extra.billGifts(gifts)),
         h('div', { class: 'tk-actions' },
           primary,
-          extra && extra.albumButton(),
+          extra.albumButton(),
           h('div', { class: 'tk-actions__row' },
             (canGoOn || moveOn) && retry(false),
             billShop.el,
@@ -598,8 +599,8 @@ export function createMenus(ctx) {
             next && h('p', { class: 'tk-upgrade__tags' }, effectTags(next.effect).map((tag) => h('span', { class: 'tk-tag' }, tag)))),
           price);
       });
-      // Trial build: a window on the shop itself, where what was bought drops in.
-      this.lookAt = extra && !midLevel ? id : null;
+      // A window on the shop itself, where what was bought drops in.
+      this.lookAt = midLevel ? null : id;
       this.el.classList.toggle('has-window', this.lookAt !== null);
       this.el.replaceChildren(
         sheetBar(t('升级店面'), () => ctx.closeSheet(), coins(save.coins)),
@@ -670,7 +671,7 @@ export function createMenus(ctx) {
   };
 
   /* ------------------------------------------------------------------- help */
-  const help = createHelp({ data, icons, closeSheet: ctx.closeSheet, stageIdOr: knownStage, moreSteps: extra ? extra.helpSteps : undefined });
+  const help = createHelp({ data, icons, closeSheet: ctx.closeSheet, stageIdOr: knownStage, moreSteps: extra.helpSteps });
 
   /* --------------------------------------------------------------- settings */
   const settings = {
@@ -702,7 +703,7 @@ export function createMenus(ctx) {
     mapStageId = stageOfLevel(data, level.id).stageId;
   }
 
-  // the trial build's sheets come with the others
-  const more = ctx.trial ? { ...ctx.trial.createCollection(ctx), friends: ctx.trial.createFriends(ctx) } : {};
+  // the sheets of what comes on top of cooking
+  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }) };
   return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

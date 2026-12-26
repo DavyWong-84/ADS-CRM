@@ -2,7 +2,7 @@
 // Every text of the game against the tables of the other languages (src/lang).
 //
 //   node tools/langcheck.cjs              what is missing, left over or out of shape; exit code 1
-//   node tools/langcheck.cjs --list FILE  writes all texts as JSON: [{ text, trial, at: ['file:line'], line }]
+//   node tools/langcheck.cjs --list FILE  writes all texts as JSON: [{ text, at: ['file:line'], line }]
 //
 // A text is what stands in t('…'), t`…` or a table given to localize(): the game's data tables
 // and the small ones in the UI. Checked for each: an entry, the same values {0} {1} …, no
@@ -15,7 +15,6 @@ try { ts = require('typescript'); } catch { ts = require('/opt/node-tools/node_m
 
 const ROOT = path.resolve(__dirname, '..');
 const CHINESE = /[\u3000-\u303f\u3400-\u9fff\uff01-\uff5e]/, HAN = /[\u3400-\u9fff]/;
-const TRIAL_ONLY = ['src/game/powers.js', 'src/game/collection.js', 'src/ui/collection.js', 'src/ui/trialmenus.js', 'src/ui/skillbar.js', 'src/ui/friends.js'];
 const DATA = ['src/game/data.js', 'src/game/data-kopitiam.js', 'src/game/data-daichow.js', 'src/game/data-restaurant.js', 'src/art/front/names.js', 'src/game/growth.js', 'src/game/powers.js'];
 const UI = ['src/main.js', ...fs.readdirSync(path.join(ROOT, 'src/ui')).filter((f) => f.endsWith('.js')).map((f) => 'src/ui/' + f)];
 // what the shop has painted on its signs stays Chinese (main.js PAINTED; the 福 on the bag)
@@ -24,9 +23,7 @@ const PAINTED_FIELD = 'sign', PAINTED = ['福'];
 const found = new Map(), loose = [];
 function add(text, file, node, source) {
   const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-  const trial = TRIAL_ONLY.includes(file);
-  const one = found.get(text) ?? { text, trial: true, at: [], line: source.text.split('\n')[line - 1].trim().slice(0, 260) };
-  one.trial = one.trial && trial;
+  const one = found.get(text) ?? { text, at: [], line: source.text.split('\n')[line - 1].trim().slice(0, 260) };
   one.at.push(`${file}:${line}`);
   found.set(text, one);
 }
@@ -62,7 +59,7 @@ for (const file of new Set([...DATA, ...UI])) {
 const listAt = process.argv.indexOf('--list');
 if (listAt > 0) {
   fs.writeFileSync(process.argv[listAt + 1], JSON.stringify([...found.values()], null, 1));
-  console.log(`${found.size} texts, ${[...found.values()].filter((one) => one.trial).length} of them only in the trial build`);
+  console.log(`${found.size} texts`);
   loose.forEach((one) => console.log('not translatable: ' + one));
   process.exit(0);
 }
@@ -70,18 +67,17 @@ if (listAt > 0) {
 (async () => {
   let bad = loose.length;
   loose.forEach((one) => console.log('not translatable: ' + one));
-  for (const [name, wanted] of [['th', (one) => !one.trial], ['th-trial', (one) => one.trial]]) {
+  for (const name of ['th']) {
     const { default: table } = await import(pathToFileURL(path.join(ROOT, 'src/lang', name + '.js')));
     const values = (text) => (text.match(/\{\d\}/g) ?? []).sort().join();
     const say = (what, text) => { bad++; if (bad <= 60) console.log(`${name}: ${what}: ${text}`); };
     for (const one of found.values()) {
-      if (!wanted(one)) continue;
       const own = table[one.text];
       if (own === undefined) say('no entry', `${one.text}   (${one.at[0]})`);
       else if (values(own) !== values(one.text)) say('other values', `${one.text} -> ${own}`);
       else if (CHINESE.test(own)) say('Chinese left', `${one.text} -> ${own}`);
     }
-    for (const text of Object.keys(table)) if (!found.has(text) || !wanted(found.get(text))) say('nobody says this', text);
+    for (const text of Object.keys(table)) if (!found.has(text)) say('nobody says this', text);
   }
   console.log(bad ? `${bad} to put right` : `${found.size} texts, all there`);
   process.exit(bad ? 1 : 0);

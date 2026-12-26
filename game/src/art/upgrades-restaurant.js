@@ -1,4 +1,4 @@
-// Trial build, 一锅端酒楼: what a bought upgrade puts into the shop (contract: upgrades.js).
+// 一锅端酒楼: what a bought upgrade puts into the shop (contract: upgrades.js).
 //
 // Each thing has its own place in the cook's narrow picture:
 //   fire, steady   at the foot of the heated stations; the gauges in the lane before the trays

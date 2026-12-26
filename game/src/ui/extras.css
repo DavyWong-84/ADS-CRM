@@ -1,4 +1,4 @@
-/* 头家来一碟, trial build: the 福袋 and 收藏 sheets (src/ui/collection.js) and the sizing of
+/* 头家来一碟: the 福袋 and 收藏 sheets (src/ui/collection.js) and the sizing of
    the pictures of skillicons.js. Loaded after ui.css and built on its tokens and its shared
    parts (tk-sheet, tk-bar, tk-venue, tk-btn, tk-stamp, tk-tag). Every class here is
    prefixed tkx-.

@@ -152,7 +152,7 @@ export function createStage({ canvas, styleName = 'night' }) {
   }
 
   // Build the stall for one level. loadout decides how many stations and warming places exist.
-  // Trial build: makeWok builds the wok the player has chosen (without it the iron one);
+  // makeWok builds the wok the player has chosen (without it the iron one);
   // greets: a tap on a customer counts too; upgrades = { owned, fresh, dress }: the bought upgrades
   // of this venue shown as things, `fresh` = ids bought since the player last saw the shop.
   // trayOrder: the ingredients in the order the player put them on the counter.
@@ -894,7 +894,7 @@ export function createStage({ canvas, styleName = 'night' }) {
   /* -------------------------------------------------------------- ambient */
 
   // Title-screen life: a few happy regulars at the counter, no game running.
-  // makeHost: builds the figure that takes the middle place (the 头家 himself, trial build)
+  // makeHost: builds the figure that takes the middle place (the 头家 himself)
   function setAmbient(on, { types = ['uncle', 'auntie', 'student'], makeHost = null } = {}) {
     if (!b) return;
     for (const a of b.ambient) removeActor(a);

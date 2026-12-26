@@ -1,4 +1,4 @@
-// Trial build: what a bought upgrade looks like in the shop itself. One file per venue; each
+// What a bought upgrade looks like in the shop itself. One file per venue; each
 // exports UPGRADE_LOOKS = { <upgrade id>: (level, env) => Object3D[] }. A function builds and
 // places the things of one upgrade (level 1, 2, ...) with env.add(obj, x, y, z, ry) and
 // returns what it added, so that the stage can let a new purchase drop in.

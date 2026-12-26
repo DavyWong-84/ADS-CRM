@@ -78,7 +78,7 @@ const serve = (trial) => new Promise((resolve) => {
       if (!G.sim) return { gone: true };
       const s = G.sim.state, step = G.tutorial && !G.tutorial.done ? G.tutorial.current : null;
       const hint = G.sim.hint();
-      // the trial build's own buttons: what the lesson asks for, and every red packet
+      // the skill buttons: what the lesson asks for, and every red packet
       const asked = step && step.allow && step.allow.kind === 'skill' ? 'hud:skill:' + step.allow.id : s.packets.length && !step ? 'hud:packet' : step && step.id === 'packet' ? 'hud:packet' : null;
       if (asked && anchor(asked).visible) return { phase: s.phase, time: s.time, step: { id: step ? step.id : '', until: step ? step.until : '', text: step ? step.text : '' }, at: anchor(asked) };
       const key = hint ? (hint.kind === 'ingredient' ? 'ingredient:' + hint.id : hint.kind === 'slot' ? 'slot:' + hint.id : 'hold:' + hint.id) : null;

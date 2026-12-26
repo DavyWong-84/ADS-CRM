@@ -1,4 +1,4 @@
-// The 熟客 sheet of the trial build: who the regulars are, how well they know the 头家 and what
+// The 熟客 sheet: who the regulars are, how well they know the 头家 and what
 // each of them always orders, to look up before a level.
 import { h, iconNode } from './dom.js';
 import { levelNumber } from '../game/growth.js';
@@ -7,21 +7,21 @@ import { sheetBar } from './parts.js';
 import { t } from '../lang/lang.js';
 
 /**
- * @param {{ data: object, icons: object, getSave: Function, closeSheet: Function, trial: object }} ctx
+ * @param {{ data: object, icons: object, getSave: Function, closeSheet: Function, plus: object }} ctx
  */
-export function createFriends({ data, icons, getSave, closeSheet, trial }) {
-  const { people, knowsAt, maxHearts } = trial.powers.REGULARS;
+export function createFriends({ data, icons, getSave, closeSheet, plus }) {
+  const { people, knowsAt, maxHearts } = plus.powers.REGULARS;
   const el = h('section', { class: 'tk-sheet tks-friends', hidden: true });
 
   // The dish of a regular in every venue they come to: the first of his favourites that is sold there.
-  const venues = data.STAGE_ORDER.slice(data.STAGE_ORDER.findIndex((id) => data.STAGES[id].levels.some((level) => level.id === trial.powers.REGULARS.from)));
+  const venues = data.STAGE_ORDER.slice(data.STAGE_ORDER.findIndex((id) => data.STAGES[id].levels.some((level) => level.id === plus.powers.REGULARS.from)));
   const favourites = (person) => venues.map((id) => ({ venue: data.STAGES[id].name, dish: person.likes.find((dish) => data.STAGES[id].recipes.includes(dish)) }));
 
   function portrait(id, { type, seed, name }) {
     const url = icons.portrait('regular:' + id, () => {
-      const figure = trial.customer(type, seed);
+      const figure = plus.customer(type, seed);
       figure.position.y = -1.12;
-      const shot = trial.group([figure]);
+      const shot = plus.group([figure]);
       shot.userData.photo = { fov: 28, distance: 2.5, elevation: 8 };
       return shot;
     });
@@ -29,7 +29,7 @@ export function createFriends({ data, icons, getSave, closeSheet, trial }) {
   }
 
   function card([id, person]) {
-    const hearts = trial.collection.hearts(getSave(), id);
+    const hearts = plus.collection.hearts(getSave(), id);
     const met = hearts > 0;
     return h('li', { class: 'tks-friend' + (met ? '' : ' is-stranger') },
       h('div', { class: 'tks-friend__face' }, portrait(id, person)),
@@ -45,7 +45,7 @@ export function createFriends({ data, icons, getSave, closeSheet, trial }) {
     el.replaceChildren(
       sheetBar(t('熟客'), closeSheet),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        h('p', { class: 'tks-friends__lead' }, t`熟客从${data.STAGES[venues[0]].name}第 ${levelNumber(data, venues[0], data.STAGES[venues[0]].levels.findIndex((level) => level.id === trial.powers.REGULARS.from))} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
+        h('p', { class: 'tks-friends__lead' }, t`熟客从${data.STAGES[venues[0]].name}第 ${levelNumber(data, venues[0], data.STAGES[venues[0]].levels.findIndex((level) => level.id === plus.powers.REGULARS.from))} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
         h('ul', { class: 'tks-friends__list' }, Object.entries(people).map(card)))));
     icons.release?.();
   }

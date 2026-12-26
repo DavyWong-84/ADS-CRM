@@ -64,7 +64,7 @@ export function createIcons({ size = 168, data = null } = {}) {
   }
 
   // A picture taken with a real camera, as the object asks for (userData.photo { fov, distance,
-  // elevation }): the looks of the trial build.
+  // elevation }): the looks (art/looks.js).
   function portrait(obj) {
     const { renderer, scene, style, canvas } = ensure();
     const { fov, distance, elevation } = obj.userData.photo, el = (elevation * Math.PI) / 180;

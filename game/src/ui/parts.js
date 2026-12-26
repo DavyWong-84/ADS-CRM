@@ -33,3 +33,9 @@ export function sheetBar(titleText, onBack, right = null) {
     h('span', { class: 'tk-bar__gap' }),
     right);
 }
+
+/** One numbered step of a guide: { picture, title, text }. */
+export const helpStep = ({ picture, title, text }, i) => h('li', { class: 'tk-helpstep' },
+  h('span', { class: 'tk-helpstep__no' }, String(i + 1)),
+  h('div', { class: 'tk-helpstep__pic' }, picture),
+  h('div', { class: 'tk-helpstep__text' }, h('h3', null, title), h('p', null, text)));

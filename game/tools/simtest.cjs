@@ -9,9 +9,10 @@
 //                                      After changing level numbers, upgrade costs or rules, or
 //                                      adding a stage: paste them into the level tables
 //                                      (STAGES.*.levels[].stars) and run again.
-//   node tools/simtest.cjs --trial     the same bots with skills, red packets, lucky bags and better
-//                                      ingredients (the trial build) against its own star targets
-//                                      (powers.js TARGETS); with --suggest it prints that table
+//   node tools/simtest.cjs --endless   only 不打烊, for tuning it
+//
+// The test players also use skills, red packets, lucky bags and better ingredients (powers.js), the
+// way a sensible player does; one more plays without any of it and must still pass every level.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -23,8 +24,7 @@ let createSim, levelVariants, variantSequences, dishIngredients;
 let saves;
 let growth;
 let createTutorial;
-let powersOf, collection;   // the trial build's tables (powers.js) and what is owned (collection.js)
-const TRIAL = process.argv.includes('--trial');
+let powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
 let stage;   // the hawker stall: the stage the rule tests run on
 
 /* ---------------------------------------------------------------- harness */
@@ -1474,14 +1474,14 @@ function guided(levelId, seed = 1) {
   return game;
 }
 
-/* ------------------------------------------------------- the trial build */
+/* ------------------------------------------------- skills, bags and the rest */
 
 const NO_PACKETS = { packet: null, tempers: {} };
 const skillPack = (skills, more = {}) => ({ boostCookMul: powersOf.BOOST_COOK_MUL, ...NO_PACKETS, skills, ...more });
 const packetRules = (changes) => ({ ...powersOf.PACKET, firstSure: false, shardSkills: ['freeze'], cards: ['prawn'], ...changes });
 
 function powerTests() {
-  test('trial: without powers a run is the plain game', () => {
+  test('without powers a run is cooking only', () => {
     const run = start({ customers: 3 });
     assert.equal(run.state.skills, null);
     assert.deepEqual(run.sim.useSkill('freeze'), { ok: false, reason: 'unknown' });
@@ -1673,10 +1673,14 @@ function powerTests() {
     });
   });
 
-  test('lesson of the trial build: use the skill, then take the packet; it waits for the player', () => {
-    const { level: id, script } = powersOf.LESSON;
+  test('lesson about skills: use the skill, then take the packet; it waits for the player', () => {
+    const { from: id, script } = powersOf.LESSON;
     const { level } = allLevels().find((entry) => entry.level.id === id);
     assert.equal(level.tutorial, undefined, 'the level has no other lesson');
+    // a player who is further on gets it later: the packet it points at is sure there as well
+    const later = data.STAGES.daichow.levels[3];
+    assert.equal(collection.levelPowers(saves.defaultSave(), later, data).packet.firstSure, false);
+    assert.equal(collection.levelPowers(saves.defaultSave(), later, data, {}, { packetSure: true }).packet.firstSure, true);
     const sim = createSim({ level, stage, data, loadout: baseLoadout(), seed: 3, powers: collection.levelPowers(saves.defaultSave(), level, data) });
     const tutorial = createTutorial(script, sim);
     const frames = (n) => { for (let i = 0; i < n; i++) { tutorial.update(DT); sim.update(DT); for (const evt of sim.drainEvents()) tutorial.onEvent(evt); } };
@@ -1701,6 +1705,10 @@ function powerTests() {
     const firsts = ids.map((id) => Object.keys(collection.newIn(id)).length);
     ids.slice(0, 4).forEach((id) => assert.equal(collection.levelPowers(saves.defaultSave(), data.STAGES.hawker.levels.find((l) => l.id === id), data), null, id));
     assert.ok(firsts.every((n) => n <= 1), firsts.join());
+    // 合成 is nothing to learn while cooking: it may follow another one
+    const inPlay = ids.map((id) => Object.keys(collection.newIn(id)).filter((what) => what !== 'craft').length);
+    inPlay.forEach((n, i) => assert.ok(!n || !inPlay[i + 1], `${ids[i]} and the level after it both bring something`));
+    data.STAGE_ORDER.slice(1).forEach((id) => data.STAGES[id].levels.slice(0, 2).forEach((level) => assert.deepEqual(collection.newIn(level.id), {}, `${level.id}: a new venue is enough`)));
     const starts = [...Object.values(powersOf.SKILLS), ...Object.values(powersOf.TEMPERS), powersOf.PACKET, powersOf.BAG, powersOf.GREET, powersOf.REGULARS, { from: powersOf.CRAFT_FROM }];
     starts.forEach(({ from }) => assert.ok(ids.includes(from), from));
     Object.values(powersOf.TEMPERS).forEach(({ from, types }) => {
@@ -1759,7 +1767,7 @@ function powerTests() {
     }
   });
 
-  test('lucky bags: cost coins, follow the odds, a look at the latest in the 20th, doubles become shards', () => {
+  test('lucky bags: cost coins, follow the odds, a promised look after so many, doubles become shards', () => {
     const save = saves.defaultSave();
     save.settings.unlockAll = true;
     const random = seededRandom(99);
@@ -2105,7 +2113,7 @@ function blockingSlot(sim, ways) {
  *                  lands is dumped with the next action), and per finished dish to leave
  *                  it on the fire for a while
  */
-function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes, powers = null, skillSense = 0 }) {
+function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes, powers = null, skillSense = 0, plain = false }) {
   const sim = createSim({ level, stage: levelStage, data, loadout, seed, powers });
   const gifts = [], friends = [];
   const ways = waysToBuild(level);
@@ -2134,7 +2142,7 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes, p
       readyAt = now + delay;
       continue;
     }
-    if (powers && useExtras(sim, random, skillSense)) { readyAt = now + delay; continue; }
+    if (powers && !plain && useExtras(sim, random, skillSense)) { readyAt = now + delay; continue; }
     const hint = sim.hint();
     if (!hint) {
       const blocker = blockingSlot(sim, ways);
@@ -2175,7 +2183,7 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes, p
   return { ...sim.result(), refused, falseAlarms, missedBlocks, gifts, friends };
 }
 
-// The trial build's extras, used the way a sensible player does. `sense` is the chance per
+// Skills and packets, used the way a sensible player does. `sense` is the chance per
 // look at the counter to think of a skill. True when the bot spent this action on one.
 function useExtras(sim, random, sense) {
   const { packets, skills, customers, slots } = sim.state;
@@ -2203,6 +2211,8 @@ const PLAYERS = [
   { name: 'average', delay: 0.7, mistakes: 0.05, sense: 0.25 },
   { name: 'weak', delay: 1.2, mistakes: 0.12, sense: 0.1 },
 ];
+// Ordinary hands, but never a skill, a packet, a bag or a word to a customer: must get through all the same.
+const PLAIN_PLAYER = { name: 'plain', delay: 0.7, mistakes: 0.05, plain: true };
 const FIRST_BUY = 'wok';         // every player saves up for the second wok before anything else
 const NOT_FOR_BOTS = ['rack'];   // the bot never cooks ahead, so more 保温架 places do nothing for it
 
@@ -2226,13 +2236,12 @@ function shop(save, stageId) {
 // Has this venue nothing left to sell to a bot?
 const soldOut = (save, stageId) => data.UPGRADES[stageId].every((upgrade) => NOT_FOR_BOTS.includes(upgrade.id) || saves.upgradeState(save, stageId, upgrade.id, data).nextCost === null);
 
-// Between two levels of the trial build: keep what the packets held, open a lucky bag when
+// Between two levels: keep what the packets held, open a lucky bag when
 // there are coins to spare, then raise whatever can be raised and wear the best looks.
 function growKit(save, stageId, { gifts, friends }, random) {
   for (const gift of gifts) collection.keepGift(save, gift);
   for (const id of friends) collection.befriend(save, id);
   if (collection.bagOpen(save, data)) {
-    if (!save.seen.bag) { save.seen.bag = true; collection.openBags(save, 1, data, random, { free: true }); }
     // the shop comes first: bags are paid for once this venue has nothing left to buy
     while (soldOut(save, stageId) && save.coins >= 5 * collection.bagSize(save, data).price) collection.openBags(save, 1, data, random);
   }
@@ -2244,11 +2253,9 @@ function growKit(save, stageId, { gifts, friends }, random) {
 
 // How many stars the average and the weak player may get: [least, most] in one level, and over
 // a stage. The average player is sure of two and gets the third now and then; the weak one
-// has two in the easy levels and falls back to one in the hard ones. In the trial build luck
-// plays a part (red packets, double pay), so the bands are wider.
-const BANDS = TRIAL
-  ? { average: [1.8, 3], averageStage: [2, 2.7], weak: [0.9, 2.7], weakStage: [1.2, 2.2] }
-  : { average: [1.9, 3], averageStage: [2, 2.6], weak: [1, 2.2], weakStage: [1.6, 2.1] };
+// has two in the easy levels and falls back to one in the hard ones. Luck plays a part (red
+// packets, double pay), so the bands are wide.
+const BANDS = { average: [1.8, 3], averageStage: [2, 2.7], weak: [1, 2.7], weakStage: [1.2, 2.2] };
 const within = (value, [least, most]) => value >= least && value <= most;
 
 const starsFor = (level, money) => level.stars.filter((needed) => money >= needed).length;
@@ -2260,15 +2267,15 @@ function career(player) {
   const bagDice = seededRandom(4711);
   return allLevels().map(({ stageId, stage: levelStage, level }) => {
     const loadout = saves.computeLoadout(save, stageId, data);
-    if (TRIAL) collection.addKit(loadout, save, stageId, data);
-    const powers = TRIAL ? collection.levelPowers(save, level, data) : null;
+    collection.addKit(loadout, save, stageId, data);
+    const powers = collection.levelPowers(save, level, data);
     const owned = { ...save.upgrades[stageId] };
-    const runs = SEEDS.map((seed) => playLevel({ level, stage: levelStage, loadout, seed, delay: player.delay, mistakes: player.mistakes, powers, skillSense: player.sense }));
+    const runs = SEEDS.map((seed) => playLevel({ level, stage: levelStage, loadout, seed, delay: player.delay, mistakes: player.mistakes, powers, skillSense: player.sense, plain: player.plain }));
     const money = runs.map((run) => run.money);
     const average = round1(mean(money));
     saves.applyResult(save, level.id, { money: average, stars: starsFor(level, average) });
     const bought = shop(save, stageId);
-    if (TRIAL) growKit(save, stageId, runs[0], bagDice);
+    if (!player.plain) growKit(save, stageId, runs[0], bagDice);
     return {
       stageId, level, owned, bought, runs, money,
       average,
@@ -2278,6 +2285,8 @@ function career(player) {
       burnt: mean(runs.map((run) => run.burnt)),
       seconds: mean(runs.map((run) => run.time)),
       coinsAfter: save.coins,
+      skills: collection.openSkills(save, data).map((id) => collection.skillInfo(save, id).level),
+      shards: powersOf.SKILL_ORDER.reduce((sum, id) => sum + (save.kit.shards[id] ?? 0) + powersOf.SHARDS_FOR_LEVEL.slice(0, (save.kit.skillLv[id] ?? 1) - 1).reduce((a, b) => a + b, 0), 0),
       soldOut: soldOut(save, stageId),
     };
   });
@@ -2319,6 +2328,9 @@ function printTable(careers) {
     console.log(`${level.id.padEnd(12)}${pad(level.customers, 4)}  ${cells.join('')}| ${level.stars.join(' / ')}`);
   });
 
+  console.log('\nSkill levels after the last level of each venue (shards found so far):');
+  for (const stageId of builtStages()) console.log(`${stageId.padEnd(12)}  ${inStage(careers, stageId).map((rows) => `| ${`${rows.at(-1).skills.join(' ')} (${rows.at(-1).shards})`.padEnd(31)}`).join('')}|`);
+
   console.log('\nUpgrades bought after each level (coins left), second wok first, then the cheapest step; and how long the average player needs:');
   eachLevel((level, i) => {
     const cells = careers.map((rows) => `| ${`${rows[i].bought.join(' ') || '-'} (${rows[i].coinsAfter})`.padEnd(31)}`);
@@ -2331,7 +2343,7 @@ const THREE_UNDER_AVERAGE = 1.03;   // 3 stars sit this far under the strong pla
 const THREE_UNDER_WORST = 1.015;    // ... and this far under his worst run
 const TWO_OF_THREE = 0.77;          // 2 stars and 1 star are shares of the third star's takings, so that the
 const ONE_OF_THREE = 0.54;          // steps between the stars are alike: each about a quarter of the way
-const ONE_UNDER_WORST = 0.93;       // 1 star never asks more than this share of the weak player's worst run
+const ONE_UNDER_WORST = 0.93;       // 1 star never asks more than this share of the worst run of the weak or the plain player
 const LEAST_STEP = 0.2;             // calibration test: no star is closer to the next than this share of the third
 
 const cheapestDish = (level) => Math.min(...level.recipes.map((recipe) => data.RECIPES[recipe].price));
@@ -2345,16 +2357,44 @@ const cheapestDish = (level) => Math.min(...level.recipes.map((recipe) => data.R
 //            because slower players fall further behind in the later ones.
 //            The guided first level of the game cannot be failed: its first star is the price
 //            of one dish, which the tutorial walks the player through.
-function suggestStars(careers) {
+function suggestStars(careers, plain) {
   return builtStages().flatMap((stageId, stageIndex) => {
-    const [strong, , weak] = inStage(careers, stageId).map((rows) => rows.map((row) => [...row.money].sort((a, b) => a - b)));
+    const [strong, , weak, bare] = inStage([...careers, plain], stageId).map((rows) => rows.map((row) => [...row.money].sort((a, b) => a - b)));
     const { levels } = data.STAGES[stageId];
     return levels.map((level, i) => {
       const three = Math.floor(Math.min(mean(strong[i]) / THREE_UNDER_AVERAGE, strong[i][0] / THREE_UNDER_WORST));
       const guided = stageIndex === 0 && i === 0;
-      const one = guided ? cheapestDish(level) : Math.floor(Math.min(three * ONE_OF_THREE, ONE_UNDER_WORST * weak[i][0]));
+      const one = guided ? cheapestDish(level) : Math.floor(Math.min(three * ONE_OF_THREE, ONE_UNDER_WORST * Math.min(weak[i][0], bare[i][0])));
       return { level, stars: [one, Math.round(three * TWO_OF_THREE), three] };
     });
+  });
+}
+
+// A save from before there were skills and bags (collection.js catchUp), at the door of a venue: its
+// player goes on as well as one who had everything from the start.
+function catchUpTests(plain) {
+  test('older saves: shards for the levels played, once; the later levels are no harder for them', () => {
+    const fresh = saves.defaultSave();
+    assert.ok(collection.catchUp(fresh, data) && !fresh.seen.newsDue && !collection.catchUp(fresh, data), 'nothing for a beginner');
+    for (const stageId of data.STAGE_ORDER.slice(1)) {
+      const save = saves.defaultSave(), levels = data.STAGES[stageId].levels;
+      for (const { level } of plain) { if (level.id === levels[0].id) break; save.stars[level.id] = 2; }
+      assert.ok(collection.catchUp(save, data) && save.seen.newsDue && !collection.catchUp(save, data));
+      const before = { ...save.kit.shards };
+      for (const id of collection.openSkills(save, data)) while (collection.upgradeSkill(save, id).ok);
+      if (process.argv.includes('--suggest')) console.log(`  caught up at ${stageId}: shards ${JSON.stringify(before)}, levels ${JSON.stringify(save.kit.skillLv)}`);
+      const row = plain.find(({ level }) => level.id === levels[0].id);
+      for (const level of levels.slice(0, 4)) {
+        save.upgrades[stageId] = plain.find((one) => one.level === level).owned;
+        const loadout = collection.addKit(saves.computeLoadout(save, stageId, data), save, stageId, data);
+        const powers = collection.levelPowers(save, level, data);
+        for (const seed of SEEDS) {
+          const run = playLevel({ level, stage: data.STAGES[stageId], loadout, seed, delay: 0.7, mistakes: 0.05, powers, skillSense: 0.25 });
+          assert.ok(starsFor(level, run.money) >= 1, `${level.id}, seed ${seed}: RM ${run.money}`);
+        }
+      }
+      assert.ok(row);
+    }
   });
 }
 
@@ -2435,9 +2475,6 @@ function calibrationTests(careers) {
         const late = mean(rows.slice(-third).map((row) => row.stars));
         assert.ok(late <= early, `${PLAYERS[p].name} player: ${late} stars at the end, ${early} at the start`);
       });
-      const lostShare = (row) => row.lost / row.level.customers;
-      // (tea and frozen time keep even a weak player's customers in the trial build)
-      if (!TRIAL) assert.ok(mean(weak.slice(-third).map(lostShare)) >= mean(weak.slice(0, third).map(lostShare)), 'a weak player loses more customers at the end');
     });
 
     // The first stage starts with empty pockets: the second wok comes first, and is
@@ -2470,7 +2507,6 @@ async function main() {
   ({ createTutorial } = await load('tutorial.js'));
   powersOf = await load('powers.js');
   collection = await load('collection.js');
-  if (TRIAL) collection.applyTargets(data);
   stage = data.STAGES.hawker;
 
   if (process.argv.includes('--endless')) {   // only 不打烊, for tuning it
@@ -2515,14 +2551,19 @@ async function main() {
   const careers = PLAYERS.map(career);
   const failedBefore = outcome.failed.length;
   calibrationTests(careers);
-  if (TRIAL) endlessTests();
+  const plain = career(PLAIN_PLAYER);
+  test('nobody is stuck: ordinary hands pass every level without a skill, a packet or a bag', () => {
+    const failed = plain.filter((row) => row.fewestStars < 1).map((row) => row.level.id);
+    assert.deepEqual(failed, []);
+  });
+  catchUpTests(plain);
+  endlessTests();
   printTable(careers);
   if (process.argv.includes('--suggest') || outcome.failed.length > failedBefore) {
     console.log('\nSuggested stars (paste them into the level tables where they differ, then run again):');
-    for (const { level, stars } of suggestStars(careers)) {
+    for (const { level, stars } of suggestStars(careers, plain)) {
       const differs = stars.join() !== level.stars.join();
-      if (TRIAL) console.log(`  '${level.id}': [${stars.join(', ')}],${differs ? `   // now ${level.stars.join(', ')}` : ''}`);
-      else console.log(`${level.id.padEnd(12)} stars: [${stars.join(', ')}],${differs ? `   // now ${level.stars.join(', ')}` : ''}`);
+      console.log(`${level.id.padEnd(12)} stars: [${stars.join(', ')}],${differs ? `   // now ${level.stars.join(', ')}` : ''}`);
     }
   }
 

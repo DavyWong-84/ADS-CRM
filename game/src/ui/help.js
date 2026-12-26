@@ -1,10 +1,10 @@
-// The 怎么玩 sheet: the whole game in eight steps (the trial build adds some), one picture and one or two short lines
+// The 怎么玩 sheet: the whole game step by step, one picture and one or two short lines
 // each. The pictures are the HUD's own parts (hudparts.js) and the game's dish icons,
 // frozen in the state the step talks about; the wording takes the station's name and
 // verbs from the data tables, so the guide reads right in every venue.
 import { h, glyph } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
-import { button, stars, sheetBar } from './parts.js';
+import { button, stars, sheetBar, helpStep } from './parts.js';
 import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
 import { t } from '../lang/lang.js';
 
@@ -13,7 +13,7 @@ const FRONT_PIC = new URL('../../assets/front/kopitiam.webp', import.meta.url).h
 /**
  * @param {{ data: object, icons: object, closeSheet: () => void, stageIdOr: (stageId?: string) => string }} ctx
  *   stageIdOr(id) returns id if it names a venue, else the venue the menus are on
- *   moreSteps() gives further steps { picture, title, text } (trial build)
+ *   moreSteps() gives the steps { picture, title, text } about skills, bags and the rest
  */
 export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () => [] }) {
   const el = h('section', { class: 'tk-sheet tk-help', hidden: true });
@@ -117,11 +117,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
     el.replaceChildren(
       sheetBar(t('怎么玩'), closeSheet),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        h('ol', { class: 'tk-helplist' }, steps.map((step, i) =>
-          h('li', { class: 'tk-helpstep' },
-            h('span', { class: 'tk-helpstep__no' }, String(i + 1)),
-            h('div', { class: 'tk-helpstep__pic' }, step.picture),
-            h('div', { class: 'tk-helpstep__text' }, h('h3', null, step.title), h('p', null, step.text))))),
+        h('ol', { class: 'tk-helplist' }, steps.map(helpStep)),
         h('div', { class: 'tk-actions' }, button(t('明白了'), { variant: 'red', onclick: closeSheet })))));
   }
 

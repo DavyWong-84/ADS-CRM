@@ -9,7 +9,7 @@
 // Screen model
 //   base screens   title | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
-//   sheets         shop | recipes | help | settings       open on top of whatever is showing,
+//   sheets         shop | recipes | help | settings | bag | album | friends | news    open on top of whatever is showing,
 //                  also on top of each other (settings -> help); closing one returns to
 //                  what is underneath
 import { h } from './dom.js';
@@ -19,7 +19,7 @@ import { createCoach } from './coach.js';
 import { stageOfLevel } from './venues.js';
 
 const BASE_SCREENS = ['title', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news'];
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
@@ -88,8 +88,8 @@ export function uiInsets(width, height) {
 
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
-/** `trial`: the parts only the trial build has (src/trial.js), or null. */
-export function createUI({ root, data, icons, audio, on, keepsProgress = true, trial = null }) {
+/** `plus`: what comes on top of cooking (src/plus.js). */
+export function createUI({ root, data, icons, audio, on, keepsProgress = true, plus }) {
   let save = EMPTY_SAVE;
   let settings = { ...EMPTY_SAVE.settings };
   let base = null;               // { name, params } of the base screen showing
@@ -102,15 +102,15 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
   root.style.visibility = 'hidden';
-  const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...(trial ? trial.STYLES.map(loadSheet) : [])]).then(() => { root.style.visibility = ''; });
+  const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });
 
-  const extras = trial ? trial.createSkillBar({ data, on, powers: trial.powers }) : null;
+  const extras = plus.createSkillBar({ data, on, powers: plus.powers });
   const hud = createHud({ data, icons, on, hintsOn: () => settings.hints, extras });
   const coach = createCoach({ on, hudAnchor: hud.anchorOf });
   const toastBox = h('div', { class: 'tk-toasts', 'aria-live': 'polite' });
 
   const menus = createMenus({
-    data, icons, on, sfx, trial, giftLabel: extras?.giftLabel,
+    data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
     getSave: () => save,
     getSettings: () => settings,
     keepsProgress,                 // false: this browser forgets the save when the page closes
@@ -126,8 +126,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   });
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
-  const sheetNames = trial ? [...SHEETS, 'bag', 'album', 'friends'] : SHEETS;
-  const sheetLayer = h('div', { class: 'tk-sheets' }, sheetNames.map((name) => menus[name].el));
+  const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox);
 
@@ -202,7 +201,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   }
 
   function show(screen, params = {}) {
-    if (sheetNames.includes(screen)) {
+    if (SHEETS.includes(screen)) {
       openSheet(screen, params);
       return;
     }
@@ -275,7 +274,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
       refresh();
     },
     show,
-    /** Trial build: the extra skill uses chosen on a level's card and their price, handed over when it starts. */
+    /** The extra skill uses chosen on a level's card and their price, handed over when it starts. */
     takeBought: (levelId) => menus.extra.takeBought(levelId),
     hud: { frame: hud.frame, event: hud.event },
     /** Something opaque lies over the screen: a sheet or the pause panel. */

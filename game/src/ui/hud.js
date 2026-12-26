@@ -105,7 +105,7 @@ const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1
 
 /**
  * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean, extras?: object|null }} ctx
- *   extras  the trial build's skill row (skillbar.js), or null
+ *   extras  the skill row, red packets and tempers (skillbar.js), or null
  */
 export function createHud({ data, icons, on, hintsOn, extras = null }) {
   /* ---------------------------------------------------------------- top bar */
@@ -803,7 +803,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
    * Called when a level starts: the next frame() rebuilds everything for the new run.
    * @param {object} stageDef  the venue being played; its wording is used in the HUD's messages
    * @param {object} levelDef  the level; its dishes and requests decide what a refused tap is told
-   * @param {object|null} play  the `powers` of the run (trial build)
+   * @param {object|null} play  the `powers` of the run, null when it has none
    */
   function start(stageDef, levelDef, play = null) {
     if (extras) extras.start(play, root);

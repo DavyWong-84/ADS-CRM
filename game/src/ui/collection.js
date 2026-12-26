@@ -1,4 +1,4 @@
-// The two sheets the trial build adds: 福袋 (lucky bags, bought with the game's coins) and
+// Two sheets of the map: 福袋 (lucky bags, bought with the game's coins) and
 // 收藏 (what the player owns: skills, better ingredients, looks). Same shape as the screens
 // in menus.js: { el, render(params) }, opened and redrawn by the shell (ui.js).
 //

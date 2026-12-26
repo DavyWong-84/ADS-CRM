@@ -5,7 +5,7 @@
 import { stageOpen } from './growth.js';
 
 const SAVE_KEY = 'towkay.save.v1';
-export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // the trial build keeps its progress apart
+export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
 const SAVE_VERSION = 1;
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
 
@@ -24,7 +24,7 @@ export function defaultSave() {
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
-    // what the trial build adds (collection.js); stays empty in the game itself
+    // skills, cards, looks and records (collection.js)
     kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
   };
 }

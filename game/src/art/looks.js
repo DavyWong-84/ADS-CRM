@@ -1,4 +1,4 @@
-// Looks of the trial build: the four woks (镬) and the 头家 in his four outfits.
+// Looks to collect: the four woks (镬) and the 头家 in his four outfits.
 //
 // The cook looks down into the wok, so a wok's look lives on its rim, its two ears and the
 // upper half of its inside wall; the middle stays calm because that is where the food is.
