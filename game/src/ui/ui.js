@@ -18,7 +18,7 @@ import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
 import { stageOfLevel } from './venues.js';
 
-const BASE_SCREENS = ['title', 'map', 'intro', 'result', 'hud'];
+const BASE_SCREENS = ['title', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
 const SHEETS = ['shop', 'recipes', 'help', 'settings'];
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
@@ -101,7 +101,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
   root.style.visibility = 'hidden';
-  const ready = Promise.all([loadStyles(), ...(trial ? trial.STYLES.map(loadSheet) : [])]).then(() => { root.style.visibility = ''; });
+  const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...(trial ? trial.STYLES.map(loadSheet) : [])]).then(() => { root.style.visibility = ''; });
 
   const extras = trial ? trial.createSkillBar({ data, on, powers: trial.powers }) : null;
   const hud = createHud({ data, icons, on, hintsOn: () => settings.hints, extras });
@@ -127,7 +127,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
   const sheetNames = trial ? [...SHEETS, 'bag', 'album', 'friends'] : SHEETS;
   const sheetLayer = h('div', { class: 'tk-sheets' }, sheetNames.map((name) => menus[name].el));
-  root.append(hud.el, menus.title.el, menus.map.el, menus.intro.el, menus.result.el,
+  root.append(hud.el, menus.title.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
     menus.pause.el, sheetLayer, coach.el, toastBox);
 
   // One place for the button click sound instead of a call in every handler.
@@ -145,7 +145,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
   // alone: it shows one finished run and re-rendering would replay its stamps (it only
   // updates the dot on its 升级 button).
   function refresh() {
-    if (base && (base.name === 'title' || base.name === 'map')) rerender(menus[base.name], base.params);
+    if (base && (base.name === 'title' || base.name === 'map' || base.name === 'myshop')) rerender(menus[base.name], base.params);
     if (base && base.name === 'result') menus.result.saveChanged();
     if (paused) menus.pause.render();
     for (const sheet of sheets) rerender(menus[sheet.name], sheet.params);
@@ -217,11 +217,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
         el.hidden = name !== screen;
       }
       holdTaps();
+      if (screen === 'reward') toastBox.replaceChildren();     // a tip left over from the bill: this moment is about the shop
       if (screen === 'hud') {
         hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null);
         menus.levelStarted(params.level);
       } else {
         menus[screen].render(params);
+        menus[screen].arrive?.();
       }
       base = { name: screen, params };
     }
@@ -259,6 +261,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, t
     /** Trial build: the extra skill uses chosen on a level's card and their price, handed over when it starts. */
     takeBought: (levelId) => menus.extra.takeBought(levelId),
     hud: { frame: hud.frame, event: hud.event },
+    /** Something opaque lies over the screen: a sheet or the pause panel. */
+    get covered() { return sheets.length > 0 || paused; },
     tutorial: { show: coach.show, hide: coach.hide, nudge: coach.nudge },
     toast,
     /** The UI's own tutorial targets ('hud:money', 'hud:heat') in the stage's anchor shape, or null. */

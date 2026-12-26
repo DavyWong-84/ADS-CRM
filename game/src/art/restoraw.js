@@ -6,46 +6,48 @@
 // Same contract and conventions as food.js (stage 1). The other two trays (butter and
 // prawn) are kopiraw.js's and food.js's.
 //
-// Reading distance: at six columns a tray is 60 px wide on a phone, so every tray is ONE
-// idea: a silhouette plus the ingredient's own colour. The trays that could be mixed up
-// are kept apart on purpose:
-//   kamheong / glaze           wide steel bowl, lumpy dark brown paste, a spoon  <->  small
-//                              tall blue-and-white pot, clear amber, a brush
-//   crackers / butter          a heap of small deep-gold pillows and a red dish  <->  one
-//                              pale yellow block on white paper
-//   salmon / prawn             flat striped slices in a fan, a lemon wedge on a green leaf
-//                              <->  loose curls with tails
-//   duck / buns                one big pale bird, drumsticks in the air  <->  six small
-//                              white cones with pink tips on a linen cloth
-//   crab / porkstrip / veg     the only olive-grey, the only deep red and the only rainbow
+// Reading distance: at six columns a tray is 60 px wide on a phone and its front edge is
+// under the name tag, so every tray is ONE idea: a few large pieces, the clue that names the
+// thing, and a ground of its own colour (the same as the tag, game/data-restaurant.js):
+//   duck                       neck, orange bill and webbed feet, blue basin: not a chicken
+//   porkstrip / salmon         pink meat with a band of white fat and the butcher's pig, brown board  <->
+//                              orange slices with arrow-shaped lines, lemon, teal plate
+//   glaze / kamheong           a tin of clear amber drawn out on chopsticks, an ear of barley  <->
+//                              a thick stone mortar of brown paste, its club, a chilli and leaves
+//   crackers / butter          thin blistered golden sheets on red lacquer  <->  smooth pale blocks
+//   curryleaf                  leaflets in pairs along a stem, on a pale sieve
+//   crab / buns / veg          the only claws, the only pink peaches, the only rainbow
 // Food is only ever seen from above, so heaps, liquids, leaves and slices are open top
 // surfaces (sheet / ribbon / lattice below), as in food.js.
 import { THREE, C, rng, lerp, clamp, TAU, part, group, place, bake, merge, sweep, box, cyl, sph, rbox, lathe, paintFn, paintGrad, mix, darken, lighten } from './kit.js';
 import { tray } from './cookware.js';
 
 // Base colours from the stage-4 colour sheet. The cooked versions of these ingredients
-// (another module) start from exactly the same values, so raw and cooked match.
+// (another module) start from the same values, so raw and cooked match.
 const S = {
   curryLeaf: 0x2f7d32, birdChilli: 0xd8362b,
   crabShell: 0x5d6b5a, crabLeg: 0x9fb0b5, crabMeat: 0xf6ead8,
-  kamHeong: 0x8a5a22, duck: 0xf0d2b8, porkStrip: 0xd9594f, glaze: 0xe2a13a,
+  kamHeong: 0x8a5a22, glaze: 0xe2a13a,
   bunDough: 0xfbeee6, bunBlush: 0xf48fb1, bunLeaf: 0x66bb6a,
   carrot: 0xf28c28, radish: 0xf5f1e6, green: 0x7cb342, red: 0xc2185b, purple: 0x7b3fa0,
-  salmon: 0xf58a6b, salmonStripe: 0xfbd3c1, cracker: 0xf2b53a, peanut: 0xd9b77a,
+  salmonStripe: 0xfbd3c1, cracker: 0xf2b53a,
 };
 
 // Shades, highlights and prop colours neither the sheet nor the kit palette has.
 const L = {
-  curryLight: 0x4f9f3c, curryDark: 0x1c5a26, curryStem: 0xa9bb5a, curryShade: 0x174a20, chilliCap: 0x4f9a3a, chilliDark: 0xa81f1a,
+  curryLight: 0x4f9f3c, curryDark: 0x1c5a26, curryStem: 0xa9bb5a, chilliCap: 0x4f9a3a, chilliDark: 0xa81f1a,
   shellLight: 0x8b9a80, shellDark: 0x3c463c, shellRim: 0xa9b294, clawPale: 0xcfd6c8, clawTip: 0x33302c, legJoint: 0x6f8288, crabGill: 0xdcdcd0,
-  pasteLight: 0xb07a2c, pasteDark: 0x4a2b0c, pasteFleckRed: 0xc8321f, pasteFleckGreen: 0x3f7d2c, driedShrimp: 0xf0915a, driedShrimpDark: 0xc9602f,
-  duckLight: 0xfbe6d6, duckShade: 0xd9a48c, duckFold: 0xc98f7a, duckBone: 0xfaf3e6, duckCut: 0xc4695a,
-  marinade: 0xa8241c, marinadeDeep: 0x6e1410, porkFat: 0xfad9cc,
-  glazeDeep: 0x9a4f06, glazeShine: 0xf7b93c, glazeGlint: 0xffe9b0, bristle: 0x4a2f1c,
-  bunShade: 0xe3cfc4, bunCrease: 0xe58aa6, bunLeafDark: 0x3f9647, cloth: 0xe3d2b0, clothShade: 0xbfa77e, flour: 0xfffaf0,
-  salmonDeep: 0xe2644a, lemon: 0xf5c518, lemonFlesh: 0xfbe878, lemonPith: 0xfffbe6, garnish: 0x4f9f3c, garnishDark: 0x2c7a30,
-  ice: 0xe4f4fb, iceShade: 0x8fc6e2,
-  crackerLight: 0xffd873, crackerDark: 0xc47d16, crackerShade: 0x8f5a0e, dishRed: 0xd8281f, peanutLight: 0xf3e0b4, peanutDark: 0xb98a52,
+  pasteLight: 0x8f4a18, pasteDark: 0x42200c, pasteMid: 0x7a3f14, pasteFleckRed: 0xd8321f, pasteFleckGreen: 0x3f7d2c, pasteGround: 0xe2c08a,
+  duckLight: 0xfbe6d6, duckShade: 0xd9a48c, duckFold: 0xc98f7a, duckBill: 0xff9a1f, duckBillDark: 0xd9650c, duckEye: 0x1c1512,
+  porkDeep: 0xe05f70, porkPink: 0xf9929b, porkFat: 0xfff3ea, porkRind: 0xe9b184, pigPink: 0xffa9bd, pigDark: 0xe85f86, pigEye: 0x2a1a1c,
+  syrup: 0xd98a0c, syrupDeep: 0x7a3a02, syrupShine: 0xffc52e, glazeDeep: 0x9a4f06, glazeShine: 0xf7b93c, glazeGlint: 0xffe9b0, tinGreen: 0x2f8f5b, barley: 0xf7dc84, barleyDark: 0xb88a34,
+  bunShade: 0xe3cfc4, bunCrease: 0xe0668c, bunTip: 0xf0306f, bunLeafDark: 0x3f9647,
+  salmonRaw: 0xfb7340, salmonDeep: 0xd9481c, lemon: 0xf5c518, lemonFlesh: 0xffdf3f, lemonPith: 0xfffbe6,
+  crackerLight: 0xffd873, crackerDark: 0xc47d16, crackerShade: 0x8f5a0e,
+  // what the food lies in: strong plain grounds
+  basinBlue: 0x2b84ea, enamelRim: 0x5a606a, enamelPale: 0xa9cfe4, basketPink: 0xe04a9c, basketPinkDark: 0x7d2350, basketPurple: 0x5a349c, basketPurpleDark: 0x2c1650,
+  plateTeal: 0x12a8a0, lacquer: 0x2a2028, lacquerRed: 0xd8281f, board: 0x7d4c26, walnut: 0x4a2a1c, sieve: 0xe9d49c,
+  granite: 0x77757c, graniteDark: 0x47454c, graniteLight: 0xa9a7ae,
 };
 
 // The five yee sang heaps, left to right: ordered so that neighbours contrast.
@@ -232,26 +234,26 @@ function confine(mesh, hw, hd, cx = 0) {
   return mesh;
 }
 
-// A ball pulled into a bar along x: its rings become stations along the bar, `around`
-// vertices each. Returns the geometry and, per vertex, u (-1..1 along the bar), rho (the
-// ball's radius there, 0 at the ends .. 1), the direction (dy, dz) out from the axis and
-// the column index around it (0 = top, then toward +z), so that callers can shape the
-// section and paint lengthwise features.
-function barGeo(around, stations) {
-  const geo = sph(1, around, stations).rotateZ(Math.PI / 2), pos = geo.attributes.position, info = [];
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i), z = pos.getZ(i), rho = Math.hypot(y, z);
-    info.push({ u: pos.getX(i), rho, col: Math.round((Math.atan2(z, y) / TAU) * around + around) % around, dy: y / (rho || 1), dz: z / (rho || 1) });
+// A plastic basin, a basket or a square plate that lines the tray: floor and four low walls in one
+// strong colour, the ground its food stands out on (as in food.js). Food stands on y = FLOOR.
+const FLOOR = 0.012;
+function basin(g, w, d, color, { h = 0.045, floor = darken(color, 0.3), rim = lighten(color, 0.16), kind = 'soft' } = {}) {
+  const wall = 0.014;
+  g.add(part(rbox(w, FLOOR, d, 0.004, 1), floor, kind, { p: [0, FLOOR / 2, 0] }));
+  for (const side of [-1, 1]) {
+    g.add(part(rbox(wall, h, d, 0.005, 1), color, kind, { p: [side * (w / 2 - wall / 2), h / 2, 0] }));
+    g.add(part(rbox(w, h, wall, 0.005, 1), color, kind, { p: [0, h / 2, side * (d / 2 - wall / 2)] }));
+    g.add(part(rbox(wall + 0.008, 0.008, d, 0.003, 1), rim, kind, { p: [side * (w / 2 - wall / 2), h, 0] }));
+    g.add(part(rbox(w, 0.008, wall + 0.008, 0.003, 1), rim, kind, { p: [0, h, side * (d / 2 - wall / 2)] }));
   }
-  return { geo, info };
 }
 
 /* ----------------------------------------------------------------- pieces */
 
 // A sprig of curry leaves growing from (x, z) toward `heading`, draped over a height
 // field: a thin stem with pointed leaflets in pairs and one at the tip. Returns the
-// geometries { stem, leaves: [...] }.
-function currySprig(x, z, heading, len, surf, R, pairs = 5) {
+// geometries { stem, leaves: [...] }. leaf: size of the leaflets.
+function currySprig(x, z, heading, len, surf, R, pairs = 5, leaf = 1) {
   const dx = Math.cos(heading), dz = Math.sin(heading), bow = (R() - 0.5) * len * 0.14;
   const at = (t, up = 0) => {
     const px = x + dx * len * t - dz * bow * Math.sin(t * Math.PI), pz = z + dz * len * t + dx * bow * Math.sin(t * Math.PI);
@@ -267,7 +269,7 @@ function currySprig(x, z, heading, len, surf, R, pairs = 5) {
       { w: width, h: 0.006, seg: 4, taper: 1, shade: 0.42, color: (u) => mix(mix(S.curryLeaf, L.curryLight, tone * 0.7), L.curryDark, u * 0.35) }));
   };
   for (let i = 0; i < pairs; i++) {
-    const t = lerp(0.2, 0.84, i / (pairs - 1)), ll = len * lerp(0.2, 0.25, Math.sin((i / (pairs - 1)) * Math.PI));
+    const t = lerp(0.2, 0.84, i / (pairs - 1)), ll = len * leaf * lerp(0.2, 0.25, Math.sin((i / (pairs - 1)) * Math.PI));
     leaflet(t, 0.95 + (R() - 0.5) * 0.25, ll);
     leaflet(t + 0.04, -0.95 + (R() - 0.5) * 0.25, ll);
   }
@@ -327,6 +329,12 @@ function crabHalf(side, { claw = 1, turn = 0.9, fine = true } = {}) {
     g.add(part(leg, null, 'gloss'));
   }
 
+  // one stalked eye beside the cut
+  if (fine) {
+    g.add(part(sweep([[side * 0.02, 0.02, b * 0.88], [side * 0.026, 0.034, b * 1.16]], { rx: 0.0055, radial: 5, tubular: 2 }), S.crabShell, 'soft'));
+    g.add(part(sph(0.0095, 8, 6), L.clawTip, 'gloss', { p: [side * 0.027, 0.038, b * 1.2] }));
+  }
+
   // the claw: arm, fat palm and two fingers held open, so that it reads as a pincer from above
   const k = claw, wrist = [side * 0.092, 0.006, 0.078], dir = [-side * Math.sin(turn), Math.cos(turn)];
   const arm = sweep([[side * 0.05, 0.022, 0.03], [side * 0.098, 0.03, 0.045], [wrist[0], wrist[1] + 0.022 * k, wrist[2]]], { rx: 0.0135 * k, radial, tubular: T });
@@ -345,69 +353,92 @@ function crabHalf(side, { claw = 1, turn = 0.9, fine = true } = {}) {
   return g;
 }
 
-// A whole raw plucked duck lying on its back on y = 0: neck stump toward -x, the two
-// drumsticks in the air toward +x, wings tucked against its sides. len: neck to knuckles.
-// The plump body with the two drumsticks sticking up is the whole point: that outline
-// says "a bird to roast" at any size. fine: false = the cheap version for bits().
-function duck(len, fine = true) {
-  const g = group([], null, 'duck'), u = len;
-  const { geo, info } = barGeo(fine ? 16 : 10, fine ? 11 : 7), pos = geo.attributes.position;
-  const bx = 0.37 * u, by = 0.2 * u, bz = 0.27 * u, cx = -0.04 * u;
-  for (let i = 0; i < pos.count; i++) {
-    const { u: s, rho, col, dy, dz } = info[i];
-    const full = Math.pow(rho, 0.8), slim = 1 - 0.2 * clamp(s) - 0.1 * clamp(-s); // fuller than a ball, slimmer toward the tail
-    // the breast is the high side; the back is flattened by the tray; a shallow groove runs down the breastbone
-    const groove = col === 0 && Math.abs(s) < 0.8 ? 0.93 : 1;
-    pos.setXYZ(i, cx + s * bx, by + dy * full * slim * (dy > 0 ? by * 1.12 * groove : by), dz * full * slim * bz);
-  }
-  geo.computeVertexNormals();
-  paintFn(geo, (x, y, z, i) => {
-    const base = mix(L.duckShade, S.duck, clamp(y / (by * 1.1)));
-    const lit = mix(base, L.duckLight, clamp((y - by * 1.3) / (by * 0.8)) * 0.8);
-    return info[i].col === 0 && Math.abs(info[i].u) < 0.8 ? mix(lit, L.duckFold, 0.35) : lit;
+// A webbed foot lying on y = 0, fanned out along +x from the heel at the origin: three toes
+// with the skin between them.
+function webFoot(len) {
+  const across = [-1, -0.68, -0.34, 0, 0.34, 0.68, 1], verts = [];
+  for (const t of [0.04, 0.45, 0.8, 1]) across.forEach((v, j) => {
+    const toe = j % 3 === 0, reach = len * t * (toe || t < 0.9 ? 1 : 0.86), th = v * 0.62;
+    verts.push([Math.cos(th) * reach, toe ? 0.012 : 0.005, Math.sin(th) * reach, toe ? L.duckBill : L.duckBillDark]);
   });
-  g.add(part(geo, null, 'soft'));
+  return part(lattice(verts, across.length), null, 'gloss');
+}
 
-  // neck stump: short and thick, cut clean
-  const nr = 0.075 * u, nl = 0.17 * u;
-  const neck = paintFn(cyl(nr * 0.8, nr * 1.05, nl, fine ? 10 : 6), (x, y, z) => (y > nl / 2 - 1e-4 && Math.hypot(x, z) < nr * 0.6 ? L.duckCut : mix(L.duckShade, S.duck, clamp(y / nl + 0.8))));
-  g.add(part(neck, null, 'soft', { p: [cx - bx * 1.0, by * 1.25, 0], r: [0, 0, 1.05] }));
-
-  for (const s of [-1, 1]) {
-    // drumstick: fat thigh, slim shank, and the knuckle where the foot was cut off
-    const hip = [0.1 * u, by * 1.05, s * 0.16 * u], shin = [0.27 * u, by * 1.55, s * 0.2 * u], ankle = [0.4 * u, by * 1.8, s * 0.21 * u];
-    const drum = sweep([hip, shin, ankle], { rx: (t) => u * (t < 0.3 ? lerp(0.085, 0.1, t / 0.3) : lerp(0.1, 0.034, Math.pow((t - 0.3) / 0.7, 0.75))), radial: fine ? 8 : 6, tubular: fine ? 6 : 4 });
-    g.add(part(paintGrad(drum, L.duckShade, L.duckLight, 'y', 0.7), null, 'soft'));
-    g.add(part(sph(0.05 * u, fine ? 8 : 5, fine ? 5 : 3), L.duckBone, 'soft', { p: [ankle[0] + 0.012 * u, ankle[1] + 0.012 * u, ankle[2]], s: [1, 0.9, 1.15] }));
-    // wing: a plump little arm folded back along the flank
-    const wing = sweep([[cx - 0.2 * u, by * 1.0, s * bz * 0.78], [cx - 0.05 * u, by * 0.92, s * bz * 1.02], [cx + 0.1 * u, by * 0.9, s * bz * 1.1]],
-      { rx: (t) => u * 0.062 * Math.pow(Math.sin(Math.PI * lerp(0.12, 0.9, t)), 0.7), radial: fine ? 8 : 5, tubular: fine ? 6 : 3 });
-    g.add(part(paintGrad(wing, L.duckShade, L.duckLight, 'y', 0.7), null, 'soft'));
+// A whole plucked duck lying on its side on y = 0, drawn in profile: back toward -z, tail and
+// feet toward +x. The long bent neck, the flat orange bill and the webbed feet are the whole
+// point: without them a plucked bird is a chicken. About 0.31 x 0.27. fine: false = the cheap
+// version for bits().
+function duck(fine = true) {
+  const g = group([], null, 'duck');
+  const body = sph(1, fine ? 18 : 10, fine ? 10 : 6), pos = body.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), rear = clamp(x), slim = 1 - 0.5 * Math.pow(rear, 1.7); // full breast in front, tapering up to the tail
+    pos.setXYZ(i, 0.018 + x * 0.1, 0.048 + pos.getY(i) * 0.048 * slim, 0.052 + pos.getZ(i) * 0.076 * slim - 0.052 * rear * rear);
+  }
+  body.computeVertexNormals();
+  const skin = (geo, top) => paintFn(geo, (x, y) => (y < top * 0.5 ? mix(L.duckFold, L.duckShade, clamp(y / (top * 0.5))) : mix(L.duckShade, L.duckLight, clamp((y / top - 0.5) * 3))));
+  g.add(part(skin(body, 0.096), null, 'soft'));
+  // neck: thick where it leaves the breast, bent back like a question mark
+  const neck = sweep([[-0.035, 0.045, 0.045], [-0.08, 0.046, 0.005], [-0.078, 0.046, -0.045], [-0.052, 0.046, -0.088]], { rx: (t) => lerp(0.044, 0.026, Math.pow(t, 0.7)), radial: fine ? 10 : 6, tubular: fine ? 12 : 6 });
+  g.add(part(skin(neck, 0.074), null, 'soft'));
+  g.add(part(skin(sph(1, fine ? 12 : 8, fine ? 8 : 5).scale(0.042, 0.036, 0.036).translate(-0.058, 0.046, -0.104), 0.08), null, 'soft'));
+  // the flat bill, wider at its round tip, with the line of the mouth
+  const bill = ribbon([[-0.084, 0.058, -0.1], [-0.115, 0.058, -0.092], [-0.15, 0.052, -0.092]], { w: (t) => lerp(0.034, 0.046, t) * (t > 0.8 ? lerp(1, 0.55, (t - 0.8) / 0.2) : 1), h: 0.014, seg: fine ? 10 : 6, shape: 'flat', color: L.duckBill, taper: 1, shade: 0.28 });
+  g.add(part(bill, null, 'gloss'));
+  if (fine) g.add(part(ribbon([[-0.09, 0.075, -0.09], [-0.12, 0.074, -0.083], [-0.146, 0.068, -0.084]], { w: 0.006, h: 0.002, seg: 4, color: L.duckBillDark }), null, 'soft'));
+  // its eye is shut
+  g.add(part(ribbon([[-0.077, 0.08, -0.117], [-0.066, 0.084, -0.11], [-0.053, 0.083, -0.115]], { w: 0.007, h: 0.002, seg: 4, color: L.duckEye, taper: 0.7, shade: 0 }), null, 'soft'));
+  // wing folded against the flank
+  g.add(place(group([
+    part(sph(1, fine ? 12 : 8, fine ? 6 : 4).scale(0.062, 0.012, 0.037), L.duckFold, 'soft', { p: [0.004, 0, 0.004] }),
+    part(sph(1, fine ? 12 : 8, fine ? 6 : 4).scale(0.058, 0.02, 0.032), L.duckLight, 'soft'),
+  ]), { p: [0.022, 0.087, 0.05], r: [0, 0.3, -0.06] }));
+  // legs stretched out behind
+  for (const [x, z, heading, len] of [[0.092, 0.075, 0.25, 0.062], [0.062, 0.108, 0.75, 0.058]]) {
+    const dx = Math.cos(heading), dz = Math.sin(heading), k = 0.034;
+    g.add(part(sweep([[x - dx * 0.02, 0.03, z - dz * 0.02], [x + dx * k, 0.022, z + dz * k]], { rx: 0.0095, radial: 6, tubular: 2 }), L.duckBill, 'soft'));
+    g.add(place(webFoot(len), { p: [x + dx * k * 0.8, 0.018, z + dz * k * 0.8], r: [0, -heading, 0] }));
   }
   return g;
 }
 
-// A strip of raw pork in char siew marinade lying along x on y = 0: a long uneven cut of
-// meat, square in section, red with darker bands where the marinade has pooled and a rind
-// of white fat along one edge. fine: false = the cheap version for bits().
-function porkStrip(len, wid, thick, seed, fine = true) {
-  const R = rng(seed), around = 8, { geo, info } = barGeo(around, fine ? 14 : 9), pos = geo.attributes.position;
-  const p1 = R() * TAU, p2 = R() * TAU, wave = lerp(0.006, 0.012, R()), lean = (R() - 0.5) * 0.3;
-  const along = (u) => Math.sign(u) * Math.pow(Math.abs(u), 0.4);
-  for (let i = 0; i < pos.count; i++) {
-    const { u, rho, dy, dz } = info[i], s = along(u), full = Math.pow(rho, 0.22);
-    const sq = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.42); // a cut of meat, not a sausage
-    const swell = (1 + 0.2 * Math.sin(s * 4.2 + p1)) * (1 + lean * s);
-    pos.setXYZ(i, s * len / 2, thick / 2 + sq(dy) * full * (thick / 2) * (1 + 0.14 * Math.sin(s * 5 + p2)), sq(dz) * full * (wid / 2) * swell + wave * Math.sin(s * 3 + p2));
+// Raw pork shoulder. Pork, not beef: the meat is pink, and one side carries a thick band of white
+// fat with the rind still on. Both pieces lie on y = 0, w (x) by d (z) and `thick` high; veins:
+// [[x, z], ...] in fractions of w and d.
+const porkMeat = (x, y, z) => mix(L.porkDeep, L.porkPink, clamp(0.62 + 0.42 * Math.sin(x * 46 + 1) * Math.cos(z * 38)));
+function porkVeins(g, w, d, y, veins, fine = true) {
+  const geos = veins.map((line) => ribbon(line.map(([fx, fz]) => [fx * w, y, fz * d]), { w: (t) => 0.004 + 0.011 * Math.sin(Math.PI * Math.pow(t, 0.7)), h: 0.003, seg: fine ? 7 : 3, shape: 'flat', color: L.porkFat, taper: 0.4, shade: 0.04 }));
+  g.add(part(merge(geos), null, 'gloss'));
+}
+// The cut face of the whole piece: rind, fat, meat, the fat much the thickest on the left.
+function porkSlab(w, d, thick, veins) {
+  const box = pad(w, d), g = group([], null, 'porkSlab');
+  const outline = (k, side = 0) => ({ radius: (a) => box.radius(a) * k * (1 + 0.05 * Math.sin(a * 2 + 0.6) + 0.035 * Math.sin(a * 3 + 2)) * (1 - side * Math.pow(clamp(-Math.cos(a)), 1.5)), norm: (x, z) => box.norm(x, z) / k });
+  g.add(part(sheet(outline(0.97), (x, z, f) => thick * (1 - 0.1 * Math.pow(f, 5)), (x, y, z, f) => (f > 0.9 ? L.porkRind : L.porkFat), { rings: 6, seg: 30, skirt: thick * 0.9 }), null, 'gloss'));
+  g.add(part(sheet(outline(0.86, 0.3), (x, z, f) => thick + 0.004 - 0.003 * f * f, porkMeat, { rings: 5, seg: 30, skirt: 0.006 }), null, 'gloss'));
+  porkVeins(g, w, d, thick + 0.0045, veins);
+  return g;
+}
+// A thick square strip cut off it for char siew, the fat on its back end.
+function porkStrip(w, d, thick, veins, fine = true) {
+  const cap = d * 0.17, r = Math.min(0.014, thick * 0.4), g = group([], null, 'porkStrip');
+  g.add(part(paintFn(rbox(w, thick, d - cap * 0.6, r, fine ? 2 : 1), (x, y, z) => mix(L.porkDeep, porkMeat(x, y, z), clamp(0.5 + y / thick))), null, 'gloss', { p: [0, thick / 2, cap * 0.3] }));
+  g.add(part(rbox(w * 1.02, thick * 1.02, cap, r, 1), L.porkFat, 'gloss', { p: [0, thick / 2, -d / 2 + cap / 2] }));
+  porkVeins(g, w, d, thick + 0.0005, veins, fine);
+  return g;
+}
+// The butcher's sign: a pig's face cut out of wood and painted, r wide from the middle to the cheek.
+// It lies face up on y = 0, ears toward -z.
+function pigSign(r) {
+  const g = group([], null, 'pigSign'), blob = (rx, ry, rz, color, x, y, z, turn = 0) => g.add(part(sph(1, rx > 0.4 ? 14 : 8, rx > 0.4 ? 7 : 5).scale(rx * r, ry * r, rz * r), color, 'soft', { p: [x * r, y * r, z * r], r: [0, turn, 0] }));
+  for (const s of [-1, 1]) {
+    blob(0.3, 0.2, 0.46, L.pigDark, s * 0.68, 0.12, -0.72, -s * 0.6);
+    blob(0.17, 0.12, 0.28, L.pigPink, s * 0.68, 0.24, -0.72, -s * 0.6);
   }
-  geo.computeVertexNormals();
-  paintFn(geo, (x, y, z, i) => {
-    const { u, col } = info[i];
-    if (col === 1 && Math.abs(u) < 0.96) return mix(L.porkFat, S.porkStrip, 0.3); // the fat: along the top edge on the cook's side
-    const pooled = clamp(0.5 + 0.9 * Math.sin(along(u) * 8 + col * 0.9 + p1)), soaked = clamp(1 - y / (thick * 0.7));
-    return mix(mix(S.porkStrip, L.marinade, 0.3 + pooled * 0.6), L.marinadeDeep, soaked * 0.6);
-  });
-  return part(geo, null, 'gloss');
+  blob(1, 0.36, 0.88, L.pigPink, 0, 0.1, 0);
+  blob(0.44, 0.22, 0.32, L.pigDark, 0, 0.42, 0.24);
+  for (const s of [-1, 1]) { blob(0.085, 0.06, 0.13, L.pigEye, s * 0.17, 0.61, 0.24); blob(0.12, 0.1, 0.14, L.pigEye, s * 0.46, 0.4, -0.2); }
+  return g;
 }
 
 // A longevity peach bun standing on y = 0: a round bun drawn up into a point, with the
@@ -424,8 +455,8 @@ function peachBun(r, h, fine = true) {
   }
   geo.computeVertexNormals();
   paintFn(geo, (x, y, z, i) => {
-    const t = y / h, blush = Math.pow(clamp((t - 0.5) / 0.42), 1.2);
-    return mix(mix(mix(L.bunShade, S.bunDough, clamp(t * 5)), S.bunBlush, blush * 0.95), L.bunCrease, cleft[i] * 0.28);
+    const t = y / h, blush = Math.pow(clamp((t - 0.36) / 0.5), 1.1);
+    return mix(mix(mix(L.bunShade, S.bunDough, clamp(t * 5)), mix(S.bunBlush, L.bunTip, blush), Math.min(1, blush * 1.3)), L.bunCrease, cleft[i] * 0.5);
   });
   const g = group([part(geo, null, 'soft')], null, 'peachBun');
   for (const s of [-1, 1]) {
@@ -439,66 +470,70 @@ function peachBun(r, h, fine = true) {
   return g;
 }
 
-// A slice of raw salmon lying on y = 0 along x: a rounded slab, top side only, with the
-// pale lines of fat curving across it.
-function salmonSlice(len, wid, thick, lines = 6) {
-  const rows = [[0, S.salmon]];
+// A slice of raw salmon lying on y = 0 along x: a broad rounded slab, top side only, with bold
+// pale lines of fat bent like arrows across it.
+function salmonSlice(len, wid, thick, lines = 5) {
+  const rows = [[0, L.salmonRaw]];
   for (let k = 0; k < lines; k++) {
-    const s = (k + 0.8) / (lines + 0.6), e = 0.3 / (lines + 0.6);
-    rows.push([s - e, S.salmon], [s, S.salmonStripe], [s + e, S.salmon]);
+    const s = (k + 0.7) / (lines + 0.4), e = 0.27 / (lines + 0.4);
+    rows.push([s - e, L.salmonRaw], [s - e * 0.3, S.salmonStripe], [s + e * 0.3, S.salmonStripe], [s + e, L.salmonRaw]);
   }
-  rows.push([1, S.salmon]);
-  const verts = [], across = [-1, -0.7, 0, 0.7, 1];
+  rows.push([1, L.salmonRaw]);
+  const verts = [], across = [-1, -0.75, -0.3, 0, 0.3, 0.75, 1];
   for (const [s, colour] of rows) for (const v of across) {
     const rim = Math.abs(v) === 1 || s === 0 || s === 1;
-    const half = (wid / 2) * (1 - 0.3 * Math.pow(Math.abs(2 * s - 1), 3)), bow = len * 0.1 * (1 - v * v); // every line is an arc
-    verts.push([(s - 0.5) * len * 0.88 + bow - len * 0.05, rim ? 0.001 : thick * (1 - 0.2 * v * v), v * half, rim ? L.salmonDeep : colour]);
+    const half = (wid / 2) * (1 - 0.22 * Math.pow(Math.abs(2 * s - 1), 5)), bow = len * 0.13 * (1 - Math.abs(v)); // every line is an arrow
+    verts.push([(s - 0.5) * len * 0.86 + bow - len * 0.06, rim ? 0.001 : thick * (1 - 0.2 * v * v), v * half, rim ? L.salmonDeep : colour]);
   }
   return part(lattice(verts, across.length), null, 'gloss');
 }
 
-// A wedge of lemon lying on its peel on y = 0, along x: two pale cut faces meeting in a
-// ridge on top, each edged with white pith and yellow peel.
-function lemonWedge(len, r) {
-  const N = 6, rows = [], c = Math.SQRT1_2;
-  for (let i = 0; i <= N; i++) {
-    const t = lerp(-1, 1, i / N), rho = r * Math.pow(Math.max(0, 1 - t * t), 0.6), x = t * len / 2;
-    const on = (s, q, colour) => [x, r - q * rho * c, s * q * rho * c, colour]; // on a cut face, q = 0 at the ridge .. 1 at the peel
-    const face = (s) => [[x, r - rho * 0.93, s * rho * 0.5, L.lemon], on(s, 1, L.lemon), on(s, 0.87, L.lemonPith), on(s, 0.74, L.lemonFlesh)];
-    rows.push(...face(-1), [x, r, 0, L.lemonFlesh], ...face(1).reverse());
-  }
-  return part(lattice(rows, 9), null, 'gloss');
-}
-
-// Crushed ice filling a tray: the salmon lies on it. Returns its height field.
-function iceBed(g, area, h, seed) {
-  const R = rng(seed), frost = (x, z) => Math.sin(x * 55 + 1) * Math.cos(z * 48);
-  const top = (x, z) => heap(area, 0.016 + h, 0.016 + h * 0.4)(x, z) + 0.004 * frost(x, z);
-  g.add(part(sheet(area, top, (x, y, z) => mix(L.ice, L.iceShade, 0.6 + 0.4 * frost(x, z)), { rings: 4, seg: 20, skirt: 0.004 }), null, 'gloss'));
-  for (const s of spots(7, area, R, { inner: 0.86, outer: 0.93, phase: 0.75 })) { // along the walls, clear of the fish
-    const cube = part(box(0.03, 0.022, 0.026), mix(L.ice, L.iceShade, R() * 0.5), 'gloss');
-    cube.rotation.set(R() * 2, R() * 2, R() * 2);
-    cube.position.set(s.x, top(s.x, s.z) + 0.004, s.z);
-    g.add(cube);
-  }
-  return top;
-}
-
-// A golden cracker (薄脆) centred on the origin: a little square pillow, puffed in the
-// middle and pinched thin along its four edges, the corners pointed.
-function crackerGeo(lx, lz, h, R) {
-  const geo = sph(1, 8, 4), pos = geo.attributes.position, tone = R();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), th = Math.atan2(z, x), rho = Math.hypot(x, z);
-    const k = rho * Math.pow(Math.max(Math.abs(Math.cos(th + Math.PI / 4)), Math.abs(Math.sin(th + Math.PI / 4))), -1.3); // corners where the ball has vertices
-    pos.setXYZ(i, Math.cos(th) * k * lx * 0.5, Math.sign(y) * Math.pow(Math.abs(y), 0.8) * h * 0.5, Math.sin(th) * k * lz * 0.5);
-  }
-  geo.rotateY(Math.PI / 4);
+// Half a lemon, cut face up: yellow rind, white pith, wedges of flesh. Origin at its middle.
+function lemonHalf(r) {
+  const geo = sph(r, 18, 9), pos = geo.attributes.position, cut = r * 0.2;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, Math.min(pos.getY(i), cut));
   geo.computeVertexNormals();
-  return paintFn(geo, (x, y) => {
-    const puff = clamp(Math.abs(y) / (h * 0.5));
-    return mix(mix(L.crackerDark, S.cracker, clamp(puff * 2.2)), L.crackerLight, puff * puff * (0.4 + tone * 0.5));
-  });
+  paintFn(geo, (x, y, z) => (y < cut - 1e-4 ? L.lemon : Math.hypot(x, z) > r * 0.8 ? L.lemonPith : L.lemonFlesh));
+  const g = group([part(geo, null, 'gloss')]);
+  for (let i = 0; i < 4; i++) g.add(part(box(r * 1.5, 0.002, r * 0.07), L.lemonPith, 'soft', { p: [0, cut, 0], r: [0, (i / 4) * Math.PI + 0.2, 0] }));
+  return g;
+}
+
+// An ear of barley lying along +x on y = 0: the malt that malt sugar (麦芽糖) is made of. Plump
+// grains in two rows, each with its long beard.
+function barleyEar(len) {
+  const grains = [], beards = [], n = 5, gl = len * 0.16;
+  const grain = (x, z, turn) => {
+    grains.push(paintGrad(sph(1, 7, 5).scale(gl, gl * 0.45, gl * 0.46).rotateY(-turn).translate(x, gl * 0.5, z), L.barleyDark, L.barley, 'y', 0.7));
+    beards.push(ribbon([[x + Math.cos(turn) * gl * 0.7, gl * 0.5, z + Math.sin(turn) * gl * 0.7], [x + Math.cos(turn * 0.8) * gl * 2.6, gl * 0.6, z + Math.sin(turn * 0.8) * gl * 2.6]], { w: (t) => lerp(0.007, 0.003, t), h: 0.003, seg: 2, color: L.barley, shade: 0.1 }));
+  };
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) grain(len * lerp(0.28, 0.78, i / (n - 1)) + (s > 0 ? gl * 0.35 : 0), s * gl * 0.42, s * 0.5);
+  grain(len * 0.9, 0, 0);
+  const stem = ribbon([[0, gl * 0.2, 0], [len * 0.15, gl * 0.35, 0.002], [len * 0.4, gl * 0.4, 0]], { w: 0.008, h: 0.005, seg: 4, color: L.barleyDark });
+  return group([part(merge(grains), null, 'soft'), part(merge([...beards, stem]), null, 'soft')], null, 'barleyEar');
+}
+
+// A golden cracker (薄脆): a wafer-thin square of dough that buckled in the oil, corners up, small
+// blisters all over it; top side only, centred on the origin. Few large blisters would swell it into
+// a cushion of fried tofu: these are small, each in its own dark ring, and the edge is toasted. deep:
+// how much browner than the others.
+function crackerGeo(lx, lz, R, fine = true, deep = 0) {
+  const n = fine ? 14 : 7, m = fine ? 12 : 6, verts = [], curl = lerp(0.3, 0.4, R()) * lz, p = R() * TAU, blisters = [];
+  for (const [bu, bv] of fine ? [[-0.6, -0.62], [0, -0.6], [0.6, -0.62], [-0.3, -0.02], [0.32, 0.02], [-0.62, 0.55], [0, 0.6], [0.62, 0.58]] : [[-0.45, -0.4], [0.45, -0.3], [0, 0.45]]) {
+    blisters.push([bu + (R() - 0.5) * 0.24, bv + (R() - 0.5) * 0.24, lerp(0.17, 0.3, R())]);
+  }
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const u = (i / n) * 2 - 1, v = (j / m) * 2 - 1, rim = Math.max(Math.abs(u), Math.abs(v)), bend = (u + v) / 2;
+    let puff = 0, ring = 0;
+    for (const [bu, bv, br] of blisters) {
+      const q = Math.hypot(u - bu, v - bv) / br;
+      puff = Math.max(puff, Math.sqrt(Math.max(0, 1 - q * q))); ring = Math.max(ring, clamp(1 - Math.abs(q - 1.2) * 3));
+    }
+    const wave = 0.03 * Math.sin((u - v) * 5 + p);
+    const gold = mix(mix(S.cracker, L.crackerDark, ring * (1 - puff)), L.crackerLight, puff);
+    verts.push([u * lx * 0.5 * (1 + wave), 0.004 + curl * bend * bend + puff * lz * 0.05, v * lz * 0.5 * (1 - wave), mix(mix(gold, L.crackerDark, deep), L.crackerShade, clamp((rim - 0.84) * 7) * 0.9)]);
+  }
+  return lattice(verts, m + 1);
 }
 
 // One fine shred of vegetable lying along x, bowed sideways by `bend`.
@@ -507,178 +542,143 @@ const shredGeo = (len, w, bend, color) => ribbon([[-len / 2, 0, 0], [-len * 0.1,
 // A fleck in a paste or a splash: a tiny curved chip lying along x.
 const fleckGeo = (len, w, color) => ribbon([[-len / 2, 0, 0], [0, len * 0.15, 0], [len / 2, 0, 0]], { w, h: 0.004, seg: 2, color, taper: 0.6, shade: 0.2 });
 
-// A dried shrimp lying on y = 0: a small orange curl.
-function driedShrimp(R) {
-  const r0 = 0.014, span = 3.4, pts = [];
-  for (let i = 0; i <= 5; i++) { const a = (i / 5) * span; pts.push([Math.cos(a) * r0, 0.008, Math.sin(a) * r0]); }
-  const geo = sweep(pts, { rx: (t) => lerp(0.0085, 0.004, t), radial: 5, tubular: 6 });
-  paintFn(geo, (x, y, z, i) => (Math.floor(i / 5) % 2 ? L.driedShrimpDark : L.driedShrimp));
-  return part(geo, null, 'soft', { r: [0, R() * TAU, 0] });
-}
-
 /* ------------------------------------------------------------------ piles */
 
+// The piles are drawn for one glance at 62 px, the front edge of a tray under its name tag: few,
+// large pieces, each with a silhouette nothing else on the counter has.
 const PILES = {
-  // a loose bunch of sprigs fanning out from the cook's left, three red chillies in front
+  // three big sprigs fanned out on a bamboo sieve: pairs of pointed leaves along a stem, which
+  // is what tells curry leaves from any other green
   curryleaf(g, w, d) {
-    const R = rng(29), area = pad(w * 0.94, d * 0.94), surf = (x, z) => 0.008 + heap(area, 0.05, 0, 1.1)(x, z);
-    // the leaves underneath, out of the light
-    const under = splat(w * 0.36, 5, 0.1);
-    g.add(part(sheet(under, (x, z, f) => (surf(x, z) - 0.004) * (1 - f * f * f), (x, y, z, f) => mix(L.curryDark, L.curryShade, clamp(f * 1.2)), { rings: 3, seg: 18, skirt: 0.002 }), null, 'soft'));
-    const stems = [], leaves = [], n = 6;
-    for (let i = 0; i < n; i++) {
-      const f = i / (n - 1), heading = lerp(-1.0, 0.1, f) + (R() - 0.5) * 0.1;
-      const sprig = currySprig(-w * 0.41 + R() * 0.02, lerp(d * 0.32, -d * 0.04, f), heading, w * lerp(0.76, 0.68, Math.abs(f - 0.4)), (x, z) => surf(x, z) + (i % 2) * 0.008, R);
+    const R = rng(29), k = Math.min(w, d) / 0.33, stems = [], leaves = [];
+    basin(g, w, d, L.sieve, { floor: mix(L.sieve, C.wood, 0.18), rim: lighten(L.sieve, 0.3) });
+    [[-0.13, 0.13, -1.3, 0.25, 0], [-0.09, 0.14, -0.72, 0.33, 0.016], [-0.1, 0.13, -0.16, 0.26, 0.006]].forEach(([x, z, heading, len, y]) => {
+      const sprig = currySprig(x * k, z * k, heading, len * k, () => FLOOR + 0.006 + y, R, 5, 1.12);
       stems.push(sprig.stem); leaves.push(...sprig.leaves);
-    }
-    // two short ones over the front of the heap
-    for (const [fx, fz, heading] of [[-0.2, 0.36, -0.12], [0.02, 0.4, -0.75]]) {
-      const sprig = currySprig(fx * w, fz * d, heading, w * 0.5, (x, z) => surf(x, z) + 0.004, R, 4);
-      stems.push(sprig.stem); leaves.push(...sprig.leaves);
-    }
-    g.add(confine(part(merge(leaves), null, 'gloss'), w * 0.49, d * 0.49), part(merge(stems), null, 'soft'));
-    [[0.13, 0.33, 2.7], [0.27, 0.36, 3.5], [0.34, 0.2, -2.0]].forEach(([fx, fz, ry]) => {
-      const x = fx * w, z = fz * d;
-      g.add(place(birdChilli(0.105, R), { p: [x, surf(x, z) + 0.01, z], r: [0, ry, 0] }));
     });
+    g.add(confine(part(merge(leaves), null, 'gloss'), w * 0.48, d * 0.48), part(merge(stems), null, 'soft'));
   },
-  // one crab in two halves, cut side to cut side, the claws out in front and the big one across the middle
+  // one crab, cut down the middle for the wok, on white enamel: claws up at the back, clear of the name tag
   crab(g, w, d) {
     const k = Math.min(w, d) / 0.33;
-    g.add(place(crabHalf(-1, { claw: 0.95, turn: 0.85 }), { p: [-0.015 * k, 0, -0.044 * k], r: [0, -0.12, 0], s: k * 1.1 }));
-    g.add(place(crabHalf(1, { claw: 1.22, turn: 1.15 }), { p: [0.015 * k, 0, -0.044 * k], r: [0, 0.12, 0], s: k * 1.1 }));
+    basin(g, w, d, L.enamelRim, { h: 0.04, floor: L.enamelPale, kind: 'gloss' });
+    g.add(group([
+      place(crabHalf(-1, { claw: 1.05, turn: 0.42 }), { p: [-0.008 * k, 0, -0.075 * k], r: [0, -0.06, 0], s: k * 1.06 }),
+      place(crabHalf(1, { claw: 1.25, turn: 0.62 }), { p: [0.008 * k, 0, -0.075 * k], r: [0, 0.06, 0], s: k * 1.06 }),
+    ], { p: [0, FLOOR, 0], r: [0, Math.PI, 0] }));
   },
-  // a wide steel bowl of thick dark paste, dried shrimps on top, the spoon standing in it
+  // a thick granite mortar with a dome of coarse brown spice paste, a sprig of curry leaves and a red
+  // chilli on it, a fat stone club standing in it. A thin pale rim and a flat streaky top make a bowl
+  // of noodles of it. No shrimps: they are the tray of prawns.
   kamheong(g, w, d) {
-    const r = Math.min(w, d) * 0.485, h = 0.08, y = h * 0.74, rs = r * 0.84, R = rng(37);
-    const basin = lathe([[0, 0], [r * 0.42, 0], [r * 0.5, 0.008], [r * 0.8, h * 0.5], [r * 0.95, h - 0.008], [r, h - 0.002], [r, h + 0.004], [r * 0.9, h + 0.004], [r * 0.87, h - 0.004], [r * 0.8, h * 0.6]], 30);
-    g.add(part(paintGrad(basin, C.steelDark, lighten(C.steel, 0.3), 'y', 1.4), null, 'metal'));
-    // stirred and lumpy: it has to look spooned, not poured
-    const lump = (x, z) => Math.sin(x * 52 + 1.1) * Math.cos(z * 47 + 0.3) + 0.6 * Math.sin((x - z) * 78);
-    const top = (x, z, f = round(rs).norm(x, z)) => y + 0.034 * (1 - f * f) + 0.005 * lump(x, z) * (1 - f * f * f);
-    g.add(part(sheet(round(rs), top, (x, yy, z, f) => mix(mix(L.pasteDark, S.kamHeong, clamp(0.4 + 0.5 * lump(x, z))), L.pasteLight, clamp(lump(x, z) - 0.9) * 0.7), { rings: 6, seg: 26, skirt: 0.006 }), null, 'gloss'));
-    const tones = [L.pasteFleckRed, L.pasteFleckGreen, L.pasteFleckRed];
-    g.add(strew((R2, i) => fleckGeo(lerp(0.018, 0.026, R2()), 0.011, tones[i % 3]), top, round(rs), { n: 18, seed: 39, lift: 0.001, rise: 0, kind: 'gloss', outer: 0.82 }));
-    for (const s of spots(4, round(rs), R, { inner: 0.2, outer: 0.5, phase: 3.9 })) g.add(place(group([driedShrimp(R)]), { p: [s.x, top(s.x, s.z) - 0.001, s.z], s: 1.5 }));
-    // serving spoon: its bowl is dug into the paste, the handle leans on the rim toward the cook's right
-    const rc = 0.04, cup = lathe([[0, -0.016], [rc * 0.6, -0.012], [rc * 0.95, -0.002], [rc, 0.004], [rc * 0.88, 0.004], [rc * 0.7, -0.004], [0, -0.008]], 14).scale(1.25, 1, 0.85);
-    const spoon = group([
-      part(cup, lighten(C.steel, 0.3), 'metal'),
-      part(sph(rc * 0.7, 8, 5).scale(1.2, 0.4, 0.82), S.kamHeong, 'gloss', { p: [0, -0.002, 0] }),
-      part(sweep([[rc * 1.1, 0.002, 0], [r * 0.55, 0.008, 0], [r * 0.98, 0.015, 0], [r * 1.2, 0.017, 0]], { rx: 0.011, ry: 0.005, radial: 5, tubular: 8 }), lighten(C.steel, 0.25), 'metal'),
-    ]);
-    g.add(place(spoon, { p: [-r * 0.22, top(-r * 0.22, r * 0.2) + 0.012, r * 0.2], r: [0, 0.62, 0] }));
-  },
-  // one whole bird on its back across the tray, drumsticks up
-  duck(g, w, d) {
-    g.add(place(duck(Math.min(w, d) * 0.94), { p: [0.002, 0, 0.012], r: [0, 0.5, 0] }));
-  },
-  // four long strips side by side in a pool of red marinade
-  porkstrip(g, w, d) {
-    const area = pad(w * 0.97, d * 0.97), R = rng(59);
-    const streak = (x, z) => clamp(0.5 + Math.sin(x * 21 + z * 9) * Math.cos(z * 26 - x * 5));
-    g.add(part(sheet(area, () => 0.007, (x, y, z, f) => mix(mix(L.marinade, L.marinadeDeep, streak(x, z)), L.marinadeDeep, Math.pow(f, 4) * 0.6), { rings: 3, seg: 20, skirt: 0.003 }), null, 'gloss'));
-    for (let i = 0; i < 4; i++) {
-      const z = (i - 1.5) * d * 0.225 + (R() - 0.5) * 0.008;
-      g.add(place(group([porkStrip(w * lerp(0.76, 0.88, R()), d * 0.225, lerp(0.038, 0.046, R()), 61 + i)]), { p: [(R() - 0.5) * 0.02, 0.004 + (i % 2) * 0.004, z], r: [0, 0.08 + (R() - 0.5) * 0.2, (R() - 0.5) * 0.05] }));
-    }
-  },
-  // a small blue-and-white pot brimming with clear amber glaze, the basting brush resting in it
-  glaze(g, w, d) {
-    const k = Math.min(w, d) / 0.33, r = 0.11 * k, h = 0.1, y = h * 0.9, rs = r * 0.87, W = C.ceramic, B = C.ceramicBlue, px = -0.04 * k, pz = -0.045 * k;
-    const pot = group([], { p: [px, 0, pz] });
-    pot.add(part(lathe([[0, 0, W], [r * 0.7, 0, W], [r * 0.8, 0.006, W], [r * 0.97, h * 0.22, W], [r * 0.97, h * 0.22, B], [r, h * 0.4, B], [r, h * 0.4, W], [r * 0.98, h * 0.72, W], [r * 0.98, h * 0.72, B], [r * 0.95, h * 0.84, B],
-      [r * 0.95, h * 0.84, W], [r * 0.97, h * 0.97, W], [r * 0.99, h, W], [r * 0.95, h + 0.005, W], [r * 0.89, h, W], [r * 0.87, h * 0.86, W]], 26), null, 'gloss'));
-    // clear and still like honey: deep where the pot is deep, light where it thins against the white wall, one broad highlight
-    const shine = (x, z) => clamp(1.5 - Math.abs(x * 0.6 + z * 0.8 + rs * 0.42) / (rs * 0.12)) * clamp(2 - Math.abs(x * 0.8 - z * 0.6 + rs * 0.1) / (rs * 0.3));
-    pot.add(part(sheet(round(rs), () => y, (x, yy, z, f) => mix(mix(mix(L.glazeDeep, S.glaze, Math.pow(f, 2.4)), L.glazeShine, Math.pow(f, 9) * 0.8), L.glazeGlint, shine(x, z) * 0.9), { rings: 6, seg: 24, skirt: 0.004 }), null, 'gloss'));
-    // it has run over the lip and down the front of the pot
-    [[0.5, 0.6], [1.15, 0.38], [-0.2, 0.3]].forEach(([a, run]) => {
-      const ox = Math.sin(a), oz = Math.cos(a), at = (rr, yy) => [ox * rr, yy, oz * rr];
-      pot.add(part(ribbon([at(rs * 0.96, y + 0.002), at(r * 0.97, h + 0.008), at(r * 1.035, h * lerp(1, 0.6, run)), at(r * 1.04, h * (1 - run))], { w: (t) => lerp(0.022, 0.016, t), h: 0.006, seg: 7, color: (t) => mix(L.glazeShine, S.glaze, clamp(t * 2)), taper: 0.9, shade: 0.3 }), null, 'gloss'));
-      pot.add(part(sph(0.012, 7, 5), S.glaze, 'gloss', { p: at(r * 1.04, h * (1 - run)), s: [1, 1.25, 0.8] }));
-    });
+    const k = Math.min(w, d) / 0.33, r = 0.15 * k, h = 0.064, y = 0.055, rs = r * 0.73, R = rng(37), pz = -0.006 * k;
+    g.add(part(rbox(w, FLOOR, d, 0.004, 1), L.pasteGround, 'soft', { p: [0, FLOOR / 2, 0] }));
+    const pot = group([], { p: [0, FLOOR, pz] });
+    const stone = lathe([[0, 0], [r * 0.72, 0], [r * 0.86, 0.012], [r * 0.98, h * 0.6], [r, h - 0.014], [r * 0.95, h - 0.002], [r * 0.86, h + 0.002], [r * 0.77, h - 0.004], [r * 0.72, h - 0.02], [r * 0.6, h * 0.5]], 30);
+    paintFn(stone, (x, yy) => mix(mix(L.graniteDark, L.granite, clamp(yy / h)), R() < 0.5 ? L.graniteLight : L.graniteDark, R() * 0.45));
+    pot.add(part(stone, null, 'matte'));
+    const top = (x, z) => y + 0.05 * Math.pow(Math.max(0, 1 - Math.pow(round(rs).norm(x, z), 2)), 0.6);
+    const crumb = (x, z) => 0.5 + 0.25 * Math.sin(x * 190 + z * 70 + 2 * Math.sin(z * 90)) + 0.25 * Math.sin(z * 205 - x * 85 + 2 * Math.sin(x * 80));
+    pot.add(part(sheet(round(rs), (x, z, f) => top(x, z) + 0.007 * crumb(x, z) * (1 - f ** 4), (x, yy, z, f) => mix(mix(L.pasteDark, L.pasteLight, 0.2 + 0.8 * crumb(x, z)), L.pasteDark, f ** 4 * 0.75), { rings: 11, seg: 48, skirt: 0.006 }), null, 'matte'));
+    pot.add(strew((_, i) => fleckGeo(0.02, 0.013, i % 3 ? L.pasteFleckRed : L.pasteFleckGreen), (x, z) => top(x, z) + 0.006, round(rs), { n: 13, seed: 5, lift: 0.002, rise: 0, inner: 0.3, outer: 0.8 }));
+    const sprig = currySprig(-0.02 * k, 0.07 * k, -2.05, 0.18 * k, (x, z) => top(x, z) + 0.012, R, 3, 1.5);
+    pot.add(part(merge(sprig.leaves), null, 'gloss'), part(sprig.stem, null, 'soft'));
+    pot.add(place(group([birdChilli(0.12, R)]), { p: [-0.014, top(0, 0.05) + 0.01, 0.044 * k], r: [0, 0.3, -0.16] }));
+    pot.add(part(paintFn(sweep([[0, 0, 0], [0.03, 0.005, 0], [0.09, 0.015, 0], [0.142, 0.023, 0], [0.156, 0.025, 0]], { rx: (t) => lerp(0.041, 0.028, clamp(t * 1.9)) * (t > 0.9 ? 0.55 : 1), radial: 12, tubular: 12 }), (x, yy) => mix(mix(L.graniteDark, L.graniteLight, clamp((yy - x * 0.16) / 0.04 + 0.5)), R() < 0.5 ? L.graniteDark : L.graniteLight, R() * 0.3)), null, 'matte', { p: [0.016 * k, y + 0.03, -0.022 * k], r: [0, 0.62, 0] }));
     g.add(pot);
-    // brush: bristles in the glaze, the wooden handle leaning on the lip toward the cook's right
-    const brush = group([
-      part(paintGrad(rbox(0.056, 0.014, 0.044, 0.005, 1), S.glaze, L.bristle, 'x', 0.45), null, 'gloss', { p: [0.026, 0, 0] }),
-      part(rbox(0.024, 0.016, 0.046, 0.004, 1), lighten(C.steel, 0.2), 'metal', { p: [0.064, 0, 0] }),
-      part(paintGrad(rbox(0.14, 0.015, 0.028, 0.007, 1), C.wood, C.woodLight, 'y'), null, 'soft', { p: [0.144, 0, 0] }),
-    ], { p: [px - 0.035 * k, y + 0.003, pz - 0.015 * k], r: [0, -0.62, 0.15] });
-    g.add(brush);
-    for (const [fx, fz, s] of [[0.2, 0.36, 1], [0.33, 0.3, 0.7], [-0.36, 0.3, 0.8]]) g.add(part(sph(0.015 * s, 7, 4), S.glaze, 'gloss', { p: [fx * w, 0.004, fz * d], s: [1, 0.45, 1] }));
   },
-  // six peach buns in two rows on a floured linen cloth
+  // one whole plucked duck in a blue basin, head, bill and webbed feet still on
+  duck(g, w, d) {
+    const k = Math.min(w, d) / 0.33;
+    basin(g, w, d, L.basinBlue);
+    g.add(place(duck(), { p: [0, FLOOR, -0.012 * k], s: k * 0.96 }));
+  },
+  // a piece of pink pork shoulder with its band of fat on the chopping board, two thick strips cut
+  // off it, and the butcher's pig: raw meat alone could be beef
+  porkstrip(g, w, d) {
+    const k = Math.min(w, d) / 0.33, top = 0.02;
+    g.add(part(rbox(w, top, d, 0.006, 1), L.board, 'soft', { p: [0, top / 2, 0] }));
+    g.add(place(porkSlab(0.176 * k, 0.29 * k, 0.05, [[[0.1, -0.36], [-0.02, -0.2], [0.12, -0.08], [0.04, 0.06]], [[-0.18, -0.06], [-0.06, 0.06], [-0.12, 0.22]], [[0.34, -0.12], [0.22, 0.04], [0.28, 0.26]]]), { p: [-0.07 * k, top, 0], r: [0, 0.03, 0] }));
+    g.add(place(porkStrip(0.062 * k, 0.17 * k, 0.045, [[[-0.2, -0.26], [0.12, -0.05], [-0.1, 0.36]]]), { p: [0.054 * k, top, 0.064 * k], r: [0, 0.05, 0] }));
+    g.add(place(porkStrip(0.062 * k, 0.17 * k, 0.045, [[[0.2, -0.26], [-0.1, 0.0], [0.14, 0.36]]]), { p: [0.126 * k, top, 0.064 * k], r: [0, -0.06, 0] }));
+    g.add(place(pigSign(0.058 * k), { p: [0.092 * k, top + 0.034, -0.085 * k], r: [0.6, 0, 0] }));
+  },
+  // an opened tin of malt sugar: a stiff amber lump drawn out of it on two chopsticks, one
+  // thick rope still hanging on; beside it an ear of the barley it is made of
+  glaze(g, w, d) {
+    const k = Math.min(w, d) / 0.33, r = 0.085 * k, h = 0.068, y = h * 0.9, rs = r * 0.93, px = -0.078 * k, pz = 0.046 * k;
+    g.add(part(rbox(w, FLOOR, d, 0.004, 1), L.walnut, 'soft', { p: [0, FLOOR / 2, 0] }));
+    const T = lighten(C.steel, 0.3), P = L.tinGreen;
+    const tin = group([], { p: [px, FLOOR, pz] });
+    tin.add(part(lathe([[0, 0, T], [r * 0.98, 0, T], [r, 0.006, T], [r * 0.97, 0.012, T], [r * 0.97, 0.012, P], [r * 0.97, h - 0.012, P], [r * 0.97, h - 0.012, T], [r, h - 0.006, T], [r * 1.05, h, T], [r * 0.98, h + 0.004, T], [r * 0.96, h - 0.006, T]], 28), null, 'gloss'));
+    // clear syrup: dark where it is deep, light where it thins against the wall, a crescent of light near the rim
+    const glint = (x, z, f) => (f > 0.6 && f < 0.95 ? clamp(1.6 - Math.abs(Math.atan2(z, x) - 1.9) * 1.5) : 0);
+    tin.add(part(sheet(round(rs), (x, z, f) => y + 0.01 * (1 - f * f), (x, yy, z, f) => mix(mix(mix(L.syrupDeep, L.syrup, Math.pow(f, 1.3)), L.syrupShine, Math.pow(f, 8) * 0.7), L.glazeGlint, glint(x, z, f) * 0.85), { rings: 6, seg: 24, skirt: 0.004 }), null, 'gloss'));
+    g.add(tin);
+    const bx = 0.018 * k, bz = -0.092 * k, by = 0.084;
+    // chopsticks, resting on the rim of the tray (red: a pale stick would look like the bone of a drumstick)
+    for (const e of [-1, 1]) g.add(part(sweep([[bx - 0.01, by, bz + e * 0.005], [w / 2 + 0.024, by - 0.002, bz - 0.022 * k + e * 0.017]], { rx: 0.0088, radial: 6, tubular: 2 }), L.lacquerRed, 'gloss'));
+    // the lump: one fat smooth gob, twisted round the tips (coils would be a honey dipper)
+    const gob = sph(1, 16, 10), gp = gob.attributes.position;
+    for (let i = 0; i < gp.count; i++) {
+      const u = gp.getX(i), fat = 1 - 0.3 * clamp(u) + 0.12 * Math.sin(u * 5 + Math.atan2(gp.getZ(i), gp.getY(i))); // slimmer up the sticks
+      gp.setXYZ(i, u * 0.058, gp.getY(i) * 0.038 * fat, gp.getZ(i) * 0.05 * fat);
+    }
+    gob.computeVertexNormals();
+    paintFn(gob, (x, yy) => mix(mix(L.syrupDeep, L.syrup, clamp(yy / 0.036 + 0.7)), L.syrupShine, clamp(yy / 0.036 * 1.7 - 0.8)));
+    g.add(part(gob, null, 'gloss', { p: [bx, by, bz], r: [0, 0.3, 0] }));
+    // the rope: broad where it leaves the lump and where it sinks in, thin in between
+    g.add(part(ribbon([[bx - 0.012, by + 0.02, bz + 0.008], [bx - 0.056 * k, by + 0.014, bz + 0.024 * k], [px + 0.014, h + FLOOR + 0.02, pz - r * 0.78], [px + 0.002, y + FLOOR + 0.012, pz - r * 0.1]], { w: (t) => 0.026 + 0.17 * Math.pow(Math.abs(t - 0.48), 1.9), h: 0.014, seg: 14, color: (t) => mix(L.syrupShine, L.syrup, clamp(Math.abs(t - 0.45) * 2.2)), taper: 1, shade: 0.42 }), null, 'gloss'));
+    g.add(place(barleyEar(0.18 * k), { p: [0.036 * k, FLOOR, 0.1 * k], r: [0, 0.86, 0] }));
+  },
+  // four big peach buns in a pink basket, leaning back so that each shows its pink tip, its cleft
+  // and its two leaves
   buns(g, w, d) {
-    const area = pad(w * 0.99, d * 0.99), R = rng(43);
-    const crumple = (x, z) => Math.sin(x * 44 + 1) * Math.cos(z * 39 + 2), dust = (x, z) => clamp(Math.sin(x * 61 + 3) * Math.cos(z * 67 + 1) * 1.6 - 0.1);
-    g.add(part(sheet(area, (x, z, f) => 0.006 + 0.003 * crumple(x, z) + 0.028 * Math.pow(f, 7) * (0.6 + 0.4 * crumple(x * 0.5, z * 0.5)),
-      (x, y, z) => mix(mix(L.cloth, L.clothShade, clamp(0.5 - 0.5 * crumple(x, z)) * 0.6), L.flour, dust(x, z) * 0.6), { rings: 5, seg: 24, skirt: 0.002 }), null, 'matte'));
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) {
-      const bun = peachBun(0.05, 0.096);
-      g.add(place(bun, { p: [(i - 1) * w * 0.31 + (R() - 0.5) * 0.008, 0.008, (j - 0.5) * d * 0.44 + (R() - 0.5) * 0.008], r: [0, (R() - 0.5) * 0.5, 0] }));
+    const R = rng(43), k = Math.min(w, d) / 0.33;
+    basin(g, w, d, L.basketPink, { floor: L.basketPinkDark });
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      g.add(place(peachBun(0.07 * k, 0.135 * k), { p: [(i - 0.5) * 0.152 * k, FLOOR + 0.022, ((j - 0.5) * 0.146 + 0.027) * k], r: [-0.62, (R() - 0.5) * 0.12, 0] }));
     }
   },
-  // yee sang vegetables: five long heaps of fine shreds side by side, a rainbow in stripes
+  // yee sang vegetables: five long heaps of coarse shreds side by side, a rainbow in stripes
   veg(g, w, d) {
-    const sw = w / VEG.length;
+    basin(g, w, d, L.basketPurple, { h: 0.04, floor: L.basketPurpleDark });
+    const sw = (w - 0.03) / VEG.length;
     VEG.forEach((colour, i) => {
-      const cx = (i - (VEG.length - 1) / 2) * sw, area = pad(sw * 1.04, d * 0.97), h = group([], { p: [cx, 0, 0] });
-      // a long loaf of a heap: it rounds off toward both ends instead of standing like a sheaf
-      const surf = (x, z) => heap(area, 0.08, 0.008, 1.25)(x, z) * (0.3 + 0.7 * Math.sqrt(Math.max(0, 1 - Math.pow(z / (d * 0.49), 2))));
-      const light = lighten(colour, 0.22), deep = darken(colour, 0.3), streak = (x, z) => 0.5 + 0.5 * Math.sin(x * 210 + z * 30 + i);
-      // the shreds underneath: streaked, so that the gaps between the top ones do not read as a slab
-      h.add(part(sheet(area, (x, z) => surf(x, z) - 0.002, (x, y, z, f) => mix(mix(colour, deep, streak(x, z) * 0.6), deep, f * f * 0.8), { rings: 3, seg: 14, skirt: 0.004 }), null, 'soft'));
-      h.add(confine(strew((R) => shredGeo(lerp(0.075, 0.11, R()), 0.012, (R() - 0.5) * 0.02, mix(colour, light, R())), surf, area,
-        { n: 26, seed: 107 + i * 2, lift: 0.003, rise: 0.008, outer: 0.9, turn: (R) => Math.PI / 2 + (R() - 0.5) * 0.7 }), sw * 0.5, d * 0.488));
+      const cx = (i - (VEG.length - 1) / 2) * sw, area = pad(sw * 1.0, d * 0.9), h = group([], { p: [cx, FLOOR, 0] });
+      const surf = (x, z) => heap(area, 0.066, 0.006, 1.1)(x, z) * (0.4 + 0.6 * Math.sqrt(Math.max(0, 1 - Math.pow(z / (d * 0.46), 2))));
+      const light = lighten(colour, 0.14), deep = darken(colour, 0.36);
+      h.add(part(sheet(area, (x, z) => surf(x, z) - 0.002, (x, y, z, f) => mix(colour, deep, 0.4 + f * 0.6), { rings: 2, seg: 14, skirt: 0.004 }), null, 'soft'));
+      h.add(confine(strew((R) => shredGeo(lerp(0.1, 0.14, R()), 0.019, (R() - 0.5) * 0.03, mix(colour, light, R())), surf, area,
+        { n: 15, seed: 107 + i * 2, lift: 0.003, rise: 0.012, outer: 0.82, turn: (R) => Math.PI / 2 + (R() - 0.5) * 0.7 }), sw * 0.5, d * 0.45));
       g.add(h);
     });
   },
-  // five slices fanned out on crushed ice, a lemon wedge on a leaf in the corner
+  // four broad slices laid over one another like tiles on a teal plate, half a lemon in the corner
   salmon(g, w, d) {
-    const area = pad(w * 0.98, d * 0.98), ice = iceBed(g, area, 0.03, 23), n = 5, pivot = d * 0.62, reach = d * 0.6;
+    const k = Math.min(w, d) / 0.33, n = 4;
+    basin(g, w, d, L.plateTeal, { h: 0.03, floor: darken(L.plateTeal, 0.16), kind: 'gloss' });
     for (let i = 0; i < n; i++) {
-      const a = lerp(-0.42, 0.42, i / (n - 1)), x = Math.sin(a) * reach - w * 0.06, z = pivot - Math.cos(a) * reach + d * 0.04;
-      // each slice leans on the one before it, like roof tiles
-      const slice = group([place(salmonSlice(d * 0.62, w * 0.27, 0.018), { r: [0.32, 0, 0] })], { p: [x, ice(x, z) + 0.012 + i * 0.004, z], r: [0, Math.PI / 2 - a, 0] });
-      g.add(slice);
+      const a = lerp(-0.16, 0.22, i / (n - 1)), x = lerp(-0.098, 0.078, i / (n - 1)) * k, z = (-0.03 + 0.012 * Math.abs(i - 1.2)) * k;
+      g.add(group([place(salmonSlice(0.24 * k, 0.1 * k, 0.022), { r: [0.3, 0, 0] })], { p: [x, FLOOR + 0.016, z], r: [0, Math.PI / 2 - a, 0] }));
     }
-    // a lemon wedge on a green leaf in the front corner: the two colours no other tray on ice has
-    const lx = w * 0.29, lz = d * 0.31, ly = ice(lx, lz);
-    g.add(part(ribbon([[lx - 0.075, ly + 0.002, lz + 0.03], [lx - 0.01, ly + 0.012, lz - 0.005], [lx + 0.05, ly + 0.004, lz - 0.05]], { w: (t) => 0.105 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7), h: 0.006, seg: 6, taper: 1, shade: 0.35, color: (t) => mix(L.garnish, L.garnishDark, t * 0.5) }), null, 'soft'));
-    g.add(place(group([lemonWedge(0.12, 0.04)]), { p: [lx, ly + 0.004, lz + 0.01], r: [0.2, 0.3, 0] }));
+    g.add(place(lemonHalf(0.046 * k), { p: [0.108 * k, FLOOR + 0.03, 0.098 * k], r: [0.35, 0, -0.15] }));
   },
-  // a heap of golden pillows, and a little red dish of crushed peanuts in the front corner
+  // five big thin crackers in a red lacquer box, corners curling up, blistered all over; the one on
+  // top is lighter, so that they do not run together
   crackers(g, w, d) {
-    const R = rng(71), cx = -w * 0.05, cz = -d * 0.05, area = pad(w * 0.88, d * 0.88), surf = (x, z) => 0.006 + heap(area, 0.07, 0.006, 0.85)(x, z);
-    const dx = w * 0.28, dz = d * 0.29, rd = 0.056, mound = group([], { p: [cx, 0, cz] });
-    // the crackers underneath, out of the light
-    mound.add(part(sheet(pad(w * 0.62, d * 0.62), (x, z, f) => (surf(x, z) - 0.006) * (1 - Math.pow(f, 4)), (x, y, z, f) => mix(L.crackerShade, darken(L.crackerShade, 0.4), clamp(f * 1.2)), { rings: 3, seg: 18, skirt: 0.002 }), null, 'soft'));
-    spots(38, area, R, { outer: 0.8, phase: 1.3 }).forEach((s, i) => {
-      if (Math.hypot(s.x + cx - dx, s.z + cz - dz) < rd + 0.03) return; // the dish stands there
-      const one = part(crackerGeo(lerp(0.056, 0.066, R()), lerp(0.048, 0.056, R()), 0.03, R), null, 'gloss');
-      one.rotation.set((R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7);
-      mound.add(sit(group([one]), surf, s.x, s.z, { ry: s.ry, lift: 0.012 + (i % 3) * 0.004 }));
+    const R = rng(71), k = Math.min(w, d) / 0.33;
+    basin(g, w, d, L.lacquer, { h: 0.035, floor: L.lacquerRed, rim: L.lacquer, kind: 'gloss' });
+    [[-0.088, -0.084, 0, 0.14], [0.086, -0.088, 0, 1.42], [-0.088, 0.09, 0, 1.7], [0.09, 0.088, 0, -0.14], [0.0, -0.004, 0.042, 0.78]].forEach(([x, z, y, ry]) => {
+      g.add(part(crackerGeo(0.122 * k, 0.11 * k, R, true, y ? 0 : 0.32), null, 'gloss', { p: [x * k, FLOOR + 0.004 + y, z * k], r: [0.12 + (R() - 0.5) * 0.2, ry, (R() - 0.5) * 0.2] }));
     });
-    g.add(mound);
-    const dish = group([], { p: [dx, 0.002, dz] }), Rd = L.dishRed, W = C.ceramic;
-    dish.add(part(lathe([[0, 0, Rd], [rd * 0.55, 0, Rd], [rd * 0.95, 0.02, Rd], [rd, 0.026, Rd], [rd * 0.97, 0.029, Rd], [rd * 0.92, 0.026, Rd], [rd * 0.92, 0.026, W], [rd * 0.55, 0.01, W], [0, 0.008, W]], 18), null, 'gloss'));
-    const top = (x, z) => 0.016 + 0.02 * (1 - (x * x + z * z) / (rd * rd * 0.68));
-    dish.add(part(sheet(round(rd * 0.82), top, (x, y, z, f) => mix(S.peanut, L.peanutDark, f * f), { rings: 2, seg: 12, skirt: 0.006 }), null, 'matte'));
-    // crushed, not ground: the bigger bits show
-    for (const s of spots(9, round(rd * 0.8), R, { outer: 0.78 })) {
-      const bit = part(box(0.014, 0.009, 0.011), mix(S.peanut, R() < 0.3 ? L.peanutDark : L.peanutLight, 0.6), 'soft', { p: [s.x, top(s.x, s.z) + 0.002, s.z] });
-      bit.rotation.set(R() * 2, s.ry, R() * 2);
-      dish.add(bit);
-    }
-    g.add(dish);
   },
 };
 
 export const INGREDIENT_IDS = Object.keys(PILES);
 
 // The raw ingredient heaped in a tray whose inner floor is w x d. Origin: centre of the
-// tray floor (y = 0); everything is 0.05-0.13 high so it shows above the 0.07 tray rim.
+// tray floor (y = 0); everything is 0.05-0.16 high so it shows above the 0.07 tray rim.
 export function pile(id, { w = 0.33, d = 0.33 } = {}) {
   const build = PILES[id];
   if (!build) throw new Error('unknown ingredient: ' + id);
@@ -712,18 +712,18 @@ const BITS = {
   },
   // a spoonful of paste: a brown splash that carries its red and green flecks
   kamheong(g, seed) {
-    splash(g, S.kamHeong, L.pasteLight, seed, 3);
+    splash(g, mix(S.kamHeong, L.pasteMid, 0.6), L.pasteLight, seed, 3);
     const tones = [L.pasteFleckRed, L.pasteFleckGreen];
     g.add(strew((R, i) => fleckGeo(0.03, 0.016, tones[i % 2]), FLAT, round(0.06), { n: 6, seed: seed + 5, lift: 0.014, rise: 0, kind: 'gloss', outer: 0.8 }));
   },
   // one small whole bird
   duck(g, seed) {
-    g.add(group([centred(duck(0.2, false))], { r: [0, rng(seed)() * TAU, 0] }));
+    g.add(group([centred(place(duck(false), { s: 0.62 }))], { r: [0, rng(seed)() * TAU, 0] }));
   },
-  // two strips, one lying across the other
+  // two pink strips, one lying across the other
   porkstrip(g, seed) {
     const R = rng(seed), both = group([], { r: [0, R() * TAU, 0] });
-    for (let i = 0; i < 2; i++) both.add(place(group([porkStrip(0.2, 0.046, 0.034, seed * 3 + i, false)]), { p: [0, i * 0.02, (i - 0.5) * 0.02], r: [0, (i - 0.5) * 0.9 + (R() - 0.5) * 0.2, i * 0.06] }));
+    for (let i = 0; i < 2; i++) both.add(place(porkStrip(0.05, 0.18, 0.032, [[[-0.2, -0.32], [0.15, -0.05], [-0.1, 0.34]]], false), { p: [(i - 0.5) * 0.02, i * 0.026, 0], r: [i * 0.06, (i - 0.5) * 0.9 + (R() - 0.5) * 0.2, 0] }));
     g.add(both);
   },
   glaze: (g, seed) => splash(g, mix(S.glaze, L.glazeDeep, 0.45), L.glazeShine, seed),
@@ -754,7 +754,7 @@ const BITS = {
     const R = rng(seed);
     spots(6, round(0.07), R, { outer: 0.86 }).forEach((s, i) => {
       // the first two lie on top of the others
-      g.add(part(crackerGeo(0.062, 0.05, 0.024, R), null, 'gloss', { p: [s.x, 0.018 + (i < 2 ? 0.016 : 0), s.z], r: [(R() - 0.5) * 0.5, s.ry, (R() - 0.5) * 0.5] }));
+      g.add(part(crackerGeo(0.066, 0.052, R, false), null, 'gloss', { p: [s.x, 0.004 + (i < 2 ? 0.018 : 0), s.z], r: [(R() - 0.5) * 0.4, s.ry, (R() - 0.5) * 0.4] }));
     });
   },
 };

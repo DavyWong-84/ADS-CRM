@@ -3,6 +3,7 @@
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
 import { createStore, computeLoadout, applyResult, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
+import { ownedDecor, shopNews, openedOnce } from './game/growth.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createStage } from './stage/stage.js';
@@ -11,6 +12,7 @@ import { createUI, uiInsets } from './ui/ui.js';
 import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
+import { TEXT as FRONT_TEXT } from './art/front/front.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app'), canvas = $('scene'), uiRoot = $('ui'), boot = $('boot');
@@ -72,6 +74,7 @@ const G = {
   stuck: null, stuckTipAt: 0, // a station holding something nobody can use, see stuckSlot()
   billShown: false, // the result bill covers the scene
   paidUses: {},    // trial build: extra skill uses paid for the level in play
+  front: null,     // the shop seen from the street: { stageId, el, look, clip, foot }, el = the window a menu leaves for it
   looking: null,   // trial build: the shop page is open; gives the rectangle its window leaves free
 };
 
@@ -80,7 +83,7 @@ let stage, ui, audio, icons, store;
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   progress(0.08, '生火中…');
-  await fontsReady(Object.values(data.RECIPES).map((r) => r.name).join('') + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join(''));
+  await fontsReady(Object.values(data.RECIPES).map((r) => r.name).join('') + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
   const trial = TRIAL ? await import('./trial.js') : null;
   G.trial = trial;
   if (trial) {
@@ -95,6 +98,7 @@ async function start(kept) {
   // checks as a stored one: its shape may be older than this code.
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
+  if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
   if (trial && trial.prepareSave(G.save)) store.save(G.save);
 
   audio = createAudio();
@@ -104,26 +108,27 @@ async function start(kept) {
   G.venue = homeStageId(data, G.save); // its shop is the one shown behind the menus
   stage = createStage({ canvas, styleName: data.STAGES[G.venue].style || 'night' });
   stage.onContextLost = pause;
+  stage.showFront(true);
   layout();
-  progress(0.3, '搭档口…');
-  await nextFrame();
-  showStall();
-  progress(0.55, '备料中…');
+  progress(0.2, '备料中…');
   await nextFrame();
 
   icons = createIcons({ data });
   if (trial) icons.look = (id) => icons.portrait('look:' + id, () => trial.looks.lookObject(id));
-  await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.55 + k * 0.35) });
+  await icons.warm({ data, stageDef: data.STAGES[G.venue], onProgress: (k) => progress(0.2 + k * 0.4) });
   icons.release();
 
   ui = createUI({ root: uiRoot, data, icons, audio, on: callbacks, keepsProgress: store.persistent, trial });
   ui.setSave(G.save);
   await ui.ready;
-  progress(1, '开档！');
+  progress(0.65, '搭档口…');
+  await nextFrame();
 
   G.mode = 'menu';
   app.dataset.screen = 'title';
   ui.show('title');
+  await G.frontReady;
+  progress(1, '开档！');
   boot.classList.add('boot--gone');
   setTimeout(() => boot.remove(), 600);
 
@@ -182,14 +187,54 @@ function layout() {
     top: inset.top, bottom: inset.bottom + (G.skillRow ? G.trial.SKILL_BAR_H : 0), hud: room.hud, slip: G.tallSlips ? room.slipTall : room.slip,
     titleTop: room.titleTop + (w > 430 ? 20 : 0), titleBottom: room.titleBottom,
   });
+  if (G.front) frameFront(true);
 }
 
 /* --------------------------------------------------------------- screens */
 
-// The player's shop as a backdrop for the title screen and menus.
+// The shop seen from the street, in the window a menu screen leaves for it (el). look = 'shop', 'map'
+// or the decoration to go close to (stage/shopfront.js); decor = versions shown in place of the player's own ({ id: version
+// or null }). Resolves to true once it stands there and nothing else was asked for meanwhile.
+function showFront({ stageId, el, look, decor = {}, clip = false, foot = 0 }) {
+  if (G.mode === 'play') { stopLevel(); G.mode = 'menu'; }     // the bill was left for a reward
+  const moved = !G.front || G.front.stageId !== stageId || G.front.clip !== clip;
+  G.front = { stageId, el, look, clip, foot };
+  G.venue = stageId;
+  audio.music(true, stageId);          // each venue has its own tune
+  if (G.frontBroken) { if (G.stall !== stageId) showStall(); return G.frontReady = Promise.resolve(false); }
+  if (!G.looking) stage.showFront(true);
+  const owned = { ...ownedDecor(G.save, data), ...decor };
+  for (const id of Object.keys(owned)) if (owned[id] === null) delete owned[id];
+  const outfit = G.trial ? G.trial.collection.worn(G.save, 'outfit') : '';
+  const state = { stage: stageId, decor: owned, look: outfit, boss: G.trial ? () => G.trial.looks.boss(outfit) : undefined };
+  const wait = !stage.front.shows(state);
+  if (wait) { app.classList.add('is-building'); speed.settle = 1; }
+  frameFront(moved || wait);
+  G.frontReady = stage.front.show(state).then((ok) => {
+    if (ok) app.classList.remove('is-building');
+    return ok;
+  }, (e) => {
+    // the menus work without it: the counter stands behind them, as it does while cooking
+    console.error('[front] ' + ((e && e.stack) || e));
+    G.frontBroken = true;
+    app.classList.remove('is-building');
+    if (G.mode !== 'play') showStall();     // a level may have begun meanwhile: its kitchen stays
+    return false;
+  });
+  return G.frontReady;
+}
+
+function frameFront(immediate) {
+  const { el, look, clip, foot } = G.front, box = el.getBoundingClientRect(), base = app.getBoundingClientRect();
+  if (box.width < 1 || box.height < 1) return;     // its screen is hidden
+  stage.front.frameIn({ x: box.left - base.left, y: box.top - base.top, w: box.width, h: box.height }, look, { immediate, clip, foot });
+}
+
+// The counter as a backdrop: for the shop page of the trial build, whose upgrades stand on it.
 function showStall() {
+  stage.showFront(false);
   speed.settle = 1;
-  const stageId = G.venue, stageDef = data.STAGES[stageId];
+  const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
   audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId) });
   // on the title the 头家 stands in the middle, in the outfit he was given (trial build)
@@ -248,6 +293,8 @@ function startLevel(levelId, paidUses = {}) {
   const row = !!powers && Object.keys(powers.skills).length > 0;
   if (tall !== G.tallSlips || row !== G.skillRow) { G.tallSlips = tall; G.skillRow = row; layout(); }
   audio.music(true, stageId);
+  stage.showFront(false);
+  G.stall = null;
   stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet) });
   stage.setView('play');
   G.mode = 'play';
@@ -276,10 +323,9 @@ function shownUpgrades(stageId) {
 const chosenWok = () => (G.trial ? () => G.trial.looks.wokLook(G.trial.collection.worn(G.save, 'wok')) : undefined);
 
 function toMenu(screen, screenParams) {
-  const wasPlaying = G.mode === 'play';
   stopLevel();
   G.mode = 'menu';
-  if (wasPlaying || !stage.loaded) showStall(); else stage.setView('title');
+  if (!G.frontBroken) stage.showFront(true);
   app.dataset.screen = screen;
   ui.show(screen, screenParams);
 }
@@ -295,15 +341,17 @@ function pause() {
 function finishLevel() {
   const { level } = G.entry;
   const result = G.sim.result();
+  const starsBefore = { ...G.save.stars };
   const reward = level.endless ? G.trial.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
+  const news = shopNews(starsBefore, G.save, level.id, data);
   store.save(G.save);
   ui.setSave(G.save);
   audio.setLoop('fever', 'main', false);
   audio.play((level.endless ? reward.newBest : result.stars > 0) ? 'win' : 'lose');
   G.resultTimer = setTimeout(() => {
     if (G.mode !== 'play' || !G.ended) return;
-    ui.show('result', { level, result, reward, gifts: G.gifts });
+    ui.show('result', { level, result, reward, gifts: G.gifts, news });
     G.billShown = true;
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
@@ -333,6 +381,12 @@ const callbacks = {
   },
   toMap: (stageId) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId } : undefined),
   toTitle: () => toMenu('title'),
+  front: showFront,
+  // another version of a decoration is hung up in the window, to look at or because it was earned
+  tryDecor: async (id, version) => {
+    audio.play('add');
+    if (await G.frontReady) await stage.front.setDecor(id, version, { drop: true });     // tapped while the shop is still being put up: once it stands
+  },
   openShop: (stageId) => ui.show('shop', { stageId: stageId || G.venue }),
   openRecipes: (stageId) => ui.show('recipes', { stageId: stageId || G.venue }),
   buy: (stageId, upgradeId) => {
@@ -342,7 +396,7 @@ const callbacks = {
     store.save(G.save);
     ui.setSave(G.save);
     // the new burner / shelf appears right away, in the shop it was bought for
-    if (G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
+    if (G.looking && G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
   },
   // Trial build: the shop page (whereAt gives the rectangle of its window), or null when it closes.
   look: (stageId, whereAt = null) => {
@@ -352,8 +406,14 @@ const callbacks = {
     if (whereAt) {
       const fromBill = G.mode === 'play';
       if (fromBill) { stopLevel(); G.mode = 'menu'; app.dataset.screen = 'result'; }     // the bill stays, its kitchen is cleared
-      if (fromBill || G.venue !== stageId) { G.venue = stageId; showStall(); }
-    } else stage.setView('title', { immediate: true });
+      G.venue = stageId;
+      showStall();
+    } else {
+      stage.setView('title', { immediate: true });
+      if (app.dataset.screen !== 'result' && !G.frontBroken) stage.showFront(true);
+      // another venue's counter may have been looked at: back to the tune of the one on the screen
+      if (app.dataset.screen !== 'result' && G.front) { G.venue = G.front.stageId; audio.music(true, G.venue); }
+    }
     layout();
   },
   pause,
@@ -386,7 +446,7 @@ const callbacks = {
   craft: (id) => { const res = G.trial.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
   wear: (id) => {
     const res = G.trial.collection.wear(G.save, id);
-    if (res.ok) { keep('buy'); if (G.mode === 'menu') showStall(); }
+    if (res.ok) { keep('buy'); if (G.looking) showStall(); }
     return res;
   },
   tutorialTap: () => {
@@ -549,7 +609,8 @@ function anchor(key) {
   return stage.anchor(key);
 }
 
-let last = 0, qualityStep = 0;
+let last = 0, qualityStep = 0, frontStep = 0;
+const FRONT_DPR = [1.5, 1.25, 1];
 const QUALITY = [{ dpr: 1.5 }, { dpr: 1.25 }, { dpr: 1, shadows: false }];
 const SPEED_WINDOW_MS = 2000;
 // Below this the game feels slow. A phone that caps its screen at 30 frames a second
@@ -560,7 +621,7 @@ const speed = { frames: 0, ms: 0, slowWindows: 0, settle: 2 };
 // Phones that cannot keep up get a lighter picture instead of a slow game: two slow
 // two-second windows in a row take one step down.
 function watchSpeed(ms) {
-  if (params.get('q') === 'high' || qualityStep >= QUALITY.length) return;
+  if (params.get('q') === 'high' || (!stage.atFront && qualityStep >= QUALITY.length)) return;
   speed.frames++;
   speed.ms += ms;
   if (speed.ms < SPEED_WINDOW_MS) return;
@@ -570,6 +631,8 @@ function watchSpeed(ms) {
   speed.slowWindows = fps < SLOW_FPS ? speed.slowWindows + 1 : 0;
   if (speed.slowWindows < 2) return;
   speed.slowWindows = 0;
+  // the menus' picture says nothing about the kitchen's: it only makes itself lighter
+  if (stage.atFront) { if (frontStep < FRONT_DPR.length) stage.setFrontDpr(FRONT_DPR[frontStep++]); return; }
   const step = QUALITY[qualityStep++];
   // never sharper than the screen itself
   stage.setQuality({ ...step, dpr: Math.min(step.dpr, window.devicePixelRatio || 1) });
@@ -620,7 +683,14 @@ function frame(now) {
     stage.setHint(G.hintOn && !G.ended ? G.sim.hint() : null);
   }
   G.swallowTap = false;
-  // Behind the map, a level's intro and the bill the scene is almost blacked out: draw it
+  if (stage.atFront) {
+    // the shop from the street moves little: a picture is drawn when it has changed and can be seen
+    const seen = G.front && G.front.el.isConnected && !G.front.el.closest('[hidden]') && !ui.covered;
+    if (stage.front.frame(dt) && seen) stage.render();
+    if (!document.hidden) watchSpeed(ms);
+    return;
+  }
+  // Behind a level's intro and the bill the scene is almost blacked out: draw it
   // only every few frames there, which spares the phone's battery while the player reads.
   // A paused scene stands still, so it gets the same treatment.
   const covered = !G.looking && ((G.mode === 'menu' && app.dataset.screen !== 'title') || G.billShown || G.paused);

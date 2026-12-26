@@ -2,229 +2,171 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>One shop through 40 levels (dev)</title>
+<title>一锅端：一家店的成长（开发查看页）</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
 <style>
-  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #1b1535; overflow: hidden; font: 14px sans-serif; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: rgba(0, 0, 0, .45); color: #fff; }
+  .bare #bar { display: none; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="bar"></div>
 <script type="module">
-// Dev-only: the whole front of 一锅端 at one moment of its growth. Query:
-//   moment = s0 | s3 | s6 | s9 | s9-plain | s9-best | k0 | k9 | d9 | r9
-//   w, x, y, az, el : camera overrides (visible width, target, angles in degrees)
-// The camera stands on the same side at the same angle in every picture and only moves back
-// as the shop gets bigger. Picture shape 3:4, e.g. --size 390x520.
-import THREE from '../../src/three.js';
+// Dev-only: the player's shop as src/art/front/front.js builds it, in any state of growth.
+//   ?stage=hawker|kopitiam|daichow|restaurant
+//   &decor=kopitiam-3:1,daichow-3:0   what the player owns (0 普通, 1 升级, 2 满星)
+//   &focus=daichow-3                  close-up of one prize
+//   &boss=batik                       another figure in place of the ordinary 头家
+//   &prize=hawker-3:2                 one prize alone, as in the small pictures of the UI
+//   &live=1                           moving; &bare=1 without the bar
+// tools/frontshots.cjs uses window.viewer to make pictures.
+import { THREE, fontsReady } from '../../src/art/kit.js';
 import { applyStyle } from '../../src/art/style.js';
-import { C, part, group, place, bake, glow, fontsReady, countTris, rbox, box, cyl, sph, sweep, disc, mix, contactShadow } from '../../src/art/kit.js';
-import { WHEN, FRONT_Z, KERB_Z, PAVE_Y, corner, skyTexture, lamp, wash, cat, stringBetween, festoonBulb, WARM, PARTY, pottedPlant, noShadow, P } from './corner.js';
-import * as S from './shops.js';
-import { DECOR as AB } from './decor-ab.js';
-import { DECOR as CD, DECOR_TEXT } from './decor-cd.js';
+import { boss } from '../../src/art/looks.js';
+import { buildFront, TEXT, VENUE_DECOR, decorNames } from '../../src/art/front/front.js';
+import { buildDecor } from '../../src/art/front/decor.js';
+import { pack } from '../../src/art/front/pack.js';
 
-const PI = Math.PI, DECOR = { ...AB, ...CD };
-const prize = (id, v) => DECOR[id].versions[v].build();
-const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const PI = Math.PI, AZ = 26 * PI / 180, EL = 11.5 * PI / 180, HALF = Math.tan(PI / 15);
+const q = new URLSearchParams(location.search);
+const parse = (s) => Object.fromEntries((s || '').split(',').filter(Boolean).map((x) => { const [id, v] = x.split(':'); return [id, +v]; }));
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+const tick = () => new Promise((r) => setTimeout(r));
 
-// Stand an object on height y by its own lowest point.
-function stand(o, x, y, z, ry = 0, s = 1) {
-  o.scale.setScalar(s); o.rotation.y = ry; o.position.set(0, 0, 0); o.updateMatrixWorld(true);
-  const b = new THREE.Box3(), one = new THREE.Box3();
-  o.traverse((m) => { if (m.isMesh && m.material.blending !== THREE.AdditiveBlending) b.union(one.setFromObject(m)); });
-  o.position.set(x, y - b.min.y, z);
-  return o;
+/* --------------------------------------------------------------- the shop */
+
+let now = null; // { front, scene, style, state }
+
+async function build(state) {
+  if (now) { now.front.dispose(); now.style.dispose(); now = null; }
+  const t0 = performance.now(); let waited = 0;
+  const front = await buildFront(state, { breathe: async () => { const t = performance.now(); await tick(); waited += performance.now() - t; } });
+  const ms = performance.now() - t0 - waited, scene = new THREE.Scene(), { cam } = front;
+  const style = applyStyle({ scene, renderer }, front.style, { bounds: Math.max(5.5, cam.w * 0.85), center: [cam.x, 0, 0], shadowSize: 2048 });
+  const base = [style.hemi.intensity, style.key.intensity];
+  if (front.light.keyPos) style.key.position.set(cam.x + front.light.keyPos[0], front.light.keyPos[1], front.light.keyPos[2]);
+  scene.background = front.sky;
+  front.sky.wrapS = THREE.MirroredRepeatWrapping;
+  scene.fog = new THREE.Fog(front.fog, 1, 100);
+  scene.add(front.root, ...front.inSky.map((s) => s.object));
+  now = { front, scene, style, base, ms, state };
+  return now;
 }
-const at = (o, x, y, z, ry = 0, s = 1) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.multiplyScalar(s); return o; };
 
-/* ------------------------------------------------------------ the moments */
+// The 3:4 picture `cam` describes, its middle at cy of the height of a w x h screen.
+function draw(w, h, { focus = null, cy = h * 0.75 > w * 1.05 ? 0.46 : 0.5, zoom = 1 } = {}) {
+  const { front, scene, style, base } = now, camera = new THREE.PerspectiveCamera(24, 0.75, 1, 160);
+  const aim = (cam, v) => { const d = Math.max(7, v.w / 1.5 / HALF); cam.position.set(v.x + Math.sin(AZ) * Math.cos(EL) * d, v.y + Math.sin(EL) * d, (v.z || 0) + Math.cos(AZ) * Math.cos(EL) * d); cam.lookAt(v.x, v.y, v.z || 0); cam.updateMatrixWorld(); return d; };
+  aim(camera, front.cam);
+  for (const { object, u, v, d } of front.inSky) { object.position.copy(new THREE.Vector3(u, v, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position)); object.quaternion.copy(camera.quaternion); }
+  const view = focus ? front.focus[focus] : front.cam, dist = aim(camera, view), ppu = zoom * Math.min(w / view.w, h / view.w / 0.8);
+  camera.fov = 2 * Math.atan(h / 2 / ppu / dist) * 180 / PI; camera.aspect = w / h;
+  camera.setViewOffset(w, h, 0, h / 2 - h * cy, w, h);
+  scene.fog.near = dist + 6; scene.fog.far = dist + front.fogFar;
+  const pw = ppu * view.w, ph = pw / 0.75;
+  front.sky.repeat.set(w / pw, h / ph); front.sky.offset.set((pw - w) / 2 / pw, 1 - (h - h * cy + ph / 2) / ph);
+  style.hemi.intensity = base[0] * front.light.hemi; style.key.intensity = base[1] * front.light.key;
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+}
 
-const CART = [-0.95, 0, 0]; // where the stall stands on the first ten levels
-const NEAR = { w: 7.3, x: 0.42, y: 3.22 }; // stall and 茶室 share one camera; it moves back for the 大炒 and the 酒楼
+// Triangles, draw calls of a picture (without the shadow map), real lights, ms of building.
+function stats() {
+  let calls = 0, lights = 0, triangles = 0;
+  now.scene.traverseVisible((o) => {
+    if (o.isPointLight) lights++;
+    if (!o.isMesh && !o.isSprite && !o.isPoints) return;
+    calls++; if (o.isMesh) triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  });
+  return { triangles: Math.round(triangles), calls, lights, build: Math.round(now.ms) };
+}
 
-// level: how far the stall has come. v = version (0 普通, 1 升级, 2 满星) of the three prizes.
-function stallMoment(level, v = 1) {
-  const add = [], lights = [], pools = [[-0.5, 0.9, 2.9, 0xffa050, 1.5]], [cx, , cz] = CART;
-  const glowUp = { 0: 0, 3: 1, 6: 1, 9: 2 }[level] + (level === 9 ? v - 1 : 0) * 0.6;
-  add.push(at(S.shophouse('old', WHEN.night), 0, PAVE_Y, FRONT_Z));
-  const cart = at(S.cart({ level }), cx, 0, cz), A = cart.userData.anchors; add.push(cart);
-  add.push(S.theBoss('singlet', { x: cx + 2.12, z: 0.1, ry: 0.2 }));
-  add.push(at(cat(), level >= 6 ? 0.72 : 1.62, level >= 6 ? 0 : PAVE_Y + 0.03, level >= 6 ? 0.95 : KERB_Z - 0.2, 0.5, 1.15));
-  add.push(at(S.gasTank(), cx - 1.0, 0, -0.95, 0, 1.1));
-  lights.push(lamp(0xffb878, 9 + glowUp * 6, 7.5, [cx + 0.35, 2.2, 1.3]), lamp(0xff7a2e, 6, 3.2, [cx + 0.8, 1.35, 0.6]));
+/* ------------------------------------------------------- one prize alone */
 
-  // customers: the first uncle is there from the first evening and comes back every time
-  add.push(S.person('uncle', 3, { x: cx + (level >= 9 ? -0.1 : -0.75), z: 1.12, ry: 1.7, mood: 'happy' }));
-  if (level >= 3) { // the sign
-    const s = prize('hawker-3', v), y = A.sign.y;
-    if (v === 0) { // the first sign has only a rope: it gets a bamboo bar above the roof
-      const bar = group([], { p: [cx, 0, A.sign.z] });
-      for (const k of [-0.95, 0.95]) bar.add(part(cyl(0.026, 0.03, 0.98, 8), 0xc9a45c, 'soft', { p: [k, y + 0.47, 0] }));
-      bar.add(part(cyl(0.026, 0.026, 2.1, 8), 0xc9a45c, 'soft', { p: [0, y + 0.9, 0], r: [0, 0, PI / 2] }));
-      add.push(bake(bar), at(s, cx + 0.07, y + 0.86, A.sign.z + 0.05));
-    } else add.push(stand(s, cx + 0.12, y - 0.015, A.sign.z + 0.06, 0, v === 2 ? 1.12 : 1.18)); // a little to the right, clear of the neighbour's name board
-    pools.push([cx, 1.6, 2.6, 0xff9a50, 0.5 + 0.2 * v]);
-    lights.push(lamp(0xffc07a, 5 + 4 * v, 4.5, [cx, 4.1, 1.6]));
-  }
-  if (level >= 6) { // seats
-    const sx = 2.62, sz = v === 2 ? -0.05 : 0.3; add.push(at(prize('hawker-6', v), sx, 0, sz));
-    pools.push([sx, sz + 0.3, 2.0, 0xffa050, 1.0]);
-    const st = v === 0 ? [[-0.6, 0.12, 0.44], [0.6, 0.12, 0.44]] : v === 1 ? [[-0.8, 0.2, 0.44], [0.8, 0.14, 0.44], [-0.22, 0.82, 0.44], [0.3, -0.8, 0.44]] : [0.35, 1.32, 2.55, 3.75, 5.3].map((a) => [Math.cos(a) * 0.92, Math.sin(a) * 0.92, 0.51]);
-    const sit = (i, type, seed, ry, mood) => add.push(S.person(type, seed, { x: sx + st[i][0], z: sz + st[i][1], ry, seat: st[i][2], mood }));
-    if (v === 0) { sit(1, 'office', 5, -0.75); }
-    if (v === 1) { sit(3, 'auntie', 2, 0.1); sit(1, 'office', 5, -0.85); }
-    if (v === 2) { sit(0, 'office', 5, -0.9); sit(2, 'auntie', 2, 1.0); add.push(S.person('kid', 4, { x: sx + 0.2, z: sz + 1.25, ry: -0.5, wave: true })); }
-    lights.push(lamp(0xffb070, 8, 4.2, [sx - 0.1, 2.6, sz + 1.9]));
-  }
-  if (level >= 9) { // lights
-    add.push(at(prize('hawker-9', v), cx, A.lights[1], cz + A.lights[2]));
-    pools.push([cx, 1.4, 3.2, 0xffb060, 0.5 + 0.5 * v]);
-    lights.push(lamp(0xffc890, 8 + 9 * v, 7, [cx - 0.3, 2.0, 2.4]));
-    // the queue
-    const n = v === 0 ? 1 : 2;
-    [['student', 6, -0.8, 1.25, 1.5], ['grandma', 2, -1.46, 1.4, 1.35]].slice(0, n).forEach(([type, seed, x, z, ry]) => add.push(S.person(type, seed, { x: cx + x, z, ry })));
-  }
-  return {
-    when: 'night', add, lights, pools, cam: NEAR,
-    light: { hemi: 0.44 + glowUp * 0.13, key: 0.4 + glowUp * 0.17 },
-    corner: { bay: true, cover: null, lines: 0 },
+// Where the camera stands (degrees; near: < 1 lets the ends of a long thing run out of the
+// picture), and the ground behind: [middle, edge].
+const LOOK = {
+  'hawker-3': { az: 14, el: 4 }, 'hawker-6': { az: 18, el: 16 }, 'hawker-9': { az: 16, el: 0, near: 0.66 },
+  'kopitiam-3': { az: 12, el: 3 }, 'kopitiam-6': { az: 14, el: -14 }, 'kopitiam-9': { az: 16, el: 10 },
+  'daichow-3': { az: 18, el: 16 }, 'daichow-6': { az: 16, el: 22 }, 'daichow-9': { az: 14, el: 0 },
+  'restaurant-3': { az: 0, el: -4 }, 'restaurant-6': { az: 18, el: 14 }, 'restaurant-9': { az: 12, el: 2 },
+};
+const GROUND = { day: ['#ffe9bd', '#e9b878'], night: ['#a2573a', '#4a2224'] };
+const measured = {};
+
+async function prize(id, v, size) {
+  const day = id.startsWith('kopitiam'), look = LOOK[id], az = look.az * PI / 180, el = look.el * PI / 180;
+  const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), back = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), up = new THREE.Vector3().crossVectors(back, right), p = new THREE.Vector3();
+  const frame = (o) => { // what the eye sees of it
+    const b = [Infinity, -Infinity, Infinity, -Infinity]; o.updateMatrixWorld(true);
+    o.traverse((m) => { if (!m.isMesh || m.material.blending === THREE.AdditiveBlending) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); const x = p.dot(right), y = p.dot(up); b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); } });
+    return b;
   };
+  const make = (n) => { const o = pack(buildDecor(id, n)); o.traverse((m) => { if (m.name === 'puddle') m.visible = false; }); return o; };
+  if (!measured[id]) measured[id] = [0, 1, 2].map((n) => frame(make(n)));
+  // framed alike: a small version keeps some of its smallness next to the big one
+  const span = (b) => Math.max(b[1] - b[0], b[3] - b[2]), b = measured[id][v], most = Math.max(...measured[id].map(span)), s = Math.max(span(b), most * 0.72) * 1.12 * (look.near || 1);
+  const scene = new THREE.Scene(), style = applyStyle({ scene, renderer }, day ? 'day' : 'night', { bounds: 3.2, center: [0, 1, 0], shadowSize: 1024 });
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const x = cv.getContext('2d'), g = x.createRadialGradient(128, 120, 10, 128, 128, 180), [c0, c1] = GROUND[day ? 'day' : 'night'];
+  g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  scene.background = new THREE.CanvasTexture(cv); scene.background.colorSpace = THREE.SRGBColorSpace; scene.fog = null;
+  style.hemi.intensity *= day ? 1 : 1.25; style.key.intensity *= day ? 1 : 1.35;
+  scene.add(make(v));
+  const lamp = new THREE.PointLight(0xffc890, day ? 0 : 14, 12, 1.2); scene.add(lamp);
+  const camera = new THREE.PerspectiveCamera(16, 1, 0.1, 80), d = s / 2 / Math.tan(8 * PI / 180), mid = right.clone().multiplyScalar((b[0] + b[1]) / 2).addScaledVector(up, (b[2] + b[3]) / 2);
+  camera.position.copy(mid).addScaledVector(back, d); camera.lookAt(mid);
+  lamp.position.copy(mid).addScaledVector(back, 2.6).addScaledVector(up, 1.6).addScaledVector(right, -1);
+  renderer.setSize(size, size, false);
+  renderer.render(scene, camera);
+  style.dispose();
 }
 
-function kopitiam(done) {
-  const T = WHEN.morning, add = [], H = S.HOUSE;
-  add.push(at(S.shophouse('kopi', T, { shade: true }), 0, PAVE_Y, FRONT_Z), at(S.shopAwning(1.95, 0.36, true), 0, PAVE_Y + H.awningY, FRONT_Z));
-  add.push(at(S.nameBoard('一锅端茶室', { h: 0.66 }), 0, PAVE_Y + H.signY + 0.04, FRONT_Z + 0.02));
-  add.push(at(S.cart({ level: 6, roof: false, day: true }), -1.0, PAVE_Y, -0.95));
-  add.push(S.theBoss('apron', { x: 1.02, z: -0.2, ry: 0.2 }));
-  add.push(at(cat(), done ? -1.55 : -2.62, 0, done ? 1.25 : -0.2, 0.7, 1.15));
-  // tables inside, tables out in the morning sun
-  add.push(at(S.marbleSet([0.3, 2.2, 4.4], 3), 1.32, PAVE_Y + 0.014, -3.1), at(S.marbleSet([1.0, 3.6], 5), 1.4, PAVE_Y + 0.014, -4.9));
-  const set = (x, z, seats, seed) => add.push(at(S.marbleSet(seats, seed), x, 0, z));
-  const sit = (x, z, a, type, seed, ry, y = 0) => add.push(S.person(type, seed, { x: x + Math.sin(a) * 0.68, z: z + Math.cos(a) * 0.68, y, ry, seat: 0.47 }));
-  if (done) {
-    set(2.75, 0.95, [-1.4, 1.7, 3.05], 1); sit(2.75, 0.95, 1.7, 'uncle', 3, -0.8);
-    set(1.0, 2.95, [-1.5, 1.6], 2); sit(1.0, 2.95, -1.5, 'office', 5, 1.0); sit(1.0, 2.95, 1.6, 'grandma', 2, -0.7);
-    const [px, py, pz] = H.wallSpot;
-    add.push(at(prize('kopitiam-3', 1), px, PAVE_Y + py, FRONT_Z + pz + 0.03));
-    add.push(at(prize('kopitiam-6', 1), 1.42, PAVE_Y + H.AH - 0.3, FRONT_Z + 1.35));
-    add.push(stand(prize('kopitiam-9', 1), 2.0, PAVE_Y, -1.75, 0.25));
-    add.push(S.person('rider', 4, { x: -1.75, z: 0.35, ry: 1.2 }), S.person('auntie', 2, { x: -2.5, z: 0.55, ry: 1.1 }));
-  } else {
-    set(2.75, 0.95, [-1.35, 1.75, 3.0], 1); sit(2.75, 0.95, 1.75, 'uncle', 3, -0.75);
-    add.push(at(S.flowerStand(2), -3.0, 0, 0.0, 0.2, 1.12), at(S.flowerStand(5), 3.1, 0, -0.85, 0.1, 1.12));
-    add.push(S.person('auntie', 2, { x: -1.6, z: 0.42, ry: 1.2 }));
-  }
-  return { when: 'morning', add, lights: [lamp(0xffe2b0, 7, 6, [0.6, 2.2, -2.6])], cam: NEAR, sky: { hill: 0.2 }, light: { hemi: 0.95, key: 0.95, keyPos: [6.5, 7.2, 6.0] }, corner: { bay: false, cover: null, lines: 0 } };
-}
+/* ------------------------------------------------------------------ page */
 
-function daichow() {
-  const T = WHEN.night, add = [], lights = [], H = S.HOUSE, YX = 4.62;
-  add.push(at(S.shophouse('dai', T), 0, PAVE_Y, FRONT_Z), at(S.shopAwning(1.95, 0.36), 0, PAVE_Y + H.awningY, FRONT_Z));
-  add.push(at(S.yardRoof(T, { y: 3.8 }), YX, 0, FRONT_Z + 1.75));
-  add.push(at(prize('kopitiam-3', 1), H.wallSpot[0], PAVE_Y + H.wallSpot[1], FRONT_Z + 0.05)); // the enamel signs stay
-  add.push(at(prize('daichow-9', 1), -0.15, PAVE_Y + H.signY + 0.05, FRONT_Z + 0.04, 0, 1.12));
-  add.push(at(S.cart({ level: 9, roof: false, woks: 2 }), -1.0, PAVE_Y, -0.95));
-  add.push(S.theBoss('batik', { x: 1.05, z: -0.15, ry: 0.2 }));
-  add.push(at(cat(), 1.7, 0, 1.25, 0.4, 1.15));
-  add.push(stand(prize('daichow-3', 1), 2.42, 0.0, 0.1, 0.2));
-  const table = (x, z, who, y = 0) => {
-    add.push(at(prize('daichow-6', 1), x, y, z, 0, 1));
-    for (const [deg, type, seed, turn] of who) { const a = deg * PI / 180; add.push(S.person(type, seed, { x: x + Math.sin(a), z: z + Math.cos(a), y, ry: a + PI + (turn || 0), seat: 0.49 })); }
-  };
-  table(-1.75, 1.45, [[245, 'grandma', 2, -0.25], [100, 'student', 6, 0.3]]);
-  table(4.85, 0.75, [[100, 'office', 5, 0.35], [245, 'auntie', 2, -0.2], [172, 'uncle', 3, 0.1]]);
-  table(1.25, 4.2, [[245, 'rider', 4, -0.25], [100, 'kid', 4, 0.3]]);
-  table(4.75, 4.1, [[245, 'tourist', 3, -0.2], [100, 'uncle', 8, 0.3]]);
-  table(5.75, -1.9, [[245, 'office', 9, -0.2], [172, 'auntie', 7, 0.1], [100, 'student', 8, 0.3]]);
-  table(3.75, -3.6, [[172, 'uncle', 11, 0.2], [100, 'grandma', 5, 0.3], [245, 'tourist', 9, 0]]);
-  add.push(stringBetween([-2.45, 2.72, -0.3], [2.45, 2.72, -0.3], 0.16, 15, festoonBulb(WARM, 0.05, 0.36)));
-  add.push(stringBetween([2.5, 3.0, -0.5], [6.75, 3.0, -0.5], 0.16, 13, festoonBulb(WARM, 0.05, 0.36)));
-  add.push(stringBetween([2.5, 6.0, -2.0], [9.2, 5.6, -5.0], 0.7, 13, festoonBulb(PARTY, 0.085, 0.6)));
-  add.push(stringBetween([2.5, 4.9, -1.9], [8.6, 4.7, -2.0], 0.5, 12, festoonBulb(PARTY, 0.075, 0.5)));
-  lights.push(lamp(0xffb878, 24, 9, [0.2, 2.6, 1.5]), lamp(0xff7a2e, 8, 3.6, [-0.4, 1.4, -0.2]), lamp(0xffd9a0, 26, 8, [YX, 2.8, -1.2]), lamp(0xffc890, 18, 7, [3.0, 2.8, 3.6]));
-  const pools = [[-0.8, 1.2, 3.8, 0xffa050, 1.6], [4.4, -1.4, 4.0, 0xffc070, 2.2], [3.0, 2.4, 4.0, 0xffa050, 1.3]];
-  return { when: 'night', add, lights, pools, moon: [0.62, 0.8], cam: { w: 9.2, x: 2.1, y: 3.6 }, sky: { hill: 0.27 }, light: { hemi: 0.85, key: 1.0 }, corner: { bay: false, yard: false, lines: 0, cover: null, treeAt: [8.6, -7.6] } };
-}
-
-function restaurant() {
-  const T = WHEN.evening, add = [], lights = [], X = 1.45, Z = FRONT_Z + 0.2, B = S.PALACE;
-  add.push(at(S.palace(T), X, 0, Z));
-  add.push(at(S.nameBoard('一锅端酒楼', { h: 1.0, w: 5.02, fill: 0.78, gap: 0.07, board: 0x1b1315, coins: true, silk: true, lit: true, px: 220 }), X, B.signY, Z + 0.2));
-  add.push(at(prize('restaurant-3', 2), X - 0.15, 5.5, Z - 1.5, 0, 0.85));
-  add.push(at(prize('restaurant-9', 2), X - 1.2, 2.0, Z - B.depth + 0.12, 0, 0.85));
-  add.push(stand(prize('restaurant-6', 2), X + 3.3, 0, 0.9, 0.1, 0.95));
-  const cx = -3.2, cz = 0.9, cart = at(S.cart({ level: 9 }), cx, 0, cz); add.push(cart);
-  add.push(stand(prize('hawker-3', 1), cx, cart.userData.anchors.sign.y - 0.015, cz + 0.48, 0, 1.1));
-  add.push(S.theBoss('fortune', { x: cx + 2.15, z: cz + 0.35, ry: 0.3 }));
-  add.push(at(cat(), cx + 1.3, 0, cz + 1.3, 0.4, 1.15));
-  // banquet tables in the hall
-  const table = (x, z, who) => { const y = B.podium + 0.005; add.push(at(prize('daichow-6', 1), x, y, z, 0, 0.95)); for (const [deg, type, seed, turn] of who) { const a = deg * PI / 180; add.push(S.person(type, seed, { x: x + Math.sin(a) * 0.95, z: z + Math.cos(a) * 0.95, y, ry: a + PI + (turn || 0), seat: 0.47 })); } };
-  table(X - 1.25, Z - 2.4, [[245, 'auntie', 2, -0.2], [172, 'uncle', 3, 0.1]]);
-  table(X + 1.6, Z - 2.0, [[100, 'office', 5, 0.3], [172, 'grandma', 2, 0.2], [245, 'student', 6, -0.2]]);
-  for (const s of [-1, 1]) {
-    add.push(at(S.kumquat(s + 3), X + s * 1.38, B.podium, Z + 1.15, 0, 1.05), at(S.ropeStands(0, [2.7, 3.9, 5.1, 6.3]), X + s * 1.1, 0, Z));
-    if (s > 0) for (let i = 0; i < 3; i++) add.push(at(S.flowerStand(2 + i), X + 1.72, 0, Z + 3.5 + i * 1.2, 0.25, 1.05));
-  }
-  for (const x of [-4.15, -2.35, 2.75, 4.45]) add.push(at(S.lantern(1.25), X + x, B.eaveY - 0.35, Z + 1.0));
-  for (const x of [B.cols[0] + 0.45, B.cols[0] + 1.25, B.cols[2] + 0.45, B.cols[2] + 1.25]) add.push(at(S.lantern(0.72, 0.35), X + x, B.floor2 + 0.1, Z + 0.95));
-  add.push(S.person('tourist', 3, { x: X + 0.4, y: B.podium, z: Z + 1.0, ry: 0.2, wave: true }));
-  add.push(S.person('office', 9, { x: X - 0.35, z: 2.0, ry: 0.9 }), S.person('kid', 4, { x: X + 0.4, z: 2.35, ry: -0.3 }));
-  add.push(at(S.lionDance(), 0.15, 0, 7.3, 0.9, 1.05));
-  lights.push(lamp(0xffd9a0, 60, 11, [X, 4.2, Z - 1.6]), lamp(0xffc890, 40, 11, [X, 3.4, 3.2]), lamp(0xffb878, 20, 6, [cx + 0.3, 2.2, 2.4]), lamp(0xffb070, 16, 7, [X + 3.0, 3.2, 2.2]));
-  const pools = [[X, 1.6, 5.4, 0xffb060, 1.2], [cx + 0.3, 1.8, 3.0, 0xffa050, 1.2], [X + 3.4, 1.4, 3.4, 0xffb060, 1.0]];
-  return {
-    when: 'evening', add, lights, pools, cam: { w: 11.7, x: 0.8, y: 4.95 }, sky: { hill: 0.3 }, light: { hemi: 1.05, key: 1.1 },
-    fireworks: [[-0.72, 0.8, 2.1, 0xff6a86, 3], [-0.3, 0.9, 1.3, 0xffd060, 5], [0.86, 0.83, 1.6, 0x6fd8ff, 7]],
-    corner: { bay: false, yard: false, treeAt: [9.6, -8.4], lampAt: -4.75, bikeAt: [-6.2, -0.9], lines: 0, cover: null },
-  };
-}
-
-const MOMENTS = {
-  s0: () => stallMoment(0), s3: () => stallMoment(3), s6: () => stallMoment(6), s9: () => stallMoment(9),
-  's9-plain': () => stallMoment(9, 0), 's9-best': () => stallMoment(9, 2),
-  k0: () => kopitiam(false), k9: () => kopitiam(true), d9: daichow, r9: restaurant,
+window.viewer = {
+  build: async (state) => { await build({ ...state, boss: state.boss ? () => boss(state.boss) : undefined }); },
+  draw: (w, h, o) => draw(w, h, o),
+  setDecor: (id, v) => { const t = performance.now(), o = now.front.setDecor(id, v); return { ms: Math.round(performance.now() - t), object: !!o }; },
+  update: (t) => now.front.update(0.03, t),
+  stats, prize,
+  /** The canvas as a data: URL. */
+  url: (type = 'image/png', quality) => renderer.domElement.toDataURL(type, quality),
+  VENUE_DECOR,
 };
 
-/* ------------------------------------------------------------------- page */
+function bar(stage, have, focus) {
+  const el = document.getElementById('bar'), pick = (label, options, value, set) => {
+    const l = document.createElement('label'), s = document.createElement('select'); l.append(label + ' ', s);
+    for (const [v, text] of options) s.append(new Option(text, v, false, String(v) === String(value)));
+    s.onchange = () => { set(s.value); const u = new URLSearchParams(location.search); u.set('stage', stage); u.set('decor', Object.entries(have).map(([k, v]) => `${k}:${v}`).join(',')); u.set('focus', focus); location.search = u; };
+    el.append(l);
+  };
+  pick('店', Object.keys(VENUE_DECOR).map((s) => [s, s]), stage, (v) => { stage = v; });
+  for (const id of Object.values(VENUE_DECOR).flat()) pick(id, [['', '无'], ...decorNames(id).map((n, i) => [i, n])], have[id] ?? '', (v) => { if (v === '') delete have[id]; else have[id] = v; });
+  pick('近看', [['', '全店'], ...VENUE_DECOR[stage].map((id) => [id, id])], focus, (v) => { focus = v; });
+}
 
 try {
-  await fontsReady(S.SIGN_TEXT + (typeof DECOR_TEXT === 'string' ? DECOR_TEXT : ''));
-  const canvas = document.getElementById('c'), W = innerWidth, HH = innerHeight;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(3, devicePixelRatio)); renderer.setSize(W, HH, false);
-  const id = q.get('moment') || 's9', scene = new THREE.Scene(), M = MOMENTS[id](), T = WHEN[M.when];
-
-  // camera: always the same side and angle
-  const fov = 24, az = num('az', 26) * PI / 180, el = num('el', 11.5) * PI / 180, w = num('w', M.cam.w), aspect = W / HH;
-  const dist = (w / aspect / 2) / Math.tan(fov * PI / 360), target = new THREE.Vector3(num('x', M.cam.x), num('y', M.cam.y), M.cam.z || 0);
-  const camera = new THREE.PerspectiveCamera(fov, aspect, 1, 120);
-  camera.position.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
-  camera.lookAt(target);
-
-  const day = M.when === 'morning', style = applyStyle({ scene, renderer }, day ? 'day' : 'night', { bounds: Math.max(5.5, w * 0.85), center: [target.x, 0, 0], shadowSize: 4096 });
-  scene.background = skyTexture(M.when, M.sky && M.sky.hill);
-  scene.fog = new THREE.Fog(day ? 0xf7e6c8 : M.when === 'evening' ? 0x5a3560 : 0x2a2350, dist + 6, dist + (day ? 60 : 44));
-  style.hemi.intensity *= M.light.hemi; style.key.intensity *= M.light.key;
-  if (M.light.keyPos) style.key.position.set(target.x + M.light.keyPos[0], M.light.keyPos[1], M.light.keyPos[2]);
-
-  scene.add(corner({ when: M.when, pools: M.pools || [], ...M.corner }));
-  for (const o of M.add) scene.add(o);
-  for (const l of M.lights) scene.add(l);
-  // things in the sky are placed by where they appear in the picture (-1..1)
-  camera.updateMatrixWorld();
-  const inSky = (o, u, v, d) => { const p = new THREE.Vector3(u, v, 0.5).unproject(camera).sub(camera.position).normalize(); o.position.copy(camera.position).addScaledVector(p, d); o.quaternion.copy(camera.quaternion); scene.add(o); };
-  if (M.moon) inSky(group([part(cyl(1.5, 1.5, 0.02, 48), 0xfff2cf, 'glow', { r: [PI / 2, 0, 0] }), ...[[-0.5, 0.45, 0.34], [0.35, 0.1, 0.22], [-0.2, -0.6, 0.28], [0.65, 0.75, 0.16], [0.6, -0.65, 0.18]].map(([x, y, r]) => part(cyl(r, r, 0.02, 24), 0xf3e0b2, 'glow', { p: [x, y, 0.02], r: [PI / 2, 0, 0] })), glow(0xffe2a8, 9, 0.45)]), M.moon[0], M.moon[1], 70);
-  for (const [u, v, r, c, seed] of M.fireworks || []) inSky(S.firework(r * 2.2, c, seed), u, v, 80);
-  renderer.render(scene, camera);
-  window.__stats = { id, tris: countTris(scene), calls: renderer.info.render.calls };
-  if (q.has('stats')) console.log(JSON.stringify(window.__stats));
+  await fontsReady(TEXT || '一锅端');
+  if (q.has('bare')) document.body.className = 'bare';
+  if (q.has('prize')) { const [id, v] = q.get('prize').split(':'); await prize(id, +v, Math.min(innerWidth, innerHeight)); document.getElementById('bar').remove(); } else if (!q.has('idle')) {
+    const have = parse(q.get('decor')), stage = q.get('stage') || 'hawker', focus = q.get('focus') || '';
+    renderer.setPixelRatio(Math.min(3, devicePixelRatio));
+    bar(stage, have, focus);
+    await viewer.build({ stage, decor: have, boss: q.get('boss') });
+    const show = () => draw(innerWidth, innerHeight, { focus: focus || null });
+    show(); addEventListener('resize', show);
+    console.log(JSON.stringify(stats()));
+    if (q.has('live')) { let last = 0; const loop = (ms) => { now.front.update((ms - last) / 1000, ms / 1000); last = ms; show(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  }
   window.__ready = true;
 } catch (e) {
-  console.error(e && e.stack || e);
+  console.error((e && e.stack) || e);
   window.__ready = true; window.__failed = true;
 }
 </script>

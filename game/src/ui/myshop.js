@@ -1,0 +1,229 @@
+// The player's own shop in the menus: the decorations on the map, the 我的店 page where every
+// version can be tried on, and the moments when something new is put up or the whole shop is
+// renovated. The shop itself is 3D and stands behind the overlay (stage/shopfront.js): a screen
+// leaves a window free for it and says through on.front() what it should show there.
+import { h, glyph } from './dom.js';
+import { button, iconButton, coins } from './parts.js';
+import { DECOR_NAMES } from '../art/front/names.js';
+import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, levelNumber } from '../game/growth.js';
+
+const PICTURE = (id, version) => `assets/decor/${id}-${version}.webp`;
+const FRONT_PICTURE = (stageId) => `assets/front/${stageId}.webp`;
+const LOOK_FIRST_MS = 900;        // the shop is seen whole for a moment before the new thing comes down
+const HOARDING_MS = 1500;         // the least time the renovation takes behind its hoarding
+const WAY_ON_MS = 9000;           // after this the buttons are there, whatever became of the picture
+
+/** What the parts of a decoration are called: kind (招牌) and the names of its versions. */
+export const decorName = (id, version) => DECOR_NAMES[id].versions[version];
+
+/**
+ * ctx as in menus.js, plus
+ *   accessOf(stageId), stageIds, venueTabs(ids, currentId, onPick)
+ */
+export function createMyShop(ctx) {
+  const { data, on, stageIds, accessOf } = ctx;
+  const whole = (text) => h('span', { class: 'tk-nowrap' }, text);     // never broken across two lines
+  const levelRange = (slot) => {
+    const last = levelNumber(data, slot.stageId, slot.at);
+    return whole(`第 ${last - slot.levels.length + 1}–${last} 关`);
+  };
+  const picture = (id, version, cls = '') => h('img', { class: `tk-decorpic ${cls}`, src: PICTURE(id, version), alt: decorName(id, version), loading: 'lazy', draggable: 'false' });
+  const starCount = (have, of) => h('span', { class: 'tk-count' }, glyph('star'), `${have}/${of}`);
+
+  // What the player can still do about a decoration, in one line (its pieces, for h()).
+  function advice(slot, state) {
+    if (state.version === null) {
+      const left = slot.levels.filter((level) => !(ctx.getSave().stars[level.id] > 0)).length;
+      return left === slot.levels.length ? [levelRange(slot), '都过了就有'] : [`再过 ${left} 关就有`];
+    }
+    if (state.next === null) return [whole('9 颗星全拿，'), whole('最好的一款')];
+    return [whole(`再 ${state.next - state.stars} 颗星，`), whole(`换「${decorName(slot.id, state.version + 1)}」`)];
+  }
+
+  /* -------------------------------------------------------------------- map */
+
+  /** The card after every third level: what those levels bring, or have brought. */
+  function decorCard(slot) {
+    const state = decorState(ctx.getSave(), slot), got = state.version !== null;
+    return h('button', {
+      class: 'tk-decor tk-on' + (got ? ` is-v${state.version}` : ' is-waiting'), type: 'button',
+      'aria-label': `${DECOR_NAMES[slot.id].kind}，${got ? VERSION_NAMES[state.version] + decorName(slot.id, state.version) : '还没有'}，${state.stars}/9 颗星`,
+      onclick: () => ctx.show('myshop', { stageId: slot.stageId, slotId: slot.id }),
+    },
+      picture(slot.id, state.version ?? 0),
+      h('span', { class: 'tk-decor__body' },
+        h('span', { class: 'tk-decor__name' }, h('b', null, DECOR_NAMES[slot.id].kind),
+          got ? h('span', { class: `tk-grade is-v${state.version}` }, VERSION_NAMES[state.version]) : h('span', { class: 'tk-decor__tag' }, '奖励')),
+        h('span', { class: 'tk-decor__line' }, got ? decorName(slot.id, state.version) + ' · ' : null, advice(slot, state))),
+      starCount(state.stars, 9));
+  }
+
+  /** The card at the end of a venue: the renovation that makes the shop the next one. */
+  function growCard(stageId) {
+    const next = stageIds[stageIds.indexOf(stageId) + 1];
+    if (!next) return null;
+    const done = accessOf(next).open, stage = data.STAGES[next];
+    return h('button', { class: 'tk-grow tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => ctx.show('map', { stageId: next }) },
+      h('img', { class: 'tk-grow__pic', src: FRONT_PICTURE(next), alt: '', loading: 'lazy', draggable: 'false' }),
+      h('span', { class: 'tk-grow__body' },
+        h('b', null, `大装修 → ${stage.name}`),
+        h('small', null, done ? '装修好了，进去看看' : `过了第 ${levelNumber(data, stageId, data.STAGES[stageId].levels.length - 1)} 关就动工`)),
+      glyph(done ? 'next' : 'lock'));
+  }
+
+  /** The window over the level list: the shop as it stands, with the way into 我的店. */
+  function mapWindow(stageId) {
+    const el = h('button', { class: 'tk-window tk-on', type: 'button', 'aria-label': '我的店', onclick: () => ctx.show('myshop', { stageId }) },
+      h('span', { class: 'tk-window__wait' }, '布置中…'),
+      h('span', { class: 'tk-window__tag' }, '我的店', glyph('next')));
+    return el;
+  }
+
+  /** In place of the window while the venue is still closed: a picture of what the shop will be. */
+  const closedWindow = (stageId) => h('div', { class: 'tk-window tk-window--closed' },
+    h('img', { src: FRONT_PICTURE(stageId), alt: '', draggable: 'false' }),
+    h('span', { class: 'tk-stamp tk-stamp--big' }, '还没装修'));
+
+  /* ----------------------------------------------------------------- 我的店 */
+  let shown = null;            // the version hanging in the window now
+
+  const myshop = {
+    el: h('section', { class: 'tk-screen tk-myshop', hidden: true }),
+    render({ stageId, slotId = null } = {}) {
+      const id = stageId && data.STAGES[stageId] ? stageId : ctx.knownStage();
+      const save = ctx.getSave(), slots = decorSlots(data, id), slot = slots.find((s) => s.id === slotId) ?? null;
+      const ids = stageIds.filter((s) => s === id || accessOf(s).open);
+      const windowEl = h('div', { class: 'tk-myshop__window' }, h('span', { class: 'tk-window__wait' }, '布置中…'));
+      shown = null;
+
+      const chips = h('div', { class: 'tk-slots' },
+        h('button', { class: 'tk-slot tk-slot--all tk-on' + (slot ? '' : ' is-current'), type: 'button', onclick: () => ctx.show('myshop', { stageId: id }) }, glyph('map'), h('span', null, '整间店')),
+        slots.map((s) => {
+          const state = decorState(save, s);
+          return h('button', { class: 'tk-slot tk-on' + (s === slot ? ' is-current' : '') + (state.version === null ? ' is-waiting' : ''), type: 'button', onclick: () => ctx.show('myshop', { stageId: id, slotId: s.id }) },
+            picture(s.id, state.version ?? 0), h('span', null, DECOR_NAMES[s.id].kind));
+        }));
+
+      this.el.replaceChildren(
+        h('header', { class: 'tk-bar' }, iconButton('back', '返回', () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, '我的店'), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
+        ...[ctx.venueTabs(ids, id, (next) => ctx.show('myshop', { stageId: next }))].filter(Boolean),
+        windowEl,
+        h('div', { class: 'tk-myshop__foot' }, chips, slot ? versionRow(slot) : summary(id, slots)));
+      on.front({ stageId: id, el: windowEl, look: slot ? slot.id : 'shop' });
+    },
+  };
+
+  function summary(stageId, slots) {
+    const save = ctx.getSave(), got = slots.filter((slot) => decorState(save, slot).version !== null).length;
+    const words = got === 0 ? ['每过 3 关，店里就多一样东西。', '星星越多，东西越好。'] : [`「${data.STAGES[stageId].name}」的装饰 ${got}/${slots.length} 样。`, '点上面的图，看看不同的款式。'];
+    return h('p', { class: 'tk-myshop__note' }, words.map((line) => h('span', { class: 'tk-nowrap' }, line)));
+  }
+
+  // The three versions side by side; a tap hangs that one in the window to look at.
+  function versionRow(slot) {
+    const state = decorState(ctx.getSave(), slot), note = h('p', { class: 'tk-myshop__note' }, advice(slot, state));
+    const cards = [0, 1, 2].map((version) => {
+      const own = state.version === version, reached = state.version !== null && version <= state.version;
+      const el = h('button', { class: `tk-version tk-on is-v${version}` + (own ? ' is-own is-shown' : ''), type: 'button', onclick: () => {
+        if (shown === version) return;
+        shown = version;
+        cards.forEach((card, i) => card.classList.toggle('is-shown', i === version));
+        note.replaceChildren(...(reached ? advice(slot, state) : ['先看看样子。', levelRange(slot), whole(`拿 ${VERSION_STARS[version]} 颗星就换上`)]));
+        on.tryDecor(slot.id, version);
+      } },
+        picture(slot.id, version),
+        h('span', { class: 'tk-version__name' }, decorName(slot.id, version)),
+        h('span', { class: 'tk-version__meta' }, own ? h('b', null, '现在用的') : [glyph('star'), `${VERSION_STARS[version]}`]));
+      return el;
+    });
+    shown = state.version;
+    // the level of the three with the fewest stars is where the next ones are easiest to get
+    const save = ctx.getSave(), starsOf = (level) => save.stars[level.id] ?? 0;
+    const target = slot.levels.filter((level) => ctx.isLevelOpen(level) && starsOf(level) < 3).sort((a, b) => starsOf(a) - starsOf(b))[0];
+    return [h('div', { class: 'tk-versions' }, cards), h('div', { class: 'tk-myshop__row' }, note,
+      target && button('去拿星星', { variant: 'yellow', icon: 'star', cls: 'tk-btn--small', onclick: () => ctx.show('intro', { level: target }) }))];
+  }
+
+  /* ---------------------------------------------------------------- the moment */
+  let steps = [];
+
+  const reward = {
+    el: h('section', { class: 'tk-screen tk-reward', hidden: true }),
+    leave() { steps.forEach(clearTimeout); steps = []; },
+    /** news: growth.js shopNews; onward: { label, icon, go } for the button that leads on. */
+    render({ news, onward }) {
+      this.leave();
+      // however long the shop takes, the way on is there after a while
+      steps.push(setTimeout(() => { for (const foot of this.el.querySelectorAll('.is-quiet')) foot.classList.remove('is-quiet'); }, WAY_ON_MS));
+      if (news.decor) this.newDecor(news, onward); else this.renovation(news.grown, onward);
+    },
+    newDecor(news, onward) {
+      const { id, stageId, from: before, to } = news.decor;
+      const slot = decorSlots(data, stageId).find((s) => s.id === id), state = decorState(ctx.getSave(), slot);
+      const windowEl = h('div', { class: 'tk-reward__window' });
+      const next = news.grown ? button('大装修！', { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => ctx.show('reward', { news: { decor: null, grown: news.grown }, onward }) })
+        : button(onward.label, { variant: 'red', icon: onward.icon, cls: 'tk-btn--big', onclick: onward.go });
+      const foot = h('div', { class: 'tk-reward__foot is-quiet' },
+        h('div', { class: 'tk-reward__card' },
+          h('p', { class: 'tk-reward__kind' }, `${DECOR_NAMES[id].kind} · `, h('span', { class: `tk-grade is-v${to}` }, VERSION_NAMES[to])),
+          h('h2', { class: 'tk-reward__name' }, decorName(id, to)),
+          h('div', { class: 'tk-reward__row' }, [0, 1, 2].map((v) => h('span', { class: 'tk-reward__step' + (v === to ? ' is-now' : v < to ? ' is-past' : '') },
+            picture(id, v), h('small', null, glyph('star'), VERSION_STARS[v])))),
+          h('p', { class: 'tk-reward__note' }, levelRange(slot), whole(`一共 ${state.stars} 颗星。`), state.next === null ? whole('满星，最好的一款！') : [advice(slot, state), '。'])),
+        next);
+      this.el.replaceChildren(
+        h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, before === null ? '店里添新东西' : '换上更好的')),
+        windowEl, foot);
+      // first the shop as it was, then closer, then the new thing comes down
+      const shot = { stageId, el: windowEl, decor: { [id]: before } };
+      on.front({ ...shot, look: 'shop' }).then((ok) => {
+        if (this.el.hidden) return;
+        if (!ok) { foot.classList.remove('is-quiet'); return; }     // no shop to show it in: the card says what it is
+        steps.push(setTimeout(() => {
+          on.front({ ...shot, look: id });
+          steps.push(setTimeout(() => {
+            on.tryDecor(id, to).then(() => { ctx.sfx('star'); });
+            steps.push(setTimeout(() => foot.classList.remove('is-quiet'), 700));
+          }, 700));
+        }, LOOK_FIRST_MS));
+      });
+    },
+    // The big renovation: a hoarding goes up, work is heard behind it, and the new shop is there.
+    renovation(stageId, onward) {
+      const stage = data.STAGES[stageId], windowEl = h('div', { class: 'tk-reward__window' });
+      const boards = h('div', { class: 'tk-hoarding is-up', 'aria-hidden': 'true' }, h('span', null, '装修中'), h('small', null, '一锅端 · 很快重新开张'));
+      const foot = h('div', { class: 'tk-reward__foot is-quiet' },
+        h('div', { class: 'tk-reward__card' },
+          h('p', { class: 'tk-reward__kind' }, '大装修完成'),
+          h('h2', { class: 'tk-reward__name' }, stage.sign ?? stage.name),
+          h('p', { class: 'tk-reward__note' }, `${stage.sub}。新菜单：`, stage.recipes.slice(0, 4).map((id, i, all) => whole(data.RECIPES[id].name + (i < all.length - 1 ? '、' : ' …'))))),
+        button(`进${stage.name}`, { variant: 'red', icon: 'next', cls: 'tk-btn--big', onclick: () => on.toMap(stageId) }),
+        onward.map && button('先回地图', { variant: 'ghost', cls: 'tk-btn--small', onclick: onward.map }));
+      const head = h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, '大装修'));
+      this.el.replaceChildren(head, windowEl, boards, foot);
+      for (const at of [150, 480, 810]) steps.push(setTimeout(() => ctx.sfx('add'), at));
+      const least = new Promise((resolve) => steps.push(setTimeout(resolve, HOARDING_MS)));
+      Promise.all([on.front({ stageId, el: windowEl, look: 'shop' }), least]).then(() => {
+        if (this.el.hidden) return;
+        boards.classList.remove('is-up');
+        head.firstElementChild.textContent = '新店开张';
+        ctx.sfx('win');
+        steps.push(setTimeout(() => foot.classList.remove('is-quiet'), 900));
+      });
+    },
+  };
+
+  /** On the bill: how the three levels this one belongs to stand, or what the result has brought. */
+  function billLine(level) {
+    const stageId = stageIds.find((id) => data.STAGES[id].levels.some((l) => l.id === level.id));
+    const slot = decorSlots(data, stageId).find((s) => s.levels.some((l) => l.id === level.id));
+    if (!slot) return null;
+    const state = decorState(ctx.getSave(), slot);
+    return h('div', { class: 'tk-billdecor' },
+      picture(slot.id, state.version ?? 0, state.version === null ? 'is-waiting' : ''),
+      h('span', null, h('b', null, `${DECOR_NAMES[slot.id].kind}${state.version === null ? '' : ' · ' + VERSION_NAMES[state.version]}`), h('small', null, advice(slot, state))),
+      starCount(state.stars, 9));
+  }
+
+  return { screens: { myshop, reward }, decorCard, growCard, mapWindow, closedWindow, billLine };
+}

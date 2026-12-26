@@ -1,6 +1,7 @@
 // The 熟客 sheet of the trial build: who the regulars are, how well they know the 头家 and what
 // each of them always orders, to look up before a level.
 import { h, iconNode } from './dom.js';
+import { levelNumber } from '../game/growth.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { sheetBar } from './parts.js';
 
@@ -43,7 +44,7 @@ export function createFriends({ data, icons, getSave, closeSheet, trial }) {
     el.replaceChildren(
       sheetBar('熟客', closeSheet),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        h('p', { class: 'tks-friends__lead' }, `熟客从${data.STAGES[venues[0]].name}第 ${data.STAGES[venues[0]].levels.findIndex((level) => level.id === trial.powers.REGULARS.from) + 1} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
+        h('p', { class: 'tks-friends__lead' }, `熟客从${data.STAGES[venues[0]].name}第 ${levelNumber(data, venues[0], data.STAGES[venues[0]].levels.findIndex((level) => level.id === trial.powers.REGULARS.from))} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
         h('ul', { class: 'tks-friends__list' }, Object.entries(people).map(card)))));
     icons.release?.();
   }

@@ -452,7 +452,7 @@ export const FONT_BODY = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Wen
 // Every character the 3D scene paints with the display font. The web font arrives in
 // small pieces, one per group of characters: only what is asked for here gets loaded, and
 // a character that is missing when a sign is painted falls back to a system font.
-const SIGN_TEXT = '头家来一碟炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·'
+const SIGN_TEXT = '头家来一碟一锅端南洋炒粿条福建面蚝煎萝卜糕路边档茶室大酒楼美丽理发同安药行记顺杂货新光洋服咖啡小费祝君早RM0123456789 .·'
   + '福生意兴隆拉椰吐司云吞喱熟蛋鸳鸯'       // 茶室: sign, wall mirror and price boards
   + '锅端清蒸鱼肉骨咕噜参巴虾马风饭光'       // 大炒: lightbox, menu boards and paper strips
   + '奶油甘香蟹烧鸭蜜汁叉双拼寿桃包捞生';   // 酒楼: plaque and menu card

@@ -3,6 +3,8 @@
 // game/save.js, kept here because the overlay is only given `data` and the save object.
 // `unlockAll` is the review switch in the settings: when it is on, everything counts as open.
 
+import { stageOpen } from '../game/growth.js';
+
 /** Stage ids that exist in the data tables, in the order the player meets them. */
 export function builtStageIds(data) {
   return data.STAGE_ORDER.filter((id) => data.STAGES[id]);
@@ -26,17 +28,17 @@ export function starsIn(save, stage) {
 }
 
 /**
- * Whether a venue is open and, if it has an entry rule, what the rule asks for.
- * @returns {{open: boolean, need: {stageId: string, name: string, stars: number, have: number}|null}}
+ * Whether the shop has grown into a venue and, if it has an entry rule, how far the player is:
+ * every level of the venue before it has to be played through (game/growth.js stageOpen).
+ * @returns {{open: boolean, need: {stageId: string, name: string, levels: number, have: number}|null}}
  */
 export function stageAccess(data, save, unlockAll, stageId) {
   const rule = data.STAGES[stageId].unlock;
   const from = rule && data.STAGES[rule.stage];
   if (!from) return { open: true, need: null };
-  const have = starsIn(save, from);
   return {
-    open: unlockAll || have >= rule.stars,
-    need: { stageId: rule.stage, name: from.name, stars: rule.stars, have: Math.min(have, rule.stars) },
+    open: unlockAll || stageOpen(save, stageId, data),
+    need: { stageId: rule.stage, name: from.name, levels: from.levels.length, have: from.levels.filter((level) => (save.stars[level.id] ?? 0) > 0).length },
   };
 }
 

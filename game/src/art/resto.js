@@ -1083,7 +1083,7 @@ function memoryPicture(kind) {
     block(0.26, 0.09, 0, -0.075, P.cart);
     block(0.18, 0.045, 0, 0.14, P.cartSign);
     for (const s of [-1, 1]) block(0.014, 0.12, s * 0.14, 0, C.wood);
-  } else if (kind === 'kopitiam') { // the green shopfront of 福记茶室 in the morning
+  } else if (kind === 'kopitiam') { // the green shopfront of the coffee shop in the morning
     block(iw, ih, 0, 0, P.morningSky, 0);
     block(iw - 0.06, 0.25, 0, -0.04, P.shopCream);
     block(iw - 0.06, 0.065, 0, 0.065, P.shopGreen);

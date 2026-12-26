@@ -1,24 +1,26 @@
 // Stage 2: 茶室 (kopitiam). Same table shapes as data.js, which merges these in.
 //
-// The player has saved enough to take over the food corner of 福记茶室, the old coffee
-// shop behind the wok stall: a charcoal toast grill, a drinks counter (水吧) and a soup
-// pot. Morning trade, daylight. Three kinds of station work differently:
+// It is the same shop all along: 一锅端, the wok stall of stage 1, has saved enough to move
+// indoors and is now a coffee shop, 一锅端茶室: a charcoal toast grill, a drinks counter
+// (水吧) and a soup pot. Morning trade, daylight. Three kinds of station work differently:
 //   grill  cooks fast and burns fast
 //   pot    cooks slowly and forgives
 //   bar    does not cook at all: a drink goes out the moment it is put together
 
 export const INGREDIENTS = {
-  bread: { name: '面包' },
-  kaya: { name: '咖椰' },
-  butter: { name: '牛油' },
-  kopi: { name: '咖啡' },
-  teh: { name: '茶' },
-  milk: { name: '炼奶' },
-  noodle: { name: '蛋面' },
-  wonton: { name: '云吞' },
-  charsiu: { name: '叉烧' },
-  curry: { name: '咖喱汤' },
-  taupok: { name: '豆腐卜' },
+  // tag: see data.js. Pale food takes the colour of what it lies in (art/kopiraw.js): the blue
+  // bread basket, the milk's blue tray, the pink and purple baskets, the tofu puffs' green plate.
+  bread: { name: '面包', tag: '#2261D0' },
+  kaya: { name: '咖椰', tag: '#748F10' },
+  butter: { name: '牛油', tag: '#FFD02E' },
+  kopi: { name: '咖啡', tag: '#24140C' },
+  teh: { name: '茶', tag: '#0B8794' },
+  milk: { name: '炼奶', tag: '#54BDF2' },
+  noodle: { name: '蛋面', tag: '#D83F8C' },
+  wonton: { name: '云吞', tag: '#6B3BC4' },
+  charsiu: { name: '叉烧', tag: '#B8201C' },
+  curry: { name: '咖喱汤', tag: '#E86C0A' },
+  taupok: { name: '豆腐卜', tag: '#17693A' },
   // 'egg' is shared with stage 1
 };
 
@@ -74,15 +76,16 @@ const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
-  name: '茶室', sub: '早市 · 炭烤吐司配咖啡', style: 'day', sign: '福记茶室', set: 'kopitiam',
+  name: '茶室', sub: '早市 · 炭烤吐司配咖啡', style: 'day', sign: '一锅端茶室', set: 'kopitiam',
   // opens once the player holds this many stars in the stage before it
-  unlock: { stage: 'hawker', stars: 10 },
+  unlock: { stage: 'hawker' },
   counterSlots: 3,
   baseHolds: 1,
   // left to right along the cooking row
   stations: [{ type: 'grill', base: 1, max: 1 }, { type: 'bar', base: 1, max: 1 }, { type: 'pot', base: 1, max: 2 }],
   // two rows of six, far row first: toast and drinks on the left, the pot's things on the right
   trayCols: 6,
+  nameTags: true,   // see data.js
   trays: ['bread', 'kaya', 'butter', 'noodle', 'wonton', 'charsiu', 'kopi', 'teh', 'milk', 'egg', 'curry', 'taupok'],
   recipes: ['toast', 'kopi', 'eggs', 'teh', 'wantan', 'currymee', 'cham'],
   levels: [

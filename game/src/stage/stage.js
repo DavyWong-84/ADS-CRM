@@ -1,6 +1,7 @@
 // The 3D stage: builds the stall for a level and shows a running sim on it.
 //
-// It owns the renderer, camera, lights and every 3D object. It never changes game
+// It owns the renderer, camera, lights and every 3D object of the counter; the shop as it is
+// seen from the street, behind the menus, is shopfront.js on the same renderer. It never changes game
 // state: main.js feeds it the sim's state every frame (frame) and the sim's events
 // (onEvent), and asks it what was tapped (pick) and where things are on screen
 // (anchor, used by the DOM overlay).
@@ -17,6 +18,7 @@ import { fitView, applyView } from './camera.js';
 import { createTweens, ease } from './tween.js';
 import { createRig } from './rigs.js';
 import { setFor } from './sets.js';
+import { createShopfront } from './shopfront.js';
 
 const FOV = 36;
 // Camera set-ups. `points` must stay inside the safe area of the screen.
@@ -77,6 +79,8 @@ export function createStage({ canvas, styleName = 'night' }) {
   scene.add(particles.object);
 
   const quality = { dpr: Math.min(window.devicePixelRatio || 1, 2), shadows: true };
+  const front = createShopfront({ renderer });   // the shop seen from the street (menus)
+  let atFront = false;                           // what the canvas shows: the front or the counter
   let style = null;
   let view = { name: 'play', w: 1, h: 1, safe: {}, pxCounter: BASE_PX_PER_UNIT, pxCustomer: 110 };
   let camTween = null;
@@ -314,12 +318,34 @@ export function createStage({ canvas, styleName = 'night' }) {
   function resize(w, h, safe) {
     view.w = Math.max(1, w); view.h = Math.max(1, h);
     if (safe) view.safe = safe;
-    renderer.setPixelRatio(quality.dpr);
     renderer.setSize(view.w, view.h, false);
     setOutlineView(renderer);
-    particles.setViewport(view.h, quality.dpr);
+    sharpen();
     if (!style) setStyle(styleName);
     refit(true);
+  }
+
+  // The canvas shows the shop from the street (menus) or its counter (cooking). The two weigh
+  // differently on a phone, so each has a sharpness of its own.
+  function showFront(on) {
+    if (on === atFront) return;
+    atFront = on;
+    sharpen();
+  }
+  let frontDpr = Infinity;
+  function sharpen() {
+    const dpr = atFront ? Math.min(quality.dpr, frontDpr) : quality.dpr;
+    if (renderer.getPixelRatio() !== dpr) {
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(view.w, view.h, false);
+      setOutlineView(renderer);
+    }
+    particles.setViewport(view.h, quality.dpr);
+    front.resize(view.w, view.h, dpr);
+  }
+  function setFrontDpr(dpr) {
+    frontDpr = dpr;
+    if (atFront) { sharpen(); render(); }     // a canvas that changes its size loses its picture
   }
 
   function setView(name, { immediate = false } = {}) {
@@ -336,12 +362,10 @@ export function createStage({ canvas, styleName = 'night' }) {
       renderer.shadowMap.enabled = shadows;
       if (style) style.key.castShadow = shadows;
       scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+      front.setShadows(shadows);
     }
-    renderer.setPixelRatio(quality.dpr);
-    renderer.setSize(view.w, view.h, false);
-    setOutlineView(renderer);
-    particles.setViewport(view.h, quality.dpr);
-    if (b) render();       // a canvas that changes its size loses its picture
+    sharpen();
+    if (b || atFront) render();       // a canvas that changes its size loses its picture
   }
 
   /* --------------------------------------------------------------- food */
@@ -658,7 +682,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     particles.update(dt);
   }
 
-  function render() { renderer.render(scene, camera); }
+  function render() { if (atFront) front.render(); else renderer.render(scene, camera); }
 
   /* ---------------------------------------------------------------- hints */
 
@@ -814,12 +838,14 @@ export function createStage({ canvas, styleName = 'night' }) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     if (style) style.refreshEnv();
+    front.restore();
     renderer.shadowMap.needsUpdate = true;
     scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   });
 
   return {
-    renderer, scene, camera,
+    renderer, scene, camera, front, showFront, setFrontDpr,
+    get atFront() { return atFront; },
     set onContextLost(fn) { onContextLost = fn; },
     load, unload, resize, setView, setQuality, setStyle,
     frame, render, onEvent, setHint, pick, anchor, setAmbient,

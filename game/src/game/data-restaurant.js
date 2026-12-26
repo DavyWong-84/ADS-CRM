@@ -10,16 +10,18 @@
 // never keep up.
 
 export const INGREDIENTS = {
-  curryleaf: { name: '咖喱叶' },
-  crab: { name: '肉蟹' },
-  kamheong: { name: '甘香酱' },
-  duck: { name: '光鸭' },
-  porkstrip: { name: '梅头肉' },
-  glaze: { name: '麦芽糖' },
-  buns: { name: '寿桃包' },
-  veg: { name: '彩丝' },
-  salmon: { name: '鱼生' },
-  crackers: { name: '薄脆' },
+  // tag: see data.js. These take the colour of what they lie in (art/restoraw.js): the duck's blue
+  // basin, the salmon's teal plate, the crackers' black lacquer, the vegetables' purple basket.
+  curryleaf: { name: '咖喱叶', tag: '#2E7D1F' },
+  crab: { name: '肉蟹', tag: '#5A606A' },
+  kamheong: { name: '甘香酱', tag: '#7A3F12' },
+  duck: { name: '光鸭', tag: '#1B6BD6' },
+  porkstrip: { name: '梅头肉', tag: '#C21A2C' },
+  glaze: { name: '麦芽糖', tag: '#F49E12' },
+  buns: { name: '寿桃包', tag: '#E04A9C' },
+  veg: { name: '彩丝', tag: '#7440C4' },
+  salmon: { name: '鱼生', tag: '#0A9396' },
+  crackers: { name: '薄脆', tag: '#2A2028' },
   // 'butter' is shared with stage 2, 'prawn' with stage 1
 };
 
@@ -74,11 +76,12 @@ const MODS = ['butterprawn.noleaf', 'yeesang.nosalmon'];
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
   name: '酒楼', sub: '宴席大菜 · 金玉满堂', style: 'hall', sign: '一锅端酒楼', set: 'restaurant',
-  unlock: { stage: 'daichow', stars: 10 },
+  unlock: { stage: 'daichow' },
   counterSlots: 3,
   baseHolds: 1,
   stations: [{ type: 'wok', base: 1, max: 1 }, { type: 'roaster', base: 1, max: 1 }, { type: 'steamer', base: 1, max: 1 }, { type: 'platter', base: 1, max: 1 }],
   trayCols: 6,
+  nameTags: true,   // see STAGES.hawker in data.js
   // far row: what the wok uses, then the buns beside the steamer; near row: the roaster's
   // three, then the platter's three
   trays: ['butter', 'prawn', 'curryleaf', 'crab', 'kamheong', 'buns', 'duck', 'porkstrip', 'glaze', 'veg', 'salmon', 'crackers'],
@@ -133,7 +136,7 @@ export const TUTORIALS = {
     flags: {},
     steps: [
       { id: 'platter', text: '酒楼开张啦！捞生是冷盘，不用开火：彩丝、鱼生、薄脆依次摆上去，点一下冷盘台就上桌。', target: 'slot:platter0', until: 'tap', waitFor: { type: 'customerArrive' } },
-      { id: 'wok', text: '奶油虾还是用镬炒：牛油、虾、咖喱叶，照单子上的顺序下。', target: 'slot:wok0', until: 'tap' },
+      { id: 'wok', text: '奶油虾还是用镬炒。单子上亮着的，就是下一样要放的：先牛油，再虾，最后咖喱叶。', target: 'slot:wok0', until: 'tap' },
     ],
   },
   roaster: {

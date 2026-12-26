@@ -21,6 +21,7 @@ const load = (file) => import(pathToFileURL(path.join(__dirname, '..', 'src', 'g
 let data;
 let createSim, levelVariants, variantSequences, dishIngredients;
 let saves;
+let growth;
 let createTutorial;
 let powersOf, collection;   // the trial build's tables (powers.js) and what is owned (collection.js)
 const TRIAL = process.argv.includes('--trial');
@@ -1153,7 +1154,7 @@ function saveTests() {
 
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
-      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {},
+      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {}, opened: [],
       kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
     });
     assert.notEqual(saves.defaultSave().stars, saves.defaultSave().stars, 'every call gives a fresh object');
@@ -1207,7 +1208,7 @@ function saveTests() {
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
-      settings: { sfx: true, music: false, hints: true, unlockAll: false }, seen: { tip: true },
+      settings: { sfx: true, music: false, hints: true, unlockAll: false }, seen: { tip: true }, opened: null,
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, looks: { gold: true }, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
     });
   });
@@ -1308,25 +1309,95 @@ function saveTests() {
     assert.equal(saves.isUnlocked(lookAround, 'nowhere-1', data), false);
   });
 
-  test('unlocking: a further stage opens with the stars its rule asks for', () => {
-    const ids = stage.levels.map((level) => level.id);
-    const cafe = { ...stage, unlock: { stage: 'hawker', stars: 5 }, levels: ['cafe-1', 'cafe-2'].map((id) => testLevel({ id })) };
+  test('unlocking: a further stage opens when the last level of the one before it has a star', () => {
+    const ids = stage.levels.map((level) => level.id), last = ids[ids.length - 1];
+    const cafe = { ...stage, unlock: { stage: 'hawker' }, levels: ['cafe-1', 'cafe-2'].map((id) => testLevel({ id })) };
     const world = { ...data, STAGES: { hawker: stage, cafe }, STAGE_ORDER: ['hawker', 'cafe', 'not-built'] };
     const open = (save) => [...ids, 'cafe-1', 'cafe-2'].filter((id) => saves.isUnlocked(save, id, world));
     const save = saves.defaultSave();
-    Object.assign(save.stars, { [ids[0]]: 1, [ids[1]]: 3 });
-    assert.deepEqual(open(save), ids.slice(0, 3), 'four stars are not enough');
-    save.stars[ids[2]] = 1;
-    assert.deepEqual(open(save), [...ids.slice(0, 4), 'cafe-1'], 'five are, long before the last level of the first stage');
+    for (const id of ids.slice(0, -1)) save.stars[id] = 3;
+    assert.deepEqual(open(save), ids, 'all the stars of the levels before the last do not renovate the shop');
+    save.stars[last] = 1;
+    assert.deepEqual(open(save), [...ids, 'cafe-1']);
     save.stars['cafe-1'] = 2;
-    assert.deepEqual(open(save), [...ids.slice(0, 4), 'cafe-1', 'cafe-2']);
+    assert.deepEqual(open(save), [...ids, 'cafe-1', 'cafe-2']);
+
+    // a venue played under an earlier rule is not taken away again
+    const early = saves.defaultSave();
+    Object.assign(early.stars, { [ids[0]]: 1, 'cafe-1': 1 });
+    assert.deepEqual(open(early), [...ids.slice(0, 2), 'cafe-1', 'cafe-2']);
 
     // without a rule, or with a rule about a stage that is not built, a stage is open from the start
-    for (const unlock of [undefined, { stage: 'not-built', stars: 5 }]) {
+    for (const unlock of [undefined, { stage: 'not-built' }]) {
       const free = { ...world, STAGES: { hawker: stage, cafe: { ...cafe, unlock } } };
       assert.equal(saves.isUnlocked(saves.defaultSave(), 'cafe-1', free), true);
       assert.equal(saves.isUnlocked(saves.defaultSave(), 'cafe-2', free), false);
     }
+  });
+
+  test('the shop grows: three levels bring a decoration, their stars its version', () => {
+    const save = saves.defaultSave();
+    for (const stageId of data.STAGE_ORDER) {
+      const slots = growth.decorSlots(data, stageId);
+      assert.deepEqual(slots.map((slot) => [slot.id, slot.at, slot.levels.map((level) => level.id)]),
+        [3, 6, 9].map((n) => [`${stageId}-${n}`, n - 1, [n - 2, n - 1, n].map((k) => `${stageId}-${k}`)]));
+    }
+    const [first] = growth.decorSlots(data, 'hawker');
+    const state = (...stars) => { stars.forEach((n, i) => { save.stars[`hawker-${i + 1}`] = n; }); return growth.decorState(save, first); };
+    assert.deepEqual(state(0, 0, 0), { version: null, stars: 0, next: 3 });
+    assert.deepEqual(state(3, 3, 0), { version: null, stars: 6, next: 3 }, 'all three levels have to be played through');
+    for (const [stars, version, next] of [[[1, 1, 1], 0, 6], [[3, 1, 1], 0, 6], [[2, 2, 2], 1, 9], [[3, 3, 2], 1, 9], [[3, 3, 3], 2, null]]) {
+      assert.deepEqual(state(...stars), { version, stars: stars.reduce((a, b) => a + b), next });
+    }
+    assert.deepEqual(growth.ownedDecor(save, data), { 'hawker-3': 2 });
+  });
+
+  test('the shop grows: what one level changed in it', () => {
+    const save = saves.defaultSave();
+    const play = (id, stars) => { const before = { ...save.stars }; saves.applyResult(save, id, { money: 1, stars }); return growth.shopNews(before, save, id, data); };
+    assert.equal(play('hawker-1', 1), null);
+    assert.equal(play('hawker-2', 1), null);
+    assert.equal(play('hawker-3', 0), null);
+    assert.deepEqual(play('hawker-3', 1), { decor: { id: 'hawker-3', stageId: 'hawker', from: null, to: 0 }, grown: null });
+    assert.equal(play('hawker-3', 1), null, 'the same again is no news');
+    assert.equal(play('hawker-1', 3), null, 'five stars: still the ordinary one');
+    assert.deepEqual(play('hawker-2', 3).decor, { id: 'hawker-3', stageId: 'hawker', from: 0, to: 1 }, 'a better version after a replay');
+    assert.equal(play('hawker-2', 1), null, 'stars never go down');
+    for (let n = 4; n <= 9; n++) play(`hawker-${n}`, 3);
+    assert.deepEqual(growth.ownedDecor(save, data), { 'hawker-3': 1, 'hawker-6': 2, 'hawker-9': 2 });
+    assert.deepEqual(play('hawker-10', 1), { decor: null, grown: 'kopitiam' });
+    assert.equal(play('hawker-10', 3), null);
+  });
+
+  test('the shop grows: only the last level of a venue brings the renovation', () => {
+    const news = (stars, id, won) => growth.shopNews(stars, { ...saves.defaultSave(), stars: { ...stars, [id]: won } }, id, data);
+    // with every level open a later venue can be played first: that renovates nothing
+    for (const id of ['kopitiam-1', 'daichow-1', 'restaurant-5', 'restaurant-10']) assert.equal(news({ 'hawker-1': 2 }, id, 3), null, id);
+    // and the renovation comes all the same once its level is won
+    assert.equal(news({ 'kopitiam-1': 2 }, 'hawker-10', 1).grown, 'kopitiam');
+    assert.equal(news({}, 'kopitiam-10', 1).grown, 'daichow');
+    assert.equal(news({}, 'daichow-10', 2).grown, 'restaurant');
+  });
+
+  test('the shop grows: a venue that was open by the first rule (10 stars) stays open', () => {
+    const storage = memoryStorage(), stars = { 'hawker-1': 3, 'hawker-2': 3, 'hawker-3': 2, 'hawker-4': 2 };
+    storage.items.set('towkay.save.v1', JSON.stringify({ v: 1, coins: 5, stars }));
+    const save = saves.createStore(storage).load();
+    assert.equal(save.opened, null, 'an old save says that it has not been asked');
+    assert.equal(saves.isUnlocked(save, 'kopitiam-1', data), false);
+    save.opened = growth.openedOnce(save, data);
+    assert.deepEqual(save.opened, ['kopitiam']);
+    assert.equal(saves.isUnlocked(save, 'kopitiam-1', data), true);
+    assert.equal(saves.isUnlocked(save, 'daichow-1', data), false);
+    saves.createStore(storage).save(save);
+    assert.deepEqual(saves.createStore(storage).load().opened, ['kopitiam']);
+    assert.deepEqual(growth.openedOnce({ stars: { 'hawker-1': 3, 'hawker-2': 3, 'hawker-3': 3 } }, data), []);
+  });
+
+  test('levels are counted through all venues', () => {
+    assert.equal(growth.levelNumber(data, 'hawker', 0), 1);
+    assert.equal(growth.levelNumber(data, 'kopitiam', 2), 13);
+    assert.equal(growth.levelNumber(data, 'restaurant', 9), 40);
   });
 
   test('next level: the one after in the order of play, across stages; none after the last', () => {
@@ -2309,6 +2380,7 @@ async function main() {
   data = await load('data.js');
   ({ createSim, levelVariants, variantSequences, dishIngredients } = await load('sim.js'));
   saves = await load('save.js');
+  growth = await load('growth.js');
   ({ createTutorial } = await load('tutorial.js'));
   powersOf = await load('powers.js');
   collection = await load('collection.js');

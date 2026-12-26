@@ -2,6 +2,8 @@
 // on the levels that bring something new, the notes and the skill shelf on a level's card,
 // and the packets' contents on the bill. menus.js asks for each piece where it belongs.
 import { h, glyph, rm } from './dom.js';
+import { levelNumber } from '../game/growth.js';
+import { stageOfLevel } from './venues.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
 
@@ -16,17 +18,19 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
   const titleBadge = () => h('p', { class: 'tks-trial' }, '试玩版');
 
   /* -------------------------------------------------------------------- map */
+  // It stays under the picture of the shop while the road scrolls. Before the packets are open it
+  // says when they will be.
   function mapRow() {
     const save = getSave();
-    if (!bagOpen(save, data)) return null;
-    return h('div', { class: 'tks-maprow' + (regularsOpen(save, data) ? ' is-three' : '') },
-      h('button', { class: 'tks-mapbtn tks-mapbtn--bag tk-on', type: 'button', onclick: () => show('bag') },
-        bagIcon(), h('span', null, h('b', null, '福袋'), h('small', null, `${BAG.price} 金币抽一次`))),
-      h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('album') },
-        skillIcon('freeze'), h('span', null, h('b', null, '收藏'), h('small', null, '技能 · 食材 · 装扮')),
+    if (!bagOpen(save, data)) {
+      const at = stageOfLevel(data, BAG.from);
+      return h('div', { class: 'tks-maprow' }, h('p', { class: 'tks-mapsoon' }, bagIcon(), h('b', null, '福袋抽卡'), `第 ${levelNumber(data, at.stageId, at.index)} 关起开放`));
+    }
+    return h('div', { class: 'tks-maprow' },
+      h('button', { class: 'tks-mapbtn tks-mapbtn--bag tk-on', type: 'button', onclick: () => show('bag') }, bagIcon(), '福袋'),
+      h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('album') }, skillIcon('freeze'), '收藏',
         canGrow(save, data) && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': '有东西可以升级' })),
-      regularsOpen(save, data) && h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('friends') },
-        heart(), h('span', null, h('b', null, REGULARS.name), h('small', null, '爱吃什么'))));
+      regularsOpen(save, data) && h('button', { class: 'tks-mapbtn tk-on', type: 'button', onclick: () => show('friends') }, heart(), REGULARS.name));
   }
 
   // On a level's plate: what appears there for the first time.
@@ -43,14 +47,15 @@ export function createTrialMenus({ data, on, getSave, show, toast, sfx, giftLabe
   const lives = () => h('span', { class: 'tks-lives' }, Array.from({ length: ENDLESS.strikes }, heart));
   const recordText = ({ money, served }) => (money > 0 ? `最高 ${rm(money, 0)} · ${served} 位客人` : '还没有纪录');
 
+  const endlessFrom = (stageId) => levelNumber(data, stageId, ENDLESS.openAfter - 1);
   function endlessPlate(stageId) {
     const open = endlessOpen(getSave(), stageId, data);
     return h('button', {
       class: 'tks-endless tk-on' + (open ? '' : ' is-locked'), type: 'button',
-      onclick: () => (open ? show('intro', { level: endlessLevel(stageId, data) }) : toast(`先在第 ${ENDLESS.openAfter} 关拿到一颗星`)),
+      onclick: () => (open ? show('intro', { level: endlessLevel(stageId, data) }) : toast(`先在第 ${endlessFrom(stageId)} 关拿到一颗星`)),
     },
       h('span', { class: 'tks-endless__name' }, ENDLESS.name),
-      h('span', { class: 'tks-endless__body' }, h('b', null, open ? recordText(endlessRecord(getSave(), stageId)) : `第 ${ENDLESS.openAfter} 关过了就开`), h('small', null, '客人没有完，越来越快')),
+      h('span', { class: 'tks-endless__body' }, h('b', null, open ? recordText(endlessRecord(getSave(), stageId)) : `第 ${endlessFrom(stageId)} 关过了就开`), h('small', null, '客人没有完，越来越快')),
       open ? lives() : glyph('lock'));
   }
 

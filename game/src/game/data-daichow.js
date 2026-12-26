@@ -6,15 +6,16 @@
 //   steamer  slower still, and a steamed fish hardly ever spoils: start it first
 
 export const INGREDIENTS = {
-  rice: { name: '白饭' },
-  kangkung: { name: '蕹菜' },
-  pork: { name: '炸肉块' },
-  pineapple: { name: '黄梨青椒' },
-  sweetsour: { name: '酸甜酱' },
-  ribs: { name: '排骨' },
-  herbs: { name: '药材汤' },
-  fish: { name: '鲜鱼' },
-  ginger: { name: '姜葱' },
+  // tag: see data.js. Pale food takes the colour of the basket it lies in (art/dairaw.js).
+  rice: { name: '白饭', tag: '#1F6FD1' },
+  kangkung: { name: '蕹菜', tag: '#1F8A45' },
+  pork: { name: '炸肉块', tag: '#5F7390' },
+  pineapple: { name: '黄梨青椒', tag: '#FFC832' },
+  sweetsour: { name: '酸甜酱', tag: '#7440C4' },
+  ribs: { name: '排骨', tag: '#E0559B' },
+  herbs: { name: '药材汤', tag: '#3A2012' },
+  fish: { name: '鲜鱼', tag: '#0E9A94' },
+  ginger: { name: '姜葱', tag: '#A9CF3C' },
   // 'egg', 'prawn' and 'sambal' are shared with stage 1
 };
 
@@ -63,11 +64,12 @@ const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tou
 // `stars` are first estimates: tools/simtest.cjs calibrates them.
 export const STAGE = {
   name: '大炒', sub: '夜市大炒 · 镬气十足', style: 'night', sign: '一锅端大炒', set: 'daichow',
-  unlock: { stage: 'kopitiam', stars: 10 },
+  unlock: { stage: 'kopitiam' },
   counterSlots: 3,
   baseHolds: 1,
   stations: [{ type: 'wok', base: 2, max: 2 }, { type: 'claypot', base: 1, max: 1 }, { type: 'steamer', base: 1, max: 1 }],
   trayCols: 6,
+  nameTags: true,   // see data.js
   // far row: what the woks use most; near row: sauces, then the claypot's and the steamer's things
   trays: ['egg', 'rice', 'prawn', 'kangkung', 'pork', 'pineapple', 'sambal', 'sweetsour', 'ribs', 'herbs', 'fish', 'ginger'],
   recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'steamfish', 'sambalprawn'],

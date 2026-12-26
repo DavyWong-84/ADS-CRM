@@ -464,84 +464,9 @@
   rotate: 8deg;
 }
 
-/* The street: two rows of door plates either side of a dashed centre line. */
-.tk-street {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--tk-sp-3) var(--tk-sp-5);
-  padding-bottom: 18px;
-}
-.tk-street::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 0;
-  left: 50%;
-  border-left: 3px dashed rgba(255, 244, 220, 0.2);
-  translate: -1.5px 0;
-}
-.tk-street li:nth-child(even) { translate: 0 18px; }
-
-.tk-plate {
-  display: flex;
-  align-items: center;
-  gap: var(--tk-sp-2);
-  width: 100%;
-  min-height: 68px;
-  padding: var(--tk-sp-2);
-  border: 2px solid var(--tk-ink);
-  border-radius: 10px;
-  background: var(--tk-paper);
-  box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink);
-  color: var(--tk-ink);
-  text-align: left;
-}
-.tk-plate:active { translate: 0 3px; box-shadow: 0 1px 0 var(--tk-paper-edge), 0 1px 0 2px var(--tk-ink); }
-.tk-plate__no {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--tk-red);
-  color: var(--tk-paper);
-  font: 400 var(--tk-fs-5)/1 var(--tk-font-display);
-}
-.tk-plate__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.tk-plate__name { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
-.tk-plate__hint { font-size: var(--tk-fs-1); }
-.tk-plate.is-next { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink), 0 0 0 4px var(--tk-yellow), 0 2px 22px 6px rgba(255, 200, 50, 0.55); animation: tk-glow 1.2s ease-in-out infinite alternate; }
-.tk-plate.is-locked {
-  border: 2px dashed rgba(255, 244, 220, 0.28);
-  background: rgba(44, 35, 82, 0.7);
-  box-shadow: none;
-  color: rgba(255, 244, 220, 0.62);
-}
-.tk-plate.is-locked .tk-plate__no { background: none; border: 2px solid rgba(255, 244, 220, 0.3); color: rgba(255, 244, 220, 0.6); font-size: var(--tk-fs-4); }
-
-/* A venue that is not open yet: its signboard over a closed roller shutter, and on the
-   shutter a paper notice that says what opens it and how far the player has come. */
-.tk-closed { display: flex; flex-direction: column; }
-.tk-closed__sign {
-  border: 2px solid var(--tk-ink);
-  border-radius: 8px 8px 0 0;
-  background: #6C2A3A;
-  color: rgba(255, 244, 220, 0.9);
-  font: 400 var(--tk-fs-5)/1.7 var(--tk-font-display);
-  letter-spacing: 0.2em;
-  text-indent: 0.2em;
-  text-align: center;
-}
-.tk-closed__door {
-  display: grid;
-  place-items: center;
-  padding: var(--tk-sp-5) var(--tk-sp-4);
-  border: 2px solid var(--tk-ink);
-  border-top: 0;
-  background: repeating-linear-gradient(180deg, #5d5878 0 10px, #46415f 10px 13px);
-}
+/* A venue the shop has not grown into yet: a paper notice says what brings it and how far the
+   player has come; the picture of it stands in the window above (myshop.css). */
+.tk-closed { display: flex; flex-direction: column; align-items: center; }
 .tk-closed__note {
   display: flex;
   flex-direction: column;
@@ -841,33 +766,15 @@
 .tk-bill__coins b { font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); }
 .tk-bill__best { margin-left: auto; rotate: 7deg; animation: tk-stamp 0.3s 1.9s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
 
-/* Short phones: the stars stand closer, so that a bill with every line on it (the next
-   star, the best combo) and the buttons under it still fit without scrolling. */
+/* Short phones: the stars stand closer and the figures in two columns, so that a bill with
+   every line on it (the next star, the best combo, the decoration) and the buttons under it
+   still fit without scrolling. */
 @media (max-height: 700px) {
   .tk-result .tk-col { gap: var(--tk-sp-3); padding-bottom: var(--tk-sp-4); }
+  .tk-bill__lines { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--tk-sp-4); }
   .tk-bill__stars { margin: var(--tk-sp-2) 0 var(--tk-sp-1); }
   .tk-starstamp { width: 58px; height: 58px; font-size: 30px; }
 }
-
-/* A venue this result has opened: announced on an enamel plate under the bill. */
-.tk-opened {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tk-sp-3);
-  align-self: center;
-  width: 100%;
-  max-width: 340px;
-  padding: var(--tk-sp-2) var(--tk-sp-3);
-  border: 3px solid var(--tk-ink);
-  border-radius: 14px;
-  background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C);
-  box-shadow: inset 0 0 0 3px var(--tk-yellow), inset 0 0 0 5px var(--tk-red), 0 5px 0 rgba(0, 0, 0, 0.4);
-  color: var(--tk-red);
-  animation: tk-sign-in 0.5s 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-}
-.tk-opened__text { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
-.tk-opened__text b { font-weight: 400; }
 
 /* ------------------------------------------------------------ shop sheet */
 
@@ -1014,6 +921,7 @@
 .tk-help__hold .tk-hold { display: contents; }
 .tk-help__hold .tk-hold__label { position: static; translate: none; }
 .tk-help__hold .tk-hold__serve { top: -3px; left: 50%; scale: 0.8; animation: none; }
+.tk-help__shop img { display: block; width: 96px; height: 72px; border: 2px solid var(--tk-ink); border-radius: 10px; object-fit: cover; }
 .tk-help__heat { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .tk-help__heat .tk-heat__flame { width: 34px; height: 48px; }
 .tk-help__heat .tk-heat__rim { stroke: var(--tk-yellow); }
@@ -1082,6 +990,11 @@
   .tk-money { padding-left: var(--tk-sp-2); padding-right: var(--tk-sp-2); }
   .tk-money__val.is-long { font-size: var(--tk-fs-4); }
   .tk-map .tk-bar { gap: 5px; }
+}
+@media (max-width: 345px) {                      /* five digits of coins and three buttons */
+  .tk-map .tk-bar { gap: 3px; }
+  .tk-map .tk-bar .tk-btn--small { padding-left: 8px; padding-right: 8px; }
+  .tk-map .tk-bar .tk-coins { padding-left: 4px; padding-right: 6px; }
 }
 
 /* 镬气 meter, first in the top bar: a flame that fills from the bottom, its name beside

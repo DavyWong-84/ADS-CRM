@@ -2,6 +2,8 @@
 // Contract: ./types.js ("save.js"). Pure functions on a plain Save object; storage is
 // touched only through the injected { getItem, setItem }.
 
+import { stageOpen } from './growth.js';
+
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // the trial build keeps its progress apart
 const SAVE_VERSION = 1;
@@ -20,6 +22,7 @@ export function defaultSave() {
     upgrades: {},
     settings: { sfx: true, music: true, hints: true, unlockAll: false },
     seen: {},
+    opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
     // what the trial build adds (collection.js); stays empty in the game itself
     kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
   };
@@ -59,6 +62,7 @@ function readSave(text) {
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
   save.seen = cleanMap(raw.seen, flag);
+  save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
     for (const key of ['skillLv', 'shards', 'cards', 'grades', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
     save.kit.looks = cleanMap(raw.kit.looks, flag);
@@ -172,21 +176,18 @@ export function buyUpgrade(save, stageId, upgradeId, data) {
 // The stages that are built, in the order the player meets them.
 const builtStages = (data) => data.STAGE_ORDER.map((stageId) => data.STAGES[stageId]).filter(Boolean);
 
-const starsIn = (save, stage) => stage.levels.reduce((sum, level) => sum + (save.stars[level.id] ?? 0), 0);
-
 /**
- * A stage with an `unlock: { stage, stars }` rule opens once the player holds that many
- * stars in the named stage; without a rule it is open from the start. Inside an open
- * stage the first level is always open, each next one needs a star on the one before.
+ * When a stage opens: growth.js stageOpen. Inside an open stage the first level is always
+ * open, each next one needs a star on the one before.
  * The "unlock everything" setting (for looking around) opens every level there is.
  */
 export function isUnlocked(save, levelId, data) {
-  for (const stage of builtStages(data)) {
-    const index = stage.levels.findIndex((level) => level.id === levelId);
+  for (const stageId of data.STAGE_ORDER) {
+    const stage = data.STAGES[stageId];
+    const index = stage ? stage.levels.findIndex((level) => level.id === levelId) : -1;
     if (index < 0) continue;
     if (save.settings.unlockAll) return true;
-    const asked = stage.unlock && data.STAGES[stage.unlock.stage];
-    if (asked && starsIn(save, asked) < stage.unlock.stars) return false;
+    if (!stageOpen(save, stageId, data)) return false;
     return index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
   }
   return false;

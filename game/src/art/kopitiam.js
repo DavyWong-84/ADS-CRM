@@ -1,4 +1,4 @@
-// Stage 2 set: 福记茶室, an old Malaysian Chinese coffee shop (kopitiam) in the morning.
+// Stage 2 set: the shop as an old Malaysian Chinese coffee shop (kopitiam) in the morning.
 // The built-in stall counter of the food corner, the timber canopy above it, the dining
 // hall behind the customers and the small props that dress the counter top.
 //
@@ -338,7 +338,7 @@ function eggBasket(R) {
 // Dynamic nodes: two 'lamp', 'birdCage' (outside the left post), 'eggBasket' (outside the
 // right post). userData.update(t) sways them. Casts no shadows: the canopy is lit by its
 // own lamps, so the key light must not darken the customers' faces through it.
-export function kopitiamFrame({ name = '福记茶室' } = {}) {
+export function kopitiamFrame({ name = '一锅端茶室' } = {}) {
   const R = rng(5), g = group([], null, 'kopitiamFrame');
   const W = F.halfW * 2, len = F.zNear - F.zFar, zc = (F.zNear + F.zFar) / 2;
   const under = F.deckY - F.skirt, beamY = under - 0.035;

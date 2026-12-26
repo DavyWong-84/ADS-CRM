@@ -47,7 +47,7 @@ const dusk = (c, k) => mix(c, P.night, k);
 const HOUSES = [
   { name: '美丽理发', shop: 'barber', wall: P.pink, shutter: P.teal, upperH: 2.25, windows: 3, tiles: [0xe9dfc8, 0x3e8f86], sign: { bg: '#e9e2d0', color: '#c23a2e' }, glowK: 0.7, litWindow: 0 },
   { name: '同安药行', shop: 'medicine', wall: P.mint, shutter: P.timber, upperH: 2.5, windows: 2, tiles: [0xd9c9a8, 0x8f4a34], sign: { bg: '#1d1714', color: '#e0ac45' }, glowK: 0.85, litWindow: 1 },
-  { name: '福记茶室', shop: 'kopitiam', wall: P.butter, shutter: P.moss, upperH: 2.3, windows: 3, tiles: [0xe6dcc6, 0x3d7a58], sign: { bg: '#1f4a35', color: '#f0c253' }, glowK: 1.0, litWindow: 2 },
+  { name: '南洋茶室', shop: 'kopitiam', wall: P.butter, shutter: P.moss, upperH: 2.3, windows: 3, tiles: [0xe6dcc6, 0x3d7a58], sign: { bg: '#1f4a35', color: '#f0c253' }, glowK: 1.0, litWindow: 2 },
   { name: '顺发杂货', shop: 'sundry', wall: P.sky, shutter: P.navy, upperH: 2.55, windows: 2, tiles: [0xded6c4, 0x3b5f92], sign: { bg: '#a3271f', color: '#f3c94e' }, glowK: 0.9, litWindow: 0 },
   { name: '新光洋服', shop: 'tailor', wall: P.lilac, shutter: P.maroon, upperH: 2.2, windows: 3, tiles: [0xe4dccb, 0x8a4a5c], sign: { bg: '#24345e', color: '#e9e2d0' }, glowK: 0.7, litWindow: 1 },
 ];

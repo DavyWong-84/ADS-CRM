@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOST = 'https://game.example';
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/ https://unpkg.com https://cdnjs.cloudflare.com",
@@ -36,13 +36,14 @@ function walk(dir, out = []) {
   return out;
 }
 
-// What gets published: the entry page as index.html, everything under src/ and the game's
+// What gets published: the entry page as index.html, everything under src/ and assets/ and the game's
 // own copy of three.js (--no-vendor leaves that copy out, to rehearse the CDN fallback).
 const VENDOR = ['three.module.min.js', 'three.core.min.js'];
 
 function publishList(entry, withVendor) {
   const list = [{ as: 'index.html', path: path.join(ROOT, entry) }];
   for (const p of walk(path.join(ROOT, 'src'))) list.push({ as: path.relative(ROOT, p).split(path.sep).join('/'), path: p });
+  for (const p of walk(path.join(ROOT, 'assets'))) list.push({ as: path.relative(ROOT, p).split(path.sep).join('/'), path: p });
   if (withVendor) for (const name of VENDOR) list.push({ as: 'vendor/three/' + name, path: path.join(ROOT, 'vendor/three', name) });
   return list;
 }
@@ -111,8 +112,8 @@ function publishList(entry, withVendor) {
   if (opt.wait) await page.waitForTimeout(Number(opt.wait));
   if (opt.out) { const out = path.resolve(process.cwd(), opt.out); fs.mkdirSync(path.dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('[pubcheck] shot -> ' + out); }
   await browser.close();
-  // publish only what the page actually asked for
-  const needed = list.filter((f) => used.has('/' + f.as));
+  // publish only what the page actually asked for; the pictures always, as a menu asks for each only when it shows it
+  const needed = list.filter((f) => used.has('/' + f.as) || f.as.startsWith('assets/'));
   const bytes = needed.reduce((n, f) => n + fs.statSync(f.path).size, 0);
   console.log(`[pubcheck] ${needed.length} files used (${(bytes / 1024).toFixed(0)} KB), ${list.length - needed.length} under src/ not used`);
   if (opt.list) fs.writeFileSync(path.resolve(process.cwd(), opt.list), JSON.stringify(needed, null, 1));

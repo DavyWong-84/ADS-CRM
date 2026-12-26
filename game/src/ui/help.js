@@ -1,4 +1,4 @@
-// The 怎么玩 sheet: the whole game in seven steps (the trial build adds some), one picture and one or two short lines
+// The 怎么玩 sheet: the whole game in eight steps (the trial build adds some), one picture and one or two short lines
 // each. The pictures are the HUD's own parts (hudparts.js) and the game's dish icons,
 // frozen in the state the step talks about; the wording takes the station's name and
 // verbs from the data tables, so the guide reads right in every venue.
@@ -6,6 +6,8 @@ import { h } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { button, stars, sheetBar } from './parts.js';
 import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
+
+const FRONT_PIC = new URL('../../assets/front/kopitiam.webp', import.meta.url).href;
 
 /**
  * @param {{ data: object, icons: object, closeSheet: () => void, stageIdOr: (stageId?: string) => string }} ctx
@@ -97,6 +99,11 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
         picture: h('div', { class: 'tk-help__reward' }, stars(3), h('i', { class: 'tk-coin' })),
         title: '拿星星，换金币',
         text: '赚够钱就有星星；收入换成金币，拿去升级店面。',
+      },
+      {
+        picture: h('div', { class: 'tk-help__shop' }, h('img', { src: FRONT_PIC, alt: '' })),
+        title: '一家店，越做越大',
+        text: '每过 3 关，店里就添一样装饰；这 3 关的星星越多，装饰越漂亮。过了第 10、20、30 关就大装修：炒档变茶室，再变大炒、酒楼。',
       },
       ...moreSteps(),
     ];

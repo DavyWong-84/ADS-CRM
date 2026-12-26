@@ -1,0 +1,157 @@
+/* The player's shop in the menus (ui/myshop.js): the window over the map, the level road with
+   its decorations, the 我的店 page, and the moments when the shop gets something new. The shop
+   itself is drawn by the canvas under the overlay: a window is simply a place left free. */
+
+/* ---------------------------------------------------------------- windows */
+.tk-map, .tk-myshop { background: none; }
+.tk-map > .tk-bar, .tk-map > .tk-venues, .tk-myshop > .tk-bar, .tk-myshop > .tk-venues { max-width: none; background: #1B1535; }
+.tk-map, .tk-myshop, .tk-reward { pointer-events: auto; }
+.tk-title__window { flex: 1; width: calc(100% + 2 * var(--tk-sp-4)); min-height: 0; margin: 0 calc(-1 * var(--tk-sp-4)); }
+
+.tk-mapwindow { position: relative; flex: none; height: clamp(170px, 27vh, 260px); overflow: hidden; border-block: 3px solid var(--tk-ink); }
+.tk-mapwindow::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 66%, rgba(20, 14, 42, 0.8)); }
+.tk-window { position: absolute; inset: 0; display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--tk-paper); }
+.tk-window__tag {
+  position: absolute; z-index: 1; top: 8px; right: 10px; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 12px;
+  border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-yellow); box-shadow: 0 3px 0 var(--tk-yellow-edge); color: var(--tk-ink);
+  font: 400 var(--tk-fs-3)/1 var(--tk-font-display);
+}
+.tk-window:active .tk-window__tag { translate: 0 2px; box-shadow: 0 1px 0 var(--tk-yellow-edge); }
+/* while the shop is being put up, the window says so instead of showing the one before */
+.tk-window__wait { position: absolute; inset: 0; display: grid; place-items: center; background: #241B47; color: rgba(255, 244, 220, 0.8); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
+.is-building .tk-window__wait { opacity: 1; transition: none; }
+.is-building .tk-title { background-color: rgba(20, 14, 42, 0.6); }
+.tk-window--closed { background: #1B1535; }
+.tk-window--closed img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; filter: grayscale(0.55) brightness(0.62); }
+.tk-window--closed .tk-stamp { position: absolute; top: 50%; left: 50%; translate: -50% -50%; background: rgba(255, 244, 220, 0.92); }
+.tk-mapwindow .tk-stagehead { position: absolute; z-index: 1; inset: auto 0 6px; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 var(--tk-sp-4); pointer-events: none; }
+.tk-mapwindow .tk-stagehead__stars { padding-bottom: 4px; }
+
+/* --------------------------------------------------------------- the road */
+.tk-map .tk-scroll { background: linear-gradient(180deg, #1B1535, #100B22); }
+.tk-road { display: flex; flex-direction: column; gap: 26px; padding-top: 4px; }
+.tk-road__part { position: relative; display: flex; flex-direction: column; gap: 10px; }
+/* the road from one part to the next */
+.tk-road__part + .tk-road__part::before { content: ''; position: absolute; top: -26px; left: 50%; height: 24px; border-left: 3px dashed rgba(255, 244, 220, 0.3); translate: -1.5px 0; }
+.tk-road__levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 0; padding: 0; list-style: none; }
+.tk-road__part--last .tk-road__levels { grid-template-columns: minmax(0, 1fr); }
+.tk-road__levels li { min-width: 0; }
+
+.tk-plate {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 5px;
+  width: 100%; height: 100%; min-height: 96px; padding: 7px 4px 8px; border: 2px solid var(--tk-ink); border-radius: 12px;
+  background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink); color: var(--tk-ink); text-align: center;
+}
+.tk-plate:active { translate: 0 3px; box-shadow: 0 1px 0 var(--tk-paper-edge), 0 1px 0 2px var(--tk-ink); }
+.tk-plate__no { display: grid; place-items: center; flex: none; min-width: 32px; height: 32px; padding: 0 5px; border-radius: 16px; background: var(--tk-red); color: var(--tk-paper); font: 400 var(--tk-fs-4)/1 var(--tk-font-display); }
+.tk-plate__name { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); text-wrap: balance; }
+.tk-plate__hint { display: grid; place-items: center; height: 16px; font-size: 15px; }
+.tk-plate.is-next { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink), 0 0 0 4px var(--tk-yellow), 0 2px 22px 6px rgba(255, 200, 50, 0.55); animation: tk-glow 1.2s ease-in-out infinite alternate; }
+.tk-plate.is-locked { border: 2px dashed rgba(255, 244, 220, 0.28); background: rgba(44, 35, 82, 0.7); box-shadow: none; color: rgba(255, 244, 220, 0.66); }
+.tk-plate.is-locked .tk-plate__no { border: 2px solid rgba(255, 244, 220, 0.3); background: none; color: rgba(255, 244, 220, 0.66); }
+.tk-road__part--last .tk-plate { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 58px; padding: 7px 14px; }
+.tk-road__part--last .tk-plate__name { flex: 1; font-size: var(--tk-fs-4); text-align: left; }
+
+/* what the three levels bring: a shelf under them */
+.tk-decorpic { display: block; width: 56px; height: 56px; border: 2px solid var(--tk-ink); border-radius: 10px; background: #F3E3BE; object-fit: cover; }
+.tk-decorpic.is-waiting, .is-waiting > .tk-decorpic { filter: grayscale(0.9) brightness(0.8); opacity: 0.8; }
+.tk-decor, .tk-grow {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 6px 10px 6px 7px; border: 2px solid var(--tk-ink); border-radius: 12px;
+  background: linear-gradient(175deg, #FFE9AE, #F8D27A); box-shadow: 0 4px 0 #B8862C, 0 4px 0 2px var(--tk-ink); color: var(--tk-ink); text-align: left;
+}
+.tk-decor:active, .tk-grow:active { translate: 0 3px; box-shadow: 0 1px 0 #B8862C, 0 1px 0 2px var(--tk-ink); }
+.tk-decor.is-waiting { border: 2px dashed rgba(255, 244, 220, 0.4); background: rgba(44, 35, 82, 0.7); box-shadow: none; color: rgba(255, 244, 220, 0.85); }
+.tk-decor__body, .tk-grow__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tk-decor__name { display: flex; align-items: center; gap: 7px; }
+.tk-decor__name b, .tk-grow__body b { font: 400 var(--tk-fs-4)/1.15 var(--tk-font-display); }
+.tk-decor__line, .tk-grow__body small { font-size: var(--tk-fs-2); line-height: 1.35; }
+.tk-decor__tag { padding: 0 6px; border: 1.5px solid currentColor; border-radius: 5px; font-size: var(--tk-fs-1); line-height: 1.5; opacity: 0.8; }
+.tk-count { display: inline-flex; align-items: center; gap: 3px; flex: none; font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
+.tk-count .tk-glyph { color: var(--tk-yellow-edge); font-size: 16px; }
+.tk-decor.is-waiting .tk-count .tk-glyph { color: var(--tk-yellow); }
+/* the grade of a decoration: ordinary, better, best */
+.tk-grade { padding: 1px 7px; border-radius: 6px; background: #7A6A5B; color: #fff; font: 400 var(--tk-fs-2)/1.45 var(--tk-font-display); white-space: nowrap; }
+.tk-grade.is-v1 { background: #17805E; }
+.tk-grade.is-v2 { background: var(--tk-red); }
+
+.tk-grow { background: #3A2C6E; box-shadow: 0 4px 0 #1f1645, 0 4px 0 2px var(--tk-ink); color: var(--tk-paper); }
+.tk-grow:active { box-shadow: 0 1px 0 #1f1645, 0 1px 0 2px var(--tk-ink); }
+.tk-grow.is-done { background: linear-gradient(175deg, #FFE9AE, #F8D27A); box-shadow: 0 4px 0 #B8862C, 0 4px 0 2px var(--tk-ink); color: var(--tk-ink); }
+.tk-grow__pic { flex: none; width: 88px; height: 62px; border: 2px solid var(--tk-ink); border-radius: 10px; object-fit: cover; }
+.tk-grow:not(.is-done) .tk-grow__pic { filter: grayscale(0.7) brightness(0.65); }
+.tk-grow > .tk-glyph { flex: none; font-size: 22px; }
+
+/* ---------------------------------------------------------------- 我的店 */
+.tk-myshop__window { position: relative; flex: 1; min-height: 0; }
+.tk-myshop__foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 10px var(--tk-sp-3) calc(var(--tk-sp-3) + 2px); border-top: 3px solid var(--tk-ink); background: linear-gradient(180deg, #1B1535, #100B22); }
+.tk-slots, .tk-versions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 456px; margin: 0 auto; }
+.tk-slot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-height: 70px; padding: 5px 2px; border: 2px solid transparent; border-radius: 12px; background: var(--tk-night-up); color: var(--tk-paper); font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tk-slot .tk-decorpic { width: 42px; height: 42px; }
+.tk-slot .tk-glyph { display: grid; place-items: center; height: 42px; font-size: 26px; }
+.tk-slot.is-current { border-color: var(--tk-yellow); color: var(--tk-yellow); }
+.tk-version { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 4px 8px; border: 2px solid var(--tk-ink); border-radius: 12px; background: #E9DAB6; color: var(--tk-ink); }
+.tk-version .tk-decorpic { width: min(100%, 88px); height: auto; aspect-ratio: 1; }
+.tk-version__name { font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); white-space: nowrap; }
+.tk-version__meta { display: inline-flex; align-items: center; gap: 3px; min-height: 18px; color: rgba(42, 26, 20, 0.75); font: 400 var(--tk-fs-2)/1.3 var(--tk-font-display); }
+.tk-version__meta .tk-glyph { color: var(--tk-yellow-edge); font-size: 14px; }
+.tk-version__meta b { padding: 0 6px; border-radius: 6px; background: var(--tk-jade); color: #fff; font-weight: 400; white-space: nowrap; }
+.tk-version.is-shown { background: var(--tk-paper); box-shadow: 0 0 0 3px var(--tk-yellow); }
+.tk-myshop__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 456px; min-height: 40px; margin: 0 auto; }
+.tk-myshop__row .tk-btn { flex: none; }
+.tk-myshop__note { max-width: 456px; margin: 0 auto; color: rgba(255, 244, 220, 0.88); font-size: var(--tk-fs-3); line-height: 1.4; text-wrap: balance; }
+.tk-myshop__row .tk-myshop__note { margin: 0; }
+.tk-myshop__note > .tk-nowrap { display: inline-block; }
+
+/* ------------------------------------------------------------ the moments */
+.tk-reward { background: linear-gradient(180deg, rgba(20, 14, 42, 0.62) 0%, rgba(20, 14, 42, 0) 20%, rgba(20, 14, 42, 0) 58%, rgba(20, 14, 42, 0.9) 100%); }
+.tk-reward__head { flex: none; display: grid; place-items: center; height: 92px; }
+.tk-reward__head .tk-stamp { padding: 4px 16px; background: var(--tk-paper); font-size: var(--tk-fs-5); }
+.tk-reward__window { flex: 1; min-height: 0; }
+.tk-reward__foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 var(--tk-sp-4) var(--tk-sp-5); transition: opacity 0.35s ease, translate 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.tk-reward__foot.is-quiet { opacity: 0; translate: 0 40px; pointer-events: none; }
+.tk-reward__card { width: 100%; max-width: 340px; padding: 12px 14px 12px; border: 2px solid var(--tk-ink); border-radius: 14px; background: var(--tk-paper); box-shadow: 0 5px 0 var(--tk-paper-edge), 0 5px 0 2px var(--tk-ink), 0 14px 30px rgba(0, 0, 0, 0.45); color: var(--tk-ink); text-align: center; }
+.tk-reward__kind { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--tk-fs-3); }
+.tk-reward__name { margin: 2px 0 8px; color: var(--tk-red); font: 400 var(--tk-fs-6)/1.2 var(--tk-font-display); }
+.tk-reward__row { display: flex; justify-content: center; gap: 12px; }
+.tk-reward__step { display: flex; flex-direction: column; align-items: center; gap: 3px; opacity: 0.55; }
+.tk-reward__step .tk-decorpic { width: 60px; height: 60px; }
+.tk-reward__step small { display: inline-flex; align-items: center; gap: 2px; font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); }
+.tk-reward__step small .tk-glyph { color: var(--tk-yellow-edge); font-size: 13px; }
+.tk-reward__step.is-now { opacity: 1; }
+.tk-reward__step.is-now .tk-decorpic { box-shadow: 0 0 0 3px var(--tk-yellow), 0 0 14px 3px rgba(255, 170, 30, 0.7); }
+.tk-reward__note { margin-top: 8px; font-size: var(--tk-fs-3); line-height: 1.4; text-wrap: balance; }
+@media (max-height: 700px) {
+  .tk-reward__head { height: 66px; }
+  .tk-reward__foot { gap: 9px; padding-bottom: var(--tk-sp-3); }
+  .tk-reward__step .tk-decorpic { width: 48px; height: 48px; }
+  .tk-reward__name { margin-bottom: 5px; font-size: 28px; }
+}
+
+/* The hoarding of the renovation: striped boards slide over the shop and part again. */
+.tk-hoarding { position: absolute; inset: 0; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 8px; pointer-events: none; }
+.tk-hoarding::before, .tk-hoarding::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 50.5%;
+  background: repeating-linear-gradient(135deg, #F2B21E 0 34px, #2A1A14 34px 68px) 0 0 / 100% 46px no-repeat, repeating-linear-gradient(135deg, #F2B21E 0 34px, #2A1A14 34px 68px) 0 100% / 100% 46px no-repeat, repeating-linear-gradient(90deg, #2F8F6D 0 56px, #277A5D 56px 60px);
+  transition: translate 0.7s cubic-bezier(0.6, 0, 0.4, 1);
+}
+.tk-hoarding::before { left: 0; translate: -102% 0; }
+.tk-hoarding::after { right: 0; translate: 102% 0; }
+.tk-hoarding.is-up::before, .tk-hoarding.is-up::after { translate: 0 0; animation: tk-board-in 0.4s cubic-bezier(0.4, 0, 0.3, 1.2) both; }
+.tk-hoarding.is-up::before { --from: -102%; }
+.tk-hoarding.is-up::after { --from: 102%; }
+.tk-hoarding span, .tk-hoarding small { position: relative; z-index: 1; opacity: 0; transition: opacity 0.2s ease; }
+.tk-hoarding.is-up span, .tk-hoarding.is-up small { opacity: 1; transition-delay: 0.3s; }
+.tk-hoarding span { padding: 6px 26px; border: 4px solid var(--tk-ink); border-radius: 10px; background: var(--tk-yellow); color: var(--tk-ink); font: 400 44px/1.25 var(--tk-font-display); letter-spacing: 0.1em; text-indent: 0.1em; rotate: -3deg; }
+.tk-hoarding small { color: #fff; font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+@keyframes tk-board-in { from { translate: var(--from) 0; } }
+
+/* on the bill: how the three levels this one belongs to stand */
+.tk-billdecor { display: flex; align-items: center; gap: 9px; margin-top: 8px; padding-top: 8px; border-top: 2px dotted rgba(42, 26, 20, 0.35); text-align: left; }
+.tk-billdecor .tk-decorpic { flex: none; width: 42px; height: 42px; }
+.tk-billdecor > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tk-billdecor b { font: 400 var(--tk-fs-3)/1.25 var(--tk-font-display); }
+.tk-billdecor small { font-size: var(--tk-fs-2); line-height: 1.35; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-hoarding::before, .tk-hoarding::after, .tk-reward__foot { transition-duration: 0.01s; }
+}

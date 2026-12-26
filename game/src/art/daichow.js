@@ -507,7 +507,7 @@ const FAR = 0.42; // the far end and the road
 const HOUSES = [
   { x: -6.2, wall: P.pink, shutter: 0x2f8f86, lit: true, windows: 3 },
   { x: -2.6, wall: P.mint, shutter: P.timber, lit: false, windows: 2 },
-  { x: 1.0, wall: P.butter, shutter: 0x3f7d4f, lit: false, windows: 3, sign: '福记茶室' }, // the stage-2 coffee shop, closed for the night
+  { x: 1.0, wall: P.butter, shutter: 0x3f7d4f, lit: false, windows: 3, sign: '南洋茶室' }, // a coffee shop across the road, closed for the night
   { x: 4.6, wall: P.sky, shutter: 0x2c4f8e, lit: true, windows: 2 },
   { x: 7.7, w: 2.6, wall: P.lilac, shutter: 0x9a4a38, lit: false, windows: 2 },
 ];

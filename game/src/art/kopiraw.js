@@ -4,37 +4,43 @@
 //   bits(id, seed)  the handful that is thrown into the pot / onto the grill / into the cup
 // Same contract and conventions as food.js (stage 1). The twelfth tray, egg, is food.js's.
 //
-// Reading distance: a tray is 60 px wide on a phone, so every tray is ONE idea in two or
-// three colours: a silhouette (slices, tins, a pot with a spout) plus the ingredient's
-// own colour. Liquids are told apart by their vessel as much as by their colour: kopi is
-// black in a steel pot with a long spout, teh is red-amber in a jade enamel teapot,
-// curry is orange in a wide two-eared pot.
+// Reading distance: a tray is 60 px wide on a phone and is read in half a second, so every
+// tray is a few large pieces plus the one clue that names them: the beans beside the coffee,
+// the pandan and the coconut beside the kaya, the cow on the milk tin, the open wrapper beside
+// the wontons, the tofu puff cut open. Each lies on a ground of its own colour (basket, plate,
+// board), and pale food always on a strong one. Liquids differ in vessel, not only in colour.
 import { THREE, C, rng, lerp, clamp, TAU, part, group, bake, merge, sweep, blob, sph, rbox, lathe, torus, paintFn, paintGrad, mix, darken, lighten } from './kit.js';
 import { tray } from './cookware.js';
 
 // Base colours from the stage-2 colour sheet. The cooked versions of these ingredients
-// (another module) start from exactly the same values, so raw and cooked match.
+// (kopidish.js) start from the same values, so raw and cooked match.
 const K = {
   crumb: 0xfff1d0, crust: 0xc98a3c, kaya: 0xa9852a, butter: 0xffdf6b,
   kopi: 0x2b1a10, teh: 0xb5521e, milk: 0xfff4dc,
-  noodle: 0xf0c64f, wontonSkin: 0xf6e6c0, wontonFill: 0xe9a79a,
-  glaze: 0xb8322a, charSiu: 0xdc8f6e, curry: 0xd9601e, curryOil: 0xb42b12, taupok: 0xc98f38,
+  noodle: 0xf0c64f, curry: 0xd9601e, curryOil: 0xb42b12, taupok: 0xc98f38,
 };
 
-// Shades and vessel colours neither the sheet nor the kit palette has.
+// Shades neither the sheet nor the kit palette has. Daylight bleaches: what must stay
+// strong (glaze, broth, leaves, jam) is mixed darker here than it looks on the counter.
 const L = {
   crumbEdge: 0xf3dcab, crustDark: 0xa86a28,
-  kayaLight: 0xc79c38, kayaDeep: 0x74561a,
-  butterShade: 0xf0c243, waxPaper: 0xfdf9ee, waxPaperShade: 0xe3dccb,
-  kopiShine: 0x6a4124, crema: 0xc49a62,
-  tehLight: 0xe88a32, tehDeep: 0x6e2a0e,
-  jade: 0x43b28c, jadeDark: 0x2c8a69, enamelCream: 0xfff6e0, enamelNavy: 0x27477f,
-  tinRed: 0xd8281f, tinWhite: 0xfffaf0, milkShade: 0xf0dcb4,
+  kayaGreen: 0x8f8a14, kayaGold: 0xc7ae2c, kayaDeep: 0x74561a, husk: 0x5a3620, huskLight: 0x8a5a34, pandanTie: 0xe9efa0,
+  butterShade: 0xf0c243, butterPaper: 0x25428f, foil: 0xe3eaf2, foilShade: 0x9fb0c4,
+  kopiBlack: 0x1c0f08, kopiShine: 0x6a4124, crema: 0xc49a62, cupGreen: 0x1f8f5a, bean: 0x6b3a1c, beanDark: 0x3a1d0e, beanCrease: 0x1a0c06,
+  tehLight: 0xf08a2e, tehRed: 0xa82c04, tehDeep: 0x6e2a0e,
+  tinRed: 0xd8281f, milkShade: 0xf0dcb4, cowPink: 0xf49a94, cowBrown: 0x6b3a1c,
   noodleLight: 0xfbe08a, noodleFloured: 0xfdf0c0, noodleShade: 0xa87a1e,
-  wontonShade: 0xdcc494,
-  glazeChar: 0x5e1410, leaf: 0x1f6b36, leafRib: 0x4f9a4a,
-  curryLight: 0xf7a838, curryOilDeep: 0x9a1f0c, curryLeaf: 0x3d7d33,
-  taupokLight: 0xe6b556, taupokDark: 0x9c6420, taupokInside: 0xfff3d2,
+  wontonFloured: 0xfff3c4, wontonShade: 0xd8b45e, mince: 0xe8705e,
+  glazeBright: 0x92170a, glazeDeep: 0x480b06, glazeChar: 0x5e1410, meat: 0xc9805a, fat: 0xf2cfa8,
+  curryLight: 0xf0a010, curryBright: 0xdd8200, curryOilDeep: 0x9a1f0c, oil: 0xcc4408, oilRed: 0xa82a06, potDark: 0x3a3440,
+  taupokLight: 0xeaa528, taupokDark: 0x9a5c14, taupokInside: 0xf0dcae, taupokHole: 0xb98a4c,
+};
+
+// What the food lies in or on; these also give the colours of the name tags
+// (game/data-kopitiam.js).
+const G = {
+  basketBlue: 0x2a6fd8, basketPink: 0xe0559b, basketPurple: 0x7440c4, plateGreen: 0x1f7a42,
+  plateLime: 0xc6dc5a, trayBlue: 0x2f9fe0, potTeal: 0x149aa6, sack: 0xd9b27a, linen: 0xf3e6c8,
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -95,6 +101,34 @@ function strand(pts, w, h, color, shade = 0.5) {
     col.push(_c.r * (1 - shade), _c.g * (1 - shade), _c.b * (1 - shade), _c.r, _c.g, _c.b);
   }
   for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A closed skin over rings of points: `at(t, a)` gives [x, y, z, colour] for ring t = 0..1
+// at angle a; the first and the last ring are closed with a cap. For lumpy things that lie
+// along x and are neither round nor boxes.
+function loft(rings, seg, at) {
+  const pos = [], col = [], idx = [];
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const [x, y, z, c] = at(i / (rings - 1), (j / seg) * TAU, i);
+    _c.set(c);
+    pos.push(x, y, z); col.push(_c.r, _c.g, _c.b);
+  }
+  for (let i = 0; i < rings - 1; i++) for (let j = 0; j < seg; j++) {
+    const n = (j + 1) % seg, p = i * seg + j, q = i * seg + n;
+    idx.push(p, p + seg, q, q, p + seg, q + seg);
+  }
+  for (const end of [0, rings - 1]) {
+    const from = end * seg, c = pos.length / 3, m = [0, 0, 0];
+    for (let j = 0; j < seg; j++) for (let k = 0; k < 3; k++) m[k] += pos[(from + j) * 3 + k] / seg;
+    pos.push(...m); col.push(...col.slice(from * 3, from * 3 + 3));
+    for (let j = 0; j < seg; j++) idx.push(...(end ? [from + ((j + 1) % seg), from + j, c] : [from + j, from + ((j + 1) % seg), c]));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -182,270 +216,355 @@ function breadSlice(w, h, thick, heel = false) {
 // A pat of butter lying flat on y = 0, centred.
 const butterPat = (w, d, thick) => paintGrad(rbox(w, thick, d, thick * 0.3, 1), L.butterShade, K.butter, 'y', 0.6);
 
-// A portion of thin egg noodles twisted into a nest of radius r lying on y = 0: a ring
-// with a dip in the middle. Returns [bed, strands] geometries.
-function noodleNest(r, h, seed, loops = 14) {
-  const R = rng(seed), geos = [];
-  const field = (x, z) => {
-    const q = Math.hypot(x, z) / r;
-    return h * (q < 0.5 ? lerp(0.5, 1, q * 2 * q * 2) : Math.sqrt(Math.max(0, 1 - ((q - 0.5) / 0.5) ** 2)));
-  };
-  for (let k = 0; k < loops; k++) {
-    // outer loops first, each next one smaller and lying higher; every loop winds inward a little
-    const u = k / (loops - 1), rad = r * lerp(1.0, 0.3, Math.pow(u, 1.25)) * lerp(0.97, 1.03, R());
-    const squeeze = lerp(0.82, 1, R()), turn = R() * TAU, ph = R() * TAU, a0 = R() * TAU;
-    const ox = (R() - 0.5) * r * 0.14, oz = (R() - 0.5) * r * 0.14, co = Math.cos(turn), si = Math.sin(turn);
-    const steps = Math.round(lerp(9, 18, rad / r)), pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps, a = a0 + t * TAU * 1.15, rr = rad * (1 - 0.12 * t) * (1 + 0.07 * Math.sin(a * 3 + ph));
-      const px = Math.cos(a) * rr, pz = Math.sin(a) * rr * squeeze;
-      let x = ox + px * co - pz * si, z = oz + px * si + pz * co;
-      const over = Math.hypot(x, z) / (r * 0.965);
-      if (over > 1) { x /= over; z /= over; } // stay on the bed
-      pts.push([x, field(x, z) + 0.002 + 0.012 * u + 0.003 * Math.sin(a * 2 + ph), z]);
+// Loose crinkly egg noodles heaped on a w x d patch lying on y = 0: open loops of different
+// sizes thrown over each other, so it is a tangle and never a rolled-up pastry. Returns
+// [bed, strands] geometries.
+const NOODLE_TONES = [L.noodleLight, K.noodle, L.noodleFloured];
+function noodleTangle(w, d, seed, n, { top = 0.045, big = 0.12, small = 0.05, wide = 0.016 } = {}) {
+  const R = rng(seed), geos = [], dome = (x, z) => 0.02 + top * Math.sqrt(clamp(1 - (x / (w * 0.56)) ** 2 - (z / (d * 0.56)) ** 2));
+  for (let i = 0; i < n; i++) {
+    // wide loops first, each next one smaller and lying higher
+    const u = i / (n - 1), cx = (R() - 0.5) * w * 0.5, cz = (R() - 0.5) * d * 0.5, rad = lerp(big, small, u) * lerp(0.9, 1.1, R()), a0 = R() * TAU, ph = R() * TAU;
+    const turn = lerp(2.4, 4.4, R()) * (R() < 0.5 ? -1 : 1), steps = Math.round(Math.abs(turn) * rad * 75) + 6, pts = [];
+    for (let j = 0; j <= steps; j++) {
+      const a = a0 + turn * (j / steps), q = rad * (1 + 0.05 * Math.sin(a * 11 + ph));
+      const x = clamp(cx + Math.cos(a) * q, -w / 2, w / 2), z = clamp(cz + Math.sin(a) * q, -d / 2, d / 2);
+      pts.push([x, dome(x, z) + 0.012 * u + 0.003 * Math.sin(a * 3 + ph), z]);
     }
-    // a dusting of flour: every third strand is pale
-    const tone = k % 3 === 1 ? L.noodleFloured : k % 3 === 2 ? L.noodleLight : K.noodle;
-    geos.push(strand(pts, r * 0.095, r * 0.07, tone));
+    geos.push(strand(pts, wide, wide * 0.7, NOODLE_TONES[i % 3], 0.62));
   }
-  // the bed's edge comes down to the floor, so no nest ever looks hollow from the side
-  const bed = sheet(r * 0.985, (x, z) => field(x, z) * 0.9, (x, y, z, f) => mix(darken(L.noodleShade, 0.2), L.noodleShade, f * f), { rings: 3, seg: 14, skirt: field(r * 0.985, 0) * 0.9 });
+  const bed = sheet((a) => 0.92 * Math.pow(Math.pow(Math.abs(Math.cos(a)) / (w / 2), 3) + Math.pow(Math.abs(Math.sin(a)) / (d / 2), 3), -1 / 3), (x, z) => dome(x, z) - 0.004, () => L.noodleShade, { rings: 3, seg: 18, skirt: 0.02 });
   return [bed, merge(geos)];
 }
 
-// A raw wonton lying on y = 0, its belly on the origin: a ball of pink filling showing
-// through the skin, sitting in the four corners of its square wrapper. The two corners
-// behind it (toward +x) are gathered into a longer, goldfish-like tail.
-// fine = false: half the triangles, for the small ones that fly.
+// A raw wonton lying on y = 0 with its belly near the origin: a little sack. The skin is
+// stretched over a round pink filling, gathered at the neck and flares out into a ruffled
+// frill toward +x. fine = false: half the triangles, for the small ones that fly.
 function wontonGeo(seed, fine = true) {
-  const R = rng(seed), ph = R() * TAU, r = 0.031;
-  const seen = mix(K.wontonSkin, K.wontonFill, 0.72);
-  const belly = blob(r, { squash: 0.86, amp: 0.1, seed, ws: fine ? 10 : 8, hs: fine ? 6 : 5 });
-  belly.translate(0, r * 0.95, 0);
-  // the filling shows where the skin is stretched thin: over the top of the belly
-  paintFn(belly, (x, y) => mix(K.wontonSkin, seen, clamp((y - r * 0.95) / (r * 0.6))));
-  const corner = (a) => Math.pow(Math.abs(Math.cos(2 * a + 0.5 * Math.sin(a + ph))), 2.5);
-  const reach = (a) => 0.62 + 0.3 * Math.cos(a); // longer behind the belly
-  const wrapper = sheet((a) => r * (1.12 + reach(a) * corner(a)),
-    (x, z, f) => { const a = Math.atan2(z, x); return 0.004 + f * f * (0.008 + 0.03 * corner(a) * reach(a)); },
-    (x, y, z, f) => mix(L.wontonShade, lighten(K.wontonSkin, 0.3), clamp(f * 1.8 - 0.75)), { rings: 2, seg: fine ? 20 : 12, skirt: 0.004 });
-  return merge([belly, wrapper]);
+  const ph = rng(seed)() * TAU, r = 0.036, folds = fine ? 9 : 4;
+  // [along the axis, radius, how deep the folds are], in units of r, belly first
+  const rows = [[-1, 0.02, 0], [-0.9, 0.46, 0], [-0.6, 0.82, 0.01], [-0.1, 1, 0.02], [0.4, 0.86, 0.07], [0.78, 0.52, 0.16], [0.95, 0.46, 0.2], [1.25, 0.72, 0.2], [1.75, 1.1, 0.16]];
+  return loft(rows.length, fine ? 27 : 13, (t, a, i) => {
+    const [ax, rad, deep] = rows[i], fold = Math.sin(a * folds + ph), q = r * rad * (1 + deep * fold), up = Math.sin(a);
+    // the frill is pressed flat and lifts off the floor a little
+    const y = r * 0.86 + up * q * lerp(0.86, 0.5, clamp(ax)) + r * 0.3 * clamp(ax - 0.4), edge = i === rows.length - 1 ? 0.12 * Math.sin(a * 4 + ph) : 0;
+    const thin = clamp(1.5 - 1.7 * Math.hypot(ax + 0.2, Math.cos(a) * rad)) * clamp(up * 3), shade = clamp(ax + 0.4) * clamp(0.5 - 0.62 * fold);
+    return [r * (ax + edge), Math.max(0.002, y), Math.cos(a) * q * lerp(1, 1.12, clamp(ax)), mix(mix(L.wontonFloured, L.mince, thin * 0.8), L.wontonShade, clamp(shade * 0.8 + clamp(-up) * 0.3))];
+  });
+}
+
+// A whole strip of char siu lying along x on y = 0: an uneven slab with square shoulders,
+// lacquered dark red, charred on its ridges and at both ends.
+function charSiuStrip(len, wide) {
+  return loft(17, 16, (t, a) => {
+    const x = t - 0.5, c = Math.cos(a), s = Math.sin(a), box = Math.pow(Math.pow(Math.abs(c), 4) + Math.pow(Math.abs(s), 4), -0.25);
+    const end = Math.pow(1 - Math.pow(Math.abs(x) * 2, 6), 0.35), bump = 1 + 0.12 * Math.sin(x * 11 + 1) + 0.07 * Math.sin(x * 27 + s * 2) + 0.05 * Math.sin(a * 3 + x * 9);
+    const half = 0.03 * lerp(0.4, 1, end) * (1 + 0.1 * Math.sin(x * 17 + 2)), y = half + s * box * half;
+    const spot = clamp(Math.sin(x * 21 + a * 2) * Math.cos(a * 3 - x * 14) * 2.4 - 0.9), tip = clamp((Math.abs(x) - 0.36) * 7);
+    return [x * len * (1 + 0.03 * Math.sin(a * 2 + 1)), y, c * box * wide * 0.5 * lerp(0.35, 1, end) * bump + 0.008 * Math.sin(x * 7),
+      mix(mix(L.glazeDeep, L.glazeBright, clamp(s * 0.8 + 0.25)), L.glazeChar, clamp(tip * 0.85 + spot * 0.75))];
+  });
 }
 
 // A slice of char siu lying on y = 0, `len` long, cut across the strip: flat underside
 // toward +z, rounded back toward -z where the red glaze is thickest and charred in
-// places. Pink-brown meat, roasted darker just under the glaze.
+// places. Pale brown meat with streaks of fat, roasted darker just under the glaze.
 function charSiuSlice(len, seed) {
-  const R = rng(seed), p1 = R() * TAU, p2 = R() * TAU, p3 = R() * TAU, n = 14, outline = [], glaze = [], tint = [];
+  const R = rng(seed), p1 = R() * TAU, p2 = R() * TAU, p3 = R() * TAU, n = 16, outline = [], glaze = [], tint = [];
   for (let i = 0; i < n; i++) {
     const a = -(i / n) * TAU, si = Math.sin(a), k = 1 + 0.06 * Math.sin(a * 2 + p1) + 0.05 * Math.sin(a * 3 + p2);
     outline.push([Math.cos(a) * len * 0.5 * k, (si > 0 ? Math.pow(si, 0.6) : si) * len * 0.3 * k]);
-    glaze.push(len * (0.055 - 0.035 * si));
-    tint.push(mix(K.glaze, L.glazeChar, clamp(Math.sin(a * 3 + p3) * 1.4 - 0.5) * clamp(0.4 - si)));
+    glaze.push(len * (0.07 - 0.035 * si));
+    tint.push(mix(L.glazeBright, L.glazeChar, clamp(Math.sin(a * 3 + p3) * 1.8 - 0.3) * clamp(0.75 - si * 0.6)));
   }
-  return cutSlice(outline, len * 0.11, mix(K.charSiu, K.glaze, 0.3), (i) => tint[i], { inset: (i) => glaze[i], bevel: len * 0.03, heart: K.charSiu });
+  const thick = len * 0.11, slice = cutSlice(outline, thick, L.meat, (i) => tint[i], { inset: (i) => glaze[i], bevel: len * 0.03, heart: lighten(L.meat, 0.16) });
+  const streak = (x, z, l, ry) => paintFn(sph(len * l, 7, 3).scale(1, 0.05, 0.16).rotateY(ry).translate(len * x, thick, len * z), () => L.fat);
+  return merge([slice, streak(-0.14, -0.05, 0.17, 0.3 + R() * 0.3), streak(0.15, 0.07, 0.15, -0.2 - R() * 0.4)]);
 }
 
-// A fried tofu puff resting on y = 0: a pillow with paler, sunken faces and darker edges.
-function taupokGeo(size, seed) {
-  const R = rng(seed), h = size * 0.66, geo = rbox(size, h, size, size * 0.2, 1), pos = geo.attributes.position;
-  const o = [R() * 9, R() * 9], dark = new THREE.Color(L.taupokDark);
+// A fried tofu puff resting on y = 0: a puffed-up cube with a wrinkled, blistered skin, gold
+// where it swells and brown along the edges and in the dents. fine = false: for the small ones that fly.
+function taupokGeo(size, seed, fine = true) {
+  const R = rng(seed), h = size * 0.7, geo = fine ? sph(1, 22, 14) : sph(1, 14, 8), pos = geo.attributes.position, tone = [];
+  const o = [R() * 9, R() * 9, R() * 9], q = size / 2;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) / (size / 2), y = pos.getY(i) / (h / 2), z = pos.getZ(i) / (size / 2);
-    // pinch every face in toward its middle, like a cushion
-    const dent = 1 - 0.09 * (Math.max(0, 1 - x * x) + Math.max(0, 1 - y * y) + Math.max(0, 1 - z * z) - 1);
-    pos.setXYZ(i, pos.getX(i) * dent, pos.getY(i) * dent + h / 2, pos.getZ(i) * dent);
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const box = Math.pow(Math.abs(x) ** 7 + Math.abs(y) ** 7 + Math.abs(z) ** 7, -1 / 7); // the ball blown up into a cube
+    const blister = 0.8 * Math.sin(x * 6 + o[0]) * Math.cos(z * 6.4 + o[1]) + 0.6 * Math.sin((x + y) * 11 + o[2]) * Math.cos((z - y) * 9 + o[0]), sunk = 0.07 * Math.max(0, box - 1.12);
+    const k = box * (1 + 0.045 * blister) - sunk;
+    tone.push(clamp((box - 1.12) * 2.4) * 0.75 + 0.5 * clamp(-blister - 0.1));
+    pos.setXYZ(i, x * k * q, y * box * (1 + 0.05 * blister * (y > 0)) * h / 2 + h / 2, z * k * q);
   }
   geo.computeVertexNormals();
-  return paintFn(geo, (x, y, z) => {
-    const edge = Math.hypot(x / (size / 2), (y - h / 2) / (h / 2), z / (size / 2)) / 1.5; // 0 face centre .. 1 corner
-    const patch = 0.12 * Math.sin(x * 70 + o[0]) * Math.cos(z * 70 + o[1]);
-    return _c.set(mix(L.taupokLight, K.taupok, clamp(edge * 1.7 - 0.45 + patch))).lerp(dark, clamp(edge * 2.6 - 1.7));
+  return paintFn(geo, (x, y, z, i) => (tone[i] < 0.5 ? mix(L.taupokLight, K.taupok, tone[i] * 2) : mix(K.taupok, L.taupokDark, clamp(tone[i] * 2 - 1))));
+}
+
+// A tofu puff with its top cut off: fried skin outside, inside a white sponge that is mostly
+// holes (large and uneven: a bread cube has none).
+function puffHalf(g, s, x, z, turn, seed) {
+  const h = s * 0.6, cut = [], R = rng(seed), holes = [], at = { p: [x, FLOOR, z], r: [0.14, turn, 0] };
+  for (let i = 0; i < 20; i++) { const a = -(i / 20) * TAU, c = Math.cos(a), k = Math.sin(a), q = Math.pow(Math.pow(Math.abs(c), 7) + Math.pow(Math.abs(k), 7), -1 / 7) * (1 + 0.03 * Math.sin(a * 5 + seed)); cut.push([c * q * s * 0.5, k * q * s * 0.49]); }
+  g.add(part(cutSlice(cut, h, 0xffffff, (i) => mix(K.taupok, L.taupokDark, 0.35 + 0.35 * Math.sin(i * 2.1 + seed)), { inset: s * 0.07, bevel: s * 0.05 }), null, 'soft', at));
+  [[-0.17, -0.2, 0.12], [0.19, -0.13, 0.1], [0.02, 0.12, 0.125], [-0.24, 0.12, 0.075], [0.27, 0.2, 0.085], [-0.13, 0.3, 0.06], [0.03, -0.31, 0.05], [0.02, -0.08, 0.045], [0.13, 0.32, 0.05], [0.33, 0.02, 0.04]].forEach(([fx, fz, r]) => {
+    holes.push(paintFn(sph(s * r, 9, 3).scale(1.15, 0.05, 0.8).rotateY(R() * 3).translate(fx * s, h, fz * s), (px, py, pz) => (Math.hypot(px - fx * s, pz - fz * s) < s * r * 0.72 ? L.taupokHole : L.taupokInside)));
   });
+  g.add(part(merge(holes), null, 'matte', at));
+}
+
+// A glass of red tea on a white saucer.
+function teaGlass(g, k, x, z) {
+  const r = 0.056 * k, h = 0.07, A = L.tehLight, rim = 0xf4fbfb;
+  const cup = group([], { p: [x, FLOOR, z] });
+  cup.add(part(lathe([[0, 0, 0xffffff], [r * 0.9, 0, 0xffffff], [r * 1.42, 0.012, 0xffffff], [r * 1.38, 0.016, 0xffffff], [0, 0.008, 0xffffff]], 22), null, 'gloss'));
+  cup.add(part(lathe([[r * 0.7, 0.012, L.tehDeep], [r * 0.95, h * 0.8, A], [r * 0.95, h * 0.8, rim], [r, h, rim], [r * 0.93, h + 0.002, rim], [r * 0.9, h * 0.86, A]], 22), null, 'gloss'));
+  cup.add(part(liquid(r * 0.92, h * 0.86, (f) => mix(L.tehRed, A, Math.pow(f, 4) * 0.8), 3, 20), null, 'soft'));
+  g.add(cup);
 }
 
 // The surface of a liquid in a round vessel: radius r at height y, colour(f, angle).
 const liquid = (r, y, colour, rings = 4, seg = 24) => sheet(r, () => y, (x, yy, z, f) => colour(f, Math.atan2(z, x)), { rings, seg, skirt: 0 });
 
+/* ----------------------------------------------- pieces of the tray pictures */
+
+// What pale food lies in, so that it stands out: a plastic basket that lines the tray, floor
+// and four low walls in one strong colour. Food stands on y = FLOOR.
+const FLOOR = 0.012;
+function basket(g, w, d, color, h = 0.046) {
+  const wall = 0.014, deep = darken(color, 0.3), rim = lighten(color, 0.16);
+  g.add(part(rbox(w, FLOOR, d, 0.004, 1), deep, 'soft', { p: [0, FLOOR / 2, 0] }));
+  for (const side of [-1, 1]) {
+    g.add(part(rbox(wall, h, d, 0.005, 1), color, 'soft', { p: [side * (w / 2 - wall / 2), h / 2, 0] }));
+    g.add(part(rbox(w, h, wall, 0.005, 1), color, 'soft', { p: [0, h / 2, side * (d / 2 - wall / 2)] }));
+    g.add(part(rbox(wall + 0.008, 0.008, d, 0.003, 1), rim, 'soft', { p: [side * (w / 2 - wall / 2), h, 0] }));
+    g.add(part(rbox(w, 0.008, wall + 0.008, 0.003, 1), rim, 'soft', { p: [0, h, side * (d / 2 - wall / 2)] }));
+  }
+}
+
+// A flat board or cloth that covers the tray floor; the top is at y = FLOOR.
+const mat = (g, w, d, color, kind = 'soft') => g.add(part(rbox(w * 0.99, FLOOR, d * 0.99, 0.005, 1), color, kind, { p: [0, FLOOR / 2, 0] }));
+
+// A pointed leaf lying along x with its stalk end at the origin: two halves that fold down
+// from a pale rib. bow bends it sideways, lift raises the tip.
+function leafGeo(len, wide, color, { rib = lighten(color, 0.1), bow = 0, lift = 0, seg = 7, full = 0.45 } = {}) {
+  const pos = [], col = [], idx = [], c = new THREE.Color(color), r = new THREE.Color(rib), e = new THREE.Color(darken(color, 0.22));
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg, half = (wide / 2) * Math.pow(Math.sin(Math.PI * clamp(t < full ? 0.12 + 0.38 * (t / full) : 0.5 + 0.5 * ((t - full) / (1 - full)))), 0.8);
+    const x = t * len, y = lift * t * t + 0.006, z = bow * Math.sin(t * Math.PI * 0.5) ** 2;
+    pos.push(x, y - half * 0.3, z - half, x, y, z - half * 0.14, x, y, z + half * 0.14, x, y - half * 0.3, z + half);
+    for (const k of [e, r, r, c]) col.push(k.r, k.g, k.b);
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A sprig of curry leaves along x: a stem with pairs of small pointed leaves.
+function currySprig(len, pairs = 4) {
+  const geos = [], m = new THREE.Matrix4(), dark = [0x17591a, 0x104a18, 0x1f6a20];
+  geos.push(paintGrad(sweep([[-len * 0.5, 0.004, 0], [0, 0.008, len * 0.03], [len * 0.36, 0.004, 0]], { rx: 0.004, radial: 4, tubular: 6 }), 0x6f9a3a, 0x86b04a, 'y'));
+  for (let i = 0; i < pairs; i++) for (const side of [-1, 1]) {
+    const x = lerp(-len * 0.36, len * 0.24, i / (pairs - 1)), L0 = len * lerp(0.34, 0.27, i / (pairs - 1));
+    geos.push(leafGeo(L0, L0 * 0.46, dark[(i + (side > 0 ? 1 : 0)) % 3], { seg: 4 }).applyMatrix4(m.makeRotationY(-side * 1.02).setPosition(x, 0.003, side * 0.003)));
+  }
+  geos.push(leafGeo(len * 0.27, len * 0.13, dark[0], { seg: 4 }).applyMatrix4(m.makeTranslation(len * 0.34, 0.003, 0)));
+  return merge(geos);
+}
+
+// One roasted coffee bean lying on its round back along x: the crease looks up.
+function beanGeo(len) {
+  const g = sph(len / 2, 12, 7), pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) / (len / 2), y = pos.getY(i) / (len / 2), z = pos.getZ(i) / (len / 2);
+    const groove = y > 0.1 ? Math.exp(-((z - 0.12 * Math.sin(x * 3)) ** 2) * 22) * (1 - x * x) : 0;
+    pos.setXYZ(i, x * len * 0.5, (y > 0 ? y * 0.3 - groove * 0.17 : y * 0.26) * len + len * 0.26, z * len * 0.36);
+  }
+  g.computeVertexNormals();
+  return paintFn(g, (x, y, z) => {
+    const u = x / (len / 2), v = z / (len * 0.36), line = Math.abs(v - 0.12 * Math.sin(u * 3)) < 0.17 && y > len * 0.2;
+    return line ? L.beanCrease : mix(L.beanDark, L.bean, clamp(y / (len * 0.5)));
+  });
+}
+
 /* ------------------------------------------------------------------ piles */
 
+// Drawn for one glance at 62 px, where a name tag may cover the front edge: few, large
+// pieces, each with a silhouette nothing else on this counter has, and the one clue that
+// names the thing. Every pile brings its own ground, so no two trays share colour and shape.
 const PILES = {
-  // two slices lying flat on the loaf's heel, two more leaning on them and facing the cook
+  // thick slices of white bread with a brown crust, in a blue baker's basket
   bread(g, w, d) {
-    const R = rng(5), W = w * 0.76, H = d * 0.57, t = 0.025;
+    basket(g, w, d, G.basketBlue);
+    const R = rng(5), W = Math.min(w, d) * 0.8, H = d * 0.57, t = 0.026;
     const lay = (i, heel, x, z, lean) => {
       // pivot on the bottom edge of the slice
-      const slice = part(breadSlice(W, H, t, heel), null, 'soft', { p: [0, 0, -H / 2], r: [0, (R() - 0.5) * 0.16, 0] });
-      g.add(group([slice], { p: [x, i * t + Math.sin(lean) * 0.004, z], r: [lean, 0, 0] }));
+      const slice = part(breadSlice(W, H, t, heel), null, 'soft', { p: [0, 0, -H / 2], r: [0, (R() - 0.5) * 0.14, 0] });
+      g.add(group([slice], { p: [x, FLOOR + i * t + Math.sin(lean) * 0.004, z], r: [lean, 0, 0] }));
     };
-    const back = -d / 2 + H + 0.004;
+    const back = -d / 2 + H + 0.012;
     lay(0, true, 0.006, back, 0);
-    lay(1, false, -0.012, back - 0.004, 0);
-    lay(0, false, 0.01, back + 0.062, 0.58);
-    lay(0, false, -0.006, back + 0.118, 0.61);
+    lay(1, false, -0.01, back - 0.002, 0);
+    lay(0, false, 0.008, back + 0.054, 0.56);
+    lay(0, false, -0.006, back + 0.108, 0.6);
   },
-  // a white enamel bowl of glossy kaya, navy lip, with the butter knife standing in it
+  // what kaya is made of: a tied bunch of pandan leaves along the back, half a coconut, and an
+  // open jar of the green-gold jam with the knife in it
   kaya(g, w, d) {
-    const r = Math.min(w, d) * 0.43, h = 0.082, W = L.enamelCream, N = L.enamelNavy;
-    g.add(part(lathe([
-      [0, 0, W], [0.45 * r, 0, W], [0.48 * r, 0.01, W], [0.72 * r, 0.3 * h, W], [0.94 * r, 0.74 * h, W], [0.985 * r, h - 0.008, W],
-      [0.985 * r, h - 0.008, N], [r, h, N], [0.985 * r, h + 0.005, N], [0.95 * r, h - 0.002, N], [0.95 * r, h - 0.002, W], [0.86 * r, 0.6 * h, W],
-    ], 32), null, 'gloss'));
-    const y = h * 0.68, R0 = r * 0.89;
-    // stirred into a swirl: ridges catch the light, valleys go deep brown-green
-    const swirl = (x, z, f) => Math.sin(Math.atan2(z, x) * 2 + f * 9);
-    const top = (x, z, f) => y + 0.03 * (1 - f * f) + 0.005 * swirl(x, z, f) * Math.sin(f * Math.PI);
-    g.add(part(sheet(R0, top, (x, yy, z, f) => mix(mix(K.kaya, L.kayaLight, clamp(swirl(x, z, f)) * 0.6), L.kayaDeep, clamp(-swirl(x, z, f)) * 0.8 + Math.pow(f, 5) * 0.3), { rings: 6, seg: 24, skirt: 0.004 }), null, 'gloss'));
-    // butter knife: round-nosed blade stuck in the jam, wooden handle resting on the rim toward the cook's right
-    const knife = group([
-      part(rbox(0.13, 0.005, 0.034, 0.002, 1), lighten(C.steel, 0.3), 'metal', { p: [0.04, 0, 0] }),
-      part(blob(0.02, { squash: 0.45, amp: 0.25, seed: 3, ws: 8, hs: 5 }), K.kaya, 'gloss', { p: [0.035, 0.005, 0.002] }),
-      part(rbox(0.1, 0.018, 0.03, 0.008, 1), C.wood, 'soft', { p: [0.15, 0, 0] }),
-    ], { p: [-0.01, y + 0.03, 0.0], r: [0.25, -0.62, 0.3] });
-    g.add(knife);
+    const k = Math.min(w, d) / 0.33;
+    mat(g, w, d, G.plateLime);
+    [[-0.40, -0.02, 0x1f7a26], [-0.345, 0.02, 0x2b8f2c], [-0.27, 0.0, 0x187020], [-0.2, 0.035, 0x329a30]].forEach(([fz, bow, c], i) => {
+      g.add(part(leafGeo(0.32 * k, 0.05 * k, c, { bow: bow * k, lift: 0.012, full: 0.25, rib: 0x8fd05a }), null, 'matte', { p: [-w * 0.49, FLOOR + 0.008 + 0.006 * (i % 2), fz * d], r: [0, 0.05 - i * 0.03, 0] }));
+    });
+    g.add(part(rbox(0.018, 0.036, 0.1 * k, 0.008, 1), L.pandanTie, 'soft', { p: [-w * 0.3, FLOOR + 0.012, -d * 0.31] }));
+    // half a coconut, its white hollow turned to the cook
+    const r = 0.074 * k, nut = lathe([[0, 0, L.husk], [r * 0.6, 0.006, L.husk], [r * 0.95, r * 0.5, L.husk], [r, r * 0.86, L.huskLight], [r * 0.9, r * 0.9, L.huskLight], [r * 0.9, r * 0.9, 0xffffff], [r * 0.62, r * 0.84, 0xffffff], [r * 0.5, r * 0.5, 0xdfe6dc], [0, r * 0.3, 0xc6d2c8]], 22);
+    g.add(part(nut, null, 'soft', { p: [w * 0.26, FLOOR + 0.012, d * 0.06], r: [0.25, 0, 0.12] }));
+    // the jar
+    const jr = 0.096 * k, jh = 0.092, at = [-w * 0.18, FLOOR, d * 0.13], J = 0xdfeee6;
+    g.add(part(lathe([[0, 0, L.kayaDeep], [jr * 0.92, 0, L.kayaDeep], [jr, 0.012, L.kayaDeep], [jr, jh * 0.76, L.kayaGreen], [jr * 0.9, jh * 0.84, J], [jr * 0.98, jh * 0.88, J], [jr * 0.98, jh, J], [jr * 0.88, jh + 0.004, 0xffffff], [jr * 0.86, jh * 0.86, J]], 24), null, 'gloss', { p: at }));
+    const swirl = (x, z, f) => Math.sin(Math.atan2(z, x) * 2 + f * 8);
+    const jam = sheet(jr * 0.87, (x, z, f) => jh * 0.9 + 0.022 * (1 - f * f) + 0.005 * swirl(x, z, f) * Math.sin(f * Math.PI), (x, y, z, f) => mix(mix(L.kayaGreen, L.kayaGold, clamp(swirl(x, z, f)) * 0.75), L.kayaDeep, clamp(-swirl(x, z, f)) * 0.55), { rings: 6, seg: 24, skirt: 0.004 });
+    g.add(part(jam, null, 'soft', { p: at }));
+    // butter knife standing in it, its blade smeared with jam
+    g.add(group([
+      part(rbox(0.12, 0.006, 0.034, 0.002, 1), lighten(C.steel, 0.3), 'metal', { p: [0.04, 0, 0] }),
+      part(blob(0.028, { squash: 0.4, amp: 0.25, seed: 3, ws: 8, hs: 5 }), L.kayaGreen, 'soft', { p: [0.0, 0.006, 0.0], s: [1.3, 1, 0.8] }),
+      part(rbox(0.1, 0.02, 0.032, 0.008, 1), C.woodDark, 'soft', { p: [0.145, 0, 0] }),
+    ], { p: [at[0] - 0.01, jh + 0.032, at[2] - 0.004], r: [0.2, -0.42, 0.06] }));
   },
-  // a block of butter on its waxed paper, three pats cut off the end
+  // a stick of butter half out of its foil, two pats cut off
   butter(g, w, d) {
+    const k = Math.min(w, d) / 0.33, bw = 0.27 * k, bh = 0.076, bd = 0.125 * k;
     const crumple = (x, z) => Math.sin(x * 60 + 1) * Math.cos(z * 52 + 2);
-    const paper = sheet((a) => Math.pow(Math.pow(Math.abs(Math.cos(a)) / (w * 0.49), 6) + Math.pow(Math.abs(Math.sin(a)) / (d * 0.49), 6), -1 / 6),
-      (x, z, f) => 0.006 + 0.002 * crumple(x, z) + 0.022 * Math.pow(f, 5) * (0.5 + 0.5 * crumple(x * 0.4, z * 0.4)),
-      (x, y, z, f) => mix(L.waxPaper, L.waxPaperShade, clamp(0.5 - 0.5 * crumple(x, z)) * 0.8), { rings: 4, seg: 24, skirt: 0.004 });
-    g.add(part(paper, null, 'soft'));
-    const bw = w * 0.62, bh = 0.078, bd = d * 0.4;
-    const block = paintGrad(rbox(bw, bh, bd, 0.012, 2), L.butterShade, K.butter, 'y', 0.6);
-    g.add(part(block, null, 'soft', { p: [-w * 0.1, 0.008 + bh / 2, -d * 0.17], r: [0, 0.14, 0] }));
-    // the pats fell over side by side like dominoes, cut faces up
-    [[-0.27, 0.22, 0.1], [-0.02, 0.25, -0.14], [0.24, 0.21, 0.2]].forEach(([fx, fz, ry], i) => {
-      g.add(part(butterPat(bh * 0.95, bd * 0.95, 0.02), null, 'soft', { p: [fx * w, 0.02 + i * 0.004, fz * d], r: [0, ry, 0.12] }));
+    // the opened foil: silver, its creased edge turned up
+    const foil = sheet((a) => Math.pow(Math.pow(Math.abs(Math.cos(a)) / (w * 0.495), 8) + Math.pow(Math.abs(Math.sin(a)) / (d * 0.495), 8), -1 / 8),
+      (x, z, f) => 0.006 + 0.003 * crumple(x, z) + 0.02 * Math.pow(f, 5) * (0.5 + 0.5 * crumple(x * 0.4, z * 0.4)),
+      (x, y, z, f) => mix(L.foil, L.foilShade, clamp(0.5 - 0.5 * crumple(x, z)) * 0.9), { rings: 5, seg: 24, skirt: 0.004 });
+    g.add(part(foil, null, 'soft'));
+    const stick = group([part(paintGrad(rbox(bw, bh, bd, 0.01, 2), L.butterShade, K.butter, 'y', 0.6), null, 'soft', { p: [0, bh / 2, 0] })], { p: [-w * 0.02, 0.01, -d * 0.19], r: [0, 0.1, 0] });
+    // paper still on the left end
+    stick.add(part(rbox(bw * 0.44, bh + 0.01, bd + 0.012, 0.012, 2), L.butterPaper, 'soft', { p: [-bw * 0.3, bh / 2 + 0.001, 0] }));
+    stick.add(part(rbox(bw * 0.09, bh + 0.016, bd + 0.018, 0.01, 1), 0xffffff, 'soft', { p: [-bw * 0.32, bh / 2 + 0.001, 0] }));
+    g.add(stick);
+    [[-0.17, 0.26, 0.1], [0.21, 0.25, -0.16]].forEach(([fx, fz, ry], i) => {
+      g.add(part(butterPat(bd * 0.98, bd * 0.86, 0.024), null, 'soft', { p: [fx * w, 0.028 + i * 0.003, fz * d], r: [0.12, ry, 0] }));
     });
   },
-  // the steel kopi pot: long spout from the base, black handle, black coffee to the brim
-  kopi(g, w, d) {
-    const k = Math.min(w, d) / 0.33, cx = 0.022 * k, cz = -0.012 * k, h = 0.126, S0 = C.steelDark, S1 = lighten(C.steel, 0.35);
-    const P = (pts) => pts.map(([r, y, c]) => [r * k, y, c]);
-    const body = lathe(P([[0, 0, S0], [0.1, 0, S0], [0.106, 0.006, S0], [0.102, 0.03, C.steel], [0.086, h - 0.012, S1], [0.091, h - 0.003, S1], [0.087, h, S1], [0.08, h - 0.005, C.steelDark], [0.078, h - 0.03, C.steelDark]]), 28);
-    g.add(part(body, null, 'metal', { p: [cx, 0, cz] }));
-    const surface = liquid(0.0795 * k, h - 0.014, (f, a) => mix(mix(K.kopi, L.kopiShine, 0.85 * clamp(1.6 * Math.cos(a + 2.3) - 0.6) * Math.sin(f * Math.PI) ** 2), L.kopiShine, Math.pow(f, 8) * 0.8));
-    g.add(part(surface, null, 'gloss', { p: [cx, 0, cz] }));
-    // froth left by the pour, against the far wall
-    const R = rng(7);
-    for (let i = 0; i < 4; i++) {
-      const a = -1.5 + i * 0.3 + R() * 0.1, rr = 0.066 * k;
-      g.add(part(sph(lerp(0.006, 0.01, R()), 7, 4), mix(L.crema, 0xffffff, R() * 0.3), 'gloss', { p: [cx + Math.cos(a) * rr, h - 0.013, cz + Math.sin(a) * rr], s: [1, 0.5, 1] }));
-    }
-    const spoutAt = 2.5, handleAt = spoutAt + Math.PI;
-    g.add(part(sweep(around(spoutAt, [[0.09 * k, 0.028], [0.13 * k, 0.04], [0.165 * k, 0.082], [0.196 * k, 0.112]], cx, cz), { rx: (t) => lerp(0.019, 0.0095, t), ry: (t) => lerp(0.019, 0.0095, t), radial: 8, tubular: 9 }), S1, 'metal'));
-    g.add(part(rod(around(handleAt, [[0.084 * k, h - 0.02], [0.125 * k, h - 0.012], [0.14 * k, h - 0.05], [0.122 * k, 0.04], [0.098 * k, 0.034]], cx, cz), 0.006, 0.013), C.charcoal, 'soft'));
-  },
-  // a squat jade enamel teapot, lid off: red-amber tea
-  teh(g, w, d) {
-    const k = Math.min(w, d) / 0.33, cx = 0.012 * k, cz = -0.012 * k, h = 0.108, J = L.jade, J0 = L.jadeDark, W = L.enamelCream, N = L.enamelNavy;
-    const P = (pts) => pts.map(([r, y, c]) => [r * k, y, c]);
-    const body = lathe(P([
-      [0, 0, J0], [0.07, 0, J0], [0.078, 0.006, J0], [0.112, 0.03, J], [0.124, 0.056, J], [0.114, 0.084, J], [0.096, h - 0.008, J],
-      [0.094, h - 0.006, N], [0.096, h, N], [0.09, h + 0.002, N], [0.086, h - 0.002, N], [0.086, h - 0.002, W], [0.09, h - 0.03, W],
-    ]), 28);
-    g.add(part(body, null, 'gloss', { p: [cx, 0, cz] }));
-    // tea is clear: deep in the middle, glowing amber where the pot wall shows through
-    const surface = liquid(0.089 * k, h - 0.016, (f, a) => mix(mix(K.teh, L.tehDeep, 0.25 + 0.55 * (1 - f * f)), L.tehLight, Math.pow(f, 6) * 0.5 + 0.3 * clamp(1.6 * Math.cos(a + 2.3) - 0.8) * Math.sin(f * Math.PI)));
-    g.add(part(surface, null, 'gloss', { p: [cx, 0, cz] }));
-    const spoutAt = 2.5, handleAt = spoutAt + Math.PI;
-    const spout = sweep(around(spoutAt, [[0.1 * k, 0.04], [0.14 * k, 0.05], [0.158 * k, 0.082], [0.176 * k, 0.1]], cx, cz), { rx: (t) => lerp(0.026, 0.014, t), ry: (t) => lerp(0.026, 0.014, t), radial: 8, tubular: 8 });
-    g.add(part(paintGrad(spout, J0, J, 'y'), null, 'gloss'));
-    g.add(part(rod(around(handleAt, [[0.1 * k, 0.088], [0.14 * k, 0.094], [0.156 * k, 0.062], [0.14 * k, 0.03], [0.108 * k, 0.03]], cx, cz), 0.009, 0.014, 8), J, 'gloss'));
-  },
-  // three open tins of condensed milk, a spoon standing in the front one
-  milk(g, w, d) {
-    const k = Math.min(w, d) / 0.33, r = 0.07 * k, h = 0.092, S = lighten(C.steel, 0.2), Rd = L.tinRed, Wh = L.tinWhite;
-    const tinAt = (x, z, drip) => {
-      const can = lathe([
-        [0, 0, S], [r * 1.03, 0, S], [r * 1.03, 0.01, S], [r, 0.011, Rd], [r, 0.034, Rd], [r, 0.034, Wh], [r, 0.058, Wh], [r, 0.058, Rd], [r, h - 0.011, Rd],
-        [r * 1.03, h - 0.01, S], [r * 1.03, h - 0.002, S], [r * 0.97, h, S], [r * 0.92, h - 0.004, S], [r * 0.92, h - 0.03, S],
-      ], 18);
-      g.add(part(can, null, 'gloss', { p: [x, 0, z] }));
-      // thick milk, heaped a little
-      const top = sheet(r * 0.925, (px, pz, f) => h - 0.016 + 0.012 * (1 - f * f), (px, py, pz, f) => mix(lighten(K.milk, 0.5), L.milkShade, Math.pow(f, 3) * 0.7), { rings: 2, seg: 18, skirt: 0, cx: x, cz: z });
-      g.add(part(top, null, 'gloss'));
-      if (drip != null) {
-        // a run of milk over the edge and down the label, at angle `drip`
-        const pts = around(drip, [[r * 0.8, h - 0.008], [r * 1.0, h + 0.004], [r * 1.07, h - 0.012], [r * 1.045, h - 0.05]], x, z);
-        g.add(part(sweep(pts, { rx: (t) => lerp(0.016, 0.011, t), ry: 0.006, radial: 6, tubular: 8 }), lighten(K.milk, 0.4), 'gloss'));
-        g.add(part(sph(0.013, 8, 6), lighten(K.milk, 0.4), 'gloss', { p: [pts[3][0], pts[3][1], pts[3][2]], s: [1, 1.3, 0.7] }));
-      }
-    };
-    tinAt(-0.088 * k, -0.074 * k, 1.9);
-    tinAt(0.088 * k, -0.068 * k, null);
-    tinAt(0.002 * k, 0.084 * k, 0.9);
-    // spoon handle leaning out of the front tin toward the cook's right
-    g.add(part(rod([[0.0, h - 0.012, 0.085 * k], [0.05 * k, h + 0.01, 0.072 * k], [0.115 * k, h + 0.028, 0.054 * k], [0.142 * k, h + 0.03, 0.046 * k]], 0.009, 0.004), lighten(C.steel, 0.3), 'metal'));
-  },
-  // four nests of thin egg noodles, dusted with flour
+  // loose crinkly egg noodles in a pink basket, a lock of them lifted by chopsticks
   noodle(g, w, d) {
-    const R = rng(23), r = Math.min(w, d) * 0.245;
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
-      const [bed, strands] = noodleNest(r, 0.062, 31 + i * 7);
-      const at = { p: [sx * w * 0.242 + (R() - 0.5) * 0.008, 0, sz * d * 0.242 + (R() - 0.5) * 0.008], r: [0, R() * TAU, 0] };
-      g.add(part(bed, null, 'soft', at), part(strands, null, 'soft', at));
+    basket(g, w, d, G.basketPink);
+    const [bed, strands] = noodleTangle(w - 0.05, d - 0.05, 23, 28);
+    g.add(part(bed, null, 'soft'), part(strands, null, 'soft'));
+    // the chopsticks lie across the right front edge; the lock hangs over them
+    const from = [w * 0.5, 0.075, d * 0.34], to = [-w * 0.2, 0.118, -d * 0.1], lock = [];
+    for (const s of [-1, 1]) g.add(part(sweep([[from[0], from[1], from[2] + s * 0.02], [to[0], to[1], to[2] + s * 0.007]], { rx: (t) => lerp(0.0105, 0.007, t), radial: 6, tubular: 2 }), C.lanternRed, 'gloss'));
+    for (let i = 0; i < 8; i++) {
+      const t = lerp(0.52, 0.93, i / 7), cx = lerp(from[0], to[0], t), cy = lerp(from[1], to[1], t), cz = lerp(from[2], to[2], t), pts = [];
+      for (let j = 0; j <= 10; j++) { const s = j / 5 - 1, wob = 0.005 * Math.sin(j * 1.8 + i); pts.push([cx + s * 0.036 + wob, cy + 0.012 - 0.062 * s * s, cz - s * 0.078 * (1 + 0.1 * Math.sin(i * 2)) + wob]); }
+      lock.push(strand(pts, 0.0155, 0.01, NOODLE_TONES[i % 2], 0.55));
+    }
+    g.add(part(merge(lock), null, 'soft'));
+  },
+  // plump wontons with ruffled frills, and an open wrapper with its ball of pink filling, in a
+  // purple basket
+  wonton(g, w, d) {
+    basket(g, w, d, G.basketPurple);
+    const k = Math.min(w, d) / 0.33, at = [-w * 0.2, FLOOR, d * 0.23];
+    const skin = sheet((a) => 0.068 * k * Math.pow(Math.pow(Math.abs(Math.cos(a)), 9) + Math.pow(Math.abs(Math.sin(a)), 9), -1 / 9), (x, z, f) => 0.006 + 0.003 * Math.sin(x * 40 + 1) * Math.cos(z * 44) + 0.01 * f ** 6, (x, y, z, f) => mix(L.wontonFloured, L.wontonShade, f ** 5 * 0.35), { rings: 4, seg: 24, skirt: 0.004 });
+    g.add(part(skin, null, 'soft', { p: at, r: [0, 0.12, 0] }), part(blob(0.041 * k, { squash: 0.62, amp: 0.16, seed: 9, ws: 14, hs: 8 }), L.mince, 'soft', { p: [at[0], FLOOR + 0.024, at[2]] }));
+    // chopped spring onion in it: meat, not a yolk
+    for (const [dx, dz] of [[-0.018, -0.006], [0.004, 0.014], [0.017, -0.009], [-0.004, -0.02]]) g.add(part(rbox(0.011 * k, 0.005, 0.006 * k, 0.001, 1), C.leaf, 'soft', { p: [at[0] + dx * k, FLOOR + 0.047 - 14 * (dx * dx + dz * dz), at[2] + dz * k], r: [dz * 20, dx * 90, 0] }));
+    [[-0.225, -0.13, -0.12, 1.62], [0.225, -0.14, 0.1, 1.62], [0.23, 0.31, 0.16, 1.42]].forEach(([fx, fz, turn, s], i) => {
+      g.add(part(wontonGeo(41 + i), null, 'soft', { p: [fx * w, FLOOR, fz * d], r: [0, Math.PI / 2 - turn, 0], s: s * k }));
     });
   },
-  // three rows of plump wontons on a dark wooden board
-  wonton(g, w, d) {
-    const R = rng(29), k = Math.min(w, d) / 0.33;
-    g.add(part(rbox(w * 0.97, 0.022, d * 0.97, 0.008, 1), C.woodDark, 'soft', { p: [0, 0.011, 0] }));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      g.add(part(wontonGeo(41 + i * 3 + j), null, 'soft', { p: [(i - 1) * w * 0.3 - 0.008 * k, 0.022, (j - 1) * d * 0.3 + 0.004 * k], r: [0, 0.6 + (R() - 0.5) * 0.6, 0], s: k * lerp(1.0, 1.1, R()) }));
-    }
-  },
-  // two columns of slices on a banana leaf, each slice leaning on the one behind it so
-  // that its cut face looks up at the cook
+  // a roasted strip on its hook, dark red and charred, and slices of it with a red rim and
+  // pale streaky meat, on a chopping board
   charsiu(g, w, d) {
-    const R = rng(37), len = w * 0.43, tall = len * 0.6;
-    g.add(part(sheet((a) => Math.pow(Math.pow(Math.abs(Math.cos(a)) / (w * 0.49), 5) + Math.pow(Math.abs(Math.sin(a)) / (d * 0.48), 5), -0.2),
-      () => 0.006, (x, y, z) => mix(L.leafRib, L.leaf, clamp(Math.abs(z) / d * 9)), { rings: 2, seg: 20, skirt: 0.004 }), null, 'soft'));
-    for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-      // pivot on the lower long edge of the slice
-      const slice = part(charSiuSlice(len, 50 + side * 10 + i), null, 'gloss', { p: [0, 0, -tall / 2], r: [0, (R() - 0.5) * 0.2, 0] });
-      const z = -d / 2 + tall + 0.006 + (i ? 0.012 + i * d * 0.135 : 0);
-      g.add(group([slice], { p: [side * w * 0.245 + (R() - 0.5) * 0.016, 0.008, z], r: [i ? 0.62 : 0.06, side * 0.1, 0] }));
+    const R = rng(37), k = Math.min(w, d) / 0.33, len = 0.162 * k;
+    mat(g, w, d, C.woodLight);
+    for (const z of [-0.3, 0.02, 0.33]) g.add(part(rbox(w * 0.96, 0.002, 0.004, 0.0005, 1), C.wood, 'soft', { p: [0, FLOOR + 0.001, z * d] }));
+    g.add(part(charSiuStrip(0.26 * k, 0.108 * k), null, 'gloss', { p: [w * 0.07, FLOOR, -d * 0.25], r: [0, 0.05, 0] }));
+    g.add(part(rod([[-w * 0.26, 0.05, -d * 0.25], [-w * 0.36, 0.085, -d * 0.25], [-w * 0.45, 0.07, -d * 0.23], [-w * 0.45, 0.05, -d * 0.12], [-w * 0.38, 0.045, -d * 0.09]], 0.0075), lighten(C.steel, 0.3), 'metal'));
+    // slices fallen over like dominoes toward the right, cut faces up
+    for (let i = 0; i < 4; i++) {
+      const slice = part(charSiuSlice(len, 50 + i), null, 'soft', { r: [0, Math.PI / 2 + (R() - 0.5) * 0.16, 0] });
+      g.add(group([slice], { p: [(i - 1.45) * 0.07 * k, FLOOR + 0.014 + (i ? 0.004 : 0), d * 0.2], r: [0, 0, i ? 0.32 : 0.1] }));
     }
   },
-  // a wide steel pot of curry broth, red oil stirred into a swirl, ladle in
+  // a white coffee-shop cup of black coffee among big roasted beans
+  kopi(g, w, d) {
+    const k = Math.min(w, d) / 0.33, R = rng(7), geos = [], m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    mat(g, w, d, G.sack, 'matte');
+    const beans = [[-0.4, 0.36, 0.5], [-0.2, 0.41, -0.3], [0.02, 0.36, 0.9], [0.2, 0.41, 0.1], [0.4, 0.37, -0.7], [0.32, 0.2, 0.5], [0.42, 0.02, 1.3], [-0.43, 0.14, 1.2], [0.4, -0.2, 0.6], [0.41, -0.4, -0.4], [0.2, -0.42, 0.2], [-0.43, -0.4, 0.8]];
+    beans.forEach(([fx, fz, ry]) => geos.push(beanGeo(0.066 * k * lerp(0.95, 1.08, R())).applyMatrix4(m.compose(new THREE.Vector3(fx * w, FLOOR, fz * d), q.setFromEuler(e.set((R() - 0.5) * 0.5, ry, 0)), one))));
+    g.add(part(merge(geos), null, 'gloss'));
+    // thick white cup with a green band
+    const r = 0.1 * k, h = 0.1, at = [-w * 0.06, FLOOR, -d * 0.1], W = 0xffffff, B = L.cupGreen;
+    g.add(part(lathe([[0, 0, W], [r * 0.6, 0, W], [r * 0.64, 0.01, W], [r * 0.86, h * 0.42, W], [r * 0.9, h * 0.5, W], [r * 0.9, h * 0.5, B], [r * 0.97, h * 0.76, B], [r * 0.97, h * 0.76, W], [r, h, W], [r * 0.97, h + 0.005, W], [r * 0.85, h, W], [r * 0.82, h * 0.7, W]], 28), null, 'gloss', { p: at }));
+    g.add(part(liquid(r * 0.845, h - 0.012, (f, a) => mix(mix(L.kopiBlack, L.kopiShine, 0.5 * clamp(1.6 * Math.cos(a + 2.3) - 0.8) * Math.sin(f * Math.PI) ** 2), L.crema, Math.pow(f, 9) * 0.9)), null, 'soft', { p: at }));
+    g.add(part(sweep([[at[0] + r * 0.88, h * 0.95, at[2]], [at[0] + r * 1.35, h * 0.92, at[2] + 0.004], [at[0] + r * 1.42, h * 0.55, at[2] + 0.006], [at[0] + r * 0.88, h * 0.36, at[2]]], { rx: 0.012, ry: 0.01, radial: 7, tubular: 9 }), W, 'gloss'));
+  },
+  // a round teapot with its lid on, and a glass of red tea
+  teh(g, w, d) {
+    const k = Math.min(w, d) / 0.33, T = G.potTeal, T0 = darken(G.potTeal, 0.28), T1 = lighten(G.potTeal, 0.18);
+    mat(g, w, d, G.linen, 'matte');
+    // leaning back a little, so that belly, lid and knob all show from above
+    const pot = group([], { p: [-w * 0.065, FLOOR + 0.01, -d * 0.08], r: [-0.3, 0, 0] }), r = 0.106 * k;
+    pot.add(part(lathe([[0, 0, T0], [r * 0.6, 0, T0], [r * 0.9, 0.02, T], [r, 0.046, T], [r * 0.93, 0.07, T], [r * 0.72, 0.088, T1], [r * 0.7, 0.089, 0xfff6e0], [r * 0.66, 0.093, 0xfff6e0], [r * 0.64, 0.094, T], [r * 0.4, 0.106, T1], [0, 0.11, T1]], 26), null, 'gloss'));
+    pot.add(part(sph(0.018 * k, 10, 7), 0xfff6e0, 'gloss', { p: [0, 0.122, 0] }));
+    pot.add(part(paintGrad(sweep([[-r * 0.85, 0.034, 0], [-r * 1.25, 0.05, 0], [-r * 1.42, 0.085, 0], [-r * 1.7, 0.104, 0]], { rx: (t) => lerp(0.024, 0.0125, t), radial: 8, tubular: 9 }), T0, T1, 'y'), null, 'gloss'));
+    pot.add(part(sweep([[r * 0.86, 0.078, 0], [r * 1.35, 0.09, 0], [r * 1.5, 0.056, 0], [r * 1.3, 0.024, 0], [r * 0.88, 0.024, 0]], { rx: 0.011, radial: 7, tubular: 12 }), T, 'gloss'));
+    g.add(pot);
+    teaGlass(g, k, w * 0.27, d * 0.2);
+  },
+  // a tin of condensed milk lying open, a cow on its label, the thick white milk running out
+  milk(g, w, d) {
+    const k = Math.min(w, d) / 0.33, r = 0.064 * k, len = 0.2 * k, turn = -0.5, S = C.steelDark, S1 = C.steel, Rd = L.tinRed, Wh = 0xffffff, M = 0xfffdf6;
+    mat(g, w, d, G.trayBlue);
+    // the pool, and the stream from the mouth of the tin down into it
+    const pool = (a) => k * (0.086 + 0.013 * Math.sin(a * 3 + 0.6) + 0.007 * Math.sin(a * 5));
+    g.add(part(sheet(pool, (x, z, f) => 0.005 + 0.014 * (1 - f ** 4), M, { rings: 4, seg: 30, skirt: 0.006 }), null, 'gloss', { p: [w * 0.24, FLOOR, d * 0.2] }));
+    // tin and cow share a frame: x along the tin toward its mouth, y up
+    const tin = group([], { p: [-w * 0.12, FLOOR + r + 0.004, -d * 0.12], r: [0, turn, 0] });
+    tin.add(part(lathe([[0, 0, S], [r * 0.95, 0, S], [r * 1.05, 0.002, S], [r * 1.05, 0.014, S], [r, 0.016, Rd], [r, 0.04 * k, Rd], [r, 0.04 * k, Wh], [r, len - 0.04 * k, Wh], [r, len - 0.04 * k, Rd], [r, len - 0.016, Rd],
+      [r * 1.05, len - 0.014, S], [r * 1.05, len, S], [r * 0.96, len + 0.002, S1], [r * 0.9, len - 0.004, S], [r * 0.88, len - 0.012, M], [0, len - 0.012, M]], 26), null, 'gloss', { p: [-len / 2, 0, 0], r: [0, 0, -Math.PI / 2] }));
+    tin.add(part(sweep([[len * 0.42, -r * 0.1, 0], [len * 0.54, -r * 0.3, 0.004], [len * 0.68, -r * 0.86, 0.008]], { rx: (t) => lerp(0.042, 0.05, t) * k, ry: 0.012, radial: 8, tubular: 6 }), M, 'gloss'));
+    const eye = (x) => part(sph(0.0055, 6, 5), 0x1a1210, 'soft', { p: [x, 0.012, -0.004] });
+    const ear = (side) => part(sph(0.015, 8, 5), L.cowBrown, 'soft', { p: [side * 0.036, -0.002, -0.012], s: [1.2, 0.35, 0.6], r: [0, -side * 0.3, side * 0.2] });
+    tin.add(group([
+      part(sph(0.034, 12, 8), Wh, 'soft', { s: [0.86, 0.3, 1] }), part(sph(0.021, 10, 6), L.cowPink, 'soft', { p: [0, 0.006, 0.023], s: [1.25, 0.4, 0.8] }),
+      part(sph(0.017, 8, 6), L.cowBrown, 'soft', { p: [-0.013, 0.007, -0.012], s: [0.9, 0.35, 1.2] }), eye(-0.013), eye(0.013), ear(-1), ear(1),
+    ], { p: [0, r * 0.94, r * 0.34], r: [0.35, -turn * 0.7, 0], s: 1.2 * k }));
+    g.add(tin);
+  },
+  // a pot of orange curry broth: red oil in drops, a sprig of curry leaves, the ladle in
   curry(g, w, d) {
-    const r = Math.min(w, d) * 0.41, h = 0.102;
-    const pot = lathe([[0, 0], [r * 0.9, 0], [r * 0.97, 0.008], [r, h - 0.006], [r * 1.05, h], [r * 1.03, h + 0.006], [r * 0.95, h], [r * 0.94, h - 0.02]], 28);
-    g.add(part(paintGrad(pot, C.steelDark, lighten(C.steel, 0.2), 'y'), null, 'metal'));
-    for (const side of [-1, 1]) g.add(part(torus(0.026, 0.008, 6, 10, Math.PI), C.steelDark, 'metal', { p: [side * r * 1.04, h - 0.012, 0], r: [Math.PI / 2, 0, side * Math.PI / 2] }));
-    // orange broth, lighter where it is stirred up; the red chilli oil is drawn out into a two-armed swirl
-    const R0 = r * 0.945, swirl = (f, a) => Math.sin(a * 2 - f * 7);
-    const broth = liquid(R0, h - 0.016, (f, a) => {
-      const s = swirl(f, a), oil = clamp(s * 2.4 - 0.9) * clamp(Math.sin(f * Math.PI) * 2);
-      return mix(mix(mix(K.curry, L.curryLight, clamp(0.35 - s)), L.curryOilDeep, oil), K.curryOil, Math.pow(f, 8) * 0.8);
-    }, 8, 28);
-    g.add(part(broth, null, 'gloss'));
-    const R = rng(43);
-    // curry leaves riding the swirl
-    for (let i = 0; i < 3; i++) {
-      const a = 0.8 + i * 2.1 + R() * 0.4, rho = R0 * lerp(0.35, 0.72, R());
-      g.add(part(sph(0.017, 6, 4), L.curryLeaf, 'gloss', { p: [Math.cos(a) * rho, h - 0.015, Math.sin(a) * rho], r: [0, R() * TAU, 0], s: [1, 0.2, 0.45] }));
-    }
-    // ladle: handle rising out of the broth and over the rim toward the cook's right, hooked end
-    const handle = rod([[0, -0.01, 0], [r * 0.6, 0.014, 0], [r * 1.2, 0.032, 0], [r * 1.36, 0.036, 0], [r * 1.42, 0.02, 0]], 0.009, 0.006, 5);
-    g.add(part(handle, lighten(C.steel, 0.25), 'metal', { p: [r * 0.05, h - 0.016, r * 0.15], r: [0, 0.55, 0] }));
+    const k = Math.min(w, d) / 0.33, r = 0.145 * k, h = 0.096, I = L.potDark, I1 = lighten(L.potDark, 0.22);
+    g.add(part(lathe([[0, 0, I], [r * 0.9, 0, I], [r * 0.97, 0.008, I], [r, h - 0.006, I], [r * 1.05, h, I1], [r * 1.03, h + 0.006, I1], [r * 0.95, h, I1], [r * 0.94, h - 0.02, I]], 28), null, 'soft'));
+    for (const side of [-1, 1]) g.add(part(torus(0.03, 0.01, 6, 10, Math.PI), I1, 'soft', { p: [side * r * 0.99, h - 0.01, 0], r: [Math.PI / 2, 0, -side * Math.PI / 2] }));
+    const R0 = r * 0.945, y = h - 0.014, R = rng(43);
+    g.add(part(liquid(R0, y, (f, a) => mix(mix(L.curryLight, L.curryBright, clamp(0.5 + 0.5 * Math.sin(a * 2 - f * 5))), K.curryOil, Math.pow(f, 9) * 0.8), 6, 26), null, 'matte'));
+    [[0.05, 0.86], [0.32, 0.8], [1.45, 0.84], [1.75, 0.76], [2.0, 0.86], [3.35, 0.86], [3.7, 0.8], [4.75, 0.84], [5.05, 0.78]].forEach(([a, f], i) => {
+      const size = lerp(0.007, 0.015, R()) * k;
+      g.add(part(sheet(size, () => y + 0.002, (px, py, pz, q) => (q > 0.8 ? L.oil : L.oilRed), { rings: 2, seg: 10, skirt: 0, cx: Math.cos(a) * R0 * f, cz: Math.sin(a) * R0 * f }), null, 'matte'));
+    });
+    g.add(part(currySprig(0.21 * k), null, 'matte', { p: [-r * 0.18, y + 0.006, -r * 0.05], r: [0, 0.75, 0] }));
+    // ladle: a steel cup in the broth, its handle over the rim toward the cook's right
+    const at = [r * 0.36, y + 0.004, r * 0.36], S = lighten(C.steel, 0.3), lr = 0.042 * k;
+    g.add(part(lathe([[0, -0.02, S], [lr * 0.7, -0.012, S], [lr, 0.006, S], [lr * 0.95, 0.011, S], [lr * 0.86, 0.004, S]], 16), null, 'metal', { p: at }));
+    g.add(part(liquid(lr * 0.88, 0.005, () => L.curryLight, 1, 14), null, 'soft', { p: at }));
+    g.add(part(rod([[lr * 0.8, 0.008, 0], [lr * 1.8, 0.024, 0], [lr * 3.3, 0.034, 0]], 0.009, 0.005, 5), S, 'metal', { p: at, r: [0, 0.35, 0] }));
   },
-  // a jumble of golden puffs, two cut open to show the white sponge inside
+  // big golden tofu puffs on a dark green plate, one cut open: white and spongy inside
   taupok(g, w, d) {
-    const R = rng(47), s = Math.min(w, d) * 0.3, h = s * 0.66;
-    const puff = (x, y, z, ry, tilt = 0) => g.add(part(taupokGeo(s * lerp(0.94, 1.04, R()), Math.floor(R() * 99)), null, 'soft', { p: [x, y, z], r: [tilt, ry, tilt * 0.6] }));
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) puff((i - 1) * w * 0.315 + (R() - 0.5) * 0.012, 0, (j - 1) * d * 0.315 + (R() - 0.5) * 0.012, (R() - 0.5) * 0.5);
-    puff(-w * 0.17, h * 0.8, -d * 0.14, 0.5, 0.1);
-    puff(w * 0.16, h * 0.8, -d * 0.18, -0.3, -0.08);
-    // halves: the cut face looks up at the cook
-    const half = (x, y, z, ry) => {
-      const cut = [[-s * 0.5, s * 0.33], [s * 0.5, s * 0.33], [s * 0.5, -s * 0.33], [-s * 0.5, -s * 0.33]];
-      g.add(part(cutSlice(cut, s * 0.5, L.taupokInside, K.taupok, { inset: s * 0.07, bevel: s * 0.06, heart: lighten(L.taupokInside, 0.5) }), null, 'soft', { p: [x, y, z], r: [0.42, ry, 0] }));
-    };
-    half(-w * 0.03, h * 0.72, d * 0.14, 0.25);
-    half(w * 0.22, h * 0.68, d * 0.2, -0.4);
+    mat(g, w, d, G.plateGreen);
+    const k = Math.min(w, d) / 0.33, s = 0.138 * k;
+    [[0.23, -0.25, -0.2, 14], [-0.23, 0.2, 0.12, 25], [0.24, 0.19, 0.2, 8]].forEach(([fx, fz, ry, seed]) => g.add(part(taupokGeo(s, seed), null, 'soft', { p: [fx * w, FLOOR, fz * d], r: [0, ry, 0] })));
+    puffHalf(g, s * 1.04, -w * 0.23, -d * 0.23, 0.14, 7);
   },
 };
 
@@ -488,22 +607,22 @@ function dollop(g, color, light, seed) {
 
 const BITS = {
   bread: (g, seed) => g.add(part(breadSlice(0.155, 0.15, 0.024), null, 'soft', { r: [0, (rng(seed)() - 0.5) * 0.8, 0] })),
-  kaya: (g, seed) => dollop(g, K.kaya, L.kayaLight, seed),
+  kaya: (g, seed) => dollop(g, mix(K.kaya, L.kayaGreen, 0.4), L.kayaGold, seed),
   butter: (g, seed) => g.add(part(butterPat(0.13, 0.1, 0.022), null, 'soft', { p: [0, 0.011, 0], r: [0, (rng(seed)() - 0.5) * 1.2, 0] })),
   kopi: (g, seed) => splash(g, K.kopi, L.kopiShine, seed),
   // in flight teh is the dark one and curry the two-coloured one: they must not be mixed up
   teh: (g, seed) => splash(g, L.tehDeep, K.teh, seed, mix(K.teh, L.tehDeep, 0.5)),
   milk: (g, seed) => splash(g, lighten(K.milk, 0.3), L.milkShade, seed),
   noodle(g, seed) {
-    const [bed, strands] = noodleNest(0.1, 0.06, seed, 9);
+    const [bed, strands] = noodleTangle(0.17, 0.17, seed, 18, { top: 0.03, big: 0.065, small: 0.025, wide: 0.011 });
     g.add(part(bed, null, 'soft'), part(strands, null, 'soft'));
   },
   wonton(g, seed) {
     const R = rng(seed), a0 = R() * TAU;
     for (let i = 0; i < 3; i++) {
       const a = a0 + (i / 3) * TAU;
-      // tails toward the middle, so the three plump ends make the outline
-      g.add(part(wontonGeo(seed * 5 + i, false), null, 'soft', { p: [Math.cos(a) * 0.058, 0, Math.sin(a) * 0.058], r: [0, -a + Math.PI + (R() - 0.5) * 0.5, 0], s: 0.95 }));
+      // frills toward the middle, so the three plump ends make the outline
+      g.add(part(wontonGeo(seed * 5 + i, false), null, 'soft', { p: [Math.cos(a) * 0.064, 0, Math.sin(a) * 0.064], r: [0, -a + Math.PI + (R() - 0.5) * 0.4, 0], s: 0.86 }));
     }
   },
   charsiu(g, seed) {
@@ -517,7 +636,7 @@ const BITS = {
     const R = rng(seed), a0 = R() * TAU;
     for (let i = 0; i < 3; i++) {
       const a = a0 + (i / 3) * TAU;
-      g.add(part(taupokGeo(0.078, seed * 7 + i), null, 'soft', { p: [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], r: [0, R() * TAU, 0] }));
+      g.add(part(taupokGeo(0.078, seed * 7 + i, false), null, 'soft', { p: [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], r: [0, R() * TAU, 0] }));
     }
   },
 };

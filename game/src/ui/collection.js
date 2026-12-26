@@ -14,6 +14,7 @@ import { skillIcon, shardIcon, bagIcon, bagPicture, lookIcon, SKILL_COLOURS } fr
 import { SKILLS, SKILL_ORDER, GRADES, CRAFT_FROM, LOOKS, LOOK_SLOTS, RARITY_NAMES, BAG } from '../game/powers.js';
 import { bagOpen, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients, ownsLook, worn } from '../game/collection.js';
 import { isUnlocked } from '../game/save.js';
+import { levelNumber } from '../game/growth.js';
 
 // The opening of a bag, in ms after the tap. The last card of five has turned at 2.2 s.
 const BURST_AT = 560;            // the bag bursts, the cards fly out face down
@@ -133,10 +134,10 @@ function sparks(host, x, y, colours, k = 1) {
  * @returns {{bag: {el: HTMLElement, render: Function}, album: {el: HTMLElement, render: Function}}}
  */
 export function createCollection({ data, icons, on, getSave, closeSheet, show, toast, sfx }) {
-  /** 「茶室」第 5 关 */
+  /** 「茶室」第 15 关 */
   function placeOf(levelId) {
     const at = stageOfLevel(data, levelId);
-    return at ? `「${at.stage.name}」第 ${at.index + 1} 关` : '后面的关卡';
+    return at ? `「${at.stage.name}」第 ${levelNumber(data, at.stageId, at.index)} 关` : '后面的关卡';
   }
 
   // The 3D pictures of food and looks are drawn when they are first asked for, which costs a
