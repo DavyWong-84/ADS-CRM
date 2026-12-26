@@ -4,7 +4,7 @@
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { button, iconButton, sheetBar } from './parts.js';
 import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
-import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, packPicture, GRADE_COLOURS } from './lifeicons.js';
+import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, presentIcon, mailIcon, GRADE_COLOURS, passIcon, cashIcon } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
@@ -14,7 +14,6 @@ import { TRIAL } from '../flags.js';
 import { t } from '../lang/lang.js';
 
 const HERO_FROM = 'hawker-3';           // the level from which on the 头家's page is there
-const ROAD_FROM = 'hawker-11';         // the level from which on the road of fifteen venues is offered here
 const GRAND_FROM = 11;                 // building level from which the larger picture stands there
 const WORTH = 0.25;                    // from this share of its room on a till calls to be emptied
 const COINS_FLY_MS = 620, COINS_COUNT_MS = 450, MOST_COINS = 12;
@@ -88,6 +87,16 @@ export function createHome(ctx) {
     return { el, render, fly, hold: () => { from = getSave().coins; landed = 0; }, release: () => { from = null; render(); } };
   }
 
+  // 终身卡: every till at once, coins from each of them.
+  function collectEvery() {
+    const starts = lots.filter(({ stageId }) => business.shopState(getSave(), stageId, on.now())?.till > 0).map(({ stageId, till }) => [stageId, till.getBoundingClientRect(), business.shopState(getSave(), stageId, on.now()).till]);
+    purse.hold();
+    const res = on.collectAll();
+    if (!res.ok) { purse.release(); sfx('error'); toast(t('钱箱还是空的，等一下再来收')); return; }
+    sfx('coin');
+    for (const [stageId, start, much] of starts) if (res.shops.includes(stageId)) purse.fly(start, much);
+  }
+
   // Empties a till; `from` is what was tapped.
   function collectTill(stageId, from, purse) {
     const start = from.getBoundingClientRect();
@@ -105,25 +114,23 @@ export function createHome(ctx) {
   const kitReady = (save) => collection.openSkills(save, data).some((id) => collection.skillInfo(save, id).ready)
     || (collection.craftOpen(save, data) && collection.openIngredients(save, data).some((id) => collection.materialInfo(save, id).ready));
   const unlocked = (from) => (save) => cameTo(save, from, data);
+  // Five and no more: what is done every day, the way into the levels in the middle. What belongs together
+  // is one button: 后厨 = 技能, 食材, 菜谱 and 背包 (kitchen.js); 抽卡 = 福袋, 员工 and 建材 (drawsheet.js).
   const DOCK = [
-    { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
-    { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: (save) => daily.openingState(save, data, on.now()).ready && t('今天的免费福袋还没抽'), go: () => show('bag') },
-    // not there before there is anything to put into it
-    { id: 'pack', icon: packPicture, label: t('背包'), from: null, hidden: (save) => !unlocked(powers.SKILLS.freeze.from)(save), open: () => true, dot: () => false, go: () => show('pack') },
-    { id: 'album', icon: () => homeIcon('album'), label: t('收藏'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
     { id: 'hero', icon: () => homeIcon('hero'), label: t('头家'), from: HERO_FROM, open: unlocked(HERO_FROM), dot: (save) => (heroRules.freePoints(save) > 0 ? t('有点数可以加') : heroRules.gearReady(save) && t('有东西可以升级')), go: () => show('hero') },
-    // staff and building materials: nothing of it shows before the first venue trades
-    { id: 'staff', icon: manageIcon, label: t('经营'), from: null, hidden: (save) => Object.keys(save.shops).length === 0, open: () => true, dot: (save) => plus.staff.staffWaiting(save, on.now()) && t('有人回来了'), go: () => show('staff') },
-    { id: 'daily', icon: () => homeIcon('daily'), label: t('每日'), from: daily.DAILY_FROM, open: (save) => daily.dailyOpen(save, data), dot: (save) => daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿'), go: () => show('daily') },
+    { id: 'staff', icon: manageIcon, label: t('员工'), when: t('30 关后开'), from: null, open: (save) => Object.keys(save.shops).length > 0, closed: () => t`${data.STAGES[stageIds[0]].name}${plus.balance.LEVELS_IN_VENUE} 关都过了，就能请员工`, dot: (save) => (plus.staff.staffWaiting(save, on.now()) ? t('有人回来了') : plus.staff.mergeable(save).length > 0 && t('可以合成')), go: () => show('staff') },
+    { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
+    { id: 'kitchen', icon: () => homeIcon('album'), label: t('后厨'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
+    { id: 'draw', icon: bagIcon, label: t('抽卡'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: (save) => daily.openingState(save, data, on.now()).ready && t('今天的免费福袋还没抽'), go: () => show('draw') },
   ];
-  const enter = ({ open, from, label, go }) => {
+  const enter = ({ open, from, label, closed, go }) => {
     if (open(getSave())) { go(); return; }
     sfx('error');
-    toast(t`「${label}」第 ${numberOf(from)} 关起开放`);
+    toast(closed ? closed() : t`「${label}」第 ${numberOf(from)} 关起开放`);
   };
 
   function dockButton(entry) {
-    const { id, icon, label, from, open, dot } = entry, save = getSave(), isOpenNow = open(save), waiting = isOpenNow && dot(save), when = !isOpenNow && t`第 ${numberOf(from)} 关开`;
+    const { id, icon, label, from, open, dot } = entry, save = getSave(), isOpenNow = open(save), waiting = isOpenNow && dot(save), when = !isOpenNow && (entry.when ?? t`第 ${numberOf(from)} 关开`);
     return h('button', { class: `tkh-dock__one is-${id} tk-on` + (isOpenNow ? '' : ' is-closed'), type: 'button', 'aria-label': when ? label + t('，') + when : label, onclick: () => enter(entry) },
       icon(), h('b', null, label),
       when && [h('small', null, when), h('i', { class: 'tkh-dock__lock' }, glyph('lock'))],
@@ -132,7 +139,7 @@ export function createHome(ctx) {
 
   /* ---------------------------------------------------------------- the street */
   const fx = h('div', { class: 'tkh-fx' }), purse = createPurse(fx);
-  const top = h('header', { class: 'tkh-top' }), side = h('nav', { class: 'tkh-side', 'aria-label': t('店里') }), foot = h('div', { class: 'tkh-foot' });
+  const top = h('header', { class: 'tkh-top' }), left = h('nav', { class: 'tkh-side is-left', 'aria-label': t('活动') }), right = h('nav', { class: 'tkh-side is-right', 'aria-label': t('店里') }), foot = h('div', { class: 'tkh-foot' });
 
   // One venue in the street. Its elements stay the same ones, so that nothing starts over on a redraw.
   function createLot(stageId) {
@@ -171,7 +178,7 @@ export function createHome(ctx) {
   const lots = stageIds.map(createLot).sort((a, b) => a.plan.name[1] - b.plan.name[1]);
   const cloud = () => h('i', { class: 'tkh-cloud' }, h('i'), h('i'), h('i'));
   const town = h('div', { class: 'tkh-town' }, h('img', { class: 'tkh-town__pic', src: TOWN.picture, alt: '', draggable: 'false' }), cloud(), cloud(), lots.map((lot) => lot.el), lots.map((lot) => lot.till));
-  const street = h('div', { class: 'tkh-street' }, town, side);
+  const street = h('div', { class: 'tkh-street' }, town, left, right);
 
   /* ------------------------------------------------------------------- layout */
   const px = (el, box) => { for (const [side, value] of Object.entries(box)) el.style.setProperty(side, value.toFixed(1) + 'px'); };
@@ -201,25 +208,7 @@ export function createHome(ctx) {
       for (const name of plates) if (shared(name, { left, right: left + wide, top: low - high, bottom: low })) low = name.bottom + high + 12;
       px(till, { left: plan.top[0] * k, top: low - y });
     }
-    placeSide(from, to, width);
-  }
-
-  // The small buttons stand at the edge where they hide least of the shops, near the big one if they can.
-  function placeSide(from, to, width) {
-    if (!side.childElementCount) return;
-    const taken = [...lots.map(({ el }) => [el, 1]), ...lots.flatMap(({ plate, till }) => [[plate, 8], [till, 8]]), ...[...top.querySelectorAll('.tkh-try')].map((el) => [el, 8])].filter(([el]) => el.offsetWidth).map(([el, weight]) => ({ ...inStreet(el), weight }));
-    let best = null;
-    for (const row of [false, true]) {
-      side.classList.toggle('is-row', row);
-      const wide = side.offsetWidth, high = side.offsetHeight;
-      for (const left of [width - wide - 6, 6]) for (let up = to - high - 4; up >= from + 4; up -= 8) {
-        const box = { left, top: up, right: left + wide, bottom: up + high }, hides = taken.reduce((sum, other) => sum + other.weight * shared(box, other), (to - up) * 6);
-        if (!best || hides < best.hides) best = { hides, row, left, top: up };
-      }
-    }
-    if (!best) return;
-    side.classList.toggle('is-row', best.row);
-    px(side, { left: best.left, top: best.top });
+    for (const column of [left, right]) column.style.top = `${from + 8}px`;
   }
 
   /* --------------------------------------------------------------------- home */
@@ -254,7 +243,7 @@ export function createHome(ctx) {
       price);
   }
 
-  const sideButton = (icon, label, go) => h('button', { class: 'tkh-side__one tk-on', type: 'button', onclick: go }, h('span', null, icon), h('b', null, label));
+  const sideButton = (icon, label, go, dot = false) => h('button', { class: 'tkh-side__one tk-on', type: 'button', onclick: go }, h('span', null, icon), h('b', null, label), dot && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': dot }));
 
   const home = {
     el: h('section', { class: 'tk-screen tkh-home', hidden: true }, street, top, fx, foot),
@@ -269,13 +258,20 @@ export function createHome(ctx) {
       day = daily.dayOf(on.now());
       for (const lot of lots) lot.render(current);
       // whoever has not cooked yet has one thing to press
-      side.replaceChildren(...(begun ? [
-        collection.regularsOpen(save, data) && sideButton(homeIcon('friends'), t('熟客'), () => show('friends')),
-        cameTo(save, ROAD_FROM, data) && sideButton(homeIcon('road'), t('大关'), () => show('journey')),
-        sideButton(homeIcon('recipes'), t('菜谱'), () => on.openRecipes(current)),
-        sideButton(homeIcon('shop'), t('我的店'), () => show('myshop')),
+      // at the left what goes on today, at the right the house itself
+      const opened = daily.openingState(save, data, on.now()), letters = plus.mail.mailState(save, data, on.now()).letters.length;
+      left.replaceChildren(...(begun ? [
+        daily.dailyOpen(save, data) && sideButton(homeIcon('daily'), t('每日'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')),
+        opened.open && sideButton(presentIcon(), t('开张礼'), () => show('daily', { tab: 'gift' }), opened.ready && t('今天的免费福袋还没抽')),
+        daily.dailyOpen(save, data) && sideButton(mailIcon(), t('邮箱'), () => show('mail'), letters > 0 && t('有信')),
       ].filter(Boolean) : []));
-      foot.replaceChildren(playButton(level), ...(begun ? [] : [h('i', { class: 'tkh-hand' }, glyph('hand'))]), h('nav', { class: 'tkh-dock' }, DOCK.filter(({ hidden }) => !hidden?.(save)).map(dockButton)));
+      right.replaceChildren(...(begun ? [
+        sideButton(homeIcon('shop'), t('我的店'), () => show('myshop')),
+        collection.regularsOpen(save, data) && sideButton(homeIcon('friends'), t('熟客'), () => show('friends')),
+        plus.pass.offered(save, data) && sideButton(passIcon(), t('会员卡'), () => show('pass')),
+        plus.pass.owned(save) && lots.some(({ stageId }) => save.shops[stageId]) && sideButton(cashIcon(), t('收钱'), collectEvery),
+      ].filter(Boolean) : []));
+      foot.replaceChildren(playButton(level), ...(begun ? [] : [h('i', { class: 'tkh-hand' }, glyph('hand'))]), h('nav', { class: 'tkh-dock' }, DOCK.map(dockButton)));
       layout();
     },
     arrive() { opening = setTimeout(celebrate, OPENING_AFTER_MS); },
@@ -363,7 +359,7 @@ export function createHome(ctx) {
         next.seat && h('span', { class: 'tkh-stockneed' }, homeIcon('hero'), t('多 1 个员工位'))),
       !next.ready ? null
         : !next.staff.ok ? h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('staff', { tab: 'team', post: stageId }) }, manageIcon(), h('span', null, h('b', null, t`要 ${next.staff.need} 位员工看店才能扩建`), h('small', null, t`现在 ${next.staff.have} 位，点这里安排`)), glyph('next'))
-        : !next.stocked ? h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('staff', { tab: 'stock' }) }, stockIcon(next.needs.find(({ need, have }) => have < need).id), h('span', null, h('b', null, t('建材不够，还不能扩建')), h('small', null, t('点这里买建材包，派工也能拿到'))), glyph('next'))
+        : !next.stocked ? h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('draw', { kind: 'stock' }) }, stockIcon(next.needs.find(({ need, have }) => have < need).id), h('span', null, h('b', null, t('建材不够，还不能扩建')), h('small', null, t('点这里买建材包，派工也能拿到'))), glyph('next'))
         : null,
       next.ready && next.staff.ok && next.stocked
         ? h('button', { class: 'tk-btn tk-btn--yellow tkh-build tk-on' + (short > 0 ? ' is-short' : ''), type: 'button', onclick: () => improve(stageId) }, h('span', null, t('扩建')), coinIcon(), h('b', null, big(next.cost)), short > 0 && h('small', null, t`还差 ${big(short)}`))

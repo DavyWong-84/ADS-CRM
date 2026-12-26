@@ -13,12 +13,13 @@
 //   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, chestSlots, chestState } from './growth.js';
 import { LEVELS_IN_ROUND } from './balance.js';
-import { addStock } from './staff.js';
+import { addStock, dealOf } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
+import { cardExtras } from './cards.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -38,11 +39,20 @@ export const regularsOpen = (save, data) => isOpen(save, REGULARS.from, data);
 export const craftOpen = (save, data) => isOpen(save, CRAFT_FROM, data);
 export const openSkills = (save, data) => SKILL_ORDER.filter((id) => isOpen(save, SKILLS[id].from, data));
 
+/** The tempers of a level: { id, told: is it known what it pays, news: does the card of this very level say it }. */
+export function levelTempers(levelId) {
+  const [venue, n] = levelId.split('-');
+  return (TEMPERS_AT[venue] ?? []).map((id) => {
+    const { news } = TEMPERS[id], first = Object.keys(TEMPERS_AT).find((one) => TEMPERS_AT[one].includes(id)) === venue;
+    return { id, told: !!news && (!first || Number(n) >= news), news: first && Number(n) === news };
+  });
+}
+
 /** What is new in this level: { skill, temper, bag, craft, greet, regulars } (ids / true, or absent). */
 export function newIn(levelId) {
   const out = {};
   for (const id of SKILL_ORDER) if (SKILLS[id].from === levelId) out.skill = id;
-  for (const [id, temper] of Object.entries(TEMPERS)) if (temper.from === levelId) out.temper = id;
+  for (const { id, news } of levelTempers(levelId)) if (news) out.temper = id;
   if (BAG.from === levelId) out.bag = true;
   if (CRAFT_FROM === levelId) out.craft = true;
   if (GREET.from === levelId) out.greet = true;
@@ -51,6 +61,25 @@ export function newIn(levelId) {
 }
 
 export const levelSkills = (levelId, data) => SKILL_ORDER.filter((id) => reached(levelId, SKILLS[id].from, data));
+
+/** How many skills come along into a level. */
+export const bringLimit = (save, now) => BRING + cardExtras(save, now).skills;
+/**
+ * The skills that come along: the ones chosen last (save.kit.bring, the newest at the end), filled up in the
+ * usual order. In the level that brings a new skill that one always does.
+ */
+export function broughtSkills(save, level, data, now) {
+  const open = levelSkills(rulesId(level), data), fresh = newIn(level.id).skill;
+  const wanted = [fresh, ...[...save.kit.bring].reverse(), ...open].filter((id) => open.includes(id));
+  const taken = [...new Set(wanted)].slice(0, bringLimit(save, now));
+  return open.filter((id) => taken.includes(id));
+}
+/** Chooses a skill, in place of the one chosen longest ago when there is no room; one that comes along stays. */
+export function bringSkill(save, id) {
+  if (!SKILL_ORDER.includes(id)) return { ok: false };
+  save.kit.bring = [...save.kit.bring.filter((one) => one !== id), id];
+  return { ok: true };
+}
 
 /* ----------------------------------------------------------------- skills */
 
@@ -181,9 +210,20 @@ export function cardGift(save, data, random, count) {
   return { kind: 'card', ingredient: pick(from, random), count };
 }
 
-/** The bags sold now, by the size of the shop: { price, five, coins, shards, cards }. */
-export const bagSize = (save, data) => BAG.sizes[data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)).at(-1)];
-export const bagCost = (save, count, data) => { const { price, five } = bagSize(save, data); return count === 5 ? five : price * count; };
+const roundOpen = (save, data) => {
+  const venues = data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)), { levels } = data.STAGES[venues.at(-1)];
+  const rounds = Math.ceil(levels.length / LEVELS_IN_ROUND), open = Array.from({ length: rounds }, (_, i) => i).filter((i) => isUnlocked(save, levels[i * LEVELS_IN_ROUND].id, data)).length;
+  return (venues.length - 1) * rounds + Math.max(1, open) - 1;
+};
+/** What everything that is drawn for coins goes by (bags; staff and materials: staff.js): the price of one bag now. */
+export const drawPrice = (save, data) => BAG.prices[Math.min(BAG.prices.length - 1, roundOpen(save, data))];
+/** The bags sold now: { price, coins, shards, cards }: the coins inside go with the price, the rest with the venue. */
+export function bagSize(save, data) {
+  const price = drawPrice(save, data), tens = (share) => Math.max(10, Math.round((price * share) / 10) * 10);
+  const coins = BAG.coinSizes.map(({ share: [lo, hi] }) => (lo === hi ? [tens(lo) - 2, tens(lo) - 2] : [tens(lo), tens(hi)]));     // 388, 778: a lucky number
+  return { price, coins, ...BAG.sizes[data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)).at(-1)] };
+}
+export const bagCost = (save, count, data) => dealOf(bagSize(save, data).price, count);
 
 // Pieces a slot can still use, after those the player has.
 const piecesMissing = (save, slot) => GEAR_PIECES.slice(gearLevel(save, slot)).reduce((sum, n) => sum + n, 0) - (save.kit.pieces[slot] ?? 0);
@@ -325,21 +365,22 @@ export function addKit(loadout, save, stageId, data) {
 /**
  * The `powers` a level is played with (sim.js createSim), or null when none of it has started.
  * @param {Object<string, number>} [bought]  extra uses bought for this level, per skill
- * @param {{packetSure?: boolean}} [options]  packetSure: one early red packet is certain (the lesson points at it)
+ * @param {{packetSure?: boolean, now?: number}} [options]  packetSure: one early red packet is certain (the lesson points at it); now: is there a 月卡
  */
-export function levelPowers(save, level, data, bought = {}, { packetSure = false } = {}) {
+export function levelPowers(save, level, data, bought = {}, { packetSure = false, now = 0 } = {}) {
   const skills = levelSkills(rulesId(level), data);
-  const tempers = Object.keys(TEMPERS).filter((id) => reached(rulesId(level), TEMPERS[id].from, data));
+  const tempers = levelTempers(rulesId(level));
   const packets = reached(rulesId(level), PACKET.from, data);
   if (!skills.length && !tempers.length && !packets) return null;
   const used = [...new Set(level.recipes.flatMap((id) => data.RECIPES[id].steps))];
   const growing = used.filter((id) => materialInfo(save, id).need !== null);
   return {
-    skills: Object.fromEntries(skills.map((id) => {
+    skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
       const { uses, value } = skillInfo(save, id);
       return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value }];
     })),
-    tempers: Object.fromEntries(tempers.map((id) => [id, TEMPERS[id]])),
+    tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
+    nerve: tempers.length ? NERVE : 0,
     greet: reached(rulesId(level), GREET.from, data) ? GREET.patience : 0,
     regulars: reached(rulesId(level), REGULARS.from, data) ? { perLevel: REGULARS.perLevel, among: level.endless?.regularsAmong, tellAt: REGULARS.tellAt, packetTimes: REGULARS.packetTimes, people: levelRegulars(save, level) } : null,
     packet: packets ? {

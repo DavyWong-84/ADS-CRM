@@ -22,7 +22,7 @@ import { prefersLessMotion } from './dom.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'draw', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'mail', 'pass', 'tryout'];
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
@@ -170,6 +170,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const menus = createMenus({
     data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
     holdTaps: (ms) => holdTaps(ms),
+    markTrays: (steps) => hud.markTrays(steps),
     getSave: () => save,
     getSettings: () => settings,
     keepsProgress,                 // false: this browser forgets the save when the page closes
@@ -221,6 +222,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   function setArranging(value, params) {
     root.classList.toggle('is-arranging', value);
     menus.arrange.el.hidden = !value;
+    if (!value) hud.markTrays(null);
     if (value) { toastBox.replaceChildren(); menus.arrange.render(params); }     // the board stands where toasts appear
   }
 

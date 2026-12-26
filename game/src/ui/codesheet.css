@@ -6,7 +6,7 @@
 .tkc-panel { gap: var(--tk-sp-3); width: min(100%, 350px); max-height: 100%; margin-top: min(12vh, 90px); padding: var(--tk-sp-4) var(--tk-sp-3) calc(var(--tk-sp-4) + 4px); }
 .tkc-code.is-got .tkc-panel { margin-top: 0; }
 .tkc-panel > * { flex: none; }
-.tkc-panel .tk-panel__title { margin: 0; font-size: 28px; }
+.tkc-panel .tk-panel__title { margin: 0; font-size: var(--tk-fs-6); }
 
 /* 16 px and more: a phone does not zoom in on it. The page lets no text be selected (ui.css); here it must be */
 .tkc-input {
@@ -14,7 +14,7 @@
   border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); outline: none;
   background: var(--tk-paper); box-shadow: inset 0 3px 0 rgba(42, 26, 20, 0.14), 0 0 0 2px rgba(255, 244, 220, 0.14);
   color: var(--tk-ink); caret-color: var(--tk-red);
-  font: 400 24px/1.2 var(--tk-font-display); letter-spacing: 0.08em; text-align: center; text-transform: uppercase;
+  font: 700 var(--tk-fs-5)/1.2 var(--tk-font-display); letter-spacing: 0.08em; text-align: center; text-transform: uppercase;
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; -webkit-appearance: none; appearance: none;
 }
 .tkc-input:focus { box-shadow: inset 0 3px 0 rgba(42, 26, 20, 0.14), 0 0 0 3px var(--tk-yellow); }
@@ -27,12 +27,12 @@
 .tkc-line {
   display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 40px; padding: 3px 8px 4px 6px;
   border-radius: 9px; background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge);
-  color: var(--tk-ink); font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); --tk-icon: 28px;
+  color: var(--tk-ink); font: 700 var(--tk-fs-3)/1.15 var(--tk-font-display); --tk-icon: 28px;
 }
 .tkc-line > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .tkc-line .tk-tag { flex: none; }
-.tkc-line.is-big { min-height: 46px; background: var(--tk-yellow); box-shadow: 0 3px 0 var(--tk-yellow-edge); font-size: 17px; --tk-icon: 32px; }
-.tkc-lock { display: grid; flex: none; place-items: center; width: 32px; height: 32px; font-size: 22px; }
+.tkc-line.is-big { min-height: 46px; background: var(--tk-yellow); box-shadow: 0 3px 0 var(--tk-yellow-edge); font-size: var(--tk-fs-4); --tk-icon: 32px; }
+.tkc-lock { display: grid; flex: none; place-items: center; width: 32px; height: 32px; font-size: var(--tk-fs-5); }
 .tk-root:lang(th) .tkc-line { font-size: var(--tk-fs-2); }
 .tk-root:lang(th) .tkc-line.is-big { font-size: var(--tk-fs-3); }
-@media (max-height: 700px) { .tkc-panel { gap: 8px; padding-top: 8px; padding-bottom: 14px; } .tkc-panel .tk-panel__title { font-size: 24px; } .tkc-line, .tkc-line.is-big { min-height: 31px; padding-block: 1px 2px; --tk-icon: 24px; } .tkc-got { gap: 5px 6px; } }
+@media (max-height: 700px) { .tkc-panel { gap: 8px; padding-top: 8px; padding-bottom: 14px; } .tkc-panel .tk-panel__title { font-size: var(--tk-fs-5); } .tkc-line, .tkc-line.is-big { min-height: 31px; padding-block: 1px 2px; --tk-icon: 24px; } .tkc-got { gap: 5px 6px; } }

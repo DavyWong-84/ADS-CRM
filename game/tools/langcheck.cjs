@@ -48,7 +48,7 @@ for (const file of new Set([...DATA, ...UI])) {
     if (ts.isStringLiteralLike(node) && HAN.test(node.text) && !PAINTED.includes(node.text)) {
       const field = ts.isPropertyAssignment(node.parent) ? node.parent.name.getText() : '';
       if (field === PAINTED_FIELD) return;
-      if (table || isData) add(node.text, file, node, source); else loose.push(`${file}: ${node.text.slice(0, 60)}`);
+      if (table || isData) add(node.text, file, node, source); else loose.push(`${file}: ${node.text.slice(0, 600)}`);
     }
     if (ts.isTemplateExpression(node) && HAN.test(node.head.text + node.templateSpans.map((span) => span.literal.text).join('')) && !PAINTED.some((sign) => node.getText().includes(`>${sign}<`))) {
       loose.push(`${file}: ${node.getText().slice(0, 80)}`);

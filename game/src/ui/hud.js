@@ -197,6 +197,18 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     tagLayer.replaceChildren(...trayTags.map((rec) => rec.el));
   }
 
+  // On the arranging board one dish is looked at: its trays carry the number of their step (menus.js dishRow).
+  // steps: [{ id, mark, extra }], or null when the board goes.
+  function markTrays(steps) {
+    for (const rec of trayTags) {
+      const step = steps?.find(({ id }) => id === rec.id);
+      rec.el.classList.toggle('is-marked', !!step);
+      rec.el.classList.toggle('is-other', !!steps && !step);
+      rec.el.querySelector('.tk-traytag__mark')?.remove();
+      if (step) rec.el.append(h('i', { class: 'tk-traytag__mark' + (step.extra ? ' is-extra' : '') }, step.mark));
+    }
+  }
+
   function frameTrayTags(anchor) {
     for (const rec of trayTags) {
       const a = anchor(`ingredient:${rec.id}:tag`);
@@ -814,5 +826,5 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     size = null;
   }
 
-  return { el: root, start, frame, event, anchorOf };
+  return { el: root, start, frame, event, anchorOf, markTrays };
 }

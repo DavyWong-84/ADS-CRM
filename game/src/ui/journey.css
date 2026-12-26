@@ -4,24 +4,24 @@
 .tkj-journey { pointer-events: auto; background: linear-gradient(180deg, #1F2A5E, #172048 40%, #120D26 72%); }
 .tkj-bar { position: relative; z-index: 2; flex: none; padding-bottom: 4px; }
 .tkj-bar .tk-bar__title { font-size: clamp(19px, 6.2vw, 24px); white-space: nowrap; }
-.tkj-far { flex: none; padding: 5px 12px 6px; border: 2px solid rgba(255, 244, 220, 0.32); border-radius: var(--tk-r-pill); background: rgba(27, 21, 53, 0.8); color: rgba(255, 244, 220, 0.8); font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
-.tkj-far b { color: var(--tk-yellow); font-weight: 400; font-size: 17px; }
+.tkj-far { flex: none; padding: 5px 12px 6px; border: 2px solid rgba(255, 244, 220, 0.32); border-radius: var(--tk-r-pill); background: rgba(27, 21, 53, 0.8); color: rgba(255, 244, 220, 0.8); font: 700 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tkj-far b { color: var(--tk-yellow); font-weight: 400; font-size: var(--tk-fs-4); }
 
 /* ----------------------------------------------------------------- the map */
 /* it begins behind the top bar: the land north of the map shows there */
 .tkj-sea { position: relative; z-index: 1; flex: none; margin-top: -64px; padding-top: 64px; overflow: hidden; border-bottom: 3px solid var(--tk-ink); box-shadow: 0 6px 14px rgba(8, 5, 20, 0.55); background: radial-gradient(75% 70% at 50% 46%, #2E4A96, rgba(35, 52, 112, 0) 100%); }
 .tkj-map { position: relative; width: min(100%, 480px, 52vh * (var(--ratio))); margin: 0 auto; aspect-ratio: var(--ratio); }
 .tkj-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tkj-lens { position: absolute; left: 49.2%; top: 0; padding: 1px 9px 2px; border: 2px solid var(--tk-ink); border-radius: 8px; background: var(--tk-yellow); color: #A8140E; font: 400 var(--tk-fs-2)/1.25 var(--tk-font-display); white-space: nowrap; rotate: -3deg; }
+.tkj-lens { position: absolute; left: 49.2%; top: 0; padding: 1px 9px 2px; border: 2px solid var(--tk-ink); border-radius: 8px; background: var(--tk-yellow); color: #A8140E; font: 700 var(--tk-fs-2)/1.25 var(--tk-font-display); white-space: nowrap; rotate: -3deg; }
 
 /* a pin stands with its point on the place; the button around it is larger than what one sees */
 .tkj-pin { position: absolute; z-index: 1; display: grid; justify-items: center; align-content: end; width: 42px; height: 42px; margin: -42px 0 0 -21px; padding: 0 0 5px; border: 0; background: none; -webkit-appearance: none; appearance: none; }
-.tkj-pin__head { position: relative; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--tk-ink); border-radius: 50%; background: linear-gradient(180deg, #8E7FCB, #6A5AA8); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22); color: #fff; font: 400 16px/1 var(--tk-font-display); transform-origin: 50% 120%; transition: scale 0.16s; }
+.tkj-pin__head { position: relative; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid var(--tk-ink); border-radius: 50%; background: linear-gradient(180deg, #8E7FCB, #6A5AA8); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22); color: #fff; font: 700 var(--tk-fs-3)/1 var(--tk-font-display); transform-origin: 50% 120%; transition: scale 0.16s; }
 .tkj-pin__head::after { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(100% - 4px); border: 7px solid transparent; border-top: 9px solid var(--tk-ink); border-bottom: 0; translate: -50% 0; }
 .tkj-pin.is-built .tkj-pin__head { background: linear-gradient(180deg, #FFDF7A, var(--tk-yellow)); color: var(--tk-ink); }
 .tkj-pin__town, .tkj-pin__name { position: absolute; top: 100%; left: 50%; translate: calc(var(--side) * -100%) 0; white-space: nowrap; }
 .tkj-pin__town { translate: -50% -3px; color: var(--tk-paper); font: 500 var(--tk-fs-1)/1.2 var(--tk-font-body); text-shadow: 0 0 3px #10243A, 0 0 3px #10243A, 0 1px 2px #10243A; }
-.tkj-pin__name { visibility: hidden; margin-top: 1px; padding: 2px 8px 3px; border: 2px solid var(--tk-ink); border-radius: 7px; background: linear-gradient(175deg, #FFD75E, #F5B51C); box-shadow: 0 2px 0 var(--tk-yellow-edge), 0 2px 0 2px var(--tk-ink); color: #A8140E; font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
+.tkj-pin__name { visibility: hidden; margin-top: 1px; padding: 2px 8px 3px; border: 2px solid var(--tk-ink); border-radius: 7px; background: linear-gradient(175deg, #FFD75E, #F5B51C); box-shadow: 0 2px 0 var(--tk-yellow-edge), 0 2px 0 2px var(--tk-ink); color: #A8140E; font: 700 var(--tk-fs-3)/1.2 var(--tk-font-display); }
 .tkj-pin.is-lit { z-index: 3; }
 .tkj-pin.is-lit .tkj-pin__head { scale: 1.28; background: linear-gradient(180deg, #FF6A5C, var(--tk-red)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), 0 0 0 3px var(--tk-yellow), 0 0 14px 5px rgba(255, 200, 50, 0.6); color: #fff; }
 .tkj-pin.is-lit .tkj-pin__head::after { border-top-color: var(--tk-yellow); top: calc(100% - 1px); }
@@ -33,10 +33,10 @@
 
 .tkj-town { position: absolute; z-index: 2; display: grid; justify-items: center; align-content: end; padding: 0; border: 0; background: none; translate: -50% -100%; -webkit-appearance: none; appearance: none; }
 .tkj-town__shop { width: 82px; height: 74px; margin-bottom: -12px; object-fit: contain; object-position: 50% 100%; }
-.tkj-town__sign { position: relative; display: grid; justify-items: center; gap: 1px; padding: 2px 4px 4px; border: 2px solid var(--tk-ink); border-radius: 8px; background: linear-gradient(175deg, #FFD75E, #F5B51C); box-shadow: 0 2px 0 var(--tk-yellow-edge), 0 2px 0 2px var(--tk-ink), 0 0 18px 6px rgba(255, 190, 80, 0.45); color: #A8140E; font: 400 15px/1.15 var(--tk-font-display); white-space: nowrap; }
+.tkj-town__sign { position: relative; display: grid; justify-items: center; gap: 1px; padding: 2px 4px 4px; border: 2px solid var(--tk-ink); border-radius: 8px; background: linear-gradient(175deg, #FFD75E, #F5B51C); box-shadow: 0 2px 0 var(--tk-yellow-edge), 0 2px 0 2px var(--tk-ink), 0 0 18px 6px rgba(255, 190, 80, 0.45); color: #A8140E; font: 700 var(--tk-fs-3)/1.15 var(--tk-font-display); white-space: nowrap; }
 .tkj-town__sign b { font-weight: 400; }
 .tkj-town__sign span { display: flex; gap: 2px; }
-.tkj-town__sign i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: rgba(42, 26, 20, 0.2); color: rgba(42, 26, 20, 0.62); font-size: 14px; font-style: normal; line-height: 1; }
+.tkj-town__sign i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: rgba(42, 26, 20, 0.2); color: rgba(42, 26, 20, 0.62); font-size: var(--tk-fs-2); font-style: normal; line-height: 1; }
 .tkj-town__sign i.is-open { background: var(--tk-paper); color: var(--tk-ink); }
 .tkj-town__sign i.is-lit { background: var(--tk-red); color: #fff; }
 .tkj-town.is-lit .tkj-town__sign { box-shadow: 0 2px 0 var(--tk-yellow-edge), 0 2px 0 2px var(--tk-ink), 0 0 0 4px rgba(255, 244, 220, 0.85), 0 0 22px 8px rgba(255, 200, 50, 0.6); }
@@ -55,13 +55,13 @@
 .tkj-col::before { content: ''; position: absolute; top: 40px; bottom: 90px; left: 52px; border-left: 4px dotted rgba(255, 217, 138, 0.75); }
 .tkj-card { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 11px; width: 100%; min-height: 96px; padding: 8px 11px 8px 7px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-plastic); text-align: left; }
 .tkj-card:active { translate: 0 3px; }
-.tkj-no { position: absolute; z-index: 2; top: -7px; left: -5px; display: grid; place-items: center; min-width: 27px; height: 27px; padding: 0 4px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: linear-gradient(180deg, #8E7FCB, #6A5AA8); color: #fff; font: 400 16px/1 var(--tk-font-display); }
+.tkj-no { position: absolute; z-index: 2; top: -7px; left: -5px; display: grid; place-items: center; min-width: 27px; height: 27px; padding: 0 4px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: linear-gradient(180deg, #8E7FCB, #6A5AA8); color: #fff; font: 700 var(--tk-fs-3)/1 var(--tk-font-display); }
 .tkj-text { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
 .tkj-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tkj-name { min-width: 0; font: 400 21px/1.15 var(--tk-font-display); }
+.tkj-name { min-width: 0; font: 700 var(--tk-fs-5)/1.15 var(--tk-font-display); }
 .tkj-dishes { font: 400 var(--tk-fs-1)/1.4 var(--tk-font-body); }
 .tkj-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin-top: 2px; }
-.tkj-levels { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-display); white-space: nowrap; }
+.tkj-levels { font: 700 var(--tk-fs-2)/1.3 var(--tk-font-display); white-space: nowrap; }
 
 /* venues that are built: paper */
 .is-open.tkj-card, .is-here.tkj-card { background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge), 0 4px 0 2px var(--tk-ink); color: var(--tk-ink); }
@@ -70,12 +70,12 @@
 .tkj-pic { --tk-icon: 62px; position: relative; display: grid; place-items: center; align-self: stretch; min-height: 78px; border-radius: 9px; background: radial-gradient(circle at 50% 55%, #6E5CB8, #35286A 78%); }
 .tkj-pic > img { width: 84px; height: 78px; object-fit: contain; }
 .tkj-pic__me { left: -7px; bottom: -6px; }
-.tkj-stars { display: flex; align-items: center; gap: 3px; flex: none; color: rgba(42, 26, 20, 0.66); font: 400 var(--tk-fs-2)/1 var(--tk-font-display); white-space: nowrap; }
-.tkj-stars .tk-glyph { color: var(--tk-yellow); font-size: 18px; }
+.tkj-stars { display: flex; align-items: center; gap: 3px; flex: none; color: rgba(42, 26, 20, 0.66); font: 700 var(--tk-fs-2)/1 var(--tk-font-display); white-space: nowrap; }
+.tkj-stars .tk-glyph { color: var(--tk-yellow); font-size: var(--tk-fs-4); }
 .tkj-stars .tk-glyph path { stroke: var(--tk-ink); stroke-width: 1.8; stroke-linejoin: round; paint-order: stroke; }
-.tkj-stars b { color: var(--tk-ink); font-weight: 400; font-size: 18px; }
+.tkj-stars b { color: var(--tk-ink); font-weight: 400; font-size: var(--tk-fs-4); }
 .tkj-rounds { display: flex; gap: 4px; }
-.tkj-rounds i { display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--tk-ink); border-radius: 50%; background: conic-gradient(var(--tk-amber) calc(var(--part) * 360deg), #FFFBEF 0); color: #fff; font-size: 11px; }
+.tkj-rounds i { display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid var(--tk-ink); border-radius: 50%; background: conic-gradient(var(--tk-amber) calc(var(--part) * 360deg), #FFFBEF 0); color: #fff; font-size: var(--tk-fs-1); }
 .tkj-rounds .is-done { background: var(--tk-jade); }
 .tkj-rounds .is-done path { stroke-width: 4; }
 .tkj-done { position: absolute; right: -5px; bottom: 5px; padding: 1px 6px; border-width: 2px; background: var(--tk-paper); font-size: var(--tk-fs-3); rotate: -7deg; }
@@ -85,19 +85,19 @@
 .is-here .tkj-no { background: var(--tk-red); color: #fff; }
 .is-here .tkj-stars .tk-glyph { color: #fff; }
 .is-here .tkj-stars { color: rgba(42, 26, 20, 0.8); }
-.tkj-go { display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 5px 11px 6px; border: 2px solid var(--tk-ink); border-radius: 11px; background: linear-gradient(180deg, #F4483E, var(--tk-red) 60%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--tk-red-edge), 0 2px 0 2px var(--tk-ink); color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.1 var(--tk-font-display); white-space: nowrap; }
-.tkj-go .tk-glyph { font-size: 12px; }
+.tkj-go { display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 5px 11px 6px; border: 2px solid var(--tk-ink); border-radius: 11px; background: linear-gradient(180deg, #F4483E, var(--tk-red) 60%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--tk-red-edge), 0 2px 0 2px var(--tk-ink); color: var(--tk-paper); font: 700 var(--tk-fs-3)/1.1 var(--tk-font-display); white-space: nowrap; }
+.tkj-go .tk-glyph { font-size: var(--tk-fs-1); }
 
 /* the shop has not grown into it yet */
 .is-locked.tkj-card { border: 2px dashed rgba(255, 244, 220, 0.32); background: #2A2150; color: rgba(255, 244, 220, 0.86); }
 .is-locked .tkj-pic > img { opacity: 0.5; }
-.tkj-lock { flex: none; color: rgba(255, 244, 220, 0.8); font-size: 19px; }
-.tkj-need { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 1px; color: var(--tk-yellow); font: 400 var(--tk-fs-2)/1.3 var(--tk-font-display); }
+.tkj-lock { flex: none; color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-4); }
+.tkj-need { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 1px; color: var(--tk-yellow); font: 700 var(--tk-fs-2)/1.3 var(--tk-font-display); }
 .tkj-need .tkl-bar { flex: 1 1 84px; height: 16px; }
 
 /* the way out of the town */
 .tkj-next { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; margin: 6px 0 2px; padding: 7px 14px 8px; border: 2px solid var(--tk-ink); border-radius: 8px; background: #1C7A5B; box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.75), 0 3px 0 rgba(0, 0, 0, 0.4); color: var(--tk-paper); }
-.tkj-next b { font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); }
+.tkj-next b { font: 700 var(--tk-fs-4)/1.2 var(--tk-font-display); }
 .tkj-next span { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-body); }
 
 /* a shop to come: the shutter is half down, the lamp behind it is on already */
@@ -116,7 +116,7 @@
 .tkj-scene { color: rgba(255, 244, 220, 0.86); font: 400 var(--tk-fs-2)/1.4 var(--tk-font-body); text-wrap: pretty; }
 .is-coming .tkj-dishes { color: #FFD98A; }
 .is-coming .tkj-levels { color: rgba(255, 244, 220, 0.8); }
-.tkj-hero { display: flex; align-items: center; gap: 4px; color: rgba(255, 244, 220, 0.8); font: 400 var(--tk-fs-2)/1.3 var(--tk-font-display); white-space: nowrap; --tk-icon: 20px; }
+.tkj-hero { display: flex; align-items: center; gap: 4px; color: rgba(255, 244, 220, 0.8); font: 700 var(--tk-fs-2)/1.3 var(--tk-font-display); white-space: nowrap; --tk-icon: 20px; }
 
 @media (max-width: 379px) {
   .tkj-card { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding-right: 9px; }
@@ -124,7 +124,7 @@
   .tkj-pic { --tk-icon: 56px; }
   .tkj-col::before { left: 47px; }
   .tkj-town__shop { width: 60px; height: 52px; }
-  .tkj-town__sign { padding: 1px 3px 3px; font-size: 14px; }
-  .tkj-town__sign i { width: 15px; height: 15px; font-size: 13px; }
+  .tkj-town__sign { padding: 1px 3px 3px; font-size: var(--tk-fs-2); }
+  .tkj-town__sign i { width: 15px; height: 15px; font-size: var(--tk-fs-2); }
 }
 @media (prefers-reduced-motion: reduce) { .tkj-town__me { animation: none; } .tkj-pin__head { transition: none; } }

@@ -20,7 +20,7 @@ export const VENUES = 15, ROUNDS = 3, LEVELS_IN_ROUND = 10, LEVELS_IN_VENUE = RO
 export const NEW_LEVELS_A_DAY = 3;                               // a venue in ten days: 90 levels and level 50 in the first month
 /** The day (0 = the first) on which the ordinary player comes to level `n` of the game, 1 to 450. */
 export const dayOf = (n) => (n - 1) / NEW_LEVELS_A_DAY;
-export const DAILY_XP = 540;                                     // of an ordinary player: about 25 levels and all daily tasks, three quarters of an hour
+export const DAILY_XP = 660;                                     // of an ordinary player: about 32 levels and all daily tasks, an hour
 const DAYS_AT_50 = 30;                                           // the wish: 50 after a month, 70 after two, 80 after three, 100 after five
 /** Days it takes from one level to the next: quicker than quick at first, then ever slower and never a sudden wall. */
 export function daysFor(level) {

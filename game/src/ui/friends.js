@@ -43,9 +43,8 @@ export function createFriends({ data, icons, getSave, closeSheet, plus }) {
 
   function render() {
     el.replaceChildren(
-      sheetBar(t('熟客'), closeSheet),
+      sheetBar(t('熟客'), closeSheet, null, () => h('p', null, t`熟客从${data.STAGES[venues[0]].name}第 ${levelNumber(data, venues[0], data.STAGES[venues[0]].levels.findIndex((level) => level.id === plus.powers.REGULARS.from))} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`)),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        h('p', { class: 'tks-friends__lead' }, t`熟客从${data.STAGES[venues[0]].name}第 ${levelNumber(data, venues[0], data.STAGES[venues[0]].levels.findIndex((level) => level.id === plus.powers.REGULARS.from))} 关开始上门。每个人在每家店都有一道最爱，不会变。记得住，就有大红包。`),
         h('ul', { class: 'tks-friends__list' }, Object.entries(people).map(card)))));
     icons.release?.();
   }

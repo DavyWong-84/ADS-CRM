@@ -81,16 +81,17 @@ export const RECIPES = {
 
 /* -------------------------------------------------------------- customers */
 
-// patience / tip are multipliers on the level's base values.
+// patience / tip are multipliers on the level's base values. tempers: how likely one of them is in that
+// temper (powers.js TEMPERS); what is left over is an ordinary customer.
 export const CUSTOMER_TYPES = {
-  uncle: { name: '安哥', patience: 1.0, tip: 1.0 },
-  auntie: { name: '安娣', patience: 1.05, tip: 0.8 },
-  office: { name: '上班族', patience: 0.8, tip: 1.4 },
-  student: { name: '学生', patience: 1.1, tip: 0.6 },
-  grandma: { name: '阿嫲', patience: 1.35, tip: 0.9 },
-  rider: { name: '外卖骑手', patience: 0.65, tip: 1.1 },
-  tourist: { name: '游客', patience: 1.2, tip: 1.8 },
-  kid: { name: '小朋友', patience: 0.9, tip: 0.5 },
+  uncle: { name: '安哥', patience: 1.0, tip: 1.0, tempers: { rush: 0.1, easy: 0.3 } },
+  auntie: { name: '安娣', patience: 1.0, tip: 0.8, tempers: { rush: 0.25, easy: 0.15 } },
+  office: { name: '上班族', patience: 0.95, tip: 1.4, tempers: { rush: 0.7 } },
+  student: { name: '学生', patience: 1.05, tip: 0.6, tempers: { rush: 0.15, easy: 0.3 } },
+  grandma: { name: '阿嫲', patience: 1.15, tip: 0.9, tempers: { picky: 0.4, easy: 0.5 } },
+  rider: { name: '外卖骑手', patience: 0.95, tip: 1.1, tempers: { rush: 1 } },
+  tourist: { name: '游客', patience: 1.1, tip: 1.8, tempers: { picky: 0.5, easy: 0.35 } },
+  kid: { name: '小朋友', patience: 0.95, tip: 0.5, tempers: { rush: 0.5 } },
 };
 
 /* ----------------------------------------------------------------- stages */
@@ -99,24 +100,24 @@ export const CUSTOMER_TYPES = {
 const LATER = [
   ['老地方见', 'calm', ['ckt', 'hokkien', 'ohchien'], [60, 120, 240]],
   ['学生放学', 'school', ['ckt', 'carrotcake'], [55, 110, 220]],
-  ['外卖响不停', 'rush', ['ckt', 'hokkien'], [90, 180, 360]],
+  ['外卖响不停', 'rush', ['ckt', 'hokkien'], [95, 190, 380]],
   ['加蛋又加辣', 'wishes', ['ckt', 'hokkien', 'ohchien'], [90, 180, 360]],
   ['一家四口', 'family', null, [75, 150, 300]],
   ['旅行巴士停下来', 'tour', ['ckt', 'ohchien', 'carrotcake'], [85, 170, 340]],
   ['蚝煎之夜', 'crowd', ['ohchien', 'ckt'], [110, 220, 440]],
-  ['打烊前一波', 'rush', null, [95, 190, 380]],
-  ['发薪水那天', 'crowd', null, [120, 240, 480]],
-  ['排到马路对面', 'feast', null, [135, 270, 540]],
+  ['打烊前一波', 'rush', null, [105, 210, 420]],
+  ['发薪水那天', 'crowd', null, [110, 220, 440]],
+  ['排到马路对面', 'feast', null, [120, 240, 480]],
   ['街坊来捧场', 'calm', null, [85, 170, 340]],
-  ['球赛散场', 'crowd', ['ckt', 'hokkien', 'carrotcake'], [135, 270, 540]],
-  ['黑白都要', 'wishes', ['ckt', 'carrotcake'], [125, 250, 500]],
-  ['骑手接力', 'rush', null, [150, 300, 600]],
+  ['球赛散场', 'crowd', ['ckt', 'hokkien', 'carrotcake'], [125, 250, 500]],
+  ['黑白都要', 'wishes', ['ckt', 'carrotcake'], [115, 230, 460]],
+  ['骑手接力', 'rush', null, [125, 250, 500]],
   ['阿嫲带孙', 'family', null, [110, 220, 440]],
-  ['外地车牌', 'tour', null, [135, 270, 540]],
-  ['辣到流汗', 'wishes', null, [140, 280, 560]],
+  ['外地车牌', 'tour', null, [125, 250, 500]],
+  ['辣到流汗', 'wishes', null, [135, 270, 540]],
   ['补习班下课', 'school', ['ckt', 'hokkien', 'carrotcake'], [110, 220, 440]],
-  ['佳节前夕', 'crowd', null, [180, 360, 720]],
-  ['一条街最旺', 'feast', null, [180, 360, 720]],
+  ['佳节前夕', 'crowd', null, [150, 300, 600]],
+  ['一条街最旺', 'feast', null, [155, 310, 620]],
 ];
 
 // Level fields (see types.js LevelDef). `stars` are money thresholds for 1/2/3 stars;

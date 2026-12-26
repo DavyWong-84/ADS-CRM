@@ -18,7 +18,7 @@ export function createNews({ getSave, closeSheet, on, plus, steps }) {
       sheetBar(onlyHome ? t('现在有主页了') : t('店里添了新东西'), closeSheet),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
         given.length > 0 && h('div', { class: 'tk-note tks-newsgift' },
-          h('p', { class: 'tk-note__text' }, t('以前过的关，技能碎片都补给你了。到主页的「收藏」里升级：')),
+          h('p', { class: 'tk-note__text' }, t('以前过的关，技能碎片都补给你了。到主页的「后厨」里升级：')),
           h('ul', { class: 'tks-newsgift__row' }, given.map((id) => h('li', null, skillIcon(id), h('b', null, `×${shards[id]}`))))),
         h('ol', { class: 'tk-helplist' }, steps().filter((step) => step.home || !onlyHome).map(helpStep)),
         h('div', { class: 'tk-actions' }, button(t('明白了'), { variant: 'red', onclick: closeSheet })))));

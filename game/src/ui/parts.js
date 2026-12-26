@@ -26,11 +26,18 @@ export function stars(count, cls = '') {
     [0, 1, 2].map((i) => h('i', { class: i < count ? 'is-on' : '' }, glyph('star'))));
 }
 
-/** The top bar of a sheet: back arrow, title, and one optional thing on the right. */
-export function sheetBar(titleText, onBack, right = null) {
+/** The 「！」 of a panel or a bar that is not a sheetBar. */
+export const infoButton = (host, title, content) => h('button', { class: 'tk-info tk-on', type: 'button', 'aria-label': t`${title}：说明`, onclick: () => infoWindow(typeof host === 'function' ? host() : host, title, content()) }, '!');
+
+/**
+ * The top bar of a sheet: back arrow, title, and one optional thing on the right.
+ * `info`: what explains this page, as nodes; it waits behind a 「！」 beside the title.
+ */
+export function sheetBar(titleText, onBack, right = null, info = null) {
   return h('header', { class: 'tk-bar' },
     iconButton('back', t('返回'), onBack),
     h('h2', { class: 'tk-bar__title' }, titleText),
+    info && h('button', { class: 'tk-info tk-on', type: 'button', 'aria-label': t`${titleText}：说明`, onclick: (event) => infoWindow(event.currentTarget.closest('.tk-sheet, .tk-screen'), titleText, info()) }, '!'),
     h('span', { class: 'tk-bar__gap' }),
     right);
 }
@@ -40,3 +47,14 @@ export const helpStep = ({ picture, title, text }, i) => h('li', { class: 'tk-he
   h('span', { class: 'tk-helpstep__no' }, String(i + 1)),
   h('div', { class: 'tk-helpstep__pic' }, picture),
   h('div', { class: 'tk-helpstep__text' }, h('h3', null, title), h('p', null, text)));
+
+/** A paper note over a sheet or a screen, with what a 「！」 has to say. A tap beside it or on the cross puts it away. */
+export function infoWindow(host, titleText, content) {
+  const close = () => box.remove();
+  const box = h('div', { class: 'tk-note-over', onclick: (event) => { if (event.target === box) close(); } },
+    h('div', { class: 'tk-notewin', role: 'dialog', 'aria-modal': 'true', 'aria-label': titleText },
+      h('header', null, h('h3', null, titleText), h('button', { class: 'tk-notewin__close tk-on', type: 'button', 'aria-label': t('关闭'), onclick: close }, glyph('cross'))),
+      h('div', { class: 'tk-notewin__in' }, content)));
+  host.querySelector(':scope > .tk-note-over')?.remove();
+  host.append(box);
+}

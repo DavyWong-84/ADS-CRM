@@ -108,6 +108,11 @@ const TEMPER_ART = {
     + shape('M14.5 13.5C11.5 7.5 17.5 3 22 6.5Z', GOLD) + shape('M37.5 13.5C40.5 7.5 34.5 3 30 6.5Z', GOLD)
     + disc(26, 21.5, 14.2, RED, 2.4) + disc(26, 21.5, 9.8, '#FFFDF3', 1.8)
     + line('M26 15.5V21.5L30.5 19', INK, 2.8),
+  // a cup of tea with all the time in the world
+  easy: () =>
+    line('M17 13C14 10 20 8 17 4M26 13C23 10 29 8 26 4', '#FFFFFF', 2.8)
+    + `<path d="M33 21H38A5.5 5.5 0 0 1 38 32H32" fill="none" stroke="${INK}" stroke-width="6"/><path d="M33 21H38A5.5 5.5 0 0 1 38 32H32" fill="none" stroke="#FFF4DC" stroke-width="2.4"/>`
+    + shape('M8 17H35V27A11 11 0 0 1 24 38H19A11 11 0 0 1 8 27Z', '#FFF4DC') + shape('M11 20H32V23.5H11Z', '#C98A4B', 1.8) + line('M6 42.5H37', INK, 4),
   // a hard-to-please face: one eyebrow up, tongue out for the taste, a star to give
   picky: () =>
     disc(22.5, 24, 19.5, '#FFD27A', 2.4)
@@ -163,7 +168,7 @@ const LOOK_ART = {
 /** The picture of a skill: freeze | boost | tea | double | helper. */
 export const skillIcon = (id) => picture('tkx-svg', (SKILL_ART[id] ?? SKILL_ART.boost)());
 
-/** The mark of a customer with a temper: rush | picky. */
+/** The mark of a customer with a temper: rush | easy | picky. */
 export const temperIcon = (id) => picture('tkx-svg', (TEMPER_ART[id] ?? TEMPER_ART.rush)());
 
 /** A splinter of crystal in the skill's colour, with the skill's mark on it. */
@@ -218,6 +223,6 @@ export function bagPicture() {
     + shape('M118 64C126 44 150 44 146 58C144 66 130 68 118 64ZM118 64C108 46 86 46 90 58C92 66 106 68 118 64Z', '#FFD75E', 4) + disc(118, 64, 7, GOLD, 4)
     // the gold plate with its character
     + disc(98, 144, 40, GOLD, 4.4) + `<circle cx="98" cy="144" r="33" fill="#FFF0BD" stroke="${GOLD_DARK}" stroke-width="2.4"/>`
-    + `<text x="98" y="162" text-anchor="middle" font-size="50" fill="${RED}" style="font-family: var(--tk-font-display)">福</text>`;
+    + `<text x="98" y="162" text-anchor="middle" font-size="50" fill="${RED}" style="font-family: var(--tk-font-sign)">福</text>`;
   return svg;
 }

@@ -1,19 +1,39 @@
 // 钻石: the second money. It is given (the chests of the week, the seventh gift, what opens), never
 // found in a level and never inside a bag; it buys what saves time. PACKS are what real money will buy
 // one day: nothing is connected to a payment, and lucky bags stay for coins only.
-import { giveReward, rewardOf, buySnack, snacksLeft, STAMINA } from './daily.js';
+import { giveReward, rewardOf, buySnack, snacksLeft, today, STAMINA } from './daily.js';
 import { openSkills, skillInfo } from './collection.js';
-import { gearState } from './hero.js';
+import { gearState, heroLevel } from './hero.js';
+import { swapWorth, cardExtras } from './cards.js';
 
 // `needs`: what has to be open for it to be of use. `snack`: the stamina of 「吃点心」 (daily.js buySnack),
 // sold here too: its price, its amount and its count for the day are those of the rule there.
 export const GEM_GOODS = [
   { id: 'stamina', name: '体力便当', gems: STAMINA.snack.gems, reward: { stamina: STAMINA.snack.gives }, snack: true },
-  { id: 'coins', name: '一袋金币', gems: 10, reward: { coins: 6 } },
   { id: 'shards', name: '技能碎片', gems: 15, reward: { shards: 6 }, needs: 'skill' },
   { id: 'wok', name: '镬碎片', gems: 15, reward: { pieces: ['wok', 6] }, needs: 'wok' },
   { id: 'outfit', name: '时装碎片', gems: 15, reward: { pieces: ['outfit', 6] }, needs: 'outfit' },
 ];
+/**
+ * 换金币: `free` times a day for nothing, then `more` times for 钻石. What it gives goes by the level of the
+ * 头家: about what three levels pay a player who has come that far. With a 月卡 more times (cards.js).
+ */
+export const SWAP = { free: 3, more: 10, gems: 5, coins: swapWorth };
+/** { coins, free: how many are left for nothing today, more: how many for 钻石, gems: the price of the next (0: free), short } */
+export function swapState(save, now) {
+  const used = today(save, now).swaps, most = SWAP.more + cardExtras(save, now).swaps;
+  const free = Math.max(0, SWAP.free - used), more = Math.min(most, SWAP.free + most - used), gems = free ? 0 : SWAP.gems;
+  return { coins: SWAP.coins(heroLevel(save).level), free, more: Math.max(0, more), gems, short: Math.max(0, gems - save.gems) };
+}
+export function swapCoins(save, now) {
+  const { coins, free, more, gems, short } = swapState(save, now);
+  if (!free && !more) return { ok: false, reason: 'limit' };
+  if (short) return { ok: false, reason: 'gems', missing: short };
+  save.gems -= gems;
+  save.coins += coins;
+  save.daily.swaps++;
+  return { ok: true, gems, coins };
+}
 export const GEM_PACKS = [{ id: 'small', gems: 60 }, { id: 'middle', gems: 330 }, { id: 'large', gems: 980 }];
 
 const useful = (save, data, needs) => (!needs ? true

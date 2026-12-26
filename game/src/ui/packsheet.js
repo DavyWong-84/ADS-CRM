@@ -4,6 +4,7 @@
 // by the shell (ui.js) after every change of the save.
 import { h } from './dom.js';
 import { sheetBar } from './parts.js';
+import { kitchenTabs } from './kitchen.js';
 import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon, staffIcon, cardIcon, packPicture, GRADE_COLOURS } from './lifeicons.js';
 import { big } from './lifeparts.js';
@@ -22,7 +23,7 @@ function packSections(save, plus) {
       ...Object.keys(LOOK_SLOTS).map((slot) => ({ id: slot, icon: () => pieceIcon(slot), name: LOOK_SLOTS[slot].name, count: kit.pieces[slot] ?? 0, open: ['hero', { slot }] })),
       { id: 'cards', icon: cardIcon, name: t('食材卡'), count: cards, open: ['album', { tab: 'materials' }] },
     ] },
-    { id: 'stock', title: t('建材'), things: MATERIAL_IDS.map((id) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id), open: ['staff', { tab: 'stock' }] })) },
+    { id: 'stock', title: t('建材'), things: [...MATERIAL_IDS, 'nest'].map((id) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id), open: id === 'nest' ? ['staff', { tab: 'merge' }] : ['draw', { kind: 'stock' }] })) },
     { id: 'staff', title: t('员工'), things: GRADES.map(({ letter, name }, grade) => ({
       id: 'grade' + grade, icon: () => staffIcon({ grade, face: grade }), name, letter, colour: GRADE_COLOURS[grade],
       count: save.staff.list.filter((one) => one.grade === grade).length, open: ['staff', { tab: 'team' }],
@@ -41,7 +42,8 @@ export function createPackSheet({ plus, getSave, show, closeSheet }) {
   function render() {
     const sections = packSections(getSave(), plus), top = body.querySelector('.tk-scroll')?.scrollTop ?? 0;
     body.replaceChildren(
-      sheetBar(t('背包'), closeSheet),
+      sheetBar(t('后厨'), closeSheet),
+      kitchenTabs({ show, closeSheet }, 'pack'),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkb-col' }, sections.length
         ? sections.map(({ id, title, things }) => h('section', { class: `tkb-part is-${id}` }, h('h3', { class: 'tkb-title' }, title), h('div', { class: 'tkb-grid' }, things.map(tile))))
         : h('p', { class: 'tkb-none' }, packPicture(), h('span', null, t('背包还是空的'))))));

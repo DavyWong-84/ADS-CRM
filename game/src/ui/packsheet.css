@@ -1,7 +1,7 @@
 /* 背包 (packsheet.js): what the player has collected, in tiles. Prefix tkb-. */
 .tkb-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .tkb-col.tkb-col { gap: 14px; padding-block: 6px 16px; }
-.tkb-title { margin: 0 2px 7px; color: var(--tk-yellow); font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); }
+.tkb-title { margin: 0 2px 7px; color: var(--tk-yellow); font: 700 var(--tk-fs-4)/1.2 var(--tk-font-display); }
 .tkb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 8px; }
 /* the five grades of staff stand in one row */
 .tkb-part.is-staff .tkb-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
@@ -12,8 +12,8 @@
 .tkb-tile:active { translate: 0 3px; box-shadow: 0 1px 0 var(--tk-paper-edge); }
 .tkb-tile__pic { position: relative; display: grid; place-items: center; }
 .tkb-tile__pic .tkm-letter { position: absolute; top: -3px; right: -9px; font-style: normal; }
-.tkb-tile b { font: 400 20px/1.15 var(--tk-font-display); }
+.tkb-tile b { font: 700 var(--tk-fs-5)/1.15 var(--tk-font-display); }
 .tkb-tile small { max-width: 100%; overflow: hidden; font-size: var(--tk-fs-1); line-height: 1.25; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.tkb-none { display: grid; justify-items: center; gap: 10px; margin: 22vh 0 0; color: var(--tk-paper); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); opacity: 0.75; --tk-icon: 84px; }
+.tkb-none { display: grid; justify-items: center; gap: 10px; margin: 22vh 0 0; color: var(--tk-paper); font: 700 var(--tk-fs-4)/1.3 var(--tk-font-display); opacity: 0.75; --tk-icon: 84px; }
 @media (max-height: 700px) { .tkb-col.tkb-col { gap: 10px; padding-block: 2px 10px; } .tkb-tile { min-height: 82px; --tk-icon: 34px; } .tkb-title { margin-bottom: 5px; } }
 @media (min-height: 860px) and (min-width: 380px) { .tkb-tile { min-height: 104px; --tk-icon: 46px; } }

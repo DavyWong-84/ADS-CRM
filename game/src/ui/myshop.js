@@ -3,7 +3,7 @@
 // renovated. The shop itself is 3D and stands behind the overlay (stage/shopfront.js): a screen
 // leaves a window free for it and says through on.front() what it should show there.
 import { h, glyph } from './dom.js';
-import { button, iconButton, coins } from './parts.js';
+import { button, iconButton, coins, infoButton } from './parts.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
@@ -106,7 +106,7 @@ export function createMyShop(ctx) {
         }));
 
       this.el.replaceChildren(
-        h('header', { class: 'tk-bar' }, iconButton('back', t('返回'), () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, t('我的店')), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
+        h('header', { class: 'tk-bar' }, iconButton('back', t('返回'), () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, t('我的店')), infoButton(() => this.el, t('我的店'), () => h('p', null, t('每过 3 关，店里就多一样东西。'), t('星星越多，东西越好。'))), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
         ...[ctx.venueTabs(ids, id, (next) => ctx.show('myshop', { stageId: next }))].filter(Boolean),
         windowEl,
         h('div', { class: 'tk-myshop__foot' }, chips, slot ? versionRow(slot) : summary(id, slots)));
@@ -116,7 +116,7 @@ export function createMyShop(ctx) {
 
   function summary(stageId, slots) {
     const save = ctx.getSave(), got = slots.filter((slot) => decorState(save, slot).version !== null).length;
-    const words = got === 0 ? [t('每过 3 关，店里就多一样东西。'), t('星星越多，东西越好。')] : [t`「${data.STAGES[stageId].name}」的装饰 ${got}/${slots.length} 样。`, t('点上面的图，看看不同的款式。')];
+    const words = [t`装饰 ${got}/${slots.length}`];
     return h('p', { class: 'tk-myshop__note' }, words.map((line) => h('span', { class: 'tk-nowrap' }, line)));
   }
 

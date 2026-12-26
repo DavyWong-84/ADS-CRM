@@ -11,17 +11,17 @@
 .tkd-col { gap: var(--tk-sp-5); padding-top: var(--tk-sp-2); }
 
 /* stamina, at the right of the top bar */
-.tkd-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 6px; border: 2px solid var(--tk-jade); border-radius: var(--tk-r-pill); background: var(--tk-ink); color: #A9F5C4; font: 400 17px/1 var(--tk-font-display); --tk-icon: 26px; }
+.tkd-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 6px; border: 2px solid var(--tk-jade); border-radius: var(--tk-r-pill); background: var(--tk-ink); color: #A9F5C4; font: 700 var(--tk-fs-4)/1 var(--tk-font-display); --tk-icon: 26px; }
 .tkd-chip b { font-weight: 400; }
 
 .tkd-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--tk-sp-3); }
-.tkd-head h3 { color: var(--tk-paper); font: 400 var(--tk-fs-5)/1.25 var(--tk-font-display); }
+.tkd-head h3 { color: var(--tk-paper); font: 700 var(--tk-fs-5)/1.25 var(--tk-font-display); }
 .tkd-head p { color: rgba(255, 244, 220, 0.76); }
 
 /* ------------------------------------------------------- the gift: a week */
 .tkd-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: var(--tk-sp-2); }
 .tkd-leaf { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding-bottom: 5px; border: 2px solid var(--tk-ink); border-radius: 7px; background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-paper); --tk-icon: 30px; }
-.tkd-leaf b { width: 100%; margin-bottom: 4px; border-radius: 4px 4px 0 0; background: #8B7C93; font: 400 var(--tk-fs-3)/1.35 var(--tk-font-display); text-align: center; }
+.tkd-leaf b { width: 100%; margin-bottom: 4px; border-radius: 4px 4px 0 0; background: #8B7C93; font: 700 var(--tk-fs-3)/1.35 var(--tk-font-display); text-align: center; }
 .tkd-leaf:not(.is-taken, .is-today) { background: #E6D9C4; }
 .tkd-leaf.is-next b { background: var(--tk-red); }
 .tkd-leaf.is-last b { background: var(--tk-yellow-edge); }
@@ -31,7 +31,7 @@
 .tkd-leaf.is-taken { box-shadow: none; }
 .tkd-leaf.is-taken > .tk-icon { opacity: 0.35; }
 .tkd-leaf.is-taken b { background: #6C5F78; }
-.tkd-leaf__stamp { position: absolute; left: 50%; top: 24px; display: grid; place-items: center; width: 31px; height: 31px; margin-left: -15.5px; border: 2.5px solid var(--tk-red); border-radius: 50%; background: rgba(255, 244, 220, 0.72); color: var(--tk-red); font-size: 21px; rotate: -12deg; }
+.tkd-leaf__stamp { position: absolute; left: 50%; top: 24px; display: grid; place-items: center; width: 31px; height: 31px; margin-left: -15.5px; border: 2.5px solid var(--tk-red); border-radius: 50%; background: rgba(255, 244, 220, 0.72); color: var(--tk-red); font-size: var(--tk-fs-5); rotate: -12deg; }
 .tkd-leaf__stamp.is-fresh { animation: tk-stamp 0.34s 0.12s ease-out both; }
 
 /* today's leaf, hung on its small one by a notch */
@@ -39,14 +39,14 @@
 .tkd-today::after { content: ''; position: absolute; inset: -6px -6px -10px; z-index: -1; border-radius: 18px; box-shadow: 0 0 26px 6px rgba(255, 200, 50, 0.6); animation: tkd-breathe 1.1s ease-in-out infinite alternate; }
 .tkd-gift { position: relative; z-index: 0; }
 .tkd-today__strip { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: var(--tk-sp-2); padding: 5px var(--tk-sp-3) 4px; border-radius: 9px 9px 0 0; background: var(--tk-red); color: var(--tk-paper); font-size: var(--tk-fs-3); line-height: 1.4; }
-.tkd-today__strip b { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tkd-today__strip b { font: 700 var(--tk-fs-4)/1.3 var(--tk-font-display); }
 .tkd-today__strip::before { content: ''; position: absolute; bottom: calc(100% + 1px); left: calc((var(--day) + 0.5) / 7 * 100%); margin-left: -9px; border: 9px solid transparent; border-top: 0; border-bottom: 10px solid var(--tk-yellow); }
 .tkd-today__in { display: flex; align-items: center; gap: var(--tk-sp-2); padding: var(--tk-sp-3) var(--tk-sp-3) var(--tk-sp-4); }
 .tkd-today__gifts { display: flex; flex: 1; justify-content: space-evenly; min-width: 0; --tk-icon: 56px; }
 .tkd-today__gifts li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.tkd-today__gifts b { margin-top: 2px; color: var(--tk-red); font: 400 var(--tk-fs-5)/1.1 var(--tk-font-display); }
+.tkd-today__gifts b { margin-top: 2px; color: var(--tk-red); font: 700 var(--tk-fs-5)/1.1 var(--tk-font-display); }
 .tkd-today__gifts span { font-size: var(--tk-fs-2); line-height: 1.35; }
-.tkd-claim { flex: none; min-width: 124px; min-height: 64px; font-size: 26px; }
+.tkd-claim { flex: none; min-width: 124px; min-height: 64px; font-size: var(--tk-fs-6); }
 .tkd-claim span { animation: tkd-press 1.1s ease-in-out infinite alternate; }
 .tkd-today.is-last { background: linear-gradient(180deg, #FFF3C4, #FFE08A); }
 .tkd-today.is-last .tkd-today__strip { background: linear-gradient(180deg, #F0A81A, var(--tk-yellow-edge)); }
@@ -54,26 +54,26 @@
 .tkd-tomorrow { display: flex; align-items: center; gap: var(--tk-sp-3); margin-top: var(--tk-sp-3); padding: 9px var(--tk-sp-3); border: 2px solid rgba(255, 244, 220, 0.16); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); }
 .tkd-tomorrow > .tk-glyph { padding: 4px; width: 28px; height: 28px; border-radius: 50%; background: var(--tk-jade); color: #fff; }
 .tkd-tomorrow > span { display: flex; flex-direction: column; color: rgba(255, 244, 220, 0.85); }
-.tkd-tomorrow b { color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-tomorrow b { color: var(--tk-paper); font: 700 var(--tk-fs-3)/1.3 var(--tk-font-display); }
 
 /* ---------------------------------------------------- the points and chests */
 .tkd-points { padding: var(--tk-sp-3) var(--tk-sp-3) var(--tk-sp-3); border: 2px solid var(--tk-ink); border-radius: 18px; background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.12), 0 4px 0 rgba(0, 0, 0, 0.35); }
 .tkd-points__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--tk-sp-2); }
-.tkd-points__head h3 { font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); }
-.tkd-points__now { color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
-.tkd-points__now b { margin-right: 2px; font: 400 34px/1 var(--tk-font-display); }
+.tkd-points__head h3 { font: 700 var(--tk-fs-4)/1.2 var(--tk-font-display); }
+.tkd-points__now { color: var(--tk-yellow); font: 700 var(--tk-fs-3)/1 var(--tk-font-display); }
+.tkd-points__now b { margin-right: 2px; font: 700 var(--tk-fs-6)/1 var(--tk-font-display); }
 .tkd-points__hint { margin-left: auto; color: rgba(255, 244, 220, 0.8); }
-.tkd-points__hint b { color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-points__hint b { color: var(--tk-yellow); font: 700 var(--tk-fs-3)/1.3 var(--tk-font-display); }
 .tkd-track { position: relative; height: 134px; margin: 8px 27px 0 4px; }
 .tkd-track__bar { position: absolute; top: 65px; left: 0; right: -10px; height: 18px; overflow: hidden; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: rgba(12, 8, 28, 0.6); }
 /* the bar goes on a little past the last chest, so its fill is measured on the way to it */
 .tkd-track__bar i { display: block; width: 0; max-width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(180deg, #FFE07A, var(--tk-yellow) 55%, var(--tk-amber)); transition: width 0.8s 0.15s cubic-bezier(0.3, 0.8, 0.4, 1); }
 .tkd-chest { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; width: 58px; margin-left: -29px; text-align: center; }
 .tkd-chest__box { position: relative; display: grid; place-items: center; width: 54px; height: 58px; padding: 0; border: 0; background: none; --tk-icon: 46px; }
-.tkd-chest__at { position: relative; display: grid; place-items: center; min-width: 32px; height: 24px; margin-top: 4px; padding: 0 5px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: #6C6390; color: var(--tk-paper); font: 400 var(--tk-fs-2)/1 var(--tk-font-display); }
+.tkd-chest__at { position: relative; display: grid; place-items: center; min-width: 32px; height: 24px; margin-top: 4px; padding: 0 5px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: #6C6390; color: var(--tk-paper); font: 700 var(--tk-fs-2)/1 var(--tk-font-display); }
 .tkd-chest.is-ready .tkd-chest__at, .tkd-chest.is-open .tkd-chest__at { background: var(--tk-yellow); color: var(--tk-ink); }
 .tkd-chest__holds { display: flex; flex-direction: column; margin-top: 5px; color: rgba(255, 244, 220, 0.82); font-size: var(--tk-fs-1); line-height: 1.3; --tk-icon: 17px; }
-.tkd-chest__holds b { display: inline-flex; align-items: center; justify-content: center; gap: 1px; color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
+.tkd-chest__holds b { display: inline-flex; align-items: center; justify-content: center; gap: 1px; color: var(--tk-paper); font: 700 var(--tk-fs-3)/1.2 var(--tk-font-display); }
 .tkd-chest.is-ready { z-index: 1; }
 .tkd-chest.is-ready .tkd-chest__box::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 214, 92, 0.5) 0 15deg, transparent 15deg 30deg); -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent); mask-image: radial-gradient(closest-side, #000 45%, transparent); animation: tkd-turn 14s linear infinite; }
 .tkd-chest.is-ready .tk-icon.tkl-svg { position: relative; }
@@ -82,7 +82,7 @@
 .tkd-chest.is-shut .tkd-chest__box .tk-icon { filter: saturate(0.75) brightness(0.85); }
 .tkd-chest.is-open .tkd-chest__box .tk-icon { filter: saturate(0.6) brightness(0.7); }
 .tkd-chest.is-open .tkd-chest__holds { opacity: 0.55; }
-.tkd-chest__done { position: absolute; right: 1px; bottom: 5px; display: grid; place-items: center; width: 23px; height: 23px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: 14px; }
+.tkd-chest__done { position: absolute; right: 1px; bottom: 5px; display: grid; place-items: center; width: 23px; height: 23px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: var(--tk-fs-2); }
 .tkd-chest__box.is-fresh .tkd-chest__done { animation: tk-stamp 0.34s 0.12s ease-out both; }
 
 /* ----------------------------------------------------------- the tasks */
@@ -93,19 +93,19 @@
 }
 .tkd-listwrap { position: relative; margin-top: var(--tk-sp-3); }
 .tkd-list__clip { position: absolute; z-index: 1; top: -15px; left: 50%; translate: -50% 0; padding: 4px 22px 5px; border: 2px solid var(--tk-ink); border-radius: 10px; background: var(--tk-red); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 var(--tk-red-edge), 0 3px 0 2px var(--tk-ink); color: var(--tk-paper); white-space: nowrap; }
-.tkd-list__clip h3 { font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkd-list__clip h3 { font: 700 var(--tk-fs-4)/1.25 var(--tk-font-display); }
 .tkd-list__lead { padding: 0 var(--tk-sp-4) 6px; color: rgba(42, 26, 20, 0.78); text-align: center; }
 .tkd-list li + li { border-top: 2px dashed rgba(42, 26, 20, 0.17); }
 .tkd-task { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 10px 6px 12px; border: 0; background: none; text-align: left; }
 button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-task__icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; --tk-icon: 36px; }
 .tkd-task__body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-.tkd-task__text { font: 400 17px/1.2 var(--tk-font-display); }
+.tkd-task__text { font: 700 var(--tk-fs-4)/1.2 var(--tk-font-display); }
 .tkd-task__bar { display: flex; align-items: center; gap: 7px; }
 .tkd-task__bar .tkl-bar { flex: 1; height: 11px; border-width: 1.5px; background: rgba(42, 26, 20, 0.14); --tkl-bar: var(--tk-jade); }
-.tkd-task__bar small { min-width: 53px; color: rgba(42, 26, 20, 0.82); font: 400 var(--tk-fs-2)/1 var(--tk-font-display); }
-.tkd-task__gain { flex: none; color: var(--tk-red); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); white-space: nowrap; }
-.tkd-task > .tk-glyph { margin-left: -5px; color: rgba(42, 26, 20, 0.5); font-size: 15px; }
+.tkd-task__bar small { min-width: 53px; color: rgba(42, 26, 20, 0.82); font: 700 var(--tk-fs-2)/1 var(--tk-font-display); }
+.tkd-task__gain { flex: none; color: var(--tk-red); font: 700 var(--tk-fs-3)/1 var(--tk-font-display); white-space: nowrap; }
+.tkd-task > .tk-glyph { margin-left: -5px; color: rgba(42, 26, 20, 0.5); font-size: var(--tk-fs-3); }
 .tkd-task.is-done, .tkd-task.is-closed { min-height: 48px; }
 .tkd-task.is-done .tkd-task__icon, .tkd-task.is-done .tkd-task__text { opacity: 0.5; }
 .tkd-task__stamp { flex: none; margin-right: 4px; font-size: var(--tk-fs-3); }
@@ -114,31 +114,31 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-task.is-closed small { display: flex; align-items: center; gap: 4px; color: rgba(42, 26, 20, 0.72); font-size: var(--tk-fs-1); line-height: 1.3; }
 
 .tkd-reset { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; color: rgba(255, 244, 220, 0.8); text-align: center; }
-.tkd-reset .tk-glyph { font-size: 17px; }
-.tkd-reset b { color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-reset .tk-glyph { font-size: var(--tk-fs-4); }
+.tkd-reset b { color: var(--tk-yellow); font: 700 var(--tk-fs-3)/1.3 var(--tk-font-display); }
 
 /* before there are tasks */
 .tkd-soon { display: flex; flex-direction: column; align-items: center; gap: var(--tk-sp-2); padding: var(--tk-sp-4); border: 2px dashed rgba(255, 244, 220, 0.3); border-radius: 18px; background: rgba(44, 35, 82, 0.6); text-align: center; }
 .tkd-soon__chests { display: flex; gap: 10px; --tk-icon: 42px; }
 .tkd-soon__chests .tk-icon { filter: saturate(0.5) brightness(0.65); }
-.tkd-soon h3 { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
-.tkd-soon__when { display: inline-flex; align-items: center; gap: 6px; color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-soon h3 { font: 700 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tkd-soon__when { display: inline-flex; align-items: center; gap: 6px; color: var(--tk-yellow); font: 700 var(--tk-fs-3)/1.3 var(--tk-font-display); }
 .tkd-soon .tk-btn { min-width: 170px; margin: var(--tk-sp-1) 0 var(--tk-sp-1); }
 
 /* ---------------------------------------------------------------- 体力 */
 .tkd-panel { gap: var(--tk-sp-3); width: min(100%, 350px); max-height: 100%; padding: var(--tk-sp-4) var(--tk-sp-3) calc(var(--tk-sp-4) + 4px); }
 .tkd-panel > * { flex: none; }
-.tkd-panel .tk-panel__title { margin: 0; font-size: 28px; }
+.tkd-panel .tk-panel__title { margin: 0; font-size: var(--tk-fs-6); }
 .tkd-meter { display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.tkd-meter__number { display: flex; align-items: center; color: rgba(255, 244, 220, 0.8); font: 400 var(--tk-fs-5)/1 var(--tk-font-display); --tk-icon: 52px; }
+.tkd-meter__number { display: flex; align-items: center; color: rgba(255, 244, 220, 0.8); font: 700 var(--tk-fs-5)/1 var(--tk-font-display); --tk-icon: 52px; }
 .tkd-meter__number > span { align-self: flex-end; margin-bottom: 6px; }
-.tkd-meter__have { margin: 0 3px 0 5px; color: #8CF0B0; font: 400 58px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); }
+.tkd-meter__have { margin: 0 3px 0 5px; color: #8CF0B0; font: 700 58px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); }
 .tkd-meter.is-low .tkd-meter__have { color: #FF8A7E; }
 .tkd-meter__bar { align-self: stretch; height: 20px; overflow: hidden; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: rgba(12, 8, 28, 0.6); box-shadow: 0 0 0 2px rgba(255, 244, 220, 0.12); }
 .tkd-meter__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(180deg, #A9F5C4, #3CCB74 50%, #1FA65A); transition: width 0.7s ease-out; }
 .tkd-meter.is-low .tkd-meter__bar i { background: linear-gradient(180deg, #FF9A8E, var(--tk-red)); }
 .tkd-meter__times { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 5px; font-size: var(--tk-fs-3); line-height: 1.4; }
-.tkd-meter__times .tk-glyph { color: var(--tk-yellow); font-size: 17px; }
+.tkd-meter__times .tk-glyph { color: var(--tk-yellow); font-size: var(--tk-fs-4); }
 .tkd-meter__times span + span::before { content: '·'; margin: 0 6px 0 2px; opacity: 0.6; }
 .tkd-meter__cost { display: inline-flex; align-items: center; gap: 5px; padding: 1px 12px 1px 8px; border-radius: var(--tk-r-pill); background: rgba(255, 244, 220, 0.12); color: rgba(255, 244, 220, 0.9); --tk-icon: 20px; }
 
@@ -148,7 +148,7 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-way { display: flex; flex: none; align-items: center; gap: 9px; min-height: 64px; padding: 7px 10px 9px 8px; border-radius: 9px; background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); }
 .tkd-way__icon { flex: none; --tk-icon: 44px; }
 .tkd-way__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.tkd-way__text > b { font: 400 17px/1.25 var(--tk-font-display); }
+.tkd-way__text > b { font: 700 var(--tk-fs-4)/1.25 var(--tk-font-display); }
 .tkd-way__text small { font-size: var(--tk-fs-2); line-height: 1.35; color: rgba(42, 26, 20, 0.82); }
 .tkd-way__text small > span { display: flex; flex-wrap: wrap; gap: 0 7px; }
 .tkd-way__text em { color: #0C7A55; font-style: normal; font-weight: 700; }
@@ -161,11 +161,11 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-way.is-over small { color: inherit; }
 .tkd-way.is-over .tk-icon { filter: grayscale(0.6) brightness(0.75); }
 
-.tkd-rise { position: absolute; z-index: 2; translate: 8px 6px; color: #8CF0B0; font: 400 32px/1 var(--tk-font-display); text-shadow: 0 0 3px var(--tk-ink), 2px 3px 0 var(--tk-ink); pointer-events: none; animation: tkd-rise 0.95s ease-out both; }
+.tkd-rise { position: absolute; z-index: 2; translate: 8px 6px; color: #8CF0B0; font: 700 var(--tk-fs-6)/1 var(--tk-font-display); text-shadow: 0 0 3px var(--tk-ink), 2px 3px 0 var(--tk-ink); pointer-events: none; animation: tkd-rise 0.95s ease-out both; }
 
 /* ------------------------------------------------------------- the reveal */
 .tkd-reveal { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--tk-sp-4); padding: calc(var(--tk-safe-t) + var(--tk-sp-4)) var(--tk-sp-4) calc(var(--tk-safe-b) + var(--tk-sp-4)); overflow: hidden; background: radial-gradient(circle at 50% 44%, rgba(76, 42, 100, 0.97), rgba(30, 21, 60, 0.96) 48%, rgba(13, 9, 30, 0.96) 90%); text-align: center; animation: tk-fade-in 0.14s ease-out both; }
-.tkd-reveal__title { padding: 4px 24px 6px; border: 3px solid var(--tk-ink); border-radius: 13px; background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C); box-shadow: inset 0 0 0 2.5px var(--tk-yellow), inset 0 0 0 4.5px var(--tk-red), 0 5px 0 rgba(0, 0, 0, 0.4); color: var(--tk-red); font: 400 var(--tk-fs-5)/1.4 var(--tk-font-display); rotate: -1.5deg; }
+.tkd-reveal__title { padding: 4px 24px 6px; border: 3px solid var(--tk-ink); border-radius: 13px; background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 45%, #F5B51C); box-shadow: inset 0 0 0 2.5px var(--tk-yellow), inset 0 0 0 4.5px var(--tk-red), 0 5px 0 rgba(0, 0, 0, 0.4); color: var(--tk-red); font: 700 var(--tk-fs-5)/1.4 var(--tk-font-display); rotate: -1.5deg; }
 .tkd-reveal__stage { position: relative; display: grid; place-items: center; width: 210px; height: clamp(150px, 27vh, 210px); --tk-icon: clamp(126px, 21vh, 164px); }
 .tkd-reveal__stage > * { grid-area: 1 / 1; }
 .tkd-reveal__shut { transform-origin: 50% 90%; animation: tkd-shake 0.56s linear both; }
@@ -175,16 +175,16 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-reveal.is-open .tkd-reveal__open { animation: tkd-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .tkd-rays { width: 440px; height: 440px; margin: -140px; background: repeating-conic-gradient(rgba(255, 214, 92, 0.3) 0 12deg, transparent 12deg 24deg); -webkit-mask-image: radial-gradient(closest-side, #000 25%, transparent); mask-image: radial-gradient(closest-side, #000 25%, transparent); animation: tkd-turn 24s linear infinite; }
 .tkd-reveal__got { display: flex; min-height: 48px; flex-direction: column; align-items: center; gap: 10px; }
-.tkd-reveal__got > p { display: flex; align-items: center; gap: 6px; font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); --tk-icon: 32px; }
+.tkd-reveal__got > p { display: flex; align-items: center; gap: 6px; font: 700 var(--tk-fs-4)/1.2 var(--tk-font-display); --tk-icon: 32px; }
 .tkd-reveal .tkl-gifts { gap: var(--tk-sp-2); max-width: 400px; }
-.tkd-reveal .tkl-gift { min-height: 48px; padding: 3px 18px 3px 10px; gap: 8px; font-size: 21px; box-shadow: 0 3px 0 var(--tk-paper-edge), 0 3px 0 2px var(--tk-ink); --tk-icon: 36px; }
+.tkd-reveal .tkl-gift { min-height: 48px; padding: 3px 18px 3px 10px; gap: 8px; font-size: var(--tk-fs-5); box-shadow: 0 3px 0 var(--tk-paper-edge), 0 3px 0 2px var(--tk-ink); --tk-icon: 36px; }
 .tkd-reveal.is-open .tkl-gift { animation: tkd-pop 0.36s cubic-bezier(0.3, 1.6, 0.5, 1) 0.16s both; }
 .tkd-reveal.is-open .tkl-gift:nth-child(2) { animation-delay: 0.28s; }
 .tkd-reveal.is-open .tkl-gift:nth-child(n+3) { animation-delay: 0.4s; }
 .tkd-reveal__ok { min-width: 190px; min-height: 56px; margin-top: var(--tk-sp-2); font-size: var(--tk-fs-5); }
 .tkd-sparks { position: relative; z-index: 1; width: 0; height: 0; pointer-events: none; visibility: hidden; }
 .tkd-reveal.is-open .tkd-sparks { visibility: visible; }
-.tkd-sparks i { position: absolute; left: -11px; top: -11px; rotate: var(--a); color: var(--tk-yellow); font-size: 22px; opacity: 0; }
+.tkd-sparks i { position: absolute; left: -11px; top: -11px; rotate: var(--a); color: var(--tk-yellow); font-size: var(--tk-fs-5); opacity: 0; }
 .tkd-sparks i:nth-child(3n) { color: var(--tk-paper); }
 .tkd-sparks i:nth-child(3n+1) { color: #FF8A7E; }
 .tkd-reveal.is-open .tkd-sparks i { animation: tkd-fly 0.9s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
@@ -193,9 +193,9 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 @media (max-width: 345px) {
   .tkd-week { gap: 3px; }
   .tkd-leaf { --tk-icon: 26px; }
-  .tkd-leaf__stamp { width: 28px; height: 28px; margin-left: -14px; font-size: 18px; }
+  .tkd-leaf__stamp { width: 28px; height: 28px; margin-left: -14px; font-size: var(--tk-fs-4); }
   .tkd-today__gifts { --tk-icon: 46px; }
-  .tkd-claim { min-width: 104px; padding: 0 var(--tk-sp-2); font-size: 23px; }
+  .tkd-claim { min-width: 104px; padding: 0 var(--tk-sp-2); font-size: var(--tk-fs-5); }
   .tkd-chest { width: 48px; margin-left: -24px; }
   .tkd-chest__box { width: 46px; --tk-icon: 40px; }
   .tkd-chest.is-ready .tkd-chest__box .tk-icon { --tk-icon: 44px; }
@@ -204,7 +204,7 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
   .tkd-way__icon { --tk-icon: 38px; }
   .tkd-way .tk-btn { min-width: 70px; padding: 0 9px; }
   .tkd-task { gap: 7px; padding: 6px 7px 6px 8px; }
-  .tkd-task__text { font-size: 16px; }
+  .tkd-task__text { font-size: var(--tk-fs-3); }
 }
 @media (max-height: 600px) {
   .tkd-panel { gap: 9px; padding-top: 10px; }
@@ -229,7 +229,7 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
    签到: the seven days and the fourteen days of bags). Sizes follow the height of the screen.
    ------------------------------------------------------------------------------------------------ */
 .tkd-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; width: 100%; max-width: 480px; margin: 0 auto; padding: 4px var(--tk-sp-3) 0; border-bottom: 3px solid var(--tk-yellow); }
-.tkd-tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 2px 8px; border: 2px solid var(--tk-ink); border-bottom: 0; border-radius: 12px 12px 0 0; background: #3A2E69; color: rgba(255, 244, 220, 0.85); font: 400 17px/1.15 var(--tk-font-display); --tk-icon: 26px; }
+.tkd-tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 2px 8px; border: 2px solid var(--tk-ink); border-bottom: 0; border-radius: 12px 12px 0 0; background: #3A2E69; color: rgba(255, 244, 220, 0.85); font: 700 var(--tk-fs-4)/1.15 var(--tk-font-display); --tk-icon: 26px; }
 .tkd-tab.is-current { background: var(--tk-yellow); color: var(--tk-ink); }
 .tkd-tab .tk-btn__dot { top: -5px; right: -3px; }
 .tkd-col { gap: clamp(8px, 1.4vh, 16px); padding-top: clamp(8px, 1.4vh, 14px); padding-bottom: var(--tk-sp-2); }
@@ -248,19 +248,19 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 /* the week: one line under them */
 .tkd-weekrow { display: flex; align-items: center; gap: 10px; margin-top: clamp(2px, 0.6vh, 8px); padding-top: clamp(4px, 0.9vh, 9px); border-top: 2px dashed rgba(255, 244, 220, 0.18); }
 .tkd-weekrow__head { display: flex; flex: none; flex-direction: column; align-items: flex-start; }
-.tkd-weekrow__head b { color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); }
-.tkd-weekrow__head span { color: var(--tk-yellow); font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tkd-weekrow__head b { color: var(--tk-paper); font: 700 var(--tk-fs-3)/1.15 var(--tk-font-display); }
+.tkd-weekrow__head span { color: var(--tk-yellow); font: 700 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
 .tkd-wtrack { position: relative; flex: 1; height: 58px; margin-right: 22px; }
 .tkd-wtrack .tkd-track__bar { top: 15px; right: -10px; height: 12px; }
 .tkd-wchest { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; width: 44px; margin-left: -22px; }
 .tkd-wchest__box { position: relative; display: grid; place-items: center; width: 44px; height: 42px; padding: 0; border: 0; background: none; --tk-icon: 34px; }
-.tkd-wchest > b { margin-top: -3px; color: rgba(255, 244, 220, 0.8); font: 400 11px/1.2 var(--tk-font-display); }
+.tkd-wchest > b { margin-top: -3px; color: rgba(255, 244, 220, 0.8); font: 700 var(--tk-fs-1)/1.2 var(--tk-font-display); }
 .tkd-wchest.is-shut .tk-icon { filter: saturate(0.75) brightness(0.85); }
 .tkd-wchest.is-open .tk-icon { filter: saturate(0.6) brightness(0.7); }
 .tkd-wchest.is-ready { z-index: 1; }
 .tkd-wchest.is-ready .tk-icon { --tk-icon: 40px; transform-origin: 50% 90%; animation: tkd-wiggle 1.5s ease-in-out infinite; }
 .tkd-wchest.is-ready > b { color: var(--tk-yellow); }
-.tkd-wchest .tkd-chest__done { right: 0; bottom: 2px; width: 19px; height: 19px; font-size: 12px; }
+.tkd-wchest .tkd-chest__done { right: 0; bottom: 2px; width: 19px; height: 19px; font-size: var(--tk-fs-1); }
 
 /* the tasks: two columns of six */
 .tkd-listwrap { margin-top: clamp(8px, 1.4vh, 12px); }
@@ -274,18 +274,18 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 .tkd-task, .tkd-task.is-done, .tkd-task.is-closed { gap: 6px; min-height: clamp(40px, 6.1vh, 52px); padding: 2px 6px 2px 8px; }
 .tkd-task__icon { width: 28px; height: 28px; --tk-icon: 27px; }
 .tkd-task__body { gap: 2px; }
-.tkd-task__text { overflow: hidden; font-size: 14px; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; }
-.tkd-task.is-done .tkd-task__text { font-size: 13px; white-space: normal; text-overflow: clip; }
+.tkd-task__text { overflow: hidden; font-size: var(--tk-fs-2); line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; }
+.tkd-task.is-done .tkd-task__text { font-size: var(--tk-fs-2); white-space: normal; text-overflow: clip; }
 .tkd-task__bar { gap: 5px; }
 .tkd-task__bar .tkl-bar { height: 9px; }
 .tkd-task__bar small { min-width: 0; font-size: var(--tk-fs-1); }
-.tkd-task__tick { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: 13px; }
-.tkd-task.is-closed small { gap: 2px; font-size: 11px; line-height: 1.15; white-space: nowrap; }
-.tkd-task.is-closed small .tk-glyph { font-size: 11px; }
+.tkd-task__tick { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: var(--tk-fs-2); }
+.tkd-task.is-closed small { gap: 2px; font-size: var(--tk-fs-1); line-height: 1.15; white-space: nowrap; }
+.tkd-task.is-closed small .tk-glyph { font-size: var(--tk-fs-1); }
 .tkd-reset { font-size: var(--tk-fs-2); }
-@media (max-width: 389px) { .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; white-space: normal; } .tkd-task__icon { width: 24px; height: 24px; --tk-icon: 24px; } }
+@media (max-width: 389px) { .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tk-fs-2); white-space: normal; } .tkd-task__icon { width: 24px; height: 24px; --tk-icon: 24px; } }
 @media (max-height: 720px) { .tkd-col.is-tasks .tkd-reset, .tkd-list__lead { display: none; } .tkd-list { padding-top: 18px; } }
-html[lang="th"] .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 1.2; white-space: normal; }
+html[lang="th"] .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tk-fs-1); line-height: 1.2; white-space: normal; }
 html[lang="th"] .tkd-task.is-closed small { display: none; }
 
 /* the fourteen days of free bags */
@@ -293,22 +293,35 @@ html[lang="th"] .tkd-task.is-closed small { display: none; }
 .tkd-opening.is-ready { box-shadow: inset 0 0 0 2px var(--tk-yellow), 0 0 14px rgba(255, 200, 50, 0.45); }
 .tkd-opening__pic { flex: none; }
 .tkd-opening__text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.tkd-opening__text b { font: 400 var(--tk-fs-3)/1.25 var(--tk-font-display); }
+.tkd-opening__text b { font: 700 var(--tk-fs-3)/1.25 var(--tk-font-display); }
 .tkd-opening__text small { display: flex; align-items: center; gap: 4px; color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-2); }
-.tkd-opening__go { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); white-space: nowrap; }
+.tkd-opening__go { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--tk-yellow); font: 700 var(--tk-fs-3)/1 var(--tk-font-display); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- 钻石 */
-.tkd-gemcount { display: flex; align-items: center; justify-content: center; gap: 6px; color: #9BE6FF; font: 400 44px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); --tk-icon: 44px; }
+.tkd-gemcount { display: flex; align-items: center; justify-content: center; gap: 6px; color: #9BE6FF; font: 700 44px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); --tk-icon: 44px; }
 .tkd-gemcount b { font-weight: 400; }
 .tkd-gemfrom { color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-2); line-height: 1.35; text-align: center; }
 .tkd-gempanel .tkd-way__buy { min-width: 76px; }
 .tkd-gempanel .tkd-way { min-height: 54px; padding: 4px 8px 6px; }
 .tkd-gempanel .tkd-way__icon { --tk-icon: 36px; }
 .tkd-gempanel .tkd-ways { gap: 6px; }
-@media (max-height: 700px) { .tkd-gempanel { gap: 8px; padding-top: 10px; } .tkd-gemfrom { display: none; } .tkd-gemcount { font-size: 34px; --tk-icon: 34px; } .tkd-packs p { display: none; } .tkd-gempanel .tkd-way { min-height: 48px; } }
+@media (max-height: 700px) { .tkd-gempanel { gap: 8px; padding-top: 10px; } .tkd-gemfrom { display: none; } .tkd-gemcount { font-size: var(--tk-fs-6); --tk-icon: 34px; } .tkd-packs p { display: none; } .tkd-gempanel .tkd-way { min-height: 48px; } }
 .tkd-packs { padding: 8px 10px; border: 2px dashed rgba(255, 244, 220, 0.3); border-radius: 14px; text-align: center; }
-.tkd-packs h3 { font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-packs h3 { font: 700 var(--tk-fs-3)/1.3 var(--tk-font-display); }
 .tkd-packs ul { display: flex; justify-content: center; gap: 8px; margin: 5px 0 4px; }
-.tkd-packs li { display: flex; align-items: center; gap: 3px; padding: 4px 10px; border: 2px solid var(--tk-ink); border-radius: 10px; background: rgba(12, 8, 28, 0.5); color: #9BE6FF; font: 400 var(--tk-fs-3)/1 var(--tk-font-display); opacity: 0.75; --tk-icon: 20px; }
+.tkd-packs li { display: flex; align-items: center; gap: 3px; padding: 4px 10px; border: 2px solid var(--tk-ink); border-radius: 10px; background: rgba(12, 8, 28, 0.5); color: #9BE6FF; font: 700 var(--tk-fs-3)/1 var(--tk-font-display); opacity: 0.75; --tk-icon: 20px; }
 .tkd-packs li b { font-weight: 400; }
 .tkd-packs p { color: rgba(255, 244, 220, 0.7); font-size: var(--tk-fs-1); }
+
+/* 邮箱 */
+.tkd-mail__title { display: flex; align-items: center; justify-content: center; }
+.tkd-mail__title .tk-info { margin-right: -38px; }
+.tkd-mail__none { display: grid; justify-items: center; gap: 6px; margin: 10px 0; --tk-icon: 74px; }
+.tkd-mail__over { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; font-size: var(--tk-fs-2); --tk-icon: 20px; }
+.tkd-letter { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+.tkd-letter .tkd-way__text { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tkd-letter .tkd-way__text small { white-space: nowrap; }
+.tkd-letter__in { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 3px 16px; --tk-icon: 20px; }
+.tkd-letter > .tkd-way__icon { grid-row: 1 / 3; }
+.tkd-letter__in > span { display: inline-flex; align-items: center; gap: 3px; }
+.tkd-letter__in b { font: 700 var(--tk-fs-4)/1 var(--tk-font-body); font-variant-numeric: tabular-nums; }

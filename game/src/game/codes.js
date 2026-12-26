@@ -17,6 +17,7 @@ import { openShops } from './business.js';
 import { recruit, STAFF_NAMES } from './staff.js';
 import { heroLevel, addXp, XP_NEXT, MAX_LEVEL } from './hero.js';
 import { SKILL_ORDER } from './powers.js';
+import { CARD_IDS, turnOn } from './cards.js';
 
 /**
  * What a code brings, all of it optional:
@@ -28,6 +29,7 @@ import { SKILL_ORDER } from './powers.js';
  *   stock       { material: count } of staff.js MATERIALS
  *   staff       [grade, perk] of each who comes to work (staff.js GRADES, PERKS); their faces go round by turns
  *   heroLevel   the 头家 is brought up to this level, if he is below it
+ *   cards       the 终身卡 and a 月卡 (cards.js); what they give at once is in the pack anyway
  *   unlockAll   the switch 全部解锁 of the settings is turned on
  *   allTrade    every venue trades from now on, its levels done or not: without a shop, staff and stock are of no use
  */
@@ -49,6 +51,7 @@ const CODES = [
     heroLevel: 60,
     unlockAll: true,
     allTrade: true,
+    cards: true,
   },
 ];
 
@@ -107,6 +110,7 @@ export function redeem(save, data, now, random, text) {
   const given = giveReward(save, data, now, random, plain), filled = staminaState(save, data, now).have - had;
   // stamina ends at STAMINA.most: the gift says what was really added
   result.gifts.push(...given.flatMap((gift) => (gift.kind !== 'stamina' ? [gift] : filled > 0 ? [{ ...gift, count: filled }] : [])));
+  if (code.cards) for (const id of CARD_IDS) turnOn(save, now, id);
   if (code.coins) keep({ kind: 'coins', amount: code.coins });
   if (code.everySkill) for (const skill of SKILL_ORDER) keep({ kind: 'shards', skill, count: code.everySkill });
   if (code.everyCard) for (const ingredient of openIngredients(save, data)) keep({ kind: 'card', ingredient, count: code.everyCard });

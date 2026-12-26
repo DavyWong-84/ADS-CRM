@@ -651,7 +651,8 @@ export function createStage({ canvas, styleName = 'night' }) {
           const a = b.actors.get(c.uid);
           if (!a || a.leaving || c.state !== 'waiting') continue;
           a.greet -= dt;
-          setMood(a, a.greet > 0 ? 'happy' : c.patience > 0.5 ? 'neutral' : c.patience > 0.22 ? 'impatient' : 'angry');
+          const calm = c.temper === 'rush' ? 0.78 : c.temper === 'easy' ? 0.36 : 0.5;      // whoever is in a hurry shows it at once
+          setMood(a, a.greet > 0 ? 'happy' : c.patience > calm ? 'neutral' : c.patience > 0.22 ? 'impatient' : 'angry');
         }
       } else {
         for (const v of b.slots) {

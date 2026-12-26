@@ -79,6 +79,21 @@ const HOME_ART = {
 export const packPicture = () => picture('tkl-svg', line('M17 11C17 3.500 31 3.500 31 11', INK, 5.4) + line('M17 11C17 4 31 4 31 11', '#8A5A2C', 2.4)
   + shape('M10 22C10 13 15 9 24 9S38 13 38 22V38A5 5 0 0 1 33 43H15A5 5 0 0 1 10 38Z', '#3DAE8B', 2.4) + shape('M10 25H6.500A2.500 2.500 0 0 0 4 27.500V36A2.500 2.500 0 0 0 6.500 38.500H10ZM38 25H41.500A2.500 2.500 0 0 1 44 27.500V36A2.500 2.500 0 0 1 41.500 38.500H38Z', '#2B8A6D', 2.2)
   + shape('M10.500 20C16 25.500 32 25.500 37.500 20C38 12.500 33 9 24 9S10 12.500 10.500 20Z', '#57CBA6', 2.2) + shape('M15.500 29H32.500V38.500H15.500Z', '#2B8A6D', 2.2) + shape('M21 21.500H27V28A3 3 0 0 1 21 28Z', GOLD, 2));
+/** 邮箱: a red post box on its foot */
+export const mailIcon = () => picture('tkl-svg', shape('M20.500 32H27.500V44H20.500Z', '#8A5A2C', 2.2) + shape('M5 33V18C5 11.500 9.500 8 15 8H33C38.500 8 43 11.500 43 18V33Z', RED, 2.4) + shape('M5 33V18C5 11.500 9.500 8 15 8S25 11.500 25 18V33Z', '#F4685F', 2.4)
+  + line('M10.500 20H19.500', INK, 3) + shape('M33 21V12.500H40V17H35.500', GOLD, 2));
+/** 终身卡: a golden card with a cook's hat on it */
+export const passIcon = () => picture('tkl-svg', shape('M8 9H40A4 4 0 0 1 44 13V37A4 4 0 0 1 40 41H8A4 4 0 0 1 4 37V13A4 4 0 0 1 8 9Z', '#2B211B', 2.4) + `<path d="M9 11.800H39A2.200 2.200 0 0 1 41.200 14V36A2.200 2.200 0 0 1 39 38.200H9A2.200 2.200 0 0 1 6.800 36V14A2.200 2.200 0 0 1 9 11.800Z" fill="none" stroke="#F0C050" stroke-width="1.800"/>`
+  + flat('M17 27C12 26 12 19 17 18.300C18 13.800 22.500 13.300 24 16C25.500 13.300 30 13.800 31 18.300C36 19 36 26 31 27L30.300 30.500H17.700Z', '#FFD66B') + flat('M17.500 32.200H30.500V35H17.500Z', '#FFD66B'));
+/** 月卡: the red card, a moon on it */
+export const monthIcon = () => picture('tkl-svg', shape('M8 9H40A4 4 0 0 1 44 13V37A4 4 0 0 1 40 41H8A4 4 0 0 1 4 37V13A4 4 0 0 1 8 9Z', '#B4231C', 2.4) + `<path d="M9 11.800H39A2.200 2.200 0 0 1 41.200 14V36A2.200 2.200 0 0 1 39 38.200H9A2.200 2.200 0 0 1 6.800 36V14A2.200 2.200 0 0 1 9 11.800Z" fill="none" stroke="#F0C050" stroke-width="1.800"/>`
+  + flat('M27.500 14.500A10.800 10.800 0 1 0 34 29A9.200 9.200 0 0 1 27.500 14.500Z', '#FFD66B'));
+/** 扫荡: a broom over the coins of a level */
+export const sweepIcon = () => picture('tkl-svg', `<g transform="rotate(38 24 24)">${shape('M21.500 -1H26.500V22H21.500Z', '#B97B3E', 2.2)}${shape('M17 21H31V27H17Z', RED, 2.2)}${shape('M16.500 27H31.500L35.500 44H12.500Z', GOLD, 2.4)}${line('M20 31L18.500 43M24 31V43M28 31L29.500 43', INK, 1.7)}</g>` + shape(STAR(37, 36, 7.500), '#FFE48A', 2));
+/** 收钱: an open till with coins */
+export const cashIcon = () => picture('tkl-svg', disc(17, 15, 8, GOLD, 2.2) + disc(31, 15, 8, GOLD, 2.2) + disc(24, 10.500, 8, '#FFE08A', 2.2) + shape('M5 21H43V42H5Z', JADE, 2.4) + shape('M3 18.500H45V26H3Z', '#57CBA6', 2.4) + disc(24, 34, 4.600, CREAM, 2));
+/** 开张礼: a red present with a yellow ribbon */
+export const presentIcon = () => picture('tkl-svg', shape('M7 22H41V43H7Z', RED, 2.4) + shape('M4 14H44V23H4Z', '#F4685F', 2.4) + shape('M20 14H28V43H20Z', GOLD, 2.2) + shape('M24 14C16 14 11.500 11 13 7S21.500 5.500 24 14C26.500 5.500 33.500 3 35 7S32 14 24 14Z', GOLD, 2.3));
 /** 食材卡: two cards, a leaf on the upper one. */
 export const cardIcon = () => picture('tkl-svg', `<g transform="rotate(-13 24 24)">${shape('M8 9H29V38H8Z', '#F2B46A', 2.4)}</g>` + shape('M18 9.500H41V42H18Z', CREAM, 2.4)
   + shape('M29.500 34C22 30 22.500 21.500 32.500 17.500C38.500 24.500 37 32 29.500 34Z', JADE, 2.2) + line('M29.500 35.500C29.500 29 30.500 25 32.500 21.500', INK, 1.6));
@@ -89,19 +104,13 @@ export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
 export const GRADE_COLOURS = ['#F4EFE3', '#3DBE6E', '#FFD23F', '#E5342B', '#F2A100'];
-const SKIN = ['#F3B184', '#E39C6C', '#F8CBA6'], HAIR = ['#2A1A14', '#5B3A1E', '#8A8A93', '#1B1535'];
-/** A member of staff: a face under a cook's hat, the band in the colour of the grade; a star on it for the highest. */
+/** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
+export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
+/** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): twelve people as in STAFF_NAMES, each in the clothes of the five grades. */
 export function staffIcon({ grade, face }) {
-  const skin = SKIN[face % SKIN.length], hair = HAIR[face % HAIR.length], long = face % 2 === 1;
-  return picture('tkl-svg',
-    (long ? shape('M9.5 28C8.5 19 15 15 24 15S39.5 19 38.5 28C38.5 35 36 39.500 33 41H15C12 39.500 9.500 35 9.500 28Z', hair, 2.2) : '')
-    + disc(24, 30, 12, skin, 2.4)
-    + (long ? '' : flat('M12.6 26C14 21.500 18.500 20 24 20S34 21.500 35.4 26C30 23.500 18 23.500 12.6 26Z', hair))
-    + dot(19.6, 30.5, 1.7, INK) + dot(28.4, 30.5, 1.7, INK) + dot(16.6, 34, 2, 'rgba(229, 52, 43, 0.3)') + dot(31.4, 34, 2, 'rgba(229, 52, 43, 0.3)')
-    + line('M20.500 35.6C22.800 37.4 25.2 37.4 27.500 35.6', INK, 1.8, 'stroke-linecap="round"')
-    + shape('M13.500 20C8 19 7.500 10.500 13.500 9.500C14.500 4.200 21 3.500 24 7C27 3.500 33.500 4.200 34.500 9.500C40.500 10.500 40 19 34.500 20Z', '#FFFDF3', 2.4)
-    + shape('M13 18.500H35V23H13Z', GRADE_COLOURS[grade], 2.2)
-    + (grade === 4 ? flat(STAR(24, 13, 4.6), '#F2A100') : ''));
+  const pic = document.createElement('img');
+  Object.assign(pic, { className: 'tk-icon tkl-staff' + (grade === 4 ? ' is-s' : ''), src: `assets/staff/${face % 12}-${grade}.webp`, alt: '', draggable: false });
+  return pic;
 }
 
 const STOCK_ART = {
@@ -114,6 +123,9 @@ const STOCK_ART = {
   // 霓虹灯: a sign board with glowing tubes
   neon: () => shape('M9 8H39A3 3 0 0 1 42 11V31A3 3 0 0 1 39 34H9A3 3 0 0 1 6 31V11A3 3 0 0 1 9 8Z', '#2A1B4D', 2.4) + line('M13.500 27V15L19.500 27V15', '#FF5FA2', 2.8, 'stroke-linecap="round" stroke-linejoin="round"')
     + line('M25 15H33M25 21H31M25 27H33M25 15V27', '#5BE0E6', 2.8, 'stroke-linecap="round"') + line('M17 34V42M31 34V42', INK, 2.4),
+  // 燕窝: a pale nest of threads in a blue bowl
+  nest: () => shape('M9 23C9 13.500 15.500 8 24 8S39 13.500 39 23Z', '#FFF4DC', 2.4) + line('M13 20C17 12.500 23 11.500 28 13M16 22C20 15.500 28 14.500 35 19.500M22 22C26 18.500 31 18.500 35.500 22.500', '#D8B878', 1.9, 'stroke-linecap="round"')
+    + shape('M4.500 22.500H43.500C43.500 33 36.500 39.500 24 39.500S4.500 33 4.500 22.500Z', '#3C73C8', 2.4) + flat('M7.500 25H40.500C40.200 26.700 39.700 28.200 39 29.500H9C8.300 28.200 7.800 26.700 7.500 25Z', '#7FAEEE') + shape('M16.500 39H31.500V43.500H16.500Z', '#26508F', 2.2),
 };
 export const stockIcon = (id) => picture('tkl-svg', STOCK_ART[id]());
 /** 建材包: a wooden crate. */

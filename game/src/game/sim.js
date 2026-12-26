@@ -254,6 +254,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   const roots = buildTries(stage, variants);
   const usedIngredients = new Set(variants.filter((v) => roots[v.station]).flatMap((v) => [...v.base, ...v.extras]));
   const arrivals = planCustomers(level, data, seededRandom(seed));
+  const moods = seededRandom(seed * 31 + 9);          // whose temper it is, and how much longer or shorter each one waits
+  for (const plan of arrivals) { plan.temperRoll = moods(); plan.nerve = moods() * 2 - 1; }
   if (powers?.regulars) seatRegulars(arrivals, powers.regulars, variantByKey, seededRandom(seed * 17 + 5));
   let closing = 0;                  // seconds since 不打烊 was lost
   const seatsInUse = Math.min(level.maxWaiting, stage.counterSlots);
@@ -357,7 +359,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       uid: arrived, type: plan.type, pos, state: 'arriving', angry: false, patience: 1,
       items: plan.dishes.map((dish) => ({ ...copyDish(dish), served: false })),
       paid: 0,
-      temper: plan.regular ? null : temperOf(plan.type),
+      temper: plan.regular ? null : temperOf(plan.type, plan.temperRoll),
       regular: plan.regular ?? null,             // { id, hearts, seed } of someone who comes often
       secret: plan.regular?.secret ?? false,     // he only says 老样子: the order is not shown
       greeted: false,
@@ -366,16 +368,21 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     seats[pos] = {
       timer: 0, bill: 0, tips: 0,
       patienceMax: level.patience * plan.hurry * data.CUSTOMER_TYPES[plan.type].patience * loadout.patienceMul
-        * (powers?.tempers[customer.temper]?.patienceMul ?? 1),
+        * (powers?.tempers[customer.temper]?.patienceMul ?? 1) * (1 + (powers?.nerve ?? 0) * plan.nerve),
     };
     if (arrived < arrivals.length) nextArrivalAt = state.time + arrivals[arrived].gap;
     if (level.endless && arrived > 1 && arrived % level.endless.wave === 1) emit('wave', { number: Math.floor(arrived / level.endless.wave) + 1 });
     emit('customerArrive', { customer: { ...customer, items: customer.items.map((item) => ({ ...item, mods: [...item.mods] })) } });
   }
 
-  // A type can have a temper once the level is far enough (powers.js TEMPERS); null = none.
-  function temperOf(type) {
-    return Object.keys(powers?.tempers ?? {}).find((id) => powers.tempers[id].types.includes(type)) ?? null;
+  // The tempers begin once the level is far enough (powers.js TEMPERS); null = an ordinary customer.
+  function temperOf(type, roll) {
+    let from = 0;
+    for (const [id, share] of Object.entries(data.CUSTOMER_TYPES[type].tempers ?? {})) {
+      if (powers?.tempers[id] && roll >= from && roll < from + share) return id;
+      from += share;
+    }
+    return null;
   }
 
   function losePatience(customer, seat, seconds) {

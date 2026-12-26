@@ -48,20 +48,33 @@ export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
 // the shards are rare: red packets and bags hold few, a player who only cooks ends near level 2.
 export const SHARDS_FOR_LEVEL = [4, 6, 8, 10, 13, 16, 20, 24, 29, 34, 40, 46, 53, 60];
 export const FREE_USES = [1, 8, 15];              // the levels at which a skill comes along once, twice, three times
+export const BRING = 1;                           // so many skills come along into a level, one more with a 月卡 (cards.js)
 export const MAX_EXTRA_USES = 2;                  // of one skill, bought before one level
 
 /* ---------------------------------------------------------------- tempers */
 
-// Difficulty by the kind of customer. Which customers have a temper follows from their type.
+// The first three venues are for learning to cook: everybody there is an ordinary customer. From the
+// fourth on a venue has one kind of temper, two at the most (TEMPERS_AT); how likely it is follows from
+// the type (data.js CUSTOMER_TYPES). There nobody waits exactly as long as the next one either (NERVE).
+// `news`: in the first venue with this temper, the level whose card says what it pays, and from which
+// it does.
+export const NERVE = 0.1;
 export const TEMPERS = {
   rush: {
-    name: '赶时间', from: 'hawker-19', types: ['office', 'rider'], patienceMul: 0.85, quickTipMul: 3, quickPatience: 0.4,
+    name: '赶时间', news: 9, patienceMul: 0.65, quickTipMul: 3, quickPatience: 0.4,
     line: '等得比别人短。趁他还没急就上菜，小费给三倍！',
   },
+  easy: { name: '慢慢来', patienceMul: 1.4 },
   picky: {
-    name: '嘴刁', from: 'hawker-29', types: ['tourist', 'grandma'], perfectTipMul: 2,
+    name: '嘴刁', news: 3, perfectTipMul: 2,
     line: '火候「刚刚好」，小费两倍；不够准，一分小费都没有。',
   },
+};
+// Venue by venue, in the order of the road (the ones after 'restaurant' are still in coming.js).
+export const TEMPERS_AT = {
+  restaurant: ['rush'], alor: ['easy'], ipoh: ['picky'], penang: ['rush', 'easy'], melaka: ['picky', 'easy'],
+  ketam: ['rush'], gaya: ['rush', 'picky'], kuching: ['easy'], ktv: ['rush', 'picky'], genting: ['picky', 'easy'],
+  kltower: ['rush', 'easy'], sky118: ['rush', 'picky'],
 };
 
 /* ------------------------------------------- talking to the customers */
@@ -172,16 +185,18 @@ export const GEAR_NEEDS = { 1: { level: 5 }, 10: { level: 30, points: 25 }, 20: 
 // so a bag there costs more and holds more (`sizes`, by the venue the shop has grown into).
 export const BAG = {
   from: 'hawker-7',
-  perDay: 10,                                            // bags sold in a day
+  // What one bag costs, by the round of ten levels the player has come to. Nothing limits how many are
+  // drawn but the coins, so the prices are set by a player who puts all he has into them (tools/simtest.cjs --life).
+  prices: [200, 400, 800, 1000, 1500, 2000, 3000, 5000, 7000, 9000, 12000, 15000],
   odds: { coins: 50, shards: 14, card: 20, pieces: 14, look: 2 },   // percent; look: a whole one, always 普通
-  // the coins inside: a little back most of the time, now and then the big one. On average
-  // about two fifths of the price comes back, so bags never pay for themselves
-  coinSizes: [{ name: '小包', weight: 70 }, { name: '中包', weight: 25 }, { name: '大奖', weight: 5 }],
+  // the coins inside, as shares of the price: a little back most of the time, now and then the big one.
+  // On average about two fifths of the price comes back, so bags never pay for themselves
+  coinSizes: [{ name: '小包', weight: 70, share: [0.2, 0.6] }, { name: '中包', weight: 25, share: [0.88, 1.28] }, { name: '大奖', weight: 5, share: [3.88, 3.88] }],
   sizes: {
-    hawker: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2] },
-    kopitiam: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2] },
-    daichow: { price: 200, five: 900, coins: [[40, 120], [168, 268], [688, 688]], shards: [3, 5], cards: [1, 3] },
-    restaurant: { price: 400, five: 1800, coins: [[80, 240], [328, 528], [1388, 1388]], shards: [4, 7], cards: [2, 3] },
+    hawker: { shards: [2, 4], cards: [1, 2] },
+    kopitiam: { shards: [2, 4], cards: [1, 2] },
+    daichow: { shards: [3, 5], cards: [1, 3] },
+    restaurant: { shards: [4, 7], cards: [2, 3] },
   },
   pieces: [2, 5],                              // of a wok or of clothes, whatever the size of the shop
   sameCard: 0.7,

@@ -2,7 +2,7 @@
 // functions on the Save object; `now` is always handed in (milliseconds, see clock()).
 //
 //   save.stamina { have: 42, at: 1766700000000 }      `have` as it was at the time `at`
-//   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, bags: 3 }
+//   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3 }
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
 //   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
@@ -11,11 +11,12 @@ import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpe
 import { BAG, SKILL_ORDER } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
+import { cardExtras } from './cards.js';
 
 /* ---------------------------------------------------------------- stamina */
 
 export const STAMINA = {
-  max: 55, level: 5, seconds: 60,      // with the ten 精力 everybody begins with: 60
+  max: 115, level: 5, seconds: 60,     // with the ten 精力 everybody begins with: 120, enough for 24 levels
   most: 999,                           // gifts may fill it past its limit, it only does not come back by itself then
   snack: { gives: 60, gems: 10, perDay: 3 },     // the one way to buy it: for 钻石, only so many a day
 };
@@ -52,7 +53,8 @@ export function spendStamina(save, data, now, count = STAMINA.level) {
 
 // Stamina is bought with 钻石 and nothing else. 「吃点心」 on the stamina panel and the 体力便当 of the diamond
 // shelf (gems.js) are this one purchase: the same price, the same amount, one count for the day.
-export const snacksLeft = (save, now) => Math.max(0, STAMINA.snack.perDay - today(save, now).snacks);
+export const snacksADay = (save, now) => STAMINA.snack.perDay + cardExtras(save, now).snacks;       // more with a 月卡 (cards.js)
+export const snacksLeft = (save, now) => Math.max(0, snacksADay(save, now) - today(save, now).snacks);
 export function buySnack(save, data, now) {
   const { gives, gems } = STAMINA.snack;
   if (snacksLeft(save, now) <= 0) return { ok: false, reason: 'limit' };
@@ -67,13 +69,9 @@ export function buySnack(save, data, now) {
 
 /* ------------------------------------------------------------- lucky bags */
 
-/** Only so many are sold in a day, so that they stay something to look forward to when coins no longer matter. */
-export const bagsLeft = (save, now) => Math.max(0, BAG.perDay - today(save, now).bags);
 export function buyBags(save, count, data, now, random) {
-  if (bagsLeft(save, now) < count) return { ok: false, reason: 'limit', left: bagsLeft(save, now) };
   const price = bagCost(save, count, data), result = openBags(save, count, data, random);
   if (!result.ok) return result;
-  save.daily.bags += count;
   note(save, data, now, { spend: price });
   return result;
 }
@@ -93,7 +91,7 @@ export function secondsToMidnight(now) {
 /** save.daily of today; a new day begins with an empty sheet. A clock that was set back does not begin one. */
 export function today(save, now) {
   const day = dayOf(now);
-  if (day > save.daily.day) save.daily = { day, done: {}, chests: [], gift: false, snacks: 0, bags: 0 };
+  if (day > save.daily.day) save.daily = { day, done: {}, chests: [], gift: false, snacks: 0, swaps: 0 };
   return save.daily;
 }
 
@@ -124,14 +122,15 @@ export function takeGift(save, data, now, random) {
 }
 
 /** What a reward would be right now, without giving it: { stamina, coins, shards, bag, gems }. `coins` of a table are counted in bags. */
-export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, bag, gems });
+// 燕窝 is for the staff: there is none before a venue trades
+export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0, nest = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, bag, gems, nest: shopsOpen(save, data).length ? nest : 0 });
 
 /**
  * Gives a reward of a table and says what it was, as gifts (ui/lifeparts.js giftParts). Besides what rewardOf
  * names: skill [id, count] (shards of that skill), pieces [slot, count], cards (count, of one ingredient).
  */
 export function giveReward(save, data, now, random, reward) {
-  const { stamina, coins, shards, bag, gems } = rewardOf(save, data, reward), got = [];
+  const { stamina, coins, shards, bag, gems, nest } = rewardOf(save, data, reward), got = [];
   const keep = (gift) => { keepGift(save, gift); got.push(gift); };
   if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
   if (coins) keep({ kind: 'coins', amount: coins });
@@ -140,6 +139,7 @@ export function giveReward(save, data, now, random, reward) {
     const open = openSkills(save, data), growing = open.filter((id) => skillInfo(save, id).need !== null), from = growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
     keep({ kind: 'shards', skill: from[Math.min(from.length - 1, Math.floor(random() * from.length))], count: shards });
   }
+  if (nest) keep({ kind: 'stock', id: 'nest', count: nest });
   if (reward.skill) keep({ kind: 'shards', skill: reward.skill[0], count: reward.skill[1] });
   if (reward.pieces) keep({ kind: 'pieces', slot: reward.pieces[0], count: reward.pieces[1] });
   if (reward.cards) keep(cardGift(save, data, random, reward.cards));
@@ -179,7 +179,7 @@ export const WEEK_CHESTS = [
   { at: 200, shards: 4, gems: 5 },
   { at: 300, bag: 2, gems: 10 },
   { at: 450, shards: 6, gems: 10 },
-  { at: 600, bag: 5, gems: 20 },
+  { at: 600, bag: 5, gems: 20, nest: 3 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);

@@ -8,13 +8,13 @@ import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from 
 import { cameTo } from '../game/save.js';
 import { LAYOUTS, layoutFrom } from '../game/layouts.js';
 import { layoutPicture } from './layouts.js';
-import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon } from './lifeicons.js';
+import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon, monthIcon } from './lifeicons.js';
 import { bar, giftParts } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus, levelUp }) {
   const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
-  const { newIn, openSkills, levelSkills, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
+  const { newIn, openSkills, levelSkills, broughtSkills, bringLimit, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
   const { LEVELS_IN_ROUND, LEVELS_IN_VENUE } = plus.balance;
   // the first level that can be played once the first 不打烊 is open
   const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[1]].levels[0].id;      // the first venue is done: it trades
@@ -99,41 +99,57 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
 
   function newNote(level) {
     const fresh = newIn(level.id);
-    if (fresh.skill) return note(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, t('每一关可以用一次'), SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value));
+    if (fresh.skill) return note(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, null, SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value));
     if (fresh.temper) return note(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, null, TEMPERS[fresh.temper].line);
     if (fresh.bag) return note(t('新玩意'), bagIcon(), t('福袋'), t`在主页，${bagSize(getSave(), data).price} 金币抽一包`, t('里面有金币、技能碎片、食材卡，还有镬和时装的碎片。'));
     if (fresh.greet) return note(t('新玩意'), h('span', { class: 'tks-helpsay' }, t('马上来！')), GREET.name, null, GREET.line);
     if (fresh.regulars) return note(t('新客人'), heart(), REGULARS.name, Object.values(REGULARS.people).map((person) => person.name).join(t('、')), REGULARS.line);
-    if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在主页的「收藏」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
+    if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在主页的「后厨」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
     const layout = layoutFrom(level.id);
     if (layout) return note(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, null, t('点「摆食材」就能换，每间店可以摆得不一样。'));
     return null;
   }
 
-  // The skills that come along, each with a button that buys one more use for this level.
+  // One skill comes along, two with a 月卡: a tap chooses it. Below: one more use of it for this level.
   function shelf(level, rerender) {
-    const ids = levelSkills(level.like ?? level.id, data);
+    const save = getSave(), ids = levelSkills(level.like ?? level.id, data);
     if (!ids.length) return null;
     // another level, or the coins went elsewhere meanwhile: chosen afresh
-    if (shelfLevel !== level.id || owing() > getSave().coins) { shelfLevel = level.id; bought = {}; }
-    const left = getSave().coins - owing();
+    if (shelfLevel !== level.id || owing() > save.coins) { shelfLevel = level.id; bought = {}; }
+    const taken = broughtSkills(save, level, data, on.now()), limit = bringLimit(save, on.now()), left = save.coins - owing();
+    const buy = (id) => {
+      const extra = bought[id] ?? 0, { price, name } = SKILLS[id];
+      if (extra >= MAX_EXTRA_USES) return h('span', { class: 'tks-shelf__full' }, t('带满了'));
+      return h('button', { class: 'tks-shelf__buy tk-on' + (left < price ? ' is-poor' : ''), type: 'button', 'aria-label': t`多带一次${name}，${price} 金币`,
+        onclick: () => {
+          if (left < price) { sfx('error'); toast(t`金币不够，还差 ${price - left}`); return; }
+          sfx('buy');
+          bought[id] = extra + 1;
+          rerender();
+        } }, h('span', { class: 'tks-shelf__small' }, skillIcon(id)), h('b', null, '+1'), coinIcon(), String(price));
+    };
+    const choose = (id) => () => {
+      if (taken.includes(id)) return;
+      on.bringSkill(id);
+      const now = broughtSkills(getSave(), level, data, on.now());
+      if (!now.includes(id)) { sfx('error'); return; }          // the new skill of this level keeps its place
+      for (const one of Object.keys(bought)) if (!now.includes(one)) delete bought[one];
+      sfx('tap');
+      rerender();
+    };
     return h('div', { class: 'tks-shelf' },
-      h('div', { class: 'tks-shelf__head' }, h('b', null, t('带去的技能')), coins(left)),
+      h('div', { class: 'tks-shelf__head' }, h('b', null, t`带 ${limit} 个技能`),
+        plus.pass.offered(save, data) && plus.cards.cardExtras(save, on.now()).skills === 0 && ids.length > limit && h('button', { class: 'tks-shelf__more tk-on', type: 'button', onclick: () => { sfx('tap'); show('pass'); } }, monthIcon(), t('月卡 +1')),
+        coins(left)),
       h('ul', { class: 'tks-shelf__row' }, ids.map((id) => {
-        const extra = bought[id] ?? 0;
-        return h('li', { class: 'tks-shelf__item' },
-          h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${skillInfo(getSave(), id).uses + extra}`)),
-          h('span', { class: 'tks-shelf__name' }, SKILLS[id].short),
-          extra < MAX_EXTRA_USES
-            ? h('button', { class: 'tks-shelf__buy tk-on' + (left < SKILLS[id].price ? ' is-poor' : ''), type: 'button', 'aria-label': t`多带一次${SKILLS[id].name}，${SKILLS[id].price} 金币`,
-              onclick: () => {
-                if (left < SKILLS[id].price) { sfx('error'); toast(t`金币不够，还差 ${SKILLS[id].price - left}`); return; }
-                sfx('buy');
-                bought[id] = extra + 1;
-                rerender();
-              } }, h('span', null, '+1'), coinIcon(), String(SKILLS[id].price))
-            : h('span', { class: 'tks-shelf__full' }, t('带满了')));
-      })));
+        const has = taken.includes(id);
+        return h('li', { class: 'tks-shelf__item' + (has ? ' is-taken' : '') },
+          h('button', { class: 'tks-shelf__pick tk-on', type: 'button', 'aria-pressed': String(has), 'aria-label': SKILLS[id].name, onclick: choose(id) },
+            h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${skillInfo(save, id).uses + (bought[id] ?? 0)}`)),
+            h('span', { class: 'tks-shelf__name' }, SKILLS[id].short),
+            has && h('i', { class: 'tks-shelf__tick' }, glyph('check'))));
+      })),
+      h('div', { class: 'tks-shelf__buys' }, taken.map(buy)));
   }
 
   /** The extra uses chosen on the card of this level, and their price; asked for once, when the level starts. */
@@ -282,17 +298,17 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
     { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
     { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
-    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店 ${LEVELS_IN_VENUE} 关都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。扩建要金币和建材，员工看店会多赚：都在主页的「经营」里。` },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店 ${LEVELS_IN_VENUE} 关都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。点街上的店可以扩建，要金币和建材。员工看店会多赚，在主页的「员工」里派。` },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
     { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋，一天最多 ${BAG.perDay} 包。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和后厨'), text: t`金币可以抽福袋。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
 
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +100'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物') };
+  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +100'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天') };
   const tryout = {
     el: h('section', { class: 'tk-overlay', hidden: true }),
     render() {

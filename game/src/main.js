@@ -314,7 +314,7 @@ function startLevel(levelId, paidUses = {}) {
   }
   G.paidUses = paidUses;
   G.lesson = lessonOf(level);
-  const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true });
+  const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true, now: life.callbacks.now() });
   if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
   G.skillsUsed = 0;
@@ -350,7 +350,7 @@ function arrangeTrays(then) {
   // until the player has moved a tray once, a hand shows how: from the first tray to the one beside it
   const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id));
   const demo = !G.save.seen.trayMoved && from && to && from.visible && to.visible ? { from, to } : null;
-  ui.show('arrange', { start: then === 'start', demo, stageId });
+  ui.show('arrange', { start: then === 'start', demo, stageId, level: G.entry.level });
 }
 
 // The guided steps a level begins with, or null: its own, or the lesson about skills and red packets

@@ -17,12 +17,12 @@
 .tks-skill__face svg { width: var(--tk-icon); height: var(--tk-icon); }
 .tks-skill__name {
   position: absolute; left: 50%; bottom: 0; translate: -50% 0; padding: 0 7px; border-radius: 6px; white-space: nowrap;
-  border: 2px solid var(--tk-ink); background: var(--tks-c); color: #fff; font: 400 14px/1.25 var(--tk-font-display);
+  border: 2px solid var(--tk-ink); background: var(--tks-c); color: #fff; font: 700 var(--tk-fs-2)/1.25 var(--tk-font-display);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
 }
 .tks-skill__count {
   position: absolute; right: 0; top: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
-  border: 2px solid var(--tk-ink); background: var(--tk-red); color: #fff; font: 700 14px/18px var(--tk-font-body); text-align: center;
+  border: 2px solid var(--tk-ink); background: var(--tk-red); color: #fff; font: 700 var(--tk-fs-2)/18px var(--tk-font-body); text-align: center;
 }
 .tks-skill:active .tks-skill__face { translate: 0 2px; box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--tks-c) 45%, transparent), 0 1px 0 var(--tk-ink); }
 .tks-skill.is-empty { filter: grayscale(1) brightness(0.72); }
@@ -47,7 +47,7 @@
 
 .tk-float__in.tks-float {
   display: flex; align-items: center; gap: 4px; padding: 3px 10px 3px 6px; border: 2.5px solid var(--tk-ink); border-radius: var(--tk-r-pill);
-  background: var(--tk-paper); color: var(--tk-ink); font-size: 17px; --tk-icon: 28px;
+  background: var(--tk-paper); color: var(--tk-ink); font-size: var(--tk-fs-4); --tk-icon: 28px;
 }
 .tks-float svg { flex: none; width: 28px; height: 28px; }
 
@@ -66,18 +66,21 @@
 .is-double .tk-money { box-shadow: 0 0 0 3px var(--tk-yellow), 0 0 22px 6px rgba(255, 200, 50, 0.75); }
 .is-double .tk-money::after {
   content: '×2'; position: absolute; right: -8px; bottom: -12px; padding: 0 8px; border: 2px solid var(--tk-ink); border-radius: 9px;
-  background: var(--tk-red); color: #fff; font: 400 20px/1.25 var(--tk-font-display); rotate: -8deg;
+  background: var(--tk-red); color: #fff; font: 700 var(--tk-fs-5)/1.25 var(--tk-font-display); rotate: -8deg;
 }
 .tk-banner.tks-banner { color: #fff; font-size: 40px; text-shadow: 0 3px 0 var(--tk-ink), 0 0 18px var(--tks-c), 0 0 4px var(--tk-ink); animation-duration: 1.1s; }
 
 /* what kind of customer it is: pinned to the slip's upper corner */
 .tks-temper {
   position: absolute; left: -6px; top: -13px; display: flex; align-items: center; gap: 2px; padding: 0 7px 0 2px; rotate: -4deg;
-  border: 2px solid var(--tk-ink); border-radius: 8px; color: #fff; font: 400 15px/1.35 var(--tk-font-display); white-space: nowrap; --tk-icon: 20px; z-index: 2;
+  border: 2px solid var(--tk-ink); border-radius: 8px; color: #fff; font: 700 var(--tk-fs-3)/1.35 var(--tk-font-display); white-space: nowrap; --tk-icon: 20px; z-index: 2;
 }
 .tks-temper svg { width: 20px; height: 20px; }
 .tks-temper--rush { background: #D7261C; }
 .tks-temper--picky { background: #6A3FB5; }
+.tks-temper--easy { background: #17835F; }
+.tks-temper--rush svg { animation: tks-tick 1.1s ease-in-out infinite; }
+@keyframes tks-tick { 0%, 60%, 100% { rotate: 0deg; } 68%, 84% { rotate: 14deg; } 76%, 92% { rotate: -14deg; } }
 
 @media (prefers-reduced-motion: reduce) {
   .tks-packet__in, .tks-skill.is-called .tks-skill__face, .tks-fx--boost { animation: none !important; }
@@ -85,11 +88,11 @@
 }
 
 /* ---------------------------------------------- the additions to the menus */
-.tks-trial { position: absolute; left: calc(var(--tk-safe-l, 0px) + 14px); top: calc(var(--tk-safe-t) + 20px); margin: 0; padding: 1px 12px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-jade); color: #fff; font: 400 15px/1.5 var(--tk-font-display); }
+.tks-trial { position: absolute; left: calc(var(--tk-safe-l, 0px) + 14px); top: calc(var(--tk-safe-t) + 20px); margin: 0; padding: 1px 12px; border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-jade); color: #fff; font: 700 var(--tk-fs-3)/1.5 var(--tk-font-display); }
 .tk-street .tk-plate { position: relative; }
 .tks-platetag {
   position: absolute; right: -2px; top: -20px; display: flex; align-items: center; gap: 3px; padding: 0 8px 0 4px; rotate: 1.5deg; --tk-icon: 18px;
-  border: 2px solid var(--tk-ink); border-radius: 8px; background: var(--tk-jade); color: #fff; font: 400 14px/1.4 var(--tk-font-display); white-space: nowrap;
+  border: 2px solid var(--tk-ink); border-radius: 8px; background: var(--tk-jade); color: #fff; font: 700 var(--tk-fs-2)/1.4 var(--tk-font-display); white-space: nowrap;
 }
 .tks-platetag svg { width: 18px; height: 18px; }
 .tks-note .tk-note__tag { background: var(--tk-jade); color: #fff; }
@@ -97,27 +100,30 @@
 .tks-note__icon svg { display: block; width: 56px; height: 56px; }
 .tks-note__icon .tk-glyph { color: var(--tk-yellow-edge); }
 .tks-shelf { width: 100%; padding: 10px 12px 12px; border: 2px solid rgba(255, 244, 220, 0.28); border-radius: var(--tk-r-plastic); background: var(--tk-night-up); color: var(--tk-paper); }
-.tks-shelf__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font: 400 17px/1.3 var(--tk-font-display); }
-.tks-shelf__row { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.tks-shelf__item { flex: 0 1 84px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tks-shelf__head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 700 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tks-shelf__head > :last-child { margin-left: auto; }
+.tks-shelf__more { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 9px 0 5px; border: 1.5px solid rgba(240, 196, 104, 0.8); border-radius: 999px; background: #6B0E10; color: #FFE3A0; font: 700 var(--tk-fs-2)/1 var(--tk-font-body); white-space: nowrap; --tk-icon: 20px; }
+.tks-shelf__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 84px); justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tks-shelf__pick { position: relative; display: grid; justify-items: center; gap: 3px; width: 100%; min-height: 72px; padding: 7px 2px 5px; border: 2px solid rgba(255, 244, 220, 0.22); border-radius: 12px; background: rgba(255, 244, 220, 0.06); color: var(--tk-paper); font: inherit; }
+.tks-shelf__item:not(.is-taken) .tks-shelf__pick > * { opacity: 0.55; }
+.tks-shelf__item.is-taken .tks-shelf__pick { border-color: var(--tk-yellow); background: rgba(255, 200, 50, 0.17); }
+.tks-shelf__tick { position: absolute; top: -8px; right: -5px; display: grid; place-items: center; width: 21px; height: 21px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-yellow); color: var(--tk-ink); font-size: 12px; }
 .tks-shelf__icon { position: relative; --tk-icon: 40px; }
 .tks-shelf__icon svg { width: 40px; height: 40px; }
-.tks-shelf__icon b { position: absolute; right: -12px; bottom: -2px; padding: 0 4px; border-radius: 7px; background: var(--tk-red); color: #fff; font-size: 13px; line-height: 1.4; }
-.tks-shelf__name { font-size: 13px; white-space: nowrap; }
-.tks-shelf__buy { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-height: 44px; padding: 0 4px; border: 2px solid var(--tk-ink); border-radius: 10px; background: var(--tk-yellow); color: var(--tk-ink); font: 700 14px/1 var(--tk-font-body); white-space: nowrap; }
-.tks-shelf__buy svg { width: 16px; height: 16px; }
-@media (max-width: 389px) {
-  .tks-shelf__row { gap: 6px; }
-  .tks-shelf__buy { flex-wrap: wrap; align-content: center; row-gap: 1px; padding: 0; }
-  .tks-shelf__buy span { flex-basis: 100%; }
-}
+.tks-shelf__icon b { position: absolute; right: -10px; bottom: -2px; padding: 0 4px; border-radius: 7px; background: var(--tk-red); color: #fff; font-size: var(--tk-fs-2); line-height: 1.4; }
+.tks-shelf__name { max-width: 100%; overflow: hidden; font-size: var(--tk-fs-2); text-overflow: ellipsis; white-space: nowrap; }
+.tks-shelf__buys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 9px; }
+.tks-shelf__buy { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 6px; border: 2px solid var(--tk-ink); border-radius: 10px; background: var(--tk-yellow); color: var(--tk-ink); font: 700 var(--tk-fs-3)/1 var(--tk-font-body); white-space: nowrap; --tk-icon: 18px; }
+.tks-shelf__buy svg { width: 18px; height: 18px; }
+.tks-shelf__small svg { display: block; width: 28px; height: 28px; }
+.tks-shelf__buy b { margin-right: 6px; font-size: var(--tk-fs-4); }
 .tks-shelf__buy.is-poor { filter: grayscale(0.8) brightness(0.8); }
-.tks-shelf__full { display: grid; place-items: center; min-height: 44px; font-size: 13px; opacity: 0.75; }
+.tks-shelf__full { display: grid; place-items: center; min-height: 44px; font-size: var(--tk-fs-2); opacity: 0.75; }
 .tks-gifts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed rgba(42, 26, 20, 0.3); }
-.tks-gifts__title { font-size: 13px; opacity: 0.75; }
-.tks-gifts__item { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border-radius: 8px; background: rgba(255, 200, 50, 0.35); font-size: 14px; white-space: nowrap; }
+.tks-gifts__title { font-size: var(--tk-fs-2); opacity: 0.75; }
+.tks-gifts__item { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border-radius: 8px; background: rgba(255, 200, 50, 0.35); font-size: var(--tk-fs-2); white-space: nowrap; }
 .tks-gifts__item svg { width: 20px; height: 20px; }
-.tks-billnote { margin: 0; font-size: 13px; opacity: 0.75; }
+.tks-billnote { margin: 0; font-size: var(--tk-fs-2); opacity: 0.75; }
 
 /* ------------------------------------------------- talking to the customers */
 .tks-heart { display: inline-block; width: 15px; height: 14px; flex: none; background: #E8413A; clip-path: path('M7.5 14C3 10.4 0 7.7 0 4.3 0 1.8 1.9 0 4.1 0c1.4 0 2.7.7 3.4 1.8C8.2.7 9.5 0 10.9 0 13.1 0 15 1.8 15 4.3c0 3.4-3 6.1-7.5 9.7z'); }
@@ -126,21 +132,21 @@
 .tks-wave.is-shown { opacity: 1; }
 .tks-wave span {
   position: absolute; left: 0; top: 0; translate: -50% -50%; padding: 1px 9px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px;
-  background: #fff; color: var(--tk-ink); font: 400 17px/1.4 var(--tk-font-display); white-space: nowrap; box-shadow: 0 2px 0 rgba(42, 26, 20, 0.6);
+  background: #fff; color: var(--tk-ink); font: 700 var(--tk-fs-4)/1.4 var(--tk-font-display); white-space: nowrap; box-shadow: 0 2px 0 rgba(42, 26, 20, 0.6);
   animation: tks-ask 0.9s ease-in-out infinite alternate;
 }
 @keyframes tks-ask { from { transform: scale(0.96); } to { transform: scale(1.1); } }
-.tk-float__in.tks-call { padding: 1px 10px; border: 2px solid var(--tk-ink); border-radius: 12px; background: var(--tk-yellow); color: var(--tk-ink); font-size: 19px; }
-.tk-float__in.tks-reply { display: flex; align-items: center; gap: 4px; padding: 1px 10px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px; background: #fff; color: var(--tk-ink); font-size: 18px; }
+.tk-float__in.tks-call { padding: 1px 10px; border: 2px solid var(--tk-ink); border-radius: 12px; background: var(--tk-yellow); color: var(--tk-ink); font-size: var(--tk-fs-4); }
+.tk-float__in.tks-reply { display: flex; align-items: center; gap: 4px; padding: 1px 10px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px; background: #fff; color: var(--tk-ink); font-size: var(--tk-fs-4); }
 .tks-temper--regular { background: #B5406B; padding-left: 5px; gap: 4px; }
 .tks-temper--regular .tks-heart { background: #FFD0DC; }
-.tks-temper small { font: 700 12px/1 var(--tk-font-body); }
+.tks-temper small { font: 700 var(--tk-fs-1)/1 var(--tk-font-body); }
 .tks-usual {
   position: absolute; inset: 6px 4px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; z-index: 1;
   background: var(--tk-paper); border: 2px dashed rgba(181, 64, 107, 0.65); border-radius: 8px; color: #8E2B52; text-align: center; transition: opacity 0.25s, scale 0.25s;
 }
-.tks-usual b { font: 400 27px/1.15 var(--tk-font-display); }
-.tks-usual small { font-size: 12px; line-height: 1.25; padding: 0 4px; }
+.tks-usual b { font: 700 var(--tk-fs-6)/1.15 var(--tk-font-display); }
+.tks-usual small { font-size: var(--tk-fs-1); line-height: 1.25; padding: 0 4px; }
 .tks-usual.is-told { opacity: 0; scale: 1.15; }
 @media (prefers-reduced-motion: reduce) { .tks-wave span { animation: none; } }
 
@@ -158,32 +164,32 @@
 }
 .tks-endless:active { translate: 0 3px; box-shadow: none; }
 .tks-endless.is-locked { filter: grayscale(0.7) brightness(0.75); }
-.tks-endless__name { flex: none; font: 400 26px/1.1 var(--tk-font-display); color: var(--tk-yellow); }
+.tks-endless__name { flex: none; font: 700 var(--tk-fs-6)/1.1 var(--tk-font-display); color: var(--tk-yellow); }
 .tks-endless__body { flex: 1; min-width: 0; }
-.tks-endless__body b { display: block; font-size: 15px; }
-.tks-endless__body small { display: block; font-size: 12.5px; opacity: 0.85; }
-.tks-endless__record { margin: 6px 0; font: 400 20px/1.3 var(--tk-font-display); color: var(--tk-yellow); }
+.tks-endless__body b { display: block; font-size: var(--tk-fs-3); }
+.tks-endless__body small { display: block; font-size: var(--tk-fs-1); opacity: 0.85; }
+.tks-endless__record { margin: 6px 0; font: 700 var(--tk-fs-5)/1.3 var(--tk-font-display); color: var(--tk-yellow); }
 .tks-helppic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; --tk-icon: 40px; }
 .tks-helppic svg { width: 40px; height: 40px; }
-.tks-helpsay { padding: 1px 8px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px; background: #fff; color: var(--tk-ink); font: 400 17px/1.4 var(--tk-font-display); white-space: nowrap; }
+.tks-helpsay { padding: 1px 8px; border: 2px solid var(--tk-ink); border-radius: 12px 12px 12px 3px; background: #fff; color: var(--tk-ink); font: 700 var(--tk-fs-4)/1.4 var(--tk-font-display); white-space: nowrap; }
 
 /* ------------------------------------------------------------- 熟客 sheet */
 .tks-newsgift__row { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
 .tks-newsgift__row li { display: flex; align-items: center; gap: 4px; }
 .tks-newsgift__row svg { width: 34px; height: 34px; }
-.tks-newsgift__row b { font: 400 var(--tk-fs-3)/1 var(--tk-font-display); }
-.tks-friends__lead { margin: 0 0 12px; font-size: 14px; }
+.tks-newsgift__row b { font: 700 var(--tk-fs-3)/1 var(--tk-font-display); }
+.tks-friends__lead { margin: 0 0 12px; font-size: var(--tk-fs-2); }
 .tks-friends__list { display: grid; gap: 12px; margin: 0; padding: 0 0 20px; list-style: none; }
 .tks-friend { display: grid; grid-template-columns: 92px 1fr; gap: 0 12px; padding: 8px; border: 2.5px solid var(--tk-ink); border-radius: var(--tk-r-plastic); background: var(--tk-paper); color: var(--tk-ink); }
 .tks-friend__face { width: 92px; height: 92px; border-radius: 12px; background: linear-gradient(#FFD27A, #F59B52); overflow: hidden; --tk-icon: 92px; }
 .tks-friend__face img { display: block; width: 92px; height: 92px; }
-.tks-friend h3 { margin: 4px 0; font: 400 22px/1.2 var(--tk-font-display); }
-.tks-friend p { margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+.tks-friend h3 { margin: 4px 0; font: 700 var(--tk-fs-5)/1.2 var(--tk-font-display); }
+.tks-friend p { margin: 6px 0 0; font-size: var(--tk-fs-2); line-height: 1.35; }
 .tks-friend .tks-lives .is-gone { background: rgba(42, 26, 20, 0.16); }
 .tks-friend__likes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 8px 0 0; padding: 8px 0 0; border-top: 1.5px dashed rgba(42, 26, 20, 0.3); list-style: none; text-align: center; --tk-icon: 48px; }
 .tks-friend__likes li { display: grid; justify-items: center; min-width: 0; }
-.tks-friend__likes b { font-size: 13px; white-space: nowrap; }
-.tks-friend__likes small { font-size: 11px; opacity: 0.65; }
+.tks-friend__likes b { font-size: var(--tk-fs-2); white-space: nowrap; }
+.tks-friend__likes small { font-size: var(--tk-fs-1); opacity: 0.65; }
 .tks-friend.is-stranger .tks-friend__face { background: #CDBFA4; }
 .tks-friend.is-stranger .tks-friend__face img { filter: brightness(0) opacity(0.45); }
 

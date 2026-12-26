@@ -1,10 +1,10 @@
 // What a venue that trades needs besides coins: building materials (建材) for every step up, and staff
-// (员工) who mind it. Staff come in five grades, are hired for coins, can be sent on errands, and three
-// of one grade can be trained into one of the next. Materials and staff begin with the first venue that
+// (员工) who mind it. Staff come in five grades, are drawn for coins, can be sent on errands, and ten
+// of one grade become one of the next (the two highest steps also ask for 燕窝). Materials and staff begin with the first venue that
 // trades, that is after the 30 levels of the first venue: nothing of this shows before. Pure functions on
 //   save.stock = { brick: 0, wood: 0, tile: 0, neon: 0 }
 //   save.staff = { next: 1, list: [{ id, grade, perk, face, attr }], posts: { hawker: [id] }, jobs: [{ task, who, until }],
-//                  day: '', done: [taskId], crates: 0, hires: 0 }      (day, done, crates, hires: of today)
+//                  day: '', done: [taskId] }      (done: of that day)
 // Nothing here costs real money; every price is in coins.
 
 const HOUR = 3600000;
@@ -24,8 +24,14 @@ export const MATERIALS = {
   wood: { name: '木料', from: 2 },
   tile: { name: '瓦片', from: 6 },
   neon: { name: '霓虹灯', from: 11 },
+  // 升级食材: no building asks for it. It is what the ten 师傅 (名厨) need besides themselves to become one
+  // 名厨 (厨神), and comes from two places only: one of the errands, and the last chest of the week.
+  nest: { name: '燕窝', from: null },
 };
-export const MATERIAL_IDS = Object.keys(MATERIALS);
+export const MATERIAL_IDS = Object.keys(MATERIALS).filter((id) => MATERIALS[id].from !== null);
+/** Ten in one go cost a tenth less, whatever is drawn: bags, staff or materials. */
+export const MANY = 10;
+export const dealOf = (price, count) => (count >= MANY / 2 ? Math.round(price * count * 0.9) : price * count);
 
 /** What the step up TO `level` (2 to 20) asks for, whatever the venue: about 100 crates for all 19 steps of one building. */
 export function needsOf(level) {
@@ -38,11 +44,13 @@ export function needsOf(level) {
   return MATERIAL_IDS.filter((id) => needs[id] > 0).map((id) => ({ id, need: needs[id] }));
 }
 
-/** 建材包: one thing in each. A few coins come back now and then; it never pays for itself. */
+/**
+ * 建材包: one thing in each. `price`: in lucky bags (collection.js drawPrice), as many as he has coins for; so are
+ * the few `coins` that come back now and then: it never pays for itself.
+ */
 export const CRATE = {
-  price: 150,
-  perDay: 10,
-  odds: [[{ id: 'brick', count: 3 }, 38], [{ id: 'wood', count: 2 }, 28], [{ id: 'tile', count: 2 }, 16], [{ id: 'neon', count: 1 }, 8], [{ coins: [60, 120] }, 10]],
+  price: 1,
+  odds: [[{ id: 'brick', count: 3 }, 38], [{ id: 'wood', count: 2 }, 28], [{ id: 'tile', count: 2 }, 16], [{ id: 'neon', count: 1 }, 8], [{ coins: [0.4, 0.8] }, 10]],
 };
 
 export const stockOf = (save, id) => save.stock[id] ?? 0;
@@ -73,9 +81,10 @@ export const PERKS = {
 /** Attributes of the 头家 that staff can add to. Speed comes from his own points and the stoves alone. */
 export const STAFF_ATTRS = ['strength', 'craft', 'energy', 'charm'];
 export const STAFF_NAMES = ['阿明', '小芬', '阿强', '丽丽', '福伯', '珍姐', '阿龙', '梁太', '阿杰', '美凤', '钟叔', '苏姨'];
-export const HIRE = { price: 300, perDay: 5, most: 40 };
-/** So many of one grade, all free, are trained into one of the next. */
-export const TRAIN = 3;
+/** `price`: in lucky bags, like that of a 建材包: all three draws cost the same; `most`: room in the house. */
+export const HIRE = { price: 1, most: 99 };
+/** By the grade that is given: so many of it, all free, become one of the next; `nest`: the 燕窝 that step asks for besides. */
+export const MERGE = { people: [10, 10, 5, 5], nest: [0, 0, 5, 5] };
 
 /** Seats in a building of that level: 1, from level 6 two, from 11 three, from 16 four. */
 export const seatsOf = (level) => 1 + Math.floor((Math.max(1, level) - 1) / 5);
@@ -85,7 +94,7 @@ export const staffNeeded = (level) => seatsOf(level) - 1;
 /** save.staff of today: what is counted by the day begins anew. A clock that was set back does not begin a day. */
 export function staffToday(save, now) {
   const d = new Date(now), two = (n) => String(n).padStart(2, '0'), day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-  if (day > save.staff.day) Object.assign(save.staff, { day, done: [], crates: 0, hires: 0 });
+  if (day > save.staff.day) Object.assign(save.staff, { day, done: [] });
   return save.staff;
 }
 
@@ -132,26 +141,40 @@ export function staffPoints(save) {
 /** Chance of one thing more in a 建材包: what the 采购 who mind a venue add up to. */
 export const crateLuck = (save) => Math.min(1, posted(save).reduce((sum, one) => sum + (worth(one).crate ?? 0), 0));
 
-export const hiresLeft = (save, now) => Math.max(0, HIRE.perDay - staffToday(save, now).hires);
-/** Hires one for coins: mostly 学徒, a 厨神 once in two hundred. */
-export function hire(save, now, random) {
-  if (hiresLeft(save, now) < 1) return { ok: false, reason: 'limit' };
-  if (save.staff.list.length >= HIRE.most) return { ok: false, reason: 'full' };
-  if (save.coins < HIRE.price) return { ok: false, reason: 'coins', missing: HIRE.price - save.coins };
-  save.coins -= HIRE.price;
-  save.staff.hires++;
-  const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
-  return { ok: true, price: HIRE.price, one: addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length) };
+/** Draws `count` of them for coins (`bag`: the price of a lucky bag now): mostly 学徒, a 厨神 once in two hundred. @returns {{ ok, price?, list? }} */
+export function hire(save, bag, random, count = 1) {
+  const price = dealOf(HIRE.price * bag, count);
+  if (save.staff.list.length + count > HIRE.most) return { ok: false, reason: 'full' };
+  if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
+  save.coins -= price;
+  const list = Array.from({ length: count }, () => {
+    const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
+    return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
+  });
+  return { ok: true, price, list };
 }
 
-/** Grades of which three are free to be trained into one of the next. */
-export const trainable = (save) => GRADES.map((_, grade) => grade).filter((grade) => grade < GRADES.length - 1 && freeStaff(save).filter((one) => one.grade === grade).length >= TRAIN);
-/** Three free ones of a grade become one of the next: he keeps the name and the perk of the first. */
-export function train(save, grade) {
-  const three = freeStaff(save).filter((one) => one.grade === grade).slice(0, TRAIN);
-  if (grade >= GRADES.length - 1 || three.length < TRAIN) return { ok: false, reason: 'few' };
-  save.staff.list = save.staff.list.filter((one) => !three.includes(one));
-  return { ok: true, one: addMember(save, grade + 1, three[0].perk, three[0].face) };
+/**
+ * The four steps from a grade to the next: [{ grade, have, need, nest: { have, need } | null, times }]. have: the free
+ * ones (whoever minds a venue or is on an errand is not taken); times: how often it can be done now.
+ */
+export function mergeState(save) {
+  const free = freeStaff(save), nest = stockOf(save, 'nest');
+  return MERGE.nest.map((need, grade) => {
+    const have = free.filter((one) => one.grade === grade).length;
+    const people = MERGE.people[grade];
+    return { grade, have, need: people, nest: need ? { have: nest, need } : null, times: Math.min(Math.floor(have / people), need ? Math.floor(nest / need) : Infinity) };
+  });
+}
+export const mergeable = (save) => mergeState(save).filter(({ times }) => times > 0).map(({ grade }) => grade);
+/** The free ones of a grade become one of the next: he keeps the name and the perk of the first. */
+export function merge(save, grade) {
+  const step = mergeState(save)[grade];
+  if (!step?.times) return { ok: false, reason: step && step.have >= step.need ? 'nest' : 'few' };
+  const given = freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need);
+  save.staff.list = save.staff.list.filter((one) => !given.includes(one));
+  if (step.nest) addStock(save, 'nest', -step.nest.need);
+  return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face) };
 }
 
 /** Puts a free member of staff into a venue that trades and has a seat left (`level`: of its building). */
@@ -180,22 +203,23 @@ export function sendHome(save, stageId) { delete save.staff.posts[stageId]; }
 
 /* ----------------------------------------------------------------- crates */
 
-export const cratesLeft = (save, now) => Math.max(0, CRATE.perDay - staffToday(save, now).crates);
-/** Buys one 建材包. @returns {{ ok, price?, gift?: { id, count, more: boolean } | { coins } }}  more: a 采购 found one more */
-export function buyCrate(save, now, random) {
-  if (cratesLeft(save, now) < 1) return { ok: false, reason: 'limit' };
-  if (save.coins < CRATE.price) return { ok: false, reason: 'coins', missing: CRATE.price - save.coins };
-  save.coins -= CRATE.price;
-  save.staff.crates++;
+/** Draws `count` 建材包 for coins (`bag`: as for hire). @returns {{ ok, price?, gifts?: ({ id, count, more: boolean } | { coins })[] }}  more: a 采购 found one more */
+export function buyCrates(save, bag, random, count = 1) {
+  const price = dealOf(CRATE.price * bag, count);
+  if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
+  save.coins -= price;
+  return { ok: true, price, gifts: Array.from({ length: count }, () => openCrate(save, bag, random)) };
+}
+function openCrate(save, bag, random) {
   const inside = byWeight(CRATE.odds, random);
   if (inside.coins) {
-    const [least, most] = inside.coins, coins = Math.round((least + random() * (most - least)) / 10) * 10;
+    const [least, most] = inside.coins, coins = Math.round((bag * (least + random() * (most - least))) / 10) * 10;
     save.coins += coins;
-    return { ok: true, price: CRATE.price, gift: { coins } };
+    return { coins };
   }
   const count = inside.count + (random() < crateLuck(save) ? 1 : 0);
   addStock(save, inside.id, count);
-  return { ok: true, price: CRATE.price, gift: { id: inside.id, count, more: count > inside.count } };
+  return { id: inside.id, count, more: count > inside.count };
 }
 
 /* ---------------------------------------------------------------- errands */
@@ -203,19 +227,22 @@ export function buyCrate(save, now, random) {
 /** `gives`: [what, how much]; what: a material, 'coins', 'shards' (of a skill) or 'stamina'. */
 export const ERRANDS = [
   { id: 'yard', name: '去建材行进货', hours: 2, gives: [['brick', 3], ['wood', 2]] },
-  { id: 'market', name: '去巴刹买菜', hours: 1, gives: [['coins', 80]] },
-  { id: 'flyers', name: '到街上派传单', hours: 4, gives: [['coins', 220]] },
+  { id: 'market', name: '去巴刹买菜', hours: 1, gives: [['coins', 0.4]] },
+  { id: 'flyers', name: '到街上派传单', hours: 4, gives: [['coins', 1.1]] },
   { id: 'roof', name: '帮街坊修屋顶', hours: 4, gives: [['tile', 2], ['brick', 2]] },
   { id: 'learn', name: '找老师傅讨教', hours: 8, gives: [['shards', 3]] },
   { id: 'delivery', name: '帮忙送外卖', hours: 2, gives: [['stamina', 10]] },
   { id: 'bazaar', name: '去夜市淘货', hours: 8, gives: [['neon', 1], ['tile', 1]] },
+  { id: 'nest', name: '去燕屋采燕窝', hours: 8, gives: [['nest', 2]] },
 ];
 export const ERRANDS_A_DAY = 3;
+// The coins of an errand are counted in draws (`bag`: the price of one now, collection.js drawPrice), so that they keep their worth.
+const priced = (errand, bag) => ({ ...errand, gives: errand.gives.map(([what, count]) => [what, what === 'coins' ? Math.round((count * bag) / 10) * 10 : count]) });
 
-/** The three errands of the day (they change every day, and in a week each comes up three times). */
-export function errandsToday(save, now) {
+/** The three errands of the day (they change every day, and in eight days each comes up three times). */
+export function errandsToday(save, now, bag = 0) {
   const { day, done } = staffToday(save, now), [y, m, d] = day.split('-').map(Number), n = Math.round(Date.UTC(y, m - 1, d) / 86400000);
-  return Array.from({ length: ERRANDS_A_DAY }, (_, i) => ERRANDS[(n * ERRANDS_A_DAY + i) % ERRANDS.length]).map((errand) => ({ ...errand, sent: done.includes(errand.id) }));
+  return Array.from({ length: ERRANDS_A_DAY }, (_, i) => ERRANDS[(n * ERRANDS_A_DAY + i) % ERRANDS.length]).map((errand) => ({ ...priced(errand, bag), sent: done.includes(errand.id) }));
 }
 
 /** What he will bring back: a 跑腿 brings more (counts are rounded up, coins to tens). */
@@ -235,10 +262,10 @@ export function sendOut(save, now, taskId, id) {
 }
 
 /** Errands under way: [{ index, errand, one, left (seconds), ready, gifts }]. */
-export function jobsState(save, now) {
+export function jobsState(save, now, bag = 0) {
   return save.staff.jobs.map((job, index) => {
     const errand = ERRANDS.find(({ id }) => id === job.task), one = member(save, job.who);
-    return errand && one ? { index, errand, one, left: Math.max(0, Math.round((job.until - now) / 1000)), ready: now >= job.until, gifts: errandGifts(errand, one) } : null;
+    return errand && one ? { index, errand, one, left: Math.max(0, Math.round((job.until - now) / 1000)), ready: now >= job.until, gifts: errandGifts(priced(errand, bag), one) } : null;
   }).filter(Boolean);
 }
 
@@ -246,8 +273,8 @@ export function jobsState(save, now) {
  * He is back: coins and materials are booked here; { what: 'shards' | 'stamina' } is for the caller to book
  * (collection.js, daily.js), which this file does not know.
  */
-export function collectJob(save, now, index) {
-  const job = jobsState(save, now).find((one) => one.index === index);
+export function collectJob(save, now, index, bag) {
+  const job = jobsState(save, now, bag).find((one) => one.index === index);
   if (!job) return { ok: false, reason: 'gone' };
   if (!job.ready) return { ok: false, reason: 'early', left: job.left };
   save.staff.jobs.splice(index, 1);

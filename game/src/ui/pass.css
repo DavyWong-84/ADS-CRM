@@ -1,0 +1,53 @@
+/* 终身卡 and 月卡 (passsheet.js). Prefix tkv-. Two cards of one set: black with gold, red with gold. */
+.tkv { display: flex; flex-direction: column; --tkv-gold: linear-gradient(105deg, #C98F2E 0%, #FFF1B8 28%, #E7B548 52%, #A96F1B 74%, #F6D27C 100%); }
+.tkv-page { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 14px; width: 100%; max-width: 480px; margin: 0 auto; padding: 6px 16px calc(var(--tk-safe-b) + 18px); }
+.tkv-card { position: relative; isolation: isolate; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; overflow: hidden; padding: 14px 14px 13px; border: 2px solid transparent; border-radius: 20px; background: var(--tkv-pattern) padding-box, var(--tkv-metal) padding-box, var(--tkv-gold) border-box; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px #000; color: #FBE7B4; }
+.tkv-card--life { --tkv-disc: #4A3A2A; --tkv-deep: #14100D; --tkv-metal: radial-gradient(120% 90% at 85% 0%, rgba(240, 196, 104, 0.24), transparent 55%), linear-gradient(150deg, #332A23 0%, #15110F 46%, #251D17 100%); --tkv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23E9BC5E' stroke-opacity='.16' stroke-width='1.2'%3E%3Cpath d='M28 4L52 28L28 52L4 28ZM28 16L40 28L28 40L16 28ZM0 0L12 12M56 0L44 12M0 56L12 44M56 56L44 44M28 4V16M28 40V52M4 28H16M40 28H52'/%3E%3C/svg%3E"); }
+.tkv-card--month { --tkv-disc: #C8332A; --tkv-deep: #5E0B0D; --tkv-metal: radial-gradient(120% 90% at 85% 0%, rgba(255, 196, 104, 0.3), transparent 55%), linear-gradient(150deg, #B4231C 0%, #6B0E10 52%, #8E1814 100%); --tkv-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' fill='none' stroke='%23FFD98A' stroke-opacity='.17' stroke-width='1.2'%3E%3Cpath d='M0 24A24 24 0 0 1 48 24M8 24A16 16 0 0 1 40 24M16 24A8 8 0 0 1 32 24M-24 12A24 24 0 0 1 24 12M-16 12A16 16 0 0 1 16 12M-8 12A8 8 0 0 1 8 12M24 12A24 24 0 0 1 72 12M32 12A16 16 0 0 1 64 12M40 12A8 8 0 0 1 56 12'/%3E%3C/svg%3E"); }
+/* light that runs over the metal now and then */
+.tkv-card::after { content: ''; position: absolute; z-index: -1; inset: -20% auto -20% -60%; width: 42%; background: linear-gradient(100deg, transparent, rgba(255, 240, 200, 0.2), transparent); rotate: 12deg; animation: tkv-shine 6s ease-in-out infinite; }
+.tkv-card--month::after { animation-delay: 1.4s; }
+@keyframes tkv-shine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { .tkv-card::after { animation: none; } }
+
+.tkv-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.tkv-emblem { width: min(clamp(56px, 11.4vh, 104px), 22vw); filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
+.tkv-emblem svg { display: block; width: 100%; height: auto; }
+.tkv-name { display: grid; gap: 2px; min-width: 0; }
+.tkv-name b { font: 800 min(clamp(24px, 4.3vh, 38px), 8.4vw)/1.15 var(--tk-font-body); letter-spacing: 0.04em; white-space: nowrap; background: var(--tkv-gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.tkv-name:lang(th) b { font-size: min(clamp(20px, 3.4vh, 30px), 6.4vw); letter-spacing: 0; }
+.tkv-name small { color: #E9C987; font: 500 var(--tk-fs-2)/1.3 var(--tk-font-body); }
+.tkv-buy, .tkv-on { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 92px; min-height: 42px; padding: 0 12px; border-radius: 999px; font: 700 var(--tk-fs-3)/1 var(--tk-font-body); font-style: normal; white-space: nowrap; }
+.tkv-buy { border: 0; background: linear-gradient(180deg, #FFF0B8 0%, #F3C860 48%, #DDA23A 100%); box-shadow: inset 0 0 0 1.5px rgba(255, 246, 214, 0.75), 0 3px 0 #6E430B; color: #3A2106; }
+.tkv-buy:disabled { opacity: 1; }
+.tkv-on { border: 1.5px solid #E7B548; color: #FFE9AE; }
+
+.tkv-rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 8px; margin: 0; }
+.tkv-rows > div { display: grid; grid-template-columns: 52px 1fr; align-items: stretch; border: 1px solid rgba(240,196,104,0.42); border-radius: 12px; overflow: hidden; background: rgba(0, 0, 0, 0.3); }
+.tkv-rows dt { display: grid; place-items: center; padding: 0 2px; background: rgba(240,196,104,0.17); color: #FFE3A0; font: 700 var(--tk-fs-2)/1.25 var(--tk-font-body); text-align: center; }
+.tkv-rows dd { min-width: 0; margin: 0; }
+.tkv-gifts { display: grid; grid-template-columns: 0.94fr 1.16fr 0.9fr; height: 100%; }
+.tkv-gift { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 0 4px 0 2px; min-height: 40px; --tk-icon: clamp(24px, 4vh, 36px); }
+.tkv-gift + .tkv-gift { border-left: 1px solid rgba(240,196,104,0.2); }
+.tkv-gift b { color: #FFF6DC; font: 700 var(--tk-fs-4)/1 var(--tk-font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.tkv-own { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; list-style: none; }
+.tkv-own li + li { border-left: 1px solid rgba(240,196,104,0.25); }
+.tkv-own li { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; --tk-icon: clamp(28px, 5.2vh, 48px); color: #FBE7B4; font: 700 var(--tk-fs-2)/1.25 var(--tk-font-body); text-align: center; }
+.tkv-own b { margin-left: 4px; color: #FFE48A; font: 800 var(--tk-fs-4)/1 var(--tk-font-body); font-variant-numeric: tabular-nums; }
+
+/* 扫荡, under the big button of a level that was won with three stars */
+.tkv-sweeps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tkv-sweep.tkv-sweep { gap: 8px; min-height: 50px; padding: 4px 8px; }
+.tkv-sweep b { display: inline-flex; align-items: center; gap: 4px; font: 700 var(--tk-fs-4)/1.2 var(--tk-font-body); }
+.tkv-sweep b .tk-glyph { font-size: 14px; }
+.tkv-sweep span { display: inline-flex; align-items: center; gap: 1px; font: 700 var(--tk-fs-3)/1 var(--tk-font-body); --tk-icon: 18px; }
+.tkv-sweep.is-short { --face: #E9D9B4; --edge: #BDA878; }
+.tkv-got { display: grid; gap: 12px; }
+.tkv-got__sum.tkv-got__sum { display: flex; justify-content: space-evenly; padding: 10px 0; --tk-icon: 34px; }
+.tkv-got__sum span { display: inline-flex; align-items: center; gap: 6px; }
+.tkv-got__sum b { font: 700 var(--tk-fs-6)/1 var(--tk-font-body); font-variant-numeric: tabular-nums; }
+.tkv-got .tkl-gifts { max-height: 34vh; overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 700px) { .tkv-page { gap: 10px; padding-bottom: calc(var(--tk-safe-b) + 10px); } .tkv-card { gap: 8px; padding: 9px 12px 9px; } .tkv-rows { gap: 5px; } }
+@media (min-width: 440px) { .tkv-gift b { font-size: var(--tk-fs-5); } }
+@media (min-height: 800px) { .tkv-rows > div { grid-template-columns: 58px 1fr; } .tkv-rows dt, .tkv-own li { font-size: var(--tk-fs-3); } }

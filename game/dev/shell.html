@@ -51,7 +51,7 @@ function playedTo(levelId, { level = 1, stars = 2, coins = 0, kit = {}, ...more 
   return Object.assign(save, more);
 }
 // staff of these grades: the first of them mind the venues in turn, the rest are free
-const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: i * 5 + grade, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [], crates: 3, hires: 1 }; };
+const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: i * 5 + grade, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [] }; };
 const shops = (hours, levels) => Object.fromEntries(Object.entries(levels).map(([id, lv]) => [id, { lv, at: Date.now() - hours * HOUR }]));
 const SAVES = {
   new: () => defaultSave(),
@@ -60,17 +60,18 @@ const SAVES = {
   mid: () => playedTo('hawker-16', {
     level: 20, coins: 3860, gems: 15, week: { id: daily.weekOf(Date.now()), points: 130, chests: [true] }, stamina: { have: 23, at: Date.now() - 20000 }, gifts: 2,
     hero: { who: 'mei', xp: xpFor(20) + 60, spent: { strength: 8, agility: 6, charm: 4 } },
-    daily: { day: today, done: { gift: 1, play: 4, serve: 61, star3: 2, combo: 7, perfect: 33, packet: 4, skill: 2, spend: 120 }, chests: [], gift: true, snacks: 1, bags: 4 },
+    daily: { day: today, done: { gift: 1, play: 4, serve: 61, star3: 2, combo: 7, perfect: 33, packet: 4, skill: 2, spend: 120 }, chests: [], gift: true, snacks: 1, swaps: 0 },
     kit: { ...defaultSave().kit, skillLv: { freeze: 2 }, shards: { freeze: 8, boost: 3, tea: 1 }, gear: { wok: 3, outfit: 0 }, pieces: { wok: 15, outfit: 7 }, cards: { prawn: 3, egg: 2 }, grades: { egg: 1 } },
   }),
   late: () => playedTo('daichow-17', {
     level: 46, coins: 184500, gems: 85, week: { id: daily.weekOf(Date.now()), points: 340, chests: [true, true] }, opening: { taken: 3, day: '2026-01-01' }, stars: 3, shops: shops(30, { hawker: 6, kopitiam: 5 }), stock: { brick: 9, wood: 2, tile: 4 },
     staff: { ...team([2, 0, 1, 0, 0, 1, 3], { hawker: [1, 2], kopitiam: [3] }), jobs: [{ task: 'yard', who: 4, until: Date.now() - 1000 }, { task: 'flyers', who: 5, until: Date.now() + 5400000 }] }, stamina: { have: 2, at: Date.now() - 5000 }, gifts: 11,
     hero: { who: 'chen', xp: xpFor(46) + 300, spent: { strength: 20, agility: 30, charm: 15, craft: 5 } },
-    daily: { day: today, done: { gift: 1, play: 12, serve: 190, star3: 5, combo: 21, perfect: 140, packet: 9, skill: 14, spend: 5000, endless: 1, income: 2 }, chests: [true, true], gift: true, snacks: 3, bags: 10 },
+    daily: { day: today, done: { gift: 1, play: 12, serve: 190, star3: 5, combo: 21, perfect: 140, packet: 9, skill: 14, spend: 5000, endless: 1, income: 2 }, chests: [true, true], gift: true, snacks: 3, swaps: 0 },
     kit: { ...defaultSave().kit, skillLv: { freeze: 8, boost: 6, tea: 6, double: 5, helper: 4 }, shards: { freeze: 30, boost: 9 }, gear: { wok: 9, outfit: 12 }, pieces: { wok: 26, outfit: 11 } },
   }),
   full: () => playedTo(null, {
+    pass: { life: true, month: daily.dayOf(Date.now() + 11 * 86400000), sent: { life: '', month: '' } },
     level: 100, coins: 12345678, stars: 3, shops: shops(2, { hawker: 20, kopitiam: 20, daichow: 20, restaurant: 20 }), stock: { brick: 120, wood: 64, tile: 31, neon: 7 },
     staff: team([4, 3, 3, 2, 4, 2, 2, 3, 1, 2, 3, 2, 1, 0, 0, 0, 1, 2], { hawker: [1, 2, 3, 4], kopitiam: [5, 6, 7, 8], daichow: [9, 10, 11], restaurant: [12, 13] }),
     hero: { who: 'hui', xp: xpFor(100), spent: { strength: 90, agility: 90, charm: 18 } },
