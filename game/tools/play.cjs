@@ -55,15 +55,21 @@ const serve = (trial) => new Promise((resolve) => {
   await page.waitForTimeout(900);
   await shot('title');
   await clickText('开档');
-  await shot('map');
-  // open the level from the map: its plate carries the level's name
-  const found = await page.evaluate((id) => { for (const s of Object.values(window.__tk.data.STAGES)) for (const l of s.levels) if (l.id === id) return { level: l.name, venue: s.name }; return null; }, levelId);
+  // a new player chooses one of the four first; a sheet of news may follow; then the home page
+  if (await page.locator('.tkw-who:not([hidden])').count()) { await shot('who'); await page.click('.tkw-foot .tk-btn'); await page.waitForTimeout(900); }
+  for (let i = 0; i < 3 && await page.locator('.tk-sheet.tk-help:not([hidden])').count(); i++) { await page.click('.tk-sheet.tk-help:not([hidden]) .tk-actions .tk-btn'); await page.waitForTimeout(500); }
+  await shot('home');
+  const found = await page.evaluate((id) => { for (const [stageId, s] of Object.entries(window.__tk.data.STAGES)) for (const [index, l] of s.levels.entries()) if (l.id === id) return { level: l.name, stageId, round: Math.floor(index / 10), next: window.__tk.G.save.stars[id] === undefined && (index === 0 || window.__tk.G.save.stars[s.levels[index - 1].id] > 0) }; return null; }, levelId);
   if (!found) { console.error('[play] no such level: ' + levelId); process.exit(2); }
-  const levelName = found.level;
-  // the map shows one venue at a time: go to the level's venue first (its tab starts with the venue's name)
-  const tab = page.getByRole('button', { name: new RegExp('^' + found.venue) }).first();
-  if (await tab.count()) { await tab.click(); await page.waitForTimeout(500); await shot('venue'); }
-  await page.getByText(levelName, { exact: false }).first().click();
+  const big = page.locator('.tkh-go, .tkh-play').first();
+  if (found.next && await big.count()) await big.click();   // the level a player would play next: the big button of the home page
+  else {
+    // any other level: its round on the map of its venue; its plate carries the level's name
+    await page.evaluate(({ stageId, round }) => window.__tk.ui.show('map', { stageId, round }), found);
+    await page.waitForTimeout(700);
+    await shot('map');
+    await page.getByText(found.level, { exact: false }).first().click();
+  }
   await page.waitForTimeout(700);
   await shot('intro');
   await clickText('开档');
