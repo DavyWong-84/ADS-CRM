@@ -6,6 +6,7 @@
 //   grill  cooks fast and burns fast
 //   pot    cooks slowly and forgives
 //   bar    does not cook at all: a drink goes out the moment it is put together
+import { laterLevels } from './rounds.js';
 
 export const INGREDIENTS = {
   // tag: see data.js. Pale food takes the colour of what it lies in (art/kopiraw.js): the blue
@@ -74,7 +75,31 @@ const MORNING = ['uncle', 'auntie', 'grandma', 'office', 'student'];
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
 const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 
-// `stars` are first estimates: tools/simtest.cjs calibrates them.
+// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+const LATER = [
+  ['熟面孔', 'calm', ['toast', 'kopi', 'eggs', 'teh'], [1, 2, 4]],
+  ['校车到站', 'school', ['toast', 'eggs', 'teh'], [1, 2, 4]],
+  ['上班前一杯', 'rush', ['toast', 'kopi', 'teh'], [1, 2, 4]],
+  ['牛油多一点', 'wishes', ['toast', 'kopi', 'currymee'], [1, 2, 4]],
+  ['阿嫲早餐会', 'family', null, [1, 2, 4]],
+  ['老街导览', 'tour', ['kopi', 'teh', 'wantan', 'currymee'], [1, 2, 4]],
+  ['十点茶歇', 'crowd', ['kopi', 'teh', 'cham', 'toast'], [1, 2, 4]],
+  ['打包十份', 'rush', ['wantan', 'currymee', 'kopi'], [1, 2, 4]],
+  ['公假早市', 'crowd', null, [1, 2, 4]],
+  ['坐到五脚基', 'feast', null, [1, 2, 4]],
+  ['雨天热咖喱', 'calm', ['currymee', 'kopi', 'teh', 'toast'], [1, 2, 4]],
+  ['考试周', 'school', ['toast', 'eggs', 'kopi', 'wantan'], [1, 2, 4]],
+  ['加叉烧', 'wishes', ['currymee', 'toast', 'kopi', 'cham'], [1, 2, 4]],
+  ['清晨五点半', 'rush', null, [1, 2, 4]],
+  ['星期天一家人', 'family', null, [1, 2, 4]],
+  ['游客来找老味道', 'tour', null, [1, 2, 4]],
+  ['午饭一小时', 'rush', ['wantan', 'currymee', 'teh', 'cham'], [1, 2, 4]],
+  ['拉茶比赛', 'crowd', ['teh', 'cham', 'kopi', 'eggs'], [1, 2, 4]],
+  ['开学第一天', 'school', null, [1, 2, 4]],
+  ['整条街的早餐', 'feast', null, [1, 2, 4]],
+];
+
+// `stars` are measured with tools/simtest.cjs.
 export const STAGE = {
   name: '茶室', sub: '早市 · 炭烤吐司配咖啡', style: 'day', sign: '一锅端茶室', set: 'kopitiam',
   // opens once the player holds this many stars in the stage before it
@@ -121,6 +146,8 @@ export const STAGE = {
       stars: [115, 230, 460] },
   ],
 };
+
+STAGE.levels.push(...laterLevels('kopitiam', STAGE.levels, LATER, STAGE.recipes));
 
 export const UPGRADES = [
   { id: 'pot', name: '加汤锅', desc: '多一口汤锅，面和蛋可以一起煮', levels: [{ cost: 180, effect: { slots: { pot: 1 } } }] },

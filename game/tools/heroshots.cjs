@@ -2,8 +2,10 @@
 // The pictures of the 头家's own page (src/ui/heropanel.js: figurePicture, lookPicture), taken from the
 // models in headless Chromium through dev/hero/hero.html. Software GL: a picture takes a few seconds.
 //   node tools/heroshots.cjs                     all of them again
-//   node tools/heroshots.cjs figure-batik gold   only these (figure-<outfit>, or the id of a look)
-//     -> assets/hero/figure-<outfit>.webp   420x560, transparent, at most 45 KB, the 头家 full length
+//   node tools/heroshots.cjs mei lin/figure-batik gold   only these (a person, one picture, the id of a look)
+//     -> assets/hero/<who>/figure-<outfit>.webp   420x560, transparent, at most 45 KB, one of the four
+//        people (src/art/persons.js) full length, all to the same scale
+//     (assets/hero/figure-<outfit>.webp are the pictures from when there was only 陈叔: nothing makes them any more)
 //     -> assets/hero/<look>.webp            256x256, transparent, at most 16 KB, a wok or clothes alone
 //   Drawn at twice the size and scaled down, saved with the highest quality that fits.
 //   --out dir   somewhere else; --png  as PNG, to look at
@@ -39,11 +41,12 @@ const shrink = ([w, h, limit, asPng]) => {
 
 (async () => {
   const { LOOKS } = await import(pathToFileURL(path.join(ROOT, 'src/game/powers.js')).href);
+  const { CHARACTER_ORDER } = await import(pathToFileURL(path.join(ROOT, 'src/game/hero.js')).href);
   const outfits = Object.keys(LOOKS).filter((id) => LOOKS[id].slot === 'outfit');
   const pictures = [
-    ...outfits.map((id) => ({ name: `figure-${id}`, draw: ['figure', id, 840, 1120], size: [420, 560, 45 * 1024] })),
+    ...CHARACTER_ORDER.flatMap((who) => outfits.map((id) => ({ name: `${who}/figure-${id}`, draw: ['figure', id, 840, 1120, who], size: [420, 560, 45 * 1024] }))),
     ...Object.keys(LOOKS).map((id) => ({ name: id, draw: ['item', id, 512], size: [256, 256, 16 * 1024] })),
-  ].filter(({ name }) => !only.length || only.includes(name));
+  ].filter(({ name }) => !only.length || only.includes(name) || only.includes(name.split('/')[0]));
   const srv = await serve(), browser = await chromium.launch(), page = await browser.newPage();
   let bad = 0;
   page.setDefaultTimeout(0);
@@ -51,10 +54,10 @@ const shrink = ([w, h, limit, asPng]) => {
   page.on('pageerror', (e) => { bad++; console.log('[pageerror] ' + (e.stack || e.message)); });
   await page.goto(`http://127.0.0.1:${srv.address().port}/dev/hero/hero.html`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 30000 });
-  fs.mkdirSync(out, { recursive: true });
   for (const { name, draw, size } of pictures) {
     await page.evaluate(([kind, ...rest]) => window.shots[kind](...rest), draw);
     const { url, q } = await page.evaluate(shrink, [...size, png]), file = path.join(out, `${name}.${png ? 'png' : 'webp'}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     console.log(`${path.relative(ROOT, file)}  ${(fs.statSync(file).size / 1024).toFixed(1)} KB  q ${q.toFixed(2)}`);
   }

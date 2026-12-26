@@ -8,7 +8,7 @@ import { homeIcon, staminaIcon } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
-import { isUnlocked } from '../game/save.js';
+import { cameTo } from '../game/save.js';
 import { TOWN } from './townplan.js';
 import { TRIAL } from '../flags.js';
 import { t } from '../lang/lang.js';
@@ -103,7 +103,7 @@ export function createHome(ctx) {
   // `from`: the level that opens it (null: always there), `dot`: the text of its red dot, or false.
   const kitReady = (save) => collection.openSkills(save, data).some((id) => collection.skillInfo(save, id).ready)
     || (collection.craftOpen(save, data) && collection.openIngredients(save, data).some((id) => collection.materialInfo(save, id).ready));
-  const unlocked = (from) => (save) => isUnlocked(save, from, data);
+  const unlocked = (from) => (save) => cameTo(save, from, data);
   const DOCK = [
     { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
     { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: () => false, go: () => show('bag') },

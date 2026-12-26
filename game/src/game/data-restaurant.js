@@ -8,6 +8,7 @@
 //   platter  cold: yee sang is arranged and handed out, nothing cooks
 // No level sells more than two roast dishes among five or six, or the single spit could
 // never keep up.
+import { laterLevels } from './rounds.js';
 
 export const INGREDIENTS = {
   // tag: see data.js. These take the colour of what they lie in (art/restoraw.js): the duck's blue
@@ -73,7 +74,31 @@ const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tou
 const BANQUET = ['uncle', 'auntie', 'grandma', 'office', 'tourist', 'kid'];
 const MODS = ['butterprawn.noleaf', 'yeesang.nosalmon'];
 
-// `stars` are first estimates: tools/simtest.cjs calibrates them.
+// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+const LATER = [
+  ['午间小宴', 'calm', ['butterprawn', 'yeesang', 'peachbuns'], [1, 2, 4]],
+  ['烧味日', 'crowd', ['roastduck', 'bbqpork', 'roastcombo'], [1, 2, 4]],
+  ['商务饭局', 'rush', ['butterprawn', 'roastduck', 'yeesang'], [1, 2, 4]],
+  ['不要咖喱叶', 'wishes', ['butterprawn', 'yeesang', 'bbqpork'], [1, 2, 4]],
+  ['阿嫲八十大寿', 'family', ['peachbuns', 'roastduck', 'kamheongcrab', 'butterprawn'], [1, 2, 4]],
+  ['海外亲戚', 'tour', null, [1, 2, 4]],
+  ['捞起！捞起！', 'crowd', ['yeesang', 'peachbuns', 'bbqpork'], [1, 2, 4]],
+  ['外烩赶场', 'rush', null, [1, 2, 4]],
+  ['双喜临门', 'family', null, [1, 2, 4]],
+  ['三十围', 'feast', null, [1, 2, 4]],
+  ['贵客试菜', 'calm', null, [1, 2, 4]],
+  ['蟹肥时节', 'crowd', ['kamheongcrab', 'butterprawn', 'yeesang'], [1, 2, 4]],
+  ['午市赶饭', 'rush', ['bbqpork', 'roastduck', 'roastcombo', 'peachbuns'], [1, 2, 4]],
+  ['各有忌口', 'wishes', ['butterprawn', 'yeesang', 'roastcombo', 'kamheongcrab'], [1, 2, 4]],
+  ['满月酒', 'family', null, [1, 2, 4]],
+  ['美食家坐满', 'tour', null, [1, 2, 4]],
+  ['公司年夜饭', 'crowd', null, [1, 2, 4]],
+  ['谢师宴', 'school', null, [1, 2, 4]],
+  ['团年饭', 'family', null, [1, 2, 4]],
+  ['一锅端名扬全城', 'feast', null, [1, 2, 4]],
+];
+
+// `stars` are measured with tools/simtest.cjs.
 export const STAGE = {
   name: '酒楼', sub: '宴席大菜 · 金玉满堂', style: 'hall', sign: '一锅端酒楼', set: 'restaurant',
   unlock: { stage: 'daichow' },
@@ -119,6 +144,8 @@ export const STAGE = {
       stars: [1025, 2050, 4100] },
   ],
 };
+
+STAGE.levels.push(...laterLevels('restaurant', STAGE.levels, LATER, STAGE.recipes));
 
 export const UPGRADES = [
   { id: 'fire', name: '猛火炉头', desc: '火力更猛，炒、烤、蒸都更快', levels: [{ cost: 520, effect: { cookMul: 0.85 } }, { cost: 1500, effect: { cookMul: 0.85 } }] },

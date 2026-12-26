@@ -11,9 +11,9 @@ const shop = (id, box, top, name) => ({ box, top, name, site: `assets/town/${id}
 export const TOWN = {
   picture: 'assets/town/town.webp', width: 900, height: 1950, focus: [330, 1440],
   shops: {
-    hawker: shop('hawker', [14, 1056, 446, 396], [215, 1130], [240, 1412]),
-    kopitiam: shop('kopitiam', [442, 748, 448, 478], [640, 820], [660, 1190]),
+    hawker: shop('hawker', [14, 1056, 446, 396], [325, 1180], [240, 1412]),
+    kopitiam: shop('kopitiam', [442, 748, 448, 478], [538, 866], [660, 1190]),
     daichow: shop('daichow', [10, 546, 450, 456], [270, 605], [240, 968]),
-    restaurant: shop('restaurant', [440, 284, 460, 496], [682, 365], [660, 746]),
+    restaurant: shop('restaurant', [440, 284, 460, 496], [682, 372], [660, 746]),
   },
 };

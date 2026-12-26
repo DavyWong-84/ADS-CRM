@@ -93,7 +93,8 @@ export async function town(canvas) {
   function mask(id, rect, ss = 2) {
     const mine = new Set(); now[id].traverse((m) => mine.add(m));
     const back = only((m) => mine.has(m), white, black, false), [, , w, h] = rect, [cv, c] = sheet(w, h);
-    shoot(rect, ss); c.drawImage(canvas, 0, 0, w, h); back(); return cv;
+    const lot = new THREE.Mesh(new THREE.PlaneGeometry(LOTS[id].w + 0.2, LOTS[id].d + 0.2).rotateX(-Math.PI / 2), white); lot.position.copy(now[id].position).setY(0.01); lot.rotation.y = LOTS[id].yaw; scene.add(lot); // all of its ground belongs to it
+    shoot(rect, ss); c.drawImage(canvas, 0, 0, w, h); scene.remove(lot); back(); return cv;
   }
   return { set, render, mask, renderer, scene, stats: () => ({ ...renderer.info.render }) };
 }

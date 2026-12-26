@@ -3,7 +3,10 @@
 // costs and brings. The rules are in game/; main.js hands the results to the screens.
 import * as hero from './game/hero.js';
 import * as daily from './game/daily.js';
-import { collect, improveShop, openShops } from './game/business.js';
+import { collect, improveShop, openShops, shopState } from './game/business.js';
+import { roundChest } from './game/collection.js';
+import { roundsDone } from './game/growth.js';
+import { remember } from './game/records.js';
 
 const HOUR = 3600000;
 
@@ -14,7 +17,10 @@ const HOUR = 3600000;
  */
 export function createLife({ data, getSave, keep, random = Math.random }) {
   const now = () => daily.clock(getSave());
-  const noted = (counts) => daily.note(getSave(), data, now(), counts);
+  const noted = (counts, dishes) => {
+    remember(getSave(), counts, dishes);
+    return daily.note(getSave(), data, now(), counts);
+  };
   // runs a rule on the save, counts what it is worth for the daily tasks, stores
   const run = (rule, counts) => {
     const res = rule(getSave());
@@ -82,18 +88,19 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
 
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
-   * @param {{ level, result, reward, packets: number, skills: number }} run
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[] }}  for the bill (levels before and after, venues that trade from now on)
+   * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], raised: object|null, chest: object|null }}  for the bill: levels before and
+   *   after, venues that trade from now on, { id, round, hour } of one that earns more, collection.js roundChest
    */
-  function finished({ level, result, reward, packets, skills }) {
-    const save = getSave(), from = hero.heroLevel(save).level;
+  function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
+    const save = getSave(), rounds = roundsDone(save, stageId), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.playXp({ stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
-    });
+    }, result.dishes);
     const to = hero.heroLevel(save).level;
-    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, opened: openShops(save, data, now()) };
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened: openShops(save, data, now()), raised: rounds > 1 && roundsDone({ stars: starsBefore }, stageId) < rounds ? { id: stageId, round: rounds, hour: shopState(save, stageId, now()).hour } : null };
   }
 
   return { callbacks, now, begin, payForLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

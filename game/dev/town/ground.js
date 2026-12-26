@@ -30,8 +30,8 @@ export function paintGround({ zebras = [], lots = {}, ao = [], extra = null }) {
     x.globalAlpha = 0.35; stroke(ROAD_W + WALK_W * 2 + 1.9, '#90808a', [0.7, 0.06]); x.globalAlpha = 1;
     stroke(ROAD_W + WALK_W * 2 + 0.78, '#9a8a92'); stroke(ROAD_W + WALK_W * 2 + 0.56, '#51475c'); stroke(ROAD_W + WALK_W * 2 + 0.6, '#9a8a92', [0.5, 2.6]); // the drain with its bridges
     stroke(ROAD_W + WALK_W * 2 + 0.16, '#9a8a92');
-    stroke(ROAD_W + WALK_W * 2, '#c0a294');                    // tiles of the pavement
-    x.globalAlpha = 0.5; stroke(ROAD_W + WALK_W * 2 - 0.1, '#a9867c', [0.32, 0.32]); stroke(ROAD_W + WALK_W * 1, '#cdb3a2', [0.32, 0.32]); x.globalAlpha = 1;
+    stroke(ROAD_W + WALK_W * 2, '#a898a8');                    // tiles of the pavement
+    x.globalAlpha = 0.5; stroke(ROAD_W + WALK_W * 2 - 0.1, '#93859a', [0.32, 0.32]); stroke(ROAD_W + WALK_W * 1, '#b8a8b2', [0.32, 0.32]); x.globalAlpha = 1;
     stroke(ROAD_W + 0.16, '#3c3748');
     stroke(ROAD_W, '#58526a');
     x.globalAlpha = 0.5; stroke(ROAD_W * 0.62, '#625b76'); x.globalAlpha = 1;
@@ -58,9 +58,9 @@ export const floors = {
   /** Bare earth and sand: a lot that waits, and a building site. */
   sand: (x, w, d, R) => {
     x.fillStyle = '#7a6a68'; x.fillRect(-w / 2 - 0.12, -d / 2 - 0.12, w + 0.24, d + 0.24);
-    x.fillStyle = '#cfa272'; x.beginPath(); x.roundRect(-w / 2, -d / 2, w, d, 0.3); x.fill();
+    x.fillStyle = '#c0946a'; x.beginPath(); x.roundRect(-w / 2, -d / 2, w, d, 0.3); x.fill();
     x.save(); x.beginPath(); x.roundRect(-w / 2, -d / 2, w, d, 0.3); x.clip();
-    for (let i = 0; i < 90; i++) { x.globalAlpha = 0.28; x.fillStyle = css(mix(0xb98a5c, 0xeecb98, R())); x.beginPath(); x.ellipse((R() - 0.5) * w, (R() - 0.5) * d, 0.25 + R() * 0.9, 0.15 + R() * 0.5, R() * 3, 0, 7); x.fill(); }
+    for (let i = 0; i < 90; i++) { x.globalAlpha = 0.28; x.fillStyle = css(mix(0xa87c54, 0xdcb684, R())); x.beginPath(); x.ellipse((R() - 0.5) * w, (R() - 0.5) * d, 0.25 + R() * 0.9, 0.15 + R() * 0.5, R() * 3, 0, 7); x.fill(); }
     x.globalAlpha = 0.4; x.strokeStyle = '#9c7650'; x.lineWidth = 0.22; for (const o of [-0.45, 0.45]) { x.beginPath(); x.moveTo(w * 0.1 + o, d / 2); x.bezierCurveTo(w * 0.12 + o, d * 0.2, -w * 0.2 + o, d * 0.2, -w * 0.12 + o, -d * 0.1); x.stroke(); } // tyre marks
     x.globalAlpha = 1; x.restore();
   },

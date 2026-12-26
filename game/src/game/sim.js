@@ -310,6 +310,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   let perfects = 0;
   let burnt = 0;
   let bestCombo = 0;
+  const dishes = {};             // served, per recipe
 
   const emit = (type, fields) => { events.push({ type, ...fields }); };
 
@@ -456,6 +457,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     seat.tips += price * TIP_RATE * customer.patience * data.CUSTOMER_TYPES[customer.type].tip * loadout.tipMul
       * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
+    dishes[dish.recipe] = (dishes[dish.recipe] ?? 0) + 1;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
 
     // A dish from a station that does not cook has no moment to get right: it neither
@@ -1047,6 +1049,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       perfects,
       burnt,
       bestCombo,
+      dishes: { ...dishes },
       time: Math.round(state.time * 10) / 10,
     };
   }

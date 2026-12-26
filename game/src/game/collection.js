@@ -14,13 +14,14 @@
 //   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
 import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, TEMPERS, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
-import { isUnlocked, computeLoadout } from './save.js';
-import { stageOpen } from './growth.js';
+import { isUnlocked, cameTo, computeLoadout } from './save.js';
+import { stageOpen, chestSlots, chestState } from './growth.js';
+import { LEVELS_IN_ROUND } from './balance.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
-// 不打烊 is played by the rules of the venue's last level.
+// 不打烊 is played by the rules of the level it is made from.
 const rulesId = (level) => level.like ?? level.id;
 
 /** Has the level `levelId` reached the point where something that starts at `from` exists? */
@@ -30,7 +31,7 @@ export function reached(levelId, from, data) {
 }
 
 /** Is this open to the player between levels (its first level can be played)? */
-const isOpen = (save, from, data) => isUnlocked(save, from, data);
+const isOpen = cameTo;
 export const bagOpen = (save, data) => isOpen(save, BAG.from, data);
 export const regularsOpen = (save, data) => isOpen(save, REGULARS.from, data);
 export const craftOpen = (save, data) => isOpen(save, CRAFT_FROM, data);
@@ -220,6 +221,32 @@ export function openBags(save, count, data, random, { free = false } = {}) {
   return { ok: true, gifts };
 }
 
+/* ---------------------------------------------------------------- chests */
+
+/** What the three parts of a chest hold: coins (a share of what three stars ask in its last level), shards, pieces of gear. */
+export const CHEST = { coins: 0.5, shards: 4, pieces: 4 };
+const CHEST_PARTS = [
+  (save, slot) => ({ kind: 'coins', amount: Math.round((slot.levels.at(-1).stars[2] * CHEST.coins) / 10) * 10 }),
+  (save, slot, data, random) => shardGift(save, data, random, CHEST.shards),
+  (save, slot, data, random) => ({ kind: 'pieces', slot: pick(Object.keys(LOOK_SLOTS), random), count: CHEST.pieces }),
+];
+
+/**
+ * After a finished level: the parts of its chest that the new stars have opened are booked.
+ * @returns {{ slot: object, state: object, gifts: object[] }|null}  null: the level belongs to no chest
+ */
+export function roundChest(save, starsBefore, levelId, data, random) {
+  for (const stageId of data.STAGE_ORDER) for (const round of [1, 2]) {
+    const slot = data.STAGES[stageId] && chestSlots(data, stageId, round).find(({ levels }) => levels.some(({ id }) => id === levelId));
+    if (!slot) continue;
+    const had = chestState({ stars: starsBefore }, slot).got, state = chestState(save, slot);
+    const gifts = CHEST_PARTS.slice(had, state.got).map((part) => part(save, slot, data, random));
+    for (const gift of gifts) keepGift(save, gift);
+    return { slot, state, gifts };
+  }
+  return null;
+}
+
 /** Is there something to do in 收藏 (a skill or an ingredient that can go up)? For the gear: hero.js gearReady. */
 export function canGrow(save, data) {
   return openSkills(save, data).some((id) => skillInfo(save, id).ready)
@@ -244,9 +271,9 @@ const levelRegulars = (save, level) => Object.entries(REGULARS.people)
 
 /* ------------------------------------------------------------------ 不打烊 */
 
-/** The level object of a venue's 不打烊: made from the venue's last level. */
+/** The level object of a venue's 不打烊: made from the last level of its first round. */
 export function endlessLevel(stageId, data) {
-  const last = data.STAGES[stageId].levels.at(-1);
+  const last = data.STAGES[stageId].levels[LEVELS_IN_ROUND - 1];
   return {
     ...last, id: `${stageId}-endless`, like: last.id, name: ENDLESS.name, intro: null, tutorial: null, tip: null,
     recipes: [...data.STAGES[stageId].recipes], twoItems: Math.min(last.twoItems, ENDLESS.twoItems),
@@ -264,11 +291,11 @@ export const endlessRecord = (save, stageId) => ({ money: save.kit.bestMoney[sta
 export function applyEndless(save, stageId, result) {
   const before = endlessRecord(save, stageId);
   const money = Math.round(result.money);
-  const coins = Math.round(result.money * ENDLESS.coinShare * (1 + incomeShare(save)));
+  const extra = Math.round(result.money * ENDLESS.coinShare * incomeShare(save)), coins = Math.round(result.money * ENDLESS.coinShare) + extra;
   save.coins += coins;
   save.kit.bestMoney[stageId] = Math.max(before.money, money);
   save.kit.bestServed[stageId] = Math.max(before.served, result.served);
-  return { coins, newBest: money > before.money, before };
+  return { coins, extra, newBest: money > before.money, before };
 }
 
 /* ------------------------------------------------------------- one level */

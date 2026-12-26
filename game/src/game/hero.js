@@ -1,18 +1,15 @@
 // The 头家 as a person: experience, level, the five attributes and what is worn or hangs in the
 // shop. Tables first, then pure functions on the Save object (save.hero), like collection.js.
 //
-//   save.hero { who: 'towkay', xp: 1250, spent: { strength: 6 } }
+//   save.hero { who: 'mei', xp: 1250, spent: { strength: 6 } }
 //
-// How it is kept from running away: an attribute is full at ATTR_MAX points, the player's own and
-// those of things worn or hung up (at most GEAR_MAX) together, and from HALF_FROM on a point does half as much.
-// All points of an attribute are added first and turned into an effect once, never one on the other.
+// The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
+import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, daysFor } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { ownedDecor } from './growth.js';
 import { t } from '../lang/lang.js';
 
-export const MAX_LEVEL = 100;
-export const POINTS_PER_LEVEL = 2;
-export const ATTR_MAX = 100, GEAR_MAX = 20, HALF_FROM = 50;
+export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM } from './balance.js';
 export const OWN_MAX = ATTR_MAX;       // heropanel.js, until it is rewritten
 
 // Who the player is. Chosen once, before the first level (a save from before there was a choice: at the next
@@ -26,23 +23,19 @@ export const CHARACTERS = {
 export const CHARACTER_ORDER = ['chen', 'lin', 'mei', 'hui'];
 const NOBODY = { name: '头家', was: '', line: '', base: { strength: 10, agility: 10, craft: 10, energy: 10, charm: 10 } };   // nobody chosen yet
 
-// `per10`: what ten points do up to HALF_FROM (half of it from there on).
 export const ATTRS = {
-  strength: { name: '力量', does: '有时一镬炒出两份', per10: { twice: 0.02 }, line: ({ twice }) => t`${share(twice)} 机会多出一份` },
-  agility: { name: '敏捷', does: '煮得更快', per10: { quick: 0.02 }, line: ({ quick }) => t`煮快 ${share(quick)}` },
-  craft: { name: '手艺', does: '菜更好吃，卖得更贵', per10: { price: 0.03 }, line: ({ price }) => t`菜贵 ${share(price)}` },
-  energy: { name: '精力', does: '体力更多，回得更快', per10: { stamina: 5, rest: 0.02 }, line: ({ stamina, rest }) => t`体力上限 +${Math.round(stamina)}，回快 ${share(rest)}` },
-  charm: { name: '魅力', does: '客人多等，小费更多', per10: { wait: 0.02, tip: 0.03 }, line: ({ wait, tip }) => t`多等 ${share(wait)}，小费 +${share(tip)}` },
+  strength: { name: '力量', does: '有时一镬炒出两份', line: ({ twice }) => t`${share(twice)} 机会多出一份` },
+  agility: { name: '敏捷', does: '煮得更快', line: ({ quick }) => t`煮快 ${share(quick)}` },
+  craft: { name: '手艺', does: '菜更好吃，卖得更贵', line: ({ price }) => t`菜贵 ${share(price)}` },
+  energy: { name: '精力', does: '体力更多，回得更快', line: ({ stamina, rest }) => t`体力上限 +${Math.round(stamina)}，回快 ${share(rest)}` },
+  charm: { name: '魅力', does: '客人多等，小费更多', line: ({ wait, tip }) => t`多等 ${share(wait)}，小费 +${share(tip)}` },
 };
 export const ATTR_ORDER = ['strength', 'agility', 'craft', 'energy', 'charm'];
-/** However it adds up with what the shop has bought: a dish never cooks in less than this share of its time. */
-export const COOK_FLOOR = 0.6;
 
 const share = (part) => `${Math.round(part * 1000) / 10}%`;
 
 // What hangs or stands in the shop, by version (普通款, 升级款, 满星款). None of it adds 敏捷: how
 // fast the 头家 cooks is up to the points he gives it himself (and the stoves of the shop).
-export const DECOR_POINTS = [1, 2, 3];
 export const DECOR_ATTR = {
   'hawker-3': 'charm', 'hawker-6': 'energy', 'hawker-9': 'charm',
   'kopitiam-3': 'craft', 'kopitiam-6': 'energy', 'kopitiam-9': 'craft',
@@ -52,24 +45,10 @@ export const DECOR_ATTR = {
 
 /* ------------------------------------------------------------------ level */
 
-// The road to level 100, in days of an ordinary player: about 25 levels and all daily tasks a day
-// (three quarters of an hour). [level, day it is reached on]; the wish was 50 after a month,
-// 70 after two, 80 after three, 100 after five.
-export const DAILY_XP = 540;
-const DAYS_AT_50 = 30;
-// Days a level takes: quicker than quick at first, then ever slower and never a sudden wall.
-function daysFor(level) {
-  if (level < 50) return DAYS_AT_50 * ((level / 49) ** 2 - ((level - 1) / 49) ** 2);
-  if (level < 70) return 1.22 + (level - 50) * 0.034;
-  if (level < 80) return 2.1 + (level - 70) * 0.12;
-  return 3.25 - (level < 90 ? 0.15 : 0);
-}
 const roundXp = (xp) => (xp < 100 ? Math.max(5, Math.round(xp / 5) * 5) : Math.round(xp / 10) * 10);
 /** XP_NEXT[n]: experience from level n to n + 1. */
 export const XP_NEXT = Array.from({ length: MAX_LEVEL }, (_, level) => (level === 0 ? 0 : roundXp(daysFor(level) * DAILY_XP)));
 
-/** What a finished level brings: more for more stars, a little even when it failed, extra the first time. */
-export const PLAY_XP = { base: 8, star: 4, first: 20, endlessMax: 12 };
 export function playXp({ stars = 0, first = false, endless = false, served = 0 }) {
   if (endless) return PLAY_XP.base + Math.min(PLAY_XP.endlessMax, Math.floor(served / 5));
   return PLAY_XP.base + PLAY_XP.star * stars + (first ? PLAY_XP.first : 0);
@@ -195,7 +174,7 @@ export function gear(save, data) {
 
 const strengthOf = (points) => Math.min(points, HALF_FROM) / 10 + Math.max(0, points - HALF_FROM) / 20;
 /** What so many points of an attribute do, e.g. { quick: 0.1 }. */
-export const effectOf = (id, points) => Object.fromEntries(Object.entries(ATTRS[id].per10).map(([key, value]) => [key, value * strengthOf(points)]));
+export const effectOf = (id, points) => Object.fromEntries(Object.entries(PER10[id]).map(([key, value]) => [key, value * strengthOf(points)]));
 
 /**
  * The five attributes as they stand: { own, gear, gearAll, total, max, effect }. `gear` is what counts
@@ -219,7 +198,7 @@ export function addHero(loadout, save, data) {
   loadout.cookMul = Math.max(Math.min(loadout.cookMul, COOK_FLOOR), loadout.cookMul * (1 - quick));
   loadout.patienceMul *= 1 + wait;
   loadout.tipMul *= 1 + tip;
-  loadout.priceMul = (loadout.priceMul ?? 1) * (1 + price);
+  loadout.priceMul += price;
   loadout.twice = twice;
   return loadout;
 }

@@ -7,6 +7,7 @@
 import * as kopitiam from './data-kopitiam.js';
 import * as daichow from './data-daichow.js';
 import * as restaurant from './data-restaurant.js';
+import { laterLevels, houseSecret } from './rounds.js';
 
 export const CURRENCY = 'RM';
 
@@ -93,6 +94,30 @@ export const CUSTOMER_TYPES = {
 
 /* ----------------------------------------------------------------- stages */
 
+// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+const LATER = [
+  ['老地方见', 'calm', ['ckt', 'hokkien', 'ohchien'], [1, 2, 4]],
+  ['学生放学', 'school', ['ckt', 'carrotcake'], [1, 2, 4]],
+  ['外卖响不停', 'rush', ['ckt', 'hokkien'], [1, 2, 4]],
+  ['加蛋又加辣', 'wishes', ['ckt', 'hokkien', 'ohchien'], [1, 2, 4]],
+  ['一家四口', 'family', null, [1, 2, 4]],
+  ['旅行巴士停下来', 'tour', ['ckt', 'ohchien', 'carrotcake'], [1, 2, 4]],
+  ['蚝煎之夜', 'crowd', ['ohchien', 'ckt'], [1, 2, 4]],
+  ['打烊前一波', 'rush', null, [1, 2, 4]],
+  ['发薪水那天', 'crowd', null, [1, 2, 4]],
+  ['排到马路对面', 'feast', null, [1, 2, 4]],
+  ['街坊来捧场', 'calm', null, [1, 2, 4]],
+  ['球赛散场', 'crowd', ['ckt', 'hokkien', 'carrotcake'], [1, 2, 4]],
+  ['黑白都要', 'wishes', ['ckt', 'carrotcake'], [1, 2, 4]],
+  ['骑手接力', 'rush', null, [1, 2, 4]],
+  ['阿嫲带孙', 'family', null, [1, 2, 4]],
+  ['外地车牌', 'tour', null, [1, 2, 4]],
+  ['辣到流汗', 'wishes', null, [1, 2, 4]],
+  ['补习班下课', 'school', ['ckt', 'hokkien', 'carrotcake'], [1, 2, 4]],
+  ['佳节前夕', 'crowd', null, [1, 2, 4]],
+  ['一条街最旺', 'feast', null, [1, 2, 4]],
+];
+
 // Level fields (see types.js LevelDef). `stars` are money thresholds for 1/2/3 stars;
 // they are calibrated with the test bot (tools/simtest.cjs) and written back here.
 export const STAGES = {
@@ -143,10 +168,10 @@ export const STAGES = {
   restaurant: restaurant.STAGE,
 };
 
+STAGES.hawker.levels.push(...laterLevels('hawker', STAGES.hawker.levels, LATER, STAGES.hawker.recipes));
+
 export const STAGE_ORDER = ['hawker', 'kopitiam', 'daichow', 'restaurant'];
-// Stages that are announced but not built yet show as "即将开张": { id: { name, sub } }.
-// Every stage of STAGE_ORDER is built now.
-export const COMING_SOON = {};
+// What comes after them is in coming.js.
 
 /* --------------------------------------------------------------- upgrades */
 
@@ -155,7 +180,8 @@ export const COMING_SOON = {};
 //   slots: { wok: +1 }   extra cooking slots     holds: +1        extra 保温架 places
 //   cookMul: 0.85        cooking time multiplier  doneWindowMul    burn-window multiplier
 //   patienceMul, tipMul  multipliers              priceAdd: { ckt: 2 }  RM added to a dish
-//   feverTime: +2        seconds added to 镬气全开
+//   feverTime: +2        seconds added to 镬气全开  priceMul: 0.02       share added to the price of every dish
+// `from`: the level it is on sale from (save.js upgradesOn).
 export const UPGRADES = {
   hawker: [
     { id: 'wok', name: '加炉头', desc: '多一口镬，同时多炒一碟', levels: [{ cost: 60, effect: { slots: { wok: 1 } } }, { cost: 240, effect: { slots: { wok: 1 } } }] },
@@ -171,6 +197,7 @@ export const UPGRADES = {
   daichow: daichow.UPGRADES,
   restaurant: restaurant.UPGRADES,
 };
+for (const id of STAGE_ORDER) UPGRADES[id].push(houseSecret(id, STAGES[id].levels));
 
 /* -------------------------------------------------------------- tutorials */
 

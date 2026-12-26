@@ -10,6 +10,7 @@ import { variantIngredients, ingredientName, nameTag, ingredientIcon, dishIcon, 
 import { button, iconButton, coins, stars, sheetBar } from './parts.js';
 import { builtStageIds, stageOfLevel, starsIn, stageAccess, levelOpen, canAffordUpgrade, shiftWord, priceBonus, homeStageId } from './venues.js';
 import { decorSlots, levelNumber } from '../game/growth.js';
+import { upgradesOn } from '../game/save.js';
 import { createMyShop } from './myshop.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { createHelp } from './help.js';
@@ -21,6 +22,7 @@ const STAR_STAMP_EVERY_MS = 420;
 
 // What one level of an upgrade gives, as a short tag. Multipliers read as percentages.
 const percent = (mul) => Math.round(Math.abs(mul - 1) * 100) + '%';
+const PIPS_MOST = 4;             // an upgrade with more levels says how many in figures
 const EFFECT_TAG = {
   holds: (n) => t`保温架 +${n}`,
   cookMul: (mul) => t`快 ${percent(mul)}`,
@@ -28,6 +30,7 @@ const EFFECT_TAG = {
   patienceMul: (mul) => t`耐心 +${percent(mul)}`,
   tipMul: (mul) => t`小费 +${percent(mul)}`,
   feverTime: (secs) => t`镬气全开 +${secs} 秒`,
+  priceMul: (share) => t`全部菜 +${Math.round(share * 100)}%`,
 };
 
 // RM2 for whole amounts, RM0.80 otherwise.
@@ -584,7 +587,7 @@ export function createMenus(ctx) {
       const id = knownStage(stageId);
       const save = ctx.getSave();
       const bought = save.upgrades[id] ?? {};
-      const rows = data.UPGRADES[id].map((upgrade) => {
+      const rows = upgradesOn(save, id, data).map((upgrade) => {
         const level = bought[upgrade.id] ?? 0;
         const next = upgrade.levels[level];
         const price = next
@@ -597,8 +600,9 @@ export function createMenus(ctx) {
         return h('li', { class: 'tk-upgrade' },
           h('div', { class: 'tk-upgrade__text' },
             h('h3', { class: 'tk-upgrade__name' }, upgrade.name,
-              h('span', { class: 'tk-pips', 'aria-label': t`${level}/${upgrade.levels.length} 级` },
-                upgrade.levels.map((_, i) => h('i', { class: i < level ? 'is-on' : '' })))),
+              upgrade.levels.length > PIPS_MOST ? h('span', { class: 'tk-tag' }, t`${level}/${upgrade.levels.length} 级`)
+                : h('span', { class: 'tk-pips', 'aria-label': t`${level}/${upgrade.levels.length} 级` },
+                  upgrade.levels.map((_, i) => h('i', { class: i < level ? 'is-on' : '' })))),
             h('p', { class: 'tk-upgrade__desc' }, upgrade.desc),
             next && h('p', { class: 'tk-upgrade__tags' }, effectTags(next.effect).map((tag) => h('span', { class: 'tk-tag' }, tag)))),
           price);

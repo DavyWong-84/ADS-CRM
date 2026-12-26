@@ -17,9 +17,10 @@
 //   view=cook    woks from the cook's angle, in front of a counter. woks=iron,enamel,...
 //                food=done|raw|half|soy|burnt|none, fire=0|0.35|1
 //   view=stage   the real stage of a level, with these looks put in: wok=gold or one id per
-//                station (enamel,porcelain,gold); boss=batik puts the 头家 at the middle place;
+//                station (enamel,porcelain,gold); boss=batik puts the 头家 (who=mei) at the middle place;
 //                stage, level, cam=play|title, scene=busy|empty
-//   view=boss    the 头家. outfits=singlet,..., az, el, t, act=wave|cheer|walk, mood, near=0..1
+//   view=boss    the 头家. who=chen,lin,mei,hui, outfits=singlet,... (everybody in every outfit, in a
+//                row), az, el, t, act=wave|cheer|walk, mood, turn, pitch, near=0..1
 //   view=cards   lookObject() of every look, photographed as described there. px = picture size,
 //                ids=..., recheck=1 throws each model away as the stage does and builds it again:
 //                the second picture must be the same as the first
@@ -39,7 +40,7 @@ if (q.get('view') === 'stage') {
     [root + 'src/art/cookware.js']: mod(`export * from '${root}src/art/cookware.js'; import { wokLook } from '${root}src/art/looks.js';
       const ids = ${JSON.stringify(list('wok', 'iron'))}; let n = 0; export const wok = () => wokLook(ids[n++ % ids.length]);`),
     [root + 'src/art/people.js']: mod(`export * from '${root}src/art/people.js'; import * as People from '${root}src/art/people.js'; import * as Looks from '${root}src/art/looks.js';
-      export const customer = (type, seed) => (type === 'boss' ? Looks.boss('${q.get('boss') || 'singlet'}') : People.customer(type, seed));`),
+      export const customer = (type, seed) => (type === 'boss' ? Looks.boss('${q.get('boss') || 'singlet'}', '${q.get('who') || 'chen'}') : People.customer(type, seed));`),
   } } });
   document.head.append(map);
 }
@@ -145,10 +146,10 @@ async function stageView() {
 function bossView() {
   const { renderer, scene } = open();
   const style = applyStyle({ scene, renderer }, q.get('style') || 'night', { bounds: 3 });
-  const ids = list('outfits', 'singlet,apron,batik,fortune'), stats = [], t = num('t', 0.4), act = q.get('act');
+  const ids = list('who', 'chen').flatMap((who) => list('outfits', 'singlet,apron,batik,fortune').map((outfit) => [outfit, who])), stats = [], t = num('t', 0.4), act = q.get('act');
   ids.forEach((id, i) => {
-    const b = Looks.boss(id), ud = b.userData;
-    stats.push(stat(id, b) + ' height=' + ud.height.toFixed(3));
+    const b = Looks.boss(...id), ud = b.userData;
+    stats.push(stat(id.reverse().join('-'), b) + ' height=' + ud.height.toFixed(3));
     if (q.get('mood')) ud.setMood(q.get('mood'));
     if (act === 'walk') ud.walk = true;
     for (let k = 0; k < 10; k++) ud.update(0, 0.1);

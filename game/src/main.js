@@ -2,8 +2,8 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
-import { ownedDecor, shopNews, openedOnce, VERSION_NAMES } from './game/growth.js';
+import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, upgradesOn, TRIAL_SAVE_KEY } from './game/save.js';
+import { ownedDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
@@ -130,7 +130,7 @@ async function start(kept) {
   // checks as a stored one: its shape may be older than this code.
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
-  if (!G.save.opened) { G.save.opened = openedOnce(G.save, data); store.save(G.save); }     // a save from before the shop grew
+  if (keepOpened(G.save, data)) store.save(G.save);     // a save from before the shop grew, or from when a venue had ten levels
   if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
@@ -280,7 +280,7 @@ function stopLevel() {
   // a 不打烊 left half way counts as it stands
   if (G.sim && !G.ended && G.entry.level.endless) {
     const run = G.sim.result(), reward = plus.collection.applyEndless(G.save, G.entry.stageId, run), { coins } = reward;
-    life.finished({ level: G.entry.level, result: run, reward, packets: G.gifts.length, skills: G.skillsUsed });
+    life.finished({ level: G.entry.level, stageId: G.entry.stageId, starsBefore: G.save.stars, result: run, reward, packets: G.gifts.length, skills: G.skillsUsed });
     keep(null);
     if (coins > 0) setTimeout(() => ui.toast(t`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
   }
@@ -397,7 +397,7 @@ function finishLevel() {
   const reward = level.endless ? plus.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   const news = shopNews(starsBefore, G.save, level.id, data);
-  const gained = life.finished({ level, result, reward, packets: G.gifts.length, skills: G.skillsUsed });
+  const gained = life.finished({ level, stageId: G.entry.stageId, starsBefore, result, reward, packets: G.gifts.length, skills: G.skillsUsed });
   store.save(G.save);
   ui.setSave(G.save);
   audio.setLoop('fever', 'main', false);
@@ -408,7 +408,7 @@ function finishLevel() {
     G.billShown = true;
     // the first time the coins are enough for something, say where they can be spent
     const stageId = G.entry.stageId;
-    const canBuy = (data.UPGRADES[stageId] || []).some((u) => upgradeState(G.save, stageId, u.id, data).affordable);
+    const canBuy = upgradesOn(G.save, stageId, data).some((u) => upgradeState(G.save, stageId, u.id, data).affordable);
     if (canBuy) tipOnce('shopTip', t('金币够了！点「升级」给店里添点装备'));
   }, 1500);
 }

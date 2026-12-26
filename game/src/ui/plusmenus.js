@@ -6,7 +6,7 @@ import { levelNumber } from '../game/growth.js';
 import { stageOfLevel } from './venues.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon } from './skillicons.js';
-import { isUnlocked } from '../game/save.js';
+import { cameTo } from '../game/save.js';
 import { staminaIcon, homeIcon, pieceIcon, chestIcon } from './lifeicons.js';
 import { bar } from './lifeparts.js';
 import { t } from '../lang/lang.js';
@@ -179,7 +179,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   let billGrow = null;
   function growthNow() {
     const save = getSave();
-    if (plus.hero.freePoints(save) > 0 && isUnlocked(save, 'hawker-3', data)) return { id: 'points', label: t`有 ${plus.hero.freePoints(save)} 点属性还没加`, go: () => show('hero') };
+    if (plus.hero.freePoints(save) > 0 && cameTo(save, 'hawker-3', data)) return { id: 'points', label: t`有 ${plus.hero.freePoints(save)} 点属性还没加`, go: () => show('hero') };
     if (canGrow(save, data)) return { id: 'album', label: t('收藏里有东西可以升'), go: () => show('album') };
     const slot = Object.keys(LOOK_SLOTS).find((one) => plus.hero.gearState(save, one).next?.ready);
     return slot ? { id: slot, label: t`${LOOK_SLOTS[slot].name}可以升级了`, go: () => show('hero', { slot }) } : null;
@@ -210,7 +210,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
     { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和收藏'), text: t`金币可以抽福袋，一天最多 ${BAG.perDay} 包。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
-  ].filter(({ from }) => isUnlocked(getSave(), from, data));
+  ].filter(({ from }) => cameTo(getSave(), from, data));
 
   /* ------------------------------------------------- 试玩版: things to try */
   const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), who: t('再选一次人物') };

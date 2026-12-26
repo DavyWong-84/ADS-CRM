@@ -10,7 +10,7 @@
 <script type="module">
 // Dev-only: the pictures of the 头家's own page (src/ui/heropanel.js), taken from the models of
 // src/art/looks.js on a transparent ground. tools/heroshots.cjs calls window.shots and saves them.
-//   ?show=figure:batik | item:gold | item:apron     one of them, large
+//   ?show=figure:batik:mei | item:gold | item:apron     one of them, large
 import { THREE, part, cyl, sph } from '../../src/art/kit.js';
 import { D } from '../../src/art/dims.js';
 import { burnerFlame } from '../../src/art/fx.js';
@@ -44,22 +44,50 @@ function shoot(object, w, h, { x = 0, y, tall, az = 0, el = 4, rim = 1, key = 1 
 const named = (root, name) => { let found = null; root.traverse((o) => { if (o.name === name) found = o; }); return found; };
 
 /* ------------------------------------------------------------- the figure */
-// He looks at the player: what he holds in front of his chest, the other hand up in a greeting
-// (the God of Fortune wishes you well with the ingot held high).
+// The 头家 looks at the player: the thing in the hand in front of the chest, the other hand up in a greeting,
+// in his or her own way. armB = [forward, out] of the free arm, armA = the same of the other one if it is
+// not held as the model does, head = its rotation, turn = the whole figure, lean = to one side.
+const BASE = { head: [-0.02, 0.1, -0.06], turn: -0.12, lean: 0 };
 const POSE = {
-  singlet: { armB: [0.2, 2.15], head: [-0.02, 0.1, -0.06] },
-  apron: { armB: [0.1, 0.62], head: [-0.02, 0.08, 0.05] },
-  batik: { armB: [0.25, 2.2], head: [-0.02, 0.1, -0.07] },
-  fortune: { armB: [0.2, 2.0], head: [0, 0.08, -0.04] },
+  chen: {
+    singlet: { armB: [0.2, 2.15] },
+    apron: { armB: [0.1, 0.62], head: [-0.02, 0.08, 0.05] },
+    batik: { armB: [0.25, 2.2], head: [-0.02, 0.1, -0.07] },
+    fortune: { armB: [0.2, 2.0], head: [0, 0.08, -0.04] },
+  },
+  // a little too eager to please
+  lin: {
+    singlet: { armB: [0.25, 2.45], head: [0, 0.1, 0.07], lean: -0.03 },
+    apron: { armB: [0.2, 2.05], head: [-0.02, 0.08, 0.06] },
+    batik: { armB: [0.05, 0.6], head: [-0.03, 0.12, 0.08], lean: -0.03 },
+    fortune: { armB: [0.2, 2.25], head: [0, 0.08, 0.05] },
+  },
+  // calm and warm
+  mei: {
+    singlet: { armB: [0.15, 2.2], head: [0, 0.06, 0.08], turn: -0.06 },
+    apron: { armB: [0, 0.5], head: [-0.02, 0.06, -0.07], turn: -0.08 },
+    batik: { armB: [0, 0.55], head: [-0.02, 0.06, 0.07], turn: -0.08 },
+    fortune: { armB: [0.2, 2.05], head: [0, 0.06, -0.06], turn: -0.08 },
+  },
+  // full of go
+  hui: {
+    singlet: { armB: [0.2, 2.5], head: [0, 0.06, -0.1], turn: -0.1, lean: 0.04 },
+    apron: { armB: [0.3, 2.4], head: [-0.02, 0.08, -0.07], turn: -0.16, lean: 0.04 },
+    batik: { armB: [0, 0.8], head: [-0.02, 0.08, 0.08], turn: -0.16, lean: -0.04 },
+    fortune: { armA: [-1.0, 0.75], armB: [0.2, 2.45], head: [0, 0.08, -0.06], turn: -0.14, lean: 0.03 },
+  },
 };
-function figure(outfit, w, h) {
-  const man = boss(outfit), pose = POSE[outfit];
+/** One picture for all: the feet on the same line and the same scale, so that the four can stand side by side. */
+function figure(outfit, w, h, who = 'chen') {
+  const man = boss(outfit, who), pose = { ...BASE, ...POSE[who][outfit] };
   man.userData.update(0.4, 1 / 60);
-  const armB = named(man, 'armB'), head = named(man, 'head');
+  const [armA, armB, head, grip, body] = ['armA', 'armB', 'head', 'grip', 'figure'].map((name) => named(man, name));
   armB.rotation.set(pose.armB[0], 0, pose.armB[1]);
+  if (pose.armA) { armA.rotation.set(pose.armA[0], 0, -pose.armA[1]); grip.quaternion.copy(armA.quaternion).invert(); }
   head.rotation.set(...pose.head);
-  man.rotation.y = -0.12;
-  shoot(man, w, h, { y: 0.83, tall: 1.86, az: 0, el: 3 });
+  body.rotation.z = pose.lean;
+  man.rotation.y = pose.turn;
+  shoot(man, w, h, { y: 0.885, tall: 1.98, az: 0, el: 3 });
 }
 
 /* -------------------------------------------------------------- the woks */
@@ -134,8 +162,8 @@ function clothes(id, size) {
 }
 
 window.shots = { figure, item: (id, size) => (['iron', 'enamel', 'porcelain', 'gold'].includes(id) ? wok(id, size) : clothes(id, size)) };
-const [kind, id] = (new URLSearchParams(location.search).get('show') ?? '').split(':');
-if (kind === 'figure') figure(id, 840, 1120); else if (kind === 'item') window.shots.item(id, 768);
+const [kind, id, who] = (new URLSearchParams(location.search).get('show') ?? '').split(':');
+if (kind === 'figure') figure(id, 840, 1120, who); else if (kind === 'item') window.shots.item(id, 768);
 window.__ready = true;
 </script>
 </body>

@@ -4,6 +4,7 @@
 // `unlockAll` is the review switch in the settings: when it is on, everything counts as open.
 
 import { stageOpen } from '../game/growth.js';
+import { upgradesOn } from '../game/save.js';
 import { t } from '../lang/lang.js';
 
 /** Stage ids that exist in the data tables, in the order the player meets them. */
@@ -51,7 +52,7 @@ export function levelOpen(save, unlockAll, stage, index) {
 /** True when the coins are enough for the next step of at least one of the venue's upgrades. */
 export function canAffordUpgrade(data, save, stageId) {
   const bought = save.upgrades[stageId] ?? {};
-  return (data.UPGRADES[stageId] ?? []).some((upgrade) => {
+  return upgradesOn(save, stageId, data).some((upgrade) => {
     const next = upgrade.levels[bought[upgrade.id] ?? 0];
     return next !== undefined && save.coins >= next.cost;
   });

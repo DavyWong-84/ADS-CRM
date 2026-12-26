@@ -9,6 +9,7 @@
 //   13 猛火   15 熟客   17 凉茶   19 赶时间的客人
 //   23 双倍红包   26 帮手   28 嘴刁的客人
 // 不打烊 waits at the end of each venue's road from its fifth level on.
+import { GEAR_GIVES, GRADE_SHARES } from './balance.js';
 import { t } from '../lang/lang.js';
 
 /* ----------------------------------------------------------------- skills */
@@ -26,19 +27,19 @@ export const SKILLS = {
     line: (v) => t`时间停住 ${v} 秒：客人不会等急，熟了也不会烧焦，你照样可以煮。`, gain: (v) => t`${v} 秒`,
   },
   boost: {
-    name: '猛火', short: '猛火', from: 'kopitiam-3', price: 40, values: SECONDS,
+    name: '猛火', short: '猛火', from: 'hawker-13', price: 40, values: SECONDS,
     line: (v) => t`${v} 秒内火候全开：熟了的菜，几时端都算「刚刚好」。`, gain: (v) => t`${v} 秒`,
   },
   tea: {
-    name: '凉茶', short: '凉茶', from: 'kopitiam-7', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
+    name: '凉茶', short: '凉茶', from: 'hawker-17', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
     line: (v) => t`请每位客人喝一杯，耐心回 ${percent(v)}。`, gain: (v) => t`回 ${percent(v)}`,
   },
   double: {
-    name: '双倍红包', short: '双倍', from: 'daichow-3', price: 60, values: SECONDS,
+    name: '双倍红包', short: '双倍', from: 'hawker-23', price: 60, values: SECONDS,
     line: (v) => t`${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => t`${v} 秒`,
   },
   helper: {
-    name: '帮手', short: '帮手', from: 'daichow-6', price: 50, values: PORTIONS,
+    name: '帮手', short: '帮手', from: 'hawker-26', price: 50, values: PORTIONS,
     line: (v) => t`帮手替你下料，把最急的 ${v} 份做好放上火。`, gain: (v) => t`${v} 份`,
   },
 };
@@ -54,11 +55,11 @@ export const MAX_EXTRA_USES = 2;                  // of one skill, bought before
 // Difficulty by the kind of customer. Which customers have a temper follows from their type.
 export const TEMPERS = {
   rush: {
-    name: '赶时间', from: 'kopitiam-9', types: ['office', 'rider'], patienceMul: 0.85, quickTipMul: 3, quickPatience: 0.4,
+    name: '赶时间', from: 'hawker-19', types: ['office', 'rider'], patienceMul: 0.85, quickTipMul: 3, quickPatience: 0.4,
     line: '等得比别人短。趁他还没急就上菜，小费给三倍！',
   },
   picky: {
-    name: '嘴刁', from: 'daichow-8', types: ['tourist', 'grandma'], perfectTipMul: 2,
+    name: '嘴刁', from: 'hawker-29', types: ['tourist', 'grandma'], perfectTipMul: 2,
     line: '火候「刚刚好」，小费两倍；不够准，一分小费都没有。',
   },
 };
@@ -77,11 +78,11 @@ export const GREET = {
 // enough they only say 老样子, and the player has to remember what that is. Asking (a tap)
 // or a long wait gives it away, without harm but also without the big red packet.
 export const REGULARS = {
-  from: 'kopitiam-5', perLevel: 2, knowsAt: 2, maxHearts: 5, tellAt: 0.45, packetTimes: 2,
+  from: 'hawker-15', perLevel: 2, knowsAt: 2, maxHearts: 5, tellAt: 0.45, packetTimes: 2,
   name: '熟客', line: '单子上有名字的就是熟客。来过两次，就只说「老样子」：记得爱吃什么，就有大红包！忘了就点一下问一问。',
   people: {
     fook: { name: '阿福伯', type: 'uncle', seed: 1003, likes: ['ckt', 'kopi', 'bkt', 'roastduck'] },
-    meiling: { name: '美玲姐', type: 'auntie', seed: 2004, likes: ['hokkien', 'toast', 'kangkung', 'yeesang'] },
+    meiling: { name: '秀英姐', type: 'auntie', seed: 2004, likes: ['hokkien', 'toast', 'kangkung', 'yeesang'] },
     kukfa: { name: '菊花嫲', type: 'grandma', seed: 3001, likes: ['ohchien', 'eggs', 'steamfish', 'peachbuns'] },
     ahwei: { name: '阿伟', type: 'student', seed: 4002, likes: ['carrotcake', 'teh', 'friedrice', 'butterprawn'] },
   },
@@ -96,7 +97,7 @@ export const ENDLESS = {
   openAfter: 5,                              // opens when this level of the venue has a star
   strikes: 3, customers: 400, wave: 6,       // customers in a wave
   gapMul: 0.86, gapMin: 0.15, patienceMul: 0.9, patienceMin: 0.2,
-  arrive: 1.2, patience: 1.0,                // how much gentler than the venue's level 10 it starts
+  arrive: 1.2, patience: 1.0,                // how much gentler than the venue's tenth level it starts
   twoItems: 0.3, mods: 0.6, coinShare: 0.35, packets: 60, regularsAmong: 40,
   name: '不打烊', line: '客人没有完，而且越来越快。跑掉 3 位就收档，看你撑得了几久！',
 };
@@ -122,9 +123,9 @@ export const CRAFT_FROM = 'hawker-10';
 // Three cards of an ingredient make it 上等, six more 极品. Every dish made with it then
 // costs that share more. The shares of a dish's ingredients add up: with three of them a third more at most.
 export const GRADES = [
-  { name: '普通', need: 0, share: 0 },
-  { name: '上等', need: 3, share: 0.05 },
-  { name: '极品', need: 6, share: 0.12 },
+  { name: '普通', need: 0, share: GRADE_SHARES[0] },
+  { name: '上等', need: 3, share: GRADE_SHARES[1] },
+  { name: '极品', need: 6, share: GRADE_SHARES[2] },
 ];
 
 /* ------------------------------------------------------------------ looks */
@@ -150,11 +151,11 @@ export const LOOK_SLOTS = {
   // the clothes bring in more coins, from the levels played and from the shops
   wok: {
     name: '镬', piece: '镬碎片', start: 'iron', attr: 'strength',
-    gives: (level) => ({ points: { strength: Math.ceil(level / 3), craft: Math.ceil((level - 1) / 3), energy: Math.floor(level / 3) }, income: 0 }),
+    gives: GEAR_GIVES.wok,
   },
   outfit: {
     name: '时装', piece: '时装碎片', start: 'singlet', attr: 'charm',
-    gives: (level) => ({ points: { charm: Math.floor(level / 3) }, income: level ? 0.01 + 0.003 * level : 0 }),
+    gives: GEAR_GIVES.outfit,
   },
 };
 export const GEAR_MAX_LEVEL = 30;

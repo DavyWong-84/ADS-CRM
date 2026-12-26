@@ -1,11 +1,13 @@
-// Finished venues trade by themselves: each is a building on the home map that earns coins by the
+// Venues whose first round is done trade by themselves: each is a building on the home map that earns coins by the
 // hour, also while the game is closed, until its till is full. Pure functions on save.shops
 // { hawker: { lv: 1, at: 1766700000000 } } (`at`: when the till was last emptied).
 import { heroLevel, incomeShare } from './hero.js';
+import { roundsDone } from './growth.js';
+import { ROUND_INCOME } from './balance.js';
 
 const HOUR = 3600000;
 export const SHOP_MAX = 20;
-// `hour`: coins an hour at level 1. `cost`: of the first step up; each one after it COST_GROWTH dearer.
+// `hour`: coins an hour at level 1, with one round done. `cost`: of the first step up; each one after it COST_GROWTH dearer.
 export const SHOPS = {
   hawker: { hour: 40, cost: 300 },
   kopitiam: { hour: 60, cost: 500 },
@@ -17,8 +19,8 @@ const TILL_HOURS = [8, 10, 12, 16];                              // from level 1
 const COST_GROWTH = 1.42;
 const HERO_STEP = 5;                                             // level n of a building asks for a 头家 of level 5 (n - 1)
 
-/** Venues that trade: those whose last level has a star. */
-export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.stars[data.STAGES[id].levels.at(-1).id] ?? 0) > 0);
+/** Venues that trade: those whose first round of levels is done. */
+export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && roundsDone(save, id) > 0);
 
 /** Venues that began to trade since the last call; from now on they earn. */
 export function openShops(save, data, now) {
@@ -27,7 +29,7 @@ export function openShops(save, data, now) {
   return fresh;
 }
 
-const hourly = (id, level) => Math.round(SHOPS[id].hour * (1 + HOUR_STEP * (level - 1)));
+const hourly = (id, level, rounds) => Math.round(SHOPS[id].hour * (1 + HOUR_STEP * (level - 1)) * (1 + ROUND_INCOME * Math.max(0, rounds - 1)));
 const tillHours = (level) => TILL_HOURS[Math.floor((level - 1) / 5)];
 function costOf(id, level) {
   const cost = SHOPS[id].cost * COST_GROWTH ** (level - 1), step = 10 ** Math.max(1, Math.floor(Math.log10(cost)) - 1);
@@ -35,17 +37,17 @@ function costOf(id, level) {
 }
 
 /**
- * null while the venue is not finished, else
- * { level, max, hour, more, hours, till, full, fullIn, next: { hour, hours, cost, hero, ready } | null }
+ * null while the venue does not trade, else
+ * { level, max, rounds, hour, more, hours, till, full, fullIn, next: { hour, hours, cost, hero, ready } | null }
  * hour = without `more`, the share that the 头家's clothes add; till = coins in it now, hours = how many it holds, fullIn = seconds until it is full.
  */
 export function shopState(save, id, now) {
   const own = save.shops[id];
   if (!own) return null;
-  const level = Math.min(SHOP_MAX, Math.max(1, own.lv)), hour = hourly(id, level), hours = tillHours(level), more = incomeShare(save);
+  const level = Math.min(SHOP_MAX, Math.max(1, own.lv)), rounds = roundsDone(save, id), hour = hourly(id, level, rounds), hours = tillHours(level), more = incomeShare(save);
   const past = Math.min(hours, Math.max(0, now - own.at) / HOUR);
-  const next = level === SHOP_MAX ? null : { hour: hourly(id, level + 1), hours: tillHours(level + 1), cost: costOf(id, level), hero: level * HERO_STEP, ready: heroLevel(save).level >= level * HERO_STEP };
-  return { level, max: SHOP_MAX, hour, more, hours, till: Math.floor(past * hour * (1 + more) + 1e-6), full: past >= hours, fullIn: Math.round((hours - past) * 3600), next };
+  const next = level === SHOP_MAX ? null : { hour: hourly(id, level + 1, rounds), hours: tillHours(level + 1), cost: costOf(id, level), hero: level * HERO_STEP, ready: heroLevel(save).level >= level * HERO_STEP };
+  return { level, max: SHOP_MAX, rounds, hour, more, hours, till: Math.floor(past * hour * (1 + more) + 1e-6), full: past >= hours, fullIn: Math.round((hours - past) * 3600), next };
 }
 
 /** Empties the till. */

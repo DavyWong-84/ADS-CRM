@@ -6,8 +6,8 @@
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 import { heroEffects, addXp } from './hero.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags } from './collection.js';
-import { BAG } from './powers.js';
-import { isUnlocked } from './save.js';
+import { BAG, SKILL_ORDER } from './powers.js';
+import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
 
 /* ---------------------------------------------------------------- stamina */
@@ -127,7 +127,7 @@ function giveReward(save, data, now, random, reward) {
   if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
   if (coins) { save.coins += coins; got.push({ kind: 'coins', amount: coins }); }
   if (shards) {
-    const open = openSkills(save, data), growing = open.filter((id) => skillInfo(save, id).need !== null), from = growing.length ? growing : open;
+    const open = openSkills(save, data), growing = open.filter((id) => skillInfo(save, id).need !== null), from = growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
     const gift = { kind: 'shards', skill: from[Math.min(from.length - 1, Math.floor(random() * from.length))], count: shards };
     keepGift(save, gift);
     got.push(gift);
@@ -163,7 +163,7 @@ export const CHESTS = [
   { at: 100, shards: 4 },
 ];
 
-export const dailyOpen = (save, data) => isUnlocked(save, DAILY_FROM, data);
+export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);
 // two that need something the player may not have yet
 const taskOpen = (save, data, id) => (id === 'income' ? shopsOpen(save, data).length > 0 : id === 'endless' ? endlessOpen(save, data.STAGE_ORDER[0], data) : true);
 

@@ -5,7 +5,7 @@
 // middle of the lot, the shop looks toward +z.
 //   pools: light on the ground [x, z, radius, colour, strength]
 //   lamps: real lights [colour, strength, reach, x, y, z]      ao: footprints [x, z, w, d, strength]
-import { THREE, C, TAU, rng, lerp, part, group, place, bake, glow, box, rbox, cyl, cone, sph, torus, lathe, sweep, blob, quad, paintFn, mix, darken, lighten } from '../../src/art/front/shape.js';
+import { THREE, C, TAU, rng, lerp, part, group, place, bake, glow, box, rbox, cyl, cone, sph, torus, lathe, sweep, blob, paintFn, paintGrad, mix, lighten } from '../../src/art/front/shape.js';
 import { cart, cooking, ware, gas } from '../../src/art/front/cart.js';
 import { shophouse, shopAwning, yardRoof, nameBoard, marbleSet, HOUSE as H } from '../../src/art/front/shop.js';
 import { palace, PALACE as B } from '../../src/art/front/palace.js';
@@ -21,8 +21,17 @@ import { bulbs, wire, folk, bush, pot, bike, pole } from './things.js';
 const PI = Math.PI, T = { ...DUSK, tone: (c, k) => mix(c, 0x3a2a66, k * 0.22) }, FIRE = 0xffa050, WARM = 0xffc07a;
 const tilt = (o, x, y, z, a = -0.3) => { o.rotation.x = a; o.position.set(x, y, z); return group([o]); }; // leaning back, to be read from up here
 const scaled = (o, s, x = 0, y = 0, z = 0, ry = 0) => { o.scale.set(...(Array.isArray(s) ? s : [s, s, s])); o.rotation.y = ry; o.position.set(x, y, z); return group([o]); };
-// Soft puffs over a wok: seen from here one above the other.
-const steam = (x, y, z, s = 1) => group([[0, 0, 0.7, 0.75], [0.16, 0.42, 0.95, 0.62], [-0.06, 0.92, 1.2, 0.46], [0.2, 1.5, 1.45, 0.3], [0.02, 2.1, 1.7, 0.16]].map(([a, b, w, o]) => { const p = glow(0xfff0e2, w * s, o, { p: [x + a * s, y + b * s, z] }); p.material.blending = THREE.NormalBlending; p.renderOrder = 6; return p; }));
+// Steam that curls up from a pan: puffs of cotton, denser below.
+let puff = null;
+function cotton() {
+  if (puff) return puff;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  for (const [a, b, r] of [[64, 66, 44], [42, 72, 28], [86, 74, 28], [54, 46, 30], [78, 48, 28]]) { const g = x.createRadialGradient(a, b, 0, a, b, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.55, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+  puff = new THREE.CanvasTexture(cv); puff.colorSpace = THREE.SRGBColorSpace; return puff;
+}
+const steam = (x, y, z, s = 1) => group([[0, 0, 0.6, 1], [0.2, 0.42, 0.75, 1], [-0.04, 0.9, 0.9, 1], [0.24, 1.42, 1.05, 0.9], [0.06, 2.0, 1.2, 0.66], [0.32, 2.65, 1.3, 0.4]].map(([a, b, w, o]) => {
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cotton(), color: 0xfff2e6, opacity: o, transparent: true, depthWrite: false, toneMapped: false, fog: false })); m.scale.setScalar(w * s); m.position.set(x + a * s, y + b * s, z); m.renderOrder = 6; m.userData.noBake = true; return m;
+}));
 const cookOn = (x, y, z, woks, s) => { const f = cooking({ woks }), g = group([...f.fires, f.tossed]); return scaled(g, s, x, y, z); };
 
 /* ------------------------------------------------------------ building site */
@@ -49,6 +58,16 @@ function scaffold(w, h, d, { lift = 1.7, step = 1.55, nets = [], sides = 'fblr' 
     g.add(side === 'f' ? place(net, { p: [u, (y0 + y1) / 2, 0.2] }) : place(net, { p: [(side === 'l' ? -1 : 1) * (w / 2 + 0.2), (y0 + y1) / 2, -d / 2 - u * (side === 'l' ? -1 : 1)], r: [0, side === 'l' ? -PI / 2 : PI / 2, 0] }));
   }
   return g;
+}
+/** A neon sign as it has to be from here: a dark board, less haze, so that the letters stand out. */
+function neon(o, board = 0.4, haze = 0.3) {
+  o.traverse((m) => {
+    if (!m.isMesh && !m.isSprite) return;
+    if (m.material.blending === THREE.AdditiveBlending) { m.material = m.material.clone(); m.material.opacity *= haze; return; }
+    const kind = m.material.userData.kitKind, a = m.geometry.attributes.color; if (!kind || kind === 'glow' || !a) return;
+    for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) * board, a.getY(i) * board, a.getZ(i) * board);
+  });
+  return o;
 }
 /** Grey plaster and dead lamps: a finished model as it looks before it opens. */
 function raw(o, k = 0.5, tint = 0xb9a59c) {
@@ -101,7 +120,8 @@ function fence(w, d, gate = 2.2) {
 function board(w, h, y) {
   const g = group([]);
   for (const s of [-1, 1]) g.add(part(cyl(0.07, 0.08, y + h, 8), 0x9a6a3e, 'soft', { p: [s * w * 0.36, (y + h) / 2, -0.08] }));
-  g.add(part(rbox(w + 0.16, h + 0.16, 0.1, 0.04, 1), 0xb5342a, 'soft', { p: [0, y + h / 2, 0] }), part(rbox(w, h, 0.1, 0.03, 1), 0xfff2d8, 'matte', { p: [0, y + h / 2, 0.02] }));
+  g.add(part(rbox(w + 0.16, h + 0.16, 0.1, 0.04, 1), 0xb5342a, 'soft', { p: [0, y + h / 2, 0] }), part(paintGrad(rbox(w, h, 0.1, 0.03, 1), 0xe2bf94, 0xfff0d0), null, 'glow', { p: [0, y + h / 2, 0.02] }));
+  for (const s of [-1, 1]) g.add(part(sweep([[s * w * 0.28, y + h, -0.05], [s * w * 0.28, y + h + 0.32, 0.1], [s * w * 0.28, y + h + 0.2, 0.42]], { rx: 0.03, radial: 5, tubular: 8 }), 0x5a4a5a, 'soft'), part(sph(0.1, 9, 7), 0xffe9b0, 'glow', { p: [s * w * 0.28, y + h + 0.14, 0.44] }), glow(0xffc97a, 1.0, 0.5, { p: [s * w * 0.28, y + h + 0.1, 0.5] }));
   return g;
 }
 function empty(id) {
@@ -130,8 +150,8 @@ function hawker(state) {
   }
   const v = state === 'grand' ? 2 : 1, stall = cart(), A = stall.userData.anchors;
   g.add(scaled(stall, CS, c[0], 0, c[1]), scaled(ware(3), CS, c[0], 0, c[1]), cookOn(c[0], 0, c[1], 1, CS), scaled(gas(), CS, c[0] - 1.9, 0, c[1] - 1.6));
-  g.add(scaled(group([signOnCart(v, A)]), CS, c[0], 0, c[1]), scaled(leaner('hawker-9', v), CS, c[0], A.lights[1] * CS, c[1] + A.lights[2] * CS));
-  g.add(steam(c[0] + 1.15 * CS, 3.6, c[1] + 1.9, 1.15));
+  g.add(scaled(group([v === 2 ? neon(signOnCart(v, A)) : signOnCart(v, A)]), CS, c[0], 0, c[1]), scaled(leaner('hawker-9', v), CS, c[0], A.lights[1] * CS, c[1] + A.lights[2] * CS));
+  g.add(steam(c[0] + 1.2 * CS, 3.2, c[1] + 2.5, 1.2));
   const who = [{ type: 'uncle', seed: 3, x: c[0] - 0.9, z: c[1] + 2.0, ry: 2.9 }, { type: 'student', seed: 6, x: c[0] + 0.25, z: c[1] + 2.15, ry: 3.3 }, { type: 'rider', seed: 4, x: c[0] + 0.7, z: c[1] - 1.75, ry: 0.1 }];
   const table = (x, z, vv, seats) => { g.add(scaled(leaner('hawker-6', vv), 1.45, x, 0, z)); who.push(...seats.map(([type, seed, a, r]) => ({ type, seed, x: x + Math.sin(a) * r * 1.45, z: z + Math.cos(a) * r * 1.45, ry: a + PI, seat: 0.5 * 1.45 }))); };
   if (v === 1) { table(2.9, 1.5, 1, [['office', 5, 1.6, 0.8], ['auntie', 2, 4.6, 0.8]]); table(2.9, -1.9, 1, [['grandma', 2, 4.6, 0.8]]); who.push({ type: 'kid', seed: 4, x: 1.2, z: 2.9, ry: -0.6 }); } else {
@@ -215,8 +235,8 @@ function daichow(state) {
   const v = state === 'grand' ? 2 : 1;
   g.add(put(group([shophouse('dai', T), sideWall(-1, 0xf6dc9c, 0x2f9b7a)])), put(shopAwning(1.9, 0.5), 0, H.awningY, 0), yard(1));
   g.add(litWindow(hx - W / 2 - 0.05, 5.0 * s[1], hz - 1.7, -PI / 2, 0.8, 1.1), put(leaner('kopitiam-3', 1), H.wallSpot[0], H.wallSpot[1], H.wallSpot[2] + 0.03));
-  if (v === 2) g.add(scaled(leaner('daichow-9', 2, 0.016), 0.98, hx - 0.1, 4.15, hz + 0.75)); else g.add(put(leaner('daichow-9', 1), 0, H.signY + 0.25, 0.1));
-  g.add(at(scaled(cart({ roof: false, woks: 2 }), 1.1), hx - 0.5, 0, hz + 1.1), cookOn(hx - 0.5, 0, hz + 1.1, 2, 1.1), steam(hx + 0.75, 2.5, hz + 2.1, 1.0), steam(hx - 0.5, 2.5, hz + 2.1, 0.9));
+  if (v === 2) g.add(scaled(neon(leaner('daichow-9', 2, 0.016), 0.55, 0.5), 0.98, hx - 0.1, 4.15, hz + 0.75)); else g.add(put(leaner('daichow-9', 1), 0, H.signY + 0.25, 0.1));
+  g.add(at(scaled(cart({ roof: false, woks: 2 }), 1.1), hx - 0.5, 0, hz + 1.1), cookOn(hx - 0.5, 0, hz + 1.1, 2, 1.1), ...(v === 2 ? [steam(hx + 2.35, 2.6, hz + 2.2, 0.9)] : [steam(hx + 1.0, 2.9, hz + 2.4, 1.0), steam(hx - 0.35, 2.9, hz + 2.4, 0.8)]));
   g.add(scaled(leaner('daichow-3', v), v === 2 ? 0.92 : 1.1, -0.25, 0, 1.15, 0.05));
   const k = 1.08, sets = v === 1
     ? [[-3.2, 2.4, [[1, 'office', 5], [3, 'auntie', 2], [2, 'uncle', 3]]], [-0.9, 3.2, [[4, 'rider', 4], [1, 'kid', 4]]], [1.75, 2.75, [[1, 'tourist', 3], [3, 'grandma', 2]]], [-3.3, -0.7, [[2, 'office', 9], [4, 'uncle', 11]]], [-1.5, -1.6, [[2, 'student', 8]]]]

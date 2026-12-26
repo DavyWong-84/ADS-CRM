@@ -64,7 +64,7 @@ export function house(o, seed = 1) {
   for (let i = 0; i < n; i++) g.add(place(shuttered(ww, wh, o.shutter, trim, (o.lit || []).includes(i), o.arch !== false), { p: [(i - (n - 1) / 2) * (n === 3 ? 0.92 : 1.42), F1 + 0.52 + wh / 2, 0.02] }));
   if (o.flowers) for (let i = 0; i < 9; i++) add(blob(0.12, { amp: 0.2, seed: i + 1, ws: 7, hs: 5 }), i % 2 ? 0x57a24e : [0xff6a9a, 0xffc832, 0xff5a40][i % 3], 'soft', { p: [(i / 8 - 0.5) * 2.4, F1 + 0.26, 0.2] });
   // roof: front slope, back slope, party walls
-  const tile = o.roof || [0xb9573a, 0xc4683e, 0xa84e3c, 0xb8624a][seed % 4], rise = 0.5, front = 2.35, deep = HD + 0.62 - front + 0.3;
+  const tile = o.roof || [0xa04e40, 0xab5c42, 0x924844, 0xa0584e][seed % 4], rise = 0.5, front = 2.35, deep = HD + 0.62 - front + 0.3;
   g.add(place(tileRoof(w - 0.04, front / Math.cos(rise), rise, tile), { p: [0, TOP + 0.04, 0.34] }));
   const ridge = TOP + 0.04 + front * Math.tan(rise), rb = Math.atan2(ridge - TOP, deep);
   g.add(place(tileRoof(w - 0.04, deep / Math.cos(rb), rb, darken(tile, 0.12)), { p: [0, TOP + 0.04, -HD - 0.62 + 0.0], r: [-rb, PI, 0] }));

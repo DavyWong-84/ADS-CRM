@@ -4,6 +4,7 @@
 
 import { stageOpen } from './growth.js';
 import { incomeShare } from './hero.js';
+import { LEVELS_IN_VENUE } from './balance.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
@@ -11,7 +12,7 @@ const SAVE_VERSION = 1;
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
 
 // How an upgrade effect value joins the loadout (see data.js UPGRADES).
-const ADDED = ['holds', 'feverTime'];
+const ADDED = ['holds', 'feverTime', 'priceMul'];
 const MULTIPLIED = ['cookMul', 'doneWindowMul', 'patienceMul', 'tipMul'];
 
 export function defaultSave() {
@@ -24,7 +25,8 @@ export function defaultSave() {
     settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' },     // lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
-    opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
+    opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
+    road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
     // skills, cards, looks and records (collection.js)
     kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
     hero: { who: null, xp: 0, spent: {} },                              // hero.js; who: null until one of the four is chosen
@@ -32,6 +34,7 @@ export function defaultSave() {
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
     gifts: 0,
     shops: {},                                                          // business.js
+    ever: { counts: {}, dishes: {} },                                   // records.js
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
 }
@@ -74,6 +77,7 @@ function readSave(text) {
   save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
   save.seen = cleanMap(raw.seen, flag);
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
+  save.road = count(raw.road) ?? 10;
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
     for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
@@ -91,6 +95,7 @@ function readSave(text) {
   }
   save.gifts = count(raw.gifts) ?? 0;
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
+  if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
   save.skip = amount(raw.skip) ?? 0;
   return save;
 }
@@ -163,6 +168,7 @@ export function computeLoadout(save, stageId, data) {
     doneWindowMul: 1,
     patienceMul: 1,
     tipMul: 1,
+    priceMul: 1,
     priceAdd: {},
     feverTime: BASE_FEVER_TIME,
   };
@@ -176,6 +182,9 @@ export function computeLoadout(save, stageId, data) {
 }
 
 /* --------------------------------------------------------------- upgrades */
+
+/** The upgrades on sale in a venue. */
+export const upgradesOn = (save, stageId, data) => (data.UPGRADES[stageId] ?? []).filter(({ from }) => !from || cameTo(save, from, data));
 
 export function upgradeState(save, stageId, upgradeId, data) {
   const upgrade = (data.UPGRADES[stageId] ?? []).find((entry) => entry.id === upgradeId);
@@ -214,6 +223,16 @@ export function isUnlocked(save, levelId, data) {
     return index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
   }
   return false;
+}
+
+/**
+ * Has the player come as far as something that starts at the level `from`? Also whoever has played a
+ * level that comes later on the road (older saves: the first venue has grown by twenty levels since).
+ */
+export function cameTo(save, from, data) {
+  if (isUnlocked(save, from, data)) return true;
+  const ids = builtStages(data).flatMap((stage) => stage.levels.map((level) => level.id));
+  return ids.slice(ids.indexOf(from) + 1).some((id) => save.stars[id] > 0);
 }
 
 /** The level played after this one, which may be the first of the next stage (see isUnlocked); null after the last. */

@@ -80,7 +80,7 @@
  * @property {number} tipMul
  * @property {Object<string, number>} priceAdd   RM added per recipe id
  * @property {number} feverTime      seconds of 镬气全开 (base 8)
- * @property {number} [priceMul]     what every dish costs more (hero.js: 手艺)
+ * @property {number} [priceMul]     what every dish costs more (祖传秘方, and hero.js: 手艺)
  * @property {number} [twice]        chance that a cooked dish comes out as two portions (hero.js: 力量)
  */
 
@@ -157,7 +157,7 @@
  *   blocked()          -> slotId | null   a station that holds something no open order can use while an order of
  *                      its kind cannot be started: it has to be emptied (dump). null while hint() has an answer
  *   drainEvents()      -> SimEvent[]   everything that happened since the last call, in order
- *   result()           -> { money, stars: 0..3, served, lost, perfects, burnt, bestCombo, time }
+ *   result()           -> { money, stars: 0..3, served, lost, perfects, burnt, bestCombo, dishes: { recipe: count }, time }
  *
  * @typedef {Object} SimEvent        `type` plus fields:
  *   'customerArrive'  { customer }                 (a snapshot of the Customer)

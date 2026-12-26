@@ -943,7 +943,7 @@ function customerTests() {
     assert.equal(end[0].at, gone.at);
     assert.equal(run.state.phase, 'ended');
     assert.equal(run.events[run.events.length - 1].type, 'end');
-    const expected = { money, stars: 2, served: 1, lost: 1, perfects: 1, burnt: 0, bestCombo: 1, time: round1(run.state.time) };
+    const expected = { money, stars: 2, served: 1, lost: 1, perfects: 1, burnt: 0, bestCombo: 1, dishes: { ckt: 1 }, time: round1(run.state.time) };
     assert.deepEqual(end[0].result, expected);
     assert.deepEqual(run.sim.result(), expected);
     assert.deepEqual([run.state.customersTotal, run.state.customersDone, run.state.goal], [2, 2, [money - 1, money, money + 1]]);
@@ -1150,7 +1150,7 @@ function hintTests() {
 // the part of a fresh save that belongs to the 头家, the day and the shops
 const EMPTY_LIFE = {
   hero: { who: null, xp: 0, spent: {} }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
-  gifts: 0, shops: {}, skip: 0,
+  gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0,
 };
 
 function saveTests() {
@@ -1215,14 +1215,14 @@ function saveTests() {
       settings: { sfx: 'yes', music: false }, seen: { tip: true, other: 1 }, trays: { hawker: ['egg', 5], kopitiam: 'kaya' }, junk: 1,
       kit: { skillLv: { freeze: 2, tea: 'x' }, shards: { freeze: 3.8 }, cards: 7, looks: { gold: true, x: 1 }, wear: { wok: 'gold', outfit: 3 }, sinceLook: -2 },
       hero: { who: 5, xp: 12.5, spent: { charm: 3, craft: -1 } }, stamina: { have: 'x', at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, 0], gift: 1, snacks: 2 },
-      gifts: 3.2, shops: { hawker: { lv: 2, at: 5 }, kopitiam: { lv: 0, at: 5 }, x: 1 }, skip: -3,
+      gifts: 3.2, shops: { hawker: { lv: 2, at: 5 }, kopitiam: { lv: 0, at: 5 }, x: 1 }, skip: -3, ever: { counts: { serve: 7.9, combo: 'x' }, dishes: [1] },
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
       settings: { sfx: true, music: false, hints: true, unlockAll: false, lang: '' }, seen: { tip: true }, trays: { hawker: ['egg'] }, opened: null,
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 } }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, bags: 0 },
-      gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, skip: 0,
+      gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0,
     });
   });
 
@@ -2092,7 +2092,7 @@ function shopTests() {
 
 // Five months of an ordinary player: 25 levels a day, ten or eleven tasks, the chests, the gift,
 // ten lucky bags, the tills twice. `--life` prints how far he is.
-const LIFE = { plays: 25, stars: [2, 2, 3, 2], levelsPerDay: 4 };
+const LIFE = { plays: 25, stars: [2, 2, 3, 2] };
 let lived = null;       // liveFor(160), worked out once
 function liveFor(days) {
   const save = saves.defaultSave(), random = seededRandom(77), ids = builtStages().flatMap((id) => data.STAGES[id].levels.map((level) => ({ id, level }))), rows = [];
@@ -2102,7 +2102,7 @@ function liveFor(days) {
     dailyOf.takeGift(save, data, morning, random);
     for (let i = 0; i < LIFE.plays; i++) {
       // a few new levels a day, the rest are played again
-      const at = i < LIFE.levelsPerDay && played < ids.length ? played++ : Math.max(0, played - 1 - (i % 5)), { id: stageId, level } = ids[at];
+      const at = played < ids.length && balance.dayOf(played + 1) < day + 1 ? played++ : Math.max(0, played - 1 - (i % 5)), { id: stageId, level } = ids[at];
       const stars = LIFE.stars[i % LIFE.stars.length], first = !(save.stars[level.id] > 0);
       saves.applyResult(save, level.id, { money: level.stars[2] * (stars === 3 ? 1.05 : 0.7), stars });
       heroOf.addXp(save, heroOf.playXp({ stars, first }));
@@ -2617,7 +2617,7 @@ function career(player) {
 // What the ordinary player of liveFor has made of himself by the time he comes to a level for the
 // first time: his level, points and gear on the morning of that day.
 function grownFor(levelIndex) {
-  const day = Math.floor(levelIndex / LIFE.levelsPerDay);
+  const day = Math.floor(balance.dayOf(levelIndex + 1));
   return day === 0 ? saves.defaultSave() : structuredClone(lived[day - 1].save);
 }
 
@@ -2680,22 +2680,16 @@ function printTable(careers) {
   });
 }
 
-// How the star thresholds follow from the bot runs (suggestStars). Each star asks twice the takings of the
-// one before: 50, 100, 200. The third is measured on the strong player's first visit, with all that an ordinary player
-// has grown by then (grownFor): just under it in the first level, so that no growth is needed, and more than that
-// from there on: whoever wants three stars in the last venue comes back with a better 头家, shop and ingredients.
-const ASK_FIRST = 0.96, ASK_LAST = 1.15, ASK_BEND = 1.5;
-const askOf = (levelIndex) => ASK_FIRST + (ASK_LAST - ASK_FIRST) * (levelIndex / (allLevels().length - 1)) ** ASK_BEND;
+// How the star thresholds follow from the bot runs (suggestStars): the strong player's takings at his first visit, with all
+// that an ordinary player has grown by then (grownFor), times what balance.js askOf wants at that place of the road.
 const GUIDED_DISH = 10;             // RM the one dish of the first level brings that the tutorial walks through: worth a star by itself
 const UNDER_WORST = 1.015;          // in the first venue the third star also sits this far under his worst run
-// Numbers that read well, and whose half and quarter do too.
-const roundStar = (three) => { const step = three < 80 ? 4 : three < 200 ? 8 : three < 800 ? 20 : three < 2000 ? 40 : 100; return Math.floor(three / step) * step; };
 
 // Star thresholds worked out from the bot runs, for every level: [{ level, stars }].
 const suggestStars = (careers) => careers[0].map(({ stageId, level, money }, i) => {
   if (i === 0) return { level, stars: [1, 2, 4].map((times) => times * GUIDED_DISH) };
-  const wanted = mean(money) * askOf(i), three = roundStar(stageId === data.STAGE_ORDER[0] ? Math.min(wanted, Math.min(...money) / UNDER_WORST) : wanted);
-  return { level, stars: [three / 4, three / 2, three] };
+  const wanted = mean(money) * balance.askOf(i + 1);
+  return { level, stars: balance.starsFor(stageId === data.STAGE_ORDER[0] ? Math.min(wanted, Math.min(...money) / UNDER_WORST) : wanted) };
 });
 
 // A save from before there were skills and bags (collection.js catchUp), at the door of a venue: its
@@ -2830,6 +2824,7 @@ async function main() {
   powersOf = await load('powers.js');
   collection = await load('collection.js');
   heroOf = await load('hero.js');
+  balance = await load('balance.js');
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');
   stage = data.STAGES.hawker;

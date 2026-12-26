@@ -2,9 +2,12 @@
 // Pure functions on a Save and the data tables; nothing here is stored, everything follows
 // from save.stars, so a replay with more stars changes the shop at once.
 //
-//   - after the 3rd, 6th and 9th level of a venue the shop gets a decoration. Which version of
-//     it hangs there depends on the stars of those three levels together (VERSION_STARS).
+//   - a venue has three rounds of ten levels (balance.js). Every third level of a round brings something,
+//     how much of it depends on the stars of those three levels together (VERSION_STARS): in the first
+//     round a decoration for the shop, in the two after it a chest (collection.js roundChest).
+//   - the first round done, the venue begins to trade (business.js), each further one makes it earn more.
 //   - the venue's last level is followed by the big renovation: the shop becomes the next venue.
+import { LEVELS_IN_ROUND, LEVELS_IN_VENUE } from './balance.js';
 
 const LEVELS_PER_DECOR = 3;
 /** Stars of the three levels together that bring the ordinary, the better and the best version. */
@@ -17,10 +20,14 @@ const starsOf = (save, level) => save.stars[level.id] ?? 0;
  * The decorations of a venue, in the order they are earned.
  * @returns {{id: string, stageId: string, at: number, levels: object[]}[]}  at = index of the level that brings it
  */
-export function decorSlots(data, stageId) {
-  const { levels } = data.STAGES[stageId], slots = [];
+export const decorSlots = (data, stageId) => partsOf(data, stageId, 0);
+/** The chests of its second and third round, in the same shape. */
+export const chestSlots = (data, stageId, round) => partsOf(data, stageId, round);
+
+function partsOf(data, stageId, round) {
+  const from = round * LEVELS_IN_ROUND, levels = data.STAGES[stageId].levels.slice(from, from + LEVELS_IN_ROUND), slots = [];
   for (let end = LEVELS_PER_DECOR; end < levels.length; end += LEVELS_PER_DECOR) {
-    slots.push({ id: `${stageId}-${end}`, stageId, at: end - 1, levels: levels.slice(end - LEVELS_PER_DECOR, end) });
+    slots.push({ id: `${stageId}-${from + end}`, stageId, at: from + end - 1, levels: levels.slice(end - LEVELS_PER_DECOR, end) });
   }
   return slots;
 }
@@ -69,12 +76,40 @@ export function stageOpen(save, stageId, data) {
 }
 
 const STARS_ONCE_ASKED = 10;
-/** The venues that were open by the rule of the first version (10 stars in the venue before), for saves from then. */
-export function openedOnce(save, data) {
-  return data.STAGE_ORDER.filter((id) => {
-    const { unlock } = data.STAGES[id] ?? {}, from = unlock && data.STAGES[unlock.stage];
-    return from && from.levels.reduce((sum, level) => sum + starsOf(save, level), 0) >= STARS_ONCE_ASKED;
+/**
+ * For saves from before: the venues that were open by the rule of that time stay open. In the first
+ * version ten stars in the venue before opened one, later its tenth level, when it had no more than ten.
+ * True when the save was changed.
+ */
+export function keepOpened(save, data) {
+  if (save.opened && save.road >= LEVELS_IN_VENUE) return false;
+  const open = data.STAGE_ORDER.filter((id) => {
+    const { unlock } = data.STAGES[id] ?? {}, from = unlock && data.STAGES[unlock.stage]?.levels.slice(0, LEVELS_IN_ROUND);
+    if (!from) return false;
+    return (!save.opened && from.reduce((sum, level) => sum + starsOf(save, level), 0) >= STARS_ONCE_ASKED) || starsOf(save, from.at(-1)) > 0;
   });
+  save.opened = [...new Set([...(save.opened ?? []), ...open])];
+  save.road = LEVELS_IN_VENUE;
+  return true;
+}
+
+/**
+ * How many rounds of a venue are done (their last level has a star): 0 to 3. Levels are named by the venue
+ * and their number in it.
+ */
+export function roundsDone(save, stageId) {
+  let done = 0;
+  while (save.stars[`${stageId}-${(done + 1) * LEVELS_IN_ROUND}`] > 0) done++;
+  return done;
+}
+
+/**
+ * What a chest holds by now: { stars, got }, got = how many of its three parts (VERSION_STARS), and next, the stars the next one asks for.
+ * Like a decoration it opens once each of its levels has a star.
+ */
+export function chestState(save, slot) {
+  const { version, stars, next } = decorState(save, slot);
+  return { stars, got: version === null ? 0 : version + 1, next };
 }
 
 /**
@@ -99,7 +134,7 @@ export function shopNews(starsBefore, save, levelId, data) {
   return decor || grown ? { decor, grown } : null;
 }
 
-/** Levels are counted through all venues: the 茶室 starts with number 11. */
+/** Levels are counted through all venues: the 茶室 starts with number 31. */
 export function levelNumber(data, stageId, index) {
   let number = index + 1;
   for (const id of data.STAGE_ORDER) {

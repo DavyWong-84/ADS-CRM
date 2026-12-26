@@ -4,6 +4,7 @@
 // under a zinc roof, at night. Two big woks again, and two things that reward planning:
 //   claypot  slow and forgiving: put it on early
 //   steamer  slower still, and a steamed fish hardly ever spoils: start it first
+import { laterLevels } from './rounds.js';
 
 export const INGREDIENTS = {
   // tag: see data.js. Pale food takes the colour of the basket it lies in (art/dairaw.js).
@@ -61,7 +62,31 @@ export const RECIPES = {
 const EVENING = ['uncle', 'auntie', 'office', 'student', 'rider'];
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
 
-// `stars` are first estimates: tools/simtest.cjs calibrates them.
+// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+const LATER = [
+  ['开桌啦', 'calm', ['friedrice', 'kangkung', 'bkt'], [1, 2, 4]],
+  ['球友聚餐', 'crowd', ['friedrice', 'gulurou', 'kangkung'], [1, 2, 4]],
+  ['外卖大单', 'rush', ['friedrice', 'gulurou', 'bkt'], [1, 2, 4]],
+  ['炒饭加虾', 'wishes', ['friedrice', 'sambalprawn', 'kangkung'], [1, 2, 4]],
+  ['阿公生日', 'family', null, [1, 2, 4]],
+  ['外地朋友来', 'tour', ['bkt', 'steamfish', 'sambalprawn'], [1, 2, 4]],
+  ['海鲜到货', 'crowd', ['steamfish', 'sambalprawn', 'kangkung'], [1, 2, 4]],
+  ['夜班下工', 'rush', null, [1, 2, 4]],
+  ['公司聚餐', 'family', null, [1, 2, 4]],
+  ['十桌连开', 'feast', null, [1, 2, 4]],
+  ['老客带新客', 'calm', null, [1, 2, 4]],
+  ['镬不离火', 'crowd', ['friedrice', 'kangkung', 'gulurou', 'sambalprawn'], [1, 2, 4]],
+  ['赶场宵夜', 'rush', ['bkt', 'friedrice', 'gulurou'], [1, 2, 4]],
+  ['每碟都加料', 'wishes', ['friedrice', 'gulurou', 'bkt', 'steamfish'], [1, 2, 4]],
+  ['两家拼桌', 'family', null, [1, 2, 4]],
+  ['美食团来了', 'tour', null, [1, 2, 4]],
+  ['校友回校日', 'school', ['friedrice', 'gulurou', 'sambalprawn'], [1, 2, 4]],
+  ['雨夜爆满', 'crowd', null, [1, 2, 4]],
+  ['订婚宴', 'family', null, [1, 2, 4]],
+  ['大炒之王', 'feast', null, [1, 2, 4]],
+];
+
+// `stars` are measured with tools/simtest.cjs.
 export const STAGE = {
   name: '大炒', sub: '夜市大炒 · 镬气十足', style: 'night', sign: '一锅端大炒', set: 'daichow',
   unlock: { stage: 'kopitiam' },
@@ -106,6 +131,8 @@ export const STAGE = {
       stars: [525, 1050, 2100] },
   ],
 };
+
+STAGE.levels.push(...laterLevels('daichow', STAGE.levels, LATER, STAGE.recipes));
 
 export const UPGRADES = [
   { id: 'fire', name: '猛火炉头', desc: '火力更猛，炒得快也煲得快', levels: [{ cost: 300, effect: { cookMul: 0.85 } }, { cost: 860, effect: { cookMul: 0.85 } }] },
