@@ -1,5 +1,6 @@
 // 经营: the staff and the building materials of the venues that trade (game/staff.js). One sheet with
-// four pages: 员工 (who there is, who minds which venue, three of a grade trained into one of the next),
+// four pages: 员工 (the venues and who minds them; whoever is to be chosen or looked at comes up in a
+// window, sorted by grade; three of a grade are trained into one of the next there),
 // 派工 (today's errands), 招聘 (hire for coins), 建材 (the stock, crates for coins).
 // Same shape as the other sheets: { el, render(params) }, redrawn by the shell after every change of the save.
 import { h, glyph } from './dom.js';
@@ -20,7 +21,8 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   const nameOf = (one) => STAFF_NAMES[one.face % STAFF_NAMES.length];
 
   let page = 'team';
-  let picking = null;          // { post: stageId } | { errand: id }: the next tap on a free member of staff sends him there
+  // The window: { post: stageId, seat: id of who sits there | null } | { errand: id } (a tap sends) | { all: true, look: id | null }
+  let win = null, winGrade = 4;
   let fresh = null;            // what the last purchase brought: { one } (hired or trained) | { gift } (of a crate)
 
   /* ------------------------------------------------------------------ parts */
@@ -66,8 +68,8 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   /* ------------------------------------------------------------------- 员工 */
 
   function send(one) {
-    const { post, errand } = picking ?? {};
-    picking = null;
+    const { post, errand, seat } = win ?? {};
+    win = null;
     if (errand) {
       const res = on.sendStaff(errand, one.id);
       if (!res.ok) { sfx('error'); toast(res.reason === 'gone' ? t('这件事今天已经有人去了') : t('这位员工现在没空')); return; }
@@ -75,9 +77,11 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       toast(t`${nameOf(one)}出门了`);
       return;
     }
-    const stageId = post ?? venues().find((id) => { const { staff } = shopOf(id); return staff.ids.length < staff.seats; });
+    const stageId = post ?? freeSeat();
     if (!stageId) { sfx('error'); toast(t('每间店的位置都有人了，扩建会多一个位置')); render(); return; }
+    const before = seat ? on.unpostStaff(seat) : null;      // he takes the place of who sat there
     const res = on.postStaff(stageId, one.id);
+    if (before?.coins) res.coins = (res.coins ?? 0) + before.coins;
     if (!res.ok) { sfx('error'); toast(res.reason === 'seats' ? t('这间店的位置满了') : t('这位员工现在没空')); return; }
     sfx('buy');
     toast(t`${nameOf(one)}去「${data.STAGES[stageId].name}」看店了` + tillNote(res));
@@ -85,6 +89,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   // the till of a shop is emptied when its team changes (life.js)
   const tillNote = (res) => (res.coins ? t`，钱箱的 ${big(res.coins)} 金币先收了` : '');
   function recall(one) {
+    win = null;
     const res = on.unpostStaff(one.id);
     if (!res.ok) return;
     sfx('tap');
@@ -96,9 +101,10 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     const shop = shopOf(stageId), save = getSave();
     const seats = Array.from({ length: shop.staff.seats }, (_, i) => {
       const one = save.staff.list.find(({ id }) => id === shop.staff.ids[i]);
+      const open = () => openWindow({ post: stageId, seat: one?.id ?? null });
       return one
-        ? h('button', { class: 'tkm-seat tk-on', type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] }, 'aria-label': t`${nameOf(one)}，叫回来`, onclick: () => recall(one) }, staffIcon(one), letter(one.grade), h('small', null, nameOf(one)))
-        : h('button', { class: 'tkm-seat is-free tk-on' + (picking?.post === stageId ? ' is-picking' : ''), type: 'button', 'aria-label': t('空位，安排员工'), onclick: () => { picking = picking?.post === stageId ? null : { post: stageId }; sfx('tap'); render(); } }, h('i', { class: 'tkm-plus' }, '+'), h('small', null, t('空位')));
+        ? h('button', { class: 'tkm-seat tk-on', type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] }, 'aria-label': t`${nameOf(one)}，换人或叫回来`, onclick: open }, staffIcon(one), letter(one.grade), h('small', null, nameOf(one)))
+        : h('button', { class: 'tkm-seat is-free tk-on', type: 'button', 'aria-label': t('空位，安排员工'), onclick: open }, h('i', { class: 'tkm-plus' }, '+'), h('small', null, t('空位')));
     });
     return h('div', { class: 'tkm-venue' },
       h('p', null, h('strong', null, data.STAGES[stageId].name), h('span', null, t`${shop.level} 级`), h('span', { class: 'tkm-venue__hour' }, coinIcon(), t`每小时 ${big(shop.hour)}`),
@@ -106,23 +112,77 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       h('div', { class: 'tkm-seats' }, seats));
   }
 
+  const freeSeat = () => venues().find((id) => { const { staff } = shopOf(id); return staff.ids.length < staff.seats; });
+
   function teamPage() {
-    const save = getSave(), list = [...save.staff.list].sort((a, b) => b.grade - a.grade || a.id - b.id), open = venues();
-    const hint = picking?.post ? t`点一位空闲的员工，去「${data.STAGES[picking.post].name}」看店` : null;
+    const save = getSave(), all = save.staff.list.length, free = rules.freeStaff(save).length;
     return [
-      open.map(venueRow),
-      hint && h('p', { class: 'tkm-hint' }, hint),
-      rules.trainable(save).map((grade) => h('div', { class: 'tkm-train' },
-        h('p', null, t`${TRAIN} 位空闲的${gradeName(grade)}，进修成 1 位${gradeName(grade + 1)}`),
-        button(t('进修'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => { const res = on.trainStaff(grade); if (res.ok) { fresh = { one: res.one }; sfx('star'); toast(t`${nameOf(res.one)}成了${gradeName(res.one.grade)}！`); } } }))),
-      list.length === 0 && h('p', { class: 'tkm-none' }, t('还没有员工。到「招聘」请一位。')),
-      h('ul', { class: 'tkm-list' }, list.map((one) => {
-        const at = rules.whereabouts(save, one.id);
-        const action = at?.post ? button(t('叫回'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => recall(one) })
-          : at ? null : button(t('看店'), { variant: picking?.post ? 'yellow' : 'paper', cls: 'tk-btn--small', onclick: () => send(one) });
-        return card(one, action, fresh?.one?.id === one.id ? 'is-fresh' : '');
-      })),
+      venues().map(venueRow),
+      all === 0
+        ? h('div', { class: 'tkm-all' }, h('p', null, t('还没有员工')), button(t('去招聘'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => turnTo('hire') }))
+        : h('div', { class: 'tkm-all' }, h('p', null, h('b', null, t`员工 ${all} 位`), h('span', null, t`空闲 ${free} 位`)),
+          button(t('全部员工'), { variant: 'paper', cls: 'tk-btn--small', dot: rules.trainable(save).length > 0 && t('有员工可以进修'), onclick: () => openWindow({ all: true, look: null }) })),
     ];
+  }
+
+  /* ------------------------------------------------------------ the window */
+  // Who can go: the free ones, best first; for an errand those who bring back more come first.
+  const choosable = () => (win.all ? getSave().staff.list : rules.freeStaff(getSave()));
+  function openWindow(next) {
+    win = next;
+    // a venue wants the best there is; an errand whoever brings back more, or the one missed least
+    const list = choosable(), grades = list.map(({ grade }) => grade), more = (one) => rules.worth(one).errand ?? 0;
+    const runner = win.errand && list.filter(more).sort((a, b) => more(b) - more(a))[0];
+    winGrade = !grades.length ? 4 : win.errand ? runner?.grade ?? Math.min(...grades) : win.all && rules.trainable(getSave()).length ? rules.trainable(getSave()).at(-1) : Math.max(...grades);
+    sfx('tap');
+    render();
+  }
+  function closeWindow() { win = null; sfx('tap'); render(); }
+
+  // One of the staff in the window: the face, the name and what counts here.
+  function personTile(one) {
+    const own = rules.worth(one), at = win.all && rules.whereabouts(getSave(), one.id);
+    const gift = win.errand ? own.errand && `+${percent(own.errand)}` : `+${percent(own.income)}`;
+    return h('button', {
+      class: 'tkm-person tk-on' + (win.look === one.id ? ' is-current' : '') + (fresh?.one?.id === one.id ? ' is-fresh' : ''), type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] },
+      onclick: () => { if (!win.all) { send(one); return; } win.look = win.look === one.id ? null : one.id; sfx('tap'); render(); },
+    }, staffIcon(one), h('b', null, nameOf(one)), h('span', { class: gift ? '' : 'is-none' }, gift || t('没有加成')), h('small', null, at ? (at.post ? data.STAGES[at.post].name : t('派工中')) : PERKS[one.perk].name));
+  }
+
+  function windowPart() {
+    if (!win) return null;
+    const save = getSave(), list = choosable(), seated = win.seat && save.staff.list.find(({ id }) => id === win.seat);
+    const errand = win.errand && rules.errandsToday(save, on.now()).find(({ id }) => id === win.errand);
+    const key = (one) => (win.errand ? rules.worth(one).errand ?? 0 : 0);
+    const shown = list.filter(({ grade }) => grade === winGrade).sort((a, b) => key(b) - key(a) || a.id - b.id);
+    const look = win.look && shown.find(({ id }) => id === win.look), at = look && rules.whereabouts(save, look.id);
+    const ready = win.all && rules.trainable(save).includes(winGrade);
+    return h('div', { class: 'tkm-window', onclick: (event) => { if (event.target === event.currentTarget) closeWindow(); } },
+      h('div', { class: 'tkm-win', role: 'dialog', 'aria-modal': 'true' },
+        h('header', null, h('h3', null, win.all ? t('全部员工') : errand ? t`${errand.name}：派谁？` : t`谁来看「${data.STAGES[win.post].name}」？`),
+          h('button', { class: 'tkm-win__close tk-on', type: 'button', 'aria-label': t('关闭'), onclick: closeWindow }, glyph('cross'))),
+        seated && h('ul', { class: 'tkm-list' }, card(seated, button(t('叫回'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => recall(seated) }))),
+        h('nav', { class: 'tkm-grades' }, GRADES.map(({ letter: sign, name }, grade) => {
+          const count = list.filter((one) => one.grade === grade).length;
+          return h('button', { class: 'tkm-gradetab tk-on' + (grade === winGrade ? ' is-current' : ''), type: 'button', disabled: count === 0, style: { '--grade': GRADE_COLOURS[grade] }, 'aria-pressed': String(grade === winGrade), 'aria-label': t`${gradeName(grade)}，${count} 位`,
+            onclick: () => { winGrade = grade; win.look = null; sfx('tap'); render(); } }, h('b', null, sign), h('span', null, name), h('small', null, `×${count}`),
+          win.all && rules.trainable(save).includes(grade) && h('i', { class: 'tk-btn__dot' }));
+        }).reverse()),
+        list.length ? h('div', { class: 'tkm-people' }, shown.map(personTile))
+          : h('div', { class: 'tkm-win__none' }, h('p', null, t('没有空闲的员工')), button(t('去招聘'), { variant: 'yellow', onclick: () => turnTo('hire') })),
+        look && h('ul', { class: 'tkm-list' }, card(look, at?.post ? button(t('叫回'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => recall(look) }) : at ? null : button(t('看店'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => send(look) }))),
+        ready && h('div', { class: 'tkm-train' }, h('p', null, t`${TRAIN} 位空闲的${gradeName(winGrade)}，进修成 1 位${gradeName(winGrade + 1)}`),
+          button(t('进修'), { variant: 'yellow', cls: 'tk-btn--small', onclick: trainThree }))));
+  }
+  function trainThree() {
+    const grade = winGrade, res = on.trainStaff(grade);
+    if (!res.ok) return;
+    fresh = { one: res.one };
+    win = { all: true, look: null };
+    if (!rules.trainable(getSave()).includes(grade)) { winGrade = res.one.grade; win.look = res.one.id; }
+    sfx('star');
+    toast(t`${nameOf(res.one)}成了${gradeName(res.one.grade)}`);
+    render();
   }
 
   /* ------------------------------------------------------------------- 派工 */
@@ -136,7 +196,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
 
   const clocks = [];      // [{ el, job }] of errands under way, counted down every second
   function errandsPage() {
-    const save = getSave(), now = on.now(), jobs = rules.jobsState(save, now), free = rules.freeStaff(save);
+    const save = getSave(), now = on.now(), jobs = rules.jobsState(save, now);
     clocks.length = 0;
     return [
       jobs.length > 0 && h('ul', { class: 'tkm-list' }, jobs.map((job) => {
@@ -148,19 +208,12 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
           job.ready && button(t('收下'), { variant: 'red', cls: 'tk-btn--small', onclick: () => takeBack(job) }));
       })),
       h('h3', { class: 'tkm-head' }, t('今天的差事'), h('small', null, t('每样一天一次，明天换新的'))),
-      h('ul', { class: 'tkm-list' }, rules.errandsToday(save, now).map((errand) => h('li', { class: 'tkm-errand' + (errand.sent ? ' is-sent' : '') + (picking?.errand === errand.id ? ' is-picking' : '') },
+      h('ul', { class: 'tkm-list' }, rules.errandsToday(save, now).map((errand) => h('li', { class: 'tkm-errand' + (errand.sent ? ' is-sent' : '') },
         h('div', { class: 'tkm-who' },
           h('p', { class: 'tkm-name' }, h('strong', null, errand.name), h('span', null, t`${errand.hours} 小时`)),
           h('div', { class: 'tkm-chips' }, errand.gives.map(([what, count]) => giftChip({ what, count })))),
         errand.sent ? h('span', { class: 'tk-stamp' }, t('派了'))
-          : button(picking?.errand === errand.id ? t('选人') : t('派人'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => {
-            if (!free.length) { sfx('error'); toast(t('没有空闲的员工：先招聘，或者把看店的叫回来')); return; }
-            picking = picking?.errand === errand.id ? null : { errand: errand.id };
-            sfx('tap');
-            render();
-          } })))),
-      picking?.errand && h('p', { class: 'tkm-hint' }, t('点一位空闲的员工，派去办这件事')),
-      picking?.errand && h('ul', { class: 'tkm-list' }, [...free].sort((a, b) => b.grade - a.grade).map((one) => card(one, button(t('派去'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => send(one) })))),
+          : button(t('派人'), { variant: 'yellow', cls: 'tk-btn--small', onclick: () => openWindow({ errand: errand.id }) })))),
     ];
   }
 
@@ -215,10 +268,13 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
 
   const body = h('div', { class: 'tkm-body' });
   const TABS = { team: t('员工'), errands: t('派工'), hire: t('招聘'), stock: t('建材') };
-  function turnTo(next) { page = next; picking = null; sfx('tap'); render(); }
+  function turnTo(next) { page = next; win = null; sfx('tap'); render(); }
 
   function render(params) {
-    if (params?.tab && PAGES.includes(params.tab)) { page = params.tab; picking = params.post ? { post: params.post } : null; }
+    if (params?.tab && PAGES.includes(params.tab)) {
+      page = params.tab; win = null;
+      if (params.post) { win = { post: params.post, seat: null }; winGrade = Math.max(0, ...rules.freeStaff(getSave()).map(({ grade }) => grade)); }
+    }
     const save = getSave(), back = rules.staffWaiting(save, on.now());
     const tab = (id) => h('button', { class: 'tkm-tab tk-on' + (id === page ? ' is-current' : ''), type: 'button', 'aria-pressed': String(id === page), onclick: () => turnTo(id) },
       h('span', null, TABS[id]), id === 'errands' && back && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': t('有人回来了') }));
@@ -227,6 +283,8 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
       sheetBar(t('经营'), closeSheet, h('div', { class: 'tk-coins', 'aria-label': t`金币 ${save.coins}` }, h('i', { class: 'tk-coin' }), h('span', null, big(save.coins)))),
       h('nav', { class: 'tkm-tabs' }, PAGES.map(tab)),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkm-col' }, page === 'team' ? teamPage() : page === 'errands' ? errandsPage() : page === 'hire' ? hirePage() : stockPage())));
+    const over = windowPart();
+    if (over) body.append(over);
     body.querySelector('.tk-scroll').scrollTop = scroll;
   }
 
@@ -239,5 +297,5 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     for (const { el: text, job } of clocks) { job.left = Math.max(0, job.left - 1); text.textContent = t`还要 ${longTime(job.left)}`; }
   });
 
-  return { staff: { el, render, closed() { picking = null; fresh = null; } } };
+  return { staff: { el, render, closed() { win = null; fresh = null; } } };
 }

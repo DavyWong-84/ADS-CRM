@@ -1807,6 +1807,22 @@ function powerTests() {
     assert.equal(collection.upgradeSkill(save, 'freeze').reason, 'max');
   });
 
+  test('collection: all at once is the same as one by one, and takes only what is ready', () => {
+    const save = saves.defaultSave(), early = saves.defaultSave();
+    for (const one of [save, early]) for (const id of ['prawn', 'egg', 'chive']) collection.keepGift(one, { kind: 'card', ingredient: id, count: { prawn: 10, egg: 4, chive: 2 }[id] });
+    assert.deepEqual(collection.craftAll(early, data), [], 'not before it is open');
+    assert.equal(early.kit.cards.prawn, 10);
+    for (const id of data.STAGES.hawker.levels.map((level) => level.id)) save.stars[id] = 1;
+    const done = Object.fromEntries(collection.craftAll(save, data).map((one) => [one.id, one]));
+    assert.deepEqual(done, { prawn: { id: 'prawn', from: 0, to: 2 }, egg: { id: 'egg', from: 0, to: 1 } });
+    assert.deepEqual([save.kit.cards.prawn, save.kit.cards.egg, save.kit.cards.chive], [1, 1, 2]);
+    assert.deepEqual(collection.craftAll(save, data), []);
+    const first = powersOf.SHARDS_FOR_LEVEL;
+    collection.keepGift(save, { kind: 'shards', skill: 'freeze', count: first[0] + first[1] + 1 });
+    assert.deepEqual(collection.upgradeAll(save, data), [{ id: 'freeze', from: 1, to: 3 }]);
+    assert.equal(save.kit.shards.freeze, 1);
+  });
+
   test('skill levels: fifteen for each, every one better than the one before, dearer every time; more free uses at 8 and 15', () => {
     const { SKILLS, SHARDS_FOR_LEVEL, SKILL_ORDER, MAX_EXTRA_USES } = powersOf;
     assert.equal(SHARDS_FOR_LEVEL.length, 14);
@@ -3464,7 +3480,8 @@ async function main() {
   }
   // the long ones start first; the rule tests run meanwhile
   const JOBS = [{ career: 0 }, { career: 1 }, { career: 2 }, { career: 3 }, { later: LATER[1], who: 0, seeds: 3 }, { later: LATER[2], who: 1, seeds: 3 }, { later: LATER.at(-1), who: 4, seeds: 3 }];
-  const growth = process.argv.includes('--growth'), jobs = runJobs(growth ? GROWTH_JOBS : JOBS);
+  const quick = process.argv.includes('--rules');      // the rules alone, in seconds; before an update everything runs
+  const growth = process.argv.includes('--growth'), jobs = quick ? null : runJobs(growth ? GROWTH_JOBS : JOBS);
   recipeTests();
   slotTests();
   customerTests();
@@ -3512,6 +3529,10 @@ async function main() {
       console.log(`${level.id.padEnd(14)}${part(bare[i])} | ${pad(base.toFixed(0), 5)} ${first.map((rows) => part(rows[i])).join('')} | ${later.map((money) => part(money[i])).join('')}`);
     });
     return;
+  }
+  if (quick) {
+    console.log(`\nrules only: ${outcome.passed} passed, ${outcome.failed.length} failed${outcome.failed.length ? `:\n  ${outcome.failed.join('\n  ')}` : ''}`);
+    process.exit(outcome.failed.length ? 1 : 0);
   }
   const [strong, average, weak, bare, month, twoMonths, asleep] = await jobs;
   const careers = [strong, average, weak].map(ownLevels), plain = ownLevels(bare);

@@ -94,6 +94,15 @@ export function craft(save, id) {
   return { ok: true, grade: info.grade + 1 };
 }
 
+// Everything that can go up goes up, as often as it can: [{ id, from, to }] of what did.
+const allUp = (ids, now, step) => ids.map((id) => {
+  const from = now(id);
+  while (step(id).ok);
+  return { id, from, to: now(id) };
+}).filter(({ from, to }) => to > from);
+export const craftAll = (save, data) => (craftOpen(save, data) ? allUp(openIngredients(save, data), (id) => materialInfo(save, id).grade, (id) => craft(save, id)) : []);
+export const upgradeAll = (save, data) => allUp(openSkills(save, data), (id) => skillInfo(save, id).level, (id) => upgradeSkill(save, id));
+
 const round10 = (value) => Math.round(value * 10) / 10;
 
 /** RM the better ingredients add to a dish (its base ingredients; `grades` defaults to what is owned). */

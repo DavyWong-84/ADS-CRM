@@ -114,7 +114,8 @@ const back = document.getElementById('back');
 const booked = (rule) => (id) => { const res = rule(save, id); if (res.ok) keep(); return res; };
 const on = new Proxy({
   ...life.callbacks,
-  upgradeSkill: booked((s, id) => plus.collection.upgradeSkill(s, id)), craft: booked((s, id) => plus.collection.craft(s, id)), wear: booked((s, id) => plus.collection.wear(s, id)),
+  upgradeSkill: booked((s, id) => plus.collection.upgradeSkill(s, id)), craft: booked((s, id) => plus.collection.craft(s, id)),
+  craftAll: () => { const done = plus.collection.craftAll(save, data); keep(); return done; }, upgradeAll: () => { const done = plus.collection.upgradeAll(save, data); keep(); return done; }, wear: booked((s, id) => plus.collection.wear(s, id)),
   toHome: () => ui.show('home'), toMap: (stageId) => ui.show('map', stageId ? { stageId } : undefined), toTitle: () => ui.show('title'),
   openShop: (stageId) => ui.show('shop', { stageId: stageId || 'hawker' }), openRecipes: (stageId) => ui.show('recipes', { stageId }),
   playNext: () => log('playNext'),

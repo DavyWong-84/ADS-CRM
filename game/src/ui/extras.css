@@ -395,6 +395,20 @@
   .tkx-slots .tkx-minicard { width: 16px; height: 21px; }
 }
 
+/* all at once: the button stands above the list, the show lists what went up */
+.tkx-all { width: 100%; max-width: 480px; margin-inline: auto; padding: 2px var(--tk-sp-4) 8px; }
+.tkx-all .tk-btn { width: 100%; min-height: 52px; }
+.tkx-allup__in { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--tk-sp-4); width: 100%; max-width: 440px; padding: var(--tk-sp-4) var(--tk-sp-3) 0; }
+.tkx-allup__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 10px; width: 100%; --tkx-frame: 62px; --tk-icon: 40px; }
+.tkx-allup__list.is-few { --tkx-frame: 96px; --tk-icon: 58px; }
+.tkx-allup__list.is-many { gap: 9px 7px; --tkx-frame: 46px; }
+.tkx-allup__list li { display: grid; justify-items: center; gap: 4px; animation: tkx-rise 0.28s calc(var(--i) * 22ms) ease-out both; }
+.tkx-allup__list b { color: var(--tk-yellow); font: 400 var(--tk-fs-4)/1.1 var(--tk-font-display); }
+.tkx-allup .tkx-frame__grade { font-size: var(--tk-fs-1); }
+.is-many .tkx-frame__grade { padding-inline: 4px; scale: 0.86; }
+.tkx-all__skill { display: grid; place-items: center; width: calc(var(--tk-icon) + 22px); height: calc(var(--tk-icon) + 22px); border: 2px solid var(--tk-ink); border-radius: 16px; background: var(--tkx-tone); }
+@media (max-height: 700px) { .tkx-allup__list.is-many { gap: 7px 6px; --tkx-frame: 42px; } }
+
 /* cards into one */
 .tkx-merge__in { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--tk-sp-3); width: 100%; max-width: 420px; padding: var(--tk-sp-4) var(--tk-sp-4) 0; overflow-y: auto; }
 .tkx-merge__spot { position: relative; display: grid; place-items: center; flex: none; width: 250px; height: clamp(170px, 34vh, 250px); --tkx-frame: 128px; }

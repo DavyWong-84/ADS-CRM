@@ -8,8 +8,7 @@
 .tkm-list, .tkm-odds, .tkm-stock { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tkm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 4px 2px 0; color: var(--tk-paper); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
 .tkm-head small { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-body, inherit); opacity: 0.75; }
-.tkm-hint { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--tk-yellow); color: var(--tk-ink); font-size: var(--tk-fs-2); text-align: center; }
-.tkm-none, .tkm-note { margin: 0; padding: 4px 6px; color: var(--tk-paper); font-size: var(--tk-fs-2); line-height: 1.5; opacity: 0.85; }
+.tkm-note { margin: 0; padding: 4px 6px; color: var(--tk-paper); font-size: var(--tk-fs-2); line-height: 1.5; opacity: 0.85; }
 
 /* one member of staff: the edge in the colour of the grade */
 .tkm-one, .tkm-errand { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge); color: var(--tk-ink); }
@@ -17,7 +16,6 @@
 .tkm-one.is-fresh { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 0 0 3px var(--tk-yellow); }
 .tkm-errand { grid-template-columns: 1fr auto; }
 .tkm-errand.is-sent { opacity: 0.6; }
-.tkm-errand.is-picking { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 0 0 3px var(--tk-yellow); }
 .tkm-face { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--tk-ink); border-radius: 50%; background: color-mix(in srgb, var(--grade) 45%, #fff); --tk-icon: 40px; }
 .tkm-who { display: grid; gap: 1px; min-width: 0; }
 .tkm-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 0; }
@@ -42,7 +40,6 @@
 .tkm-seat small { overflow: hidden; max-width: 100%; font-size: var(--tk-fs-1); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .tkm-seat.is-free { border-style: dashed; border-color: rgba(255, 244, 220, 0.6); background: none; color: var(--tk-paper); align-content: center; }
 .tkm-plus { font: 400 24px/1 var(--tk-font-display); font-style: normal; }
-.tkm-seat.is-picking { border-color: var(--tk-yellow); border-style: solid; background: rgba(255, 200, 50, 0.2); color: var(--tk-yellow); }
 .tkm-train { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #FFF1C2; color: var(--tk-ink); font-size: var(--tk-fs-2); }
 .tkm-train p { margin: 0; }
 
@@ -87,3 +84,39 @@
 .tkm-odds b { display: inline-flex; align-items: center; gap: 5px; }
 .tkm-col.tkm-col { padding-bottom: var(--tk-sp-3); }
 @media (max-height: 700px) { .tkm-col.tkm-col { gap: 7px; padding-block: 6px 8px; } }
+
+/* under the venues: how many there are, and all of them in the window */
+.tkm-all { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 2px 2px 4px; color: var(--tk-paper); }
+.tkm-all p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0; font-size: var(--tk-fs-2); }
+.tkm-all b { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tkm-all .tk-btn { position: relative; }
+@media (min-height: 760px) { .tkm-seat { min-height: 76px; --tk-icon: 42px; } }
+
+/* the window: who is to go, one grade at a time */
+.tkm-window { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 14px 12px; background: rgba(12, 8, 28, 0.78); animation: tkm-dim 0.16s ease-out both; }
+.tkm-win { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; max-height: 100%; padding: 12px 12px 14px; border: 2px solid rgba(255, 244, 220, 0.4); border-radius: 18px; background: var(--tk-night-up); color: var(--tk-paper); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); animation: tkm-up 0.2s ease-out both; }
+.tkm-win header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.tkm-win h3 { margin: 0 0 0 4px; color: var(--tk-yellow); font: 400 var(--tk-fs-5)/1.25 var(--tk-font-display); }
+.tkm-win__close { display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid rgba(255, 244, 220, 0.5); border-radius: 50%; background: none; color: var(--tk-paper); font-size: 20px; }
+.tkm-grades { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tkm-gradetab { position: relative; display: grid; justify-items: center; min-width: 0; min-height: 62px; padding: 5px 1px 4px; border: 2px solid var(--tk-ink); border-radius: 12px; background: color-mix(in srgb, var(--grade) 38%, var(--tk-night)); color: var(--tk-paper); }
+.tkm-gradetab b { font: 400 22px/1.05 var(--tk-font-display); }
+.tkm-gradetab span { max-width: 100%; overflow: hidden; font-size: var(--tk-fs-1); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.tkm-gradetab small { font-size: var(--tk-fs-1); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tkm-gradetab.is-current { border-color: var(--tk-paper); background: var(--grade); color: var(--tk-ink); }
+.tkm-gradetab:disabled { opacity: 0.38; }
+.tkm-gradetab .tk-btn__dot { position: absolute; top: -5px; right: -4px; }
+.tkm-people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; min-height: 92px; padding: 3px 3px 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.tkm-people::-webkit-scrollbar { display: none; }
+.tkm-person { display: grid; justify-items: center; align-content: start; gap: 1px; min-width: 0; min-height: 98px; padding: 6px 2px 5px; border: 2px solid var(--tk-ink); border-radius: 12px; background: color-mix(in srgb, var(--grade) 45%, #fff); color: var(--tk-ink); --tk-icon: 40px; }
+.tkm-person:active { translate: 0 2px; }
+.tkm-person b { max-width: 100%; overflow: hidden; font: 400 var(--tk-fs-3)/1.25 var(--tk-font-display); text-overflow: ellipsis; white-space: nowrap; }
+.tkm-person span:not(.tk-icon) { color: #0A6246; font-size: var(--tk-fs-2); font-weight: 700; line-height: 1.2; }
+.tkm-person span.is-none { color: rgba(42, 26, 20, 0.6); font-size: var(--tk-fs-1); font-weight: 400; line-height: 1.6; }
+.tkm-person small { max-width: 100%; overflow: hidden; font-size: var(--tk-fs-1); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.tkm-person.is-current, .tkm-person.is-fresh { box-shadow: 0 0 0 3px var(--tk-yellow); }
+.tkm-win__none { display: grid; justify-items: center; gap: 12px; padding: 18px 0 8px; }
+.tkm-win__none p { margin: 0; }
+@keyframes tkm-dim { from { opacity: 0; } }
+@keyframes tkm-up { from { translate: 0 18px; opacity: 0; } }
+@media (max-height: 700px) { .tkm-venue { gap: 4px; padding-block: 6px; } .tkm-seat { min-height: 58px; padding-block: 3px 2px; --tk-icon: 32px; } .tkm-all .tk-btn { min-height: 40px; } }

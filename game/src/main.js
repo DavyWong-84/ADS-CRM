@@ -547,6 +547,8 @@ const callbacks = {
   // (the sheets play the sound of these two themselves)
   upgradeSkill: (id) => { const res = plus.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
   craft: (id) => { const res = plus.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
+  craftAll: () => { const done = plus.collection.craftAll(G.save, data); if (done.length) keep(null); return done; },
+  upgradeAll: () => { const done = plus.collection.upgradeAll(G.save, data); if (done.length) keep(null); return done; },
   wear: (id) => {
     const res = plus.collection.wear(G.save, id);
     if (res.ok) { keep('buy'); if (G.looking) showStall(); }

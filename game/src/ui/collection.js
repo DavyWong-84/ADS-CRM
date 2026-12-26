@@ -15,7 +15,7 @@ import { skillIcon, shardIcon, bagIcon, bagPicture, lookIcon, coinIcon, SKILL_CO
 import { pieceIcon } from './lifeicons.js';
 import { kindText, longTime, everySecond } from './lifeparts.js';
 import { SKILLS, SKILL_ORDER, GRADES, CRAFT_FROM, LOOKS, LOOK_SLOTS, RARITY_NAMES, WHOLE_PIECES, BAG, FREE_USES } from '../game/powers.js';
-import { bagOpen, bagSize, bagCost, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients } from '../game/collection.js';
+import { bagOpen, bagSize, bagCost, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients, craftAll, upgradeAll } from '../game/collection.js';
 import { ATTRS, gearState } from '../game/hero.js';
 import { bagsLeft, secondsToMidnight, openingState, OPENING, dayOf } from '../game/daily.js';
 import { isUnlocked } from '../game/save.js';
@@ -134,7 +134,8 @@ function sparks(host, x, y, colours, k = 1) {
  * @param {object} ctx
  *   data, icons      as given to createUI; icons.look?.(id) may give a picture of a look
  *   on               now(), openBags(count) -> { ok, reason?, missing?, gifts? }, upgradeSkill(id) -> { ok, level },
- *                    craft(id) -> { ok, grade }; each has changed and stored the save when it returns
+ *                    craft(id) -> { ok, grade }, craftAll() and upgradeAll() -> [{ id, from, to }];
+ *                    each has changed and stored the save when it returns
  *   getSave()        the current save
  *   closeSheet(), show(screen, params), toast(text), sfx(name)
  * @returns {{bag: {el: HTMLElement, render: Function}, album: {el: HTMLElement, render: Function}}}
@@ -585,6 +586,30 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     ]);
   }
 
+  /* --------------------------------------------------------- all at once */
+  // One tap for everything that is ready, there when more than one step waits.
+  const ALL = {
+    skills: { name: t('一键升级'), rule: upgradeAll, act: () => on.upgradeAll(), title: (n) => t`${n} 个技能升级了`,
+      picture: ({ id, to }) => [h('span', { class: 'tkx-all__skill', style: { '--tkx-tone': SKILL_COLOURS[id] } }, skillIcon(id)), h('b', null, t`${to} 级`)] },
+    materials: { name: t('一键合成'), rule: craftAll, act: () => on.craftAll(), title: (n) => t`${n} 种食材变高级了`,
+      picture: ({ id, to }) => framed(id, to) },
+  };
+  function allButton(save) {
+    const steps = ALL[tab].rule({ ...save, kit: structuredClone(save.kit) }, data).reduce((sum, { from, to }) => sum + to - from, 0);
+    return steps > 1 && h('div', { class: 'tkx-all' }, tagged(button(ALL[tab].name, { variant: 'yellow', icon: 'upgrade', onclick: takeAll }), 'all'));
+  }
+  function takeAll() {
+    const { stage } = albumSheet, { act, title, picture } = ALL[tab], done = act();
+    if (!done?.length) { sfx('error'); return; }
+    drawAlbum();
+    const layer = h('div', { class: 'tkx-show tkx-allup', 'aria-live': 'polite' },
+      h('div', { class: 'tkx-allup__in' },
+        h('h3', { class: 'tkx-merge__name' }, title(done.length)),
+        h('ul', { class: 'tkx-allup__list' + (done.length > 20 ? ' is-many' : done.length < 5 ? ' is-few' : '') }, done.map((one, i) => h('li', { style: { '--i': String(Math.min(i, 24)) } }, picture(one))))),
+      h('div', { class: 'tkx-show__foot' }, button(t('好了'), { variant: 'red', onclick: stage.guarded(stage.close) })));
+    stage.start(layer, [[250, () => { sfx('perfect'); }], [700, () => {}]]);
+  }
+
   /* ------------------------------------------------------------ the album */
   const PAGES = { skills: skillsPage, materials: materialsPage };
 
@@ -593,10 +618,11 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     const top = body.querySelector('.tk-scroll')?.scrollTop ?? 0;
     const sameTab = body.dataset.tab === tab;
     body.dataset.tab = tab;
-    body.replaceChildren(
+    body.replaceChildren(...[
       sheetBar(t('收藏'), () => closeSheet()),
       albumTabs(save),
-      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' }, PAGES[tab](save))));
+      allButton(save),
+      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' }, PAGES[tab](save)))].filter(Boolean));
     if (sameTab && top) body.querySelector('.tk-scroll').scrollTop = top;
   }
 
