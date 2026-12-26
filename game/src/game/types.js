@@ -10,7 +10,7 @@
 //   game/tutorial.js  step machine for guided levels (pure logic)
 //   stage/            3D presentation of a running sim + picking (what was tapped) + anchors for the UI
 //   ui/               DOM overlay: HUD, order chits, cooking rings, menus, tutorial overlay
-//   audio/            synthesized sound
+//   audio/            recorded effects and music (assets/sound, made by tools/sound)
 //   main.js           glue: screens, main loop, input routing
 //
 // How a level plays (the rules sim.js implements)
@@ -265,11 +265,11 @@
 /**
  * createAudio() -> { unlock(), play(name, opts?), setLoop(name, key, on), music(on, theme?), setEnabled({sfx, music}) }
  *   play names: tap add reject toss serve coin perfect burn trash arrive happy angry fever feverEnd
- *               star win lose click buy error pour plop clink lid
+ *               star xp levelup win lose click buy error pour plop clink lid
  *   loops: 'sizzle' 'boil' 'coals' 'steam' (one per cooking slot, key = slotId), 'fever'
- *   music themes: one per stage id ('hawker' | 'kopitiam' | 'daichow' | 'restaurant'); the last one asked for is
- *               remembered, and a change comes in on the next bar line
+ *   music themes: 'home' (the menus) and one per stage id ('hawker' | 'kopitiam' | 'daichow' | 'restaurant'); the last
+ *               one asked for is remembered, and each goes on from where it was left
  *   Names the engine does not know are ignored.
- *   Everything is synthesized with WebAudio: no audio files. unlock() must be called from a user gesture.
+ *   The files are fetched when they are first needed. unlock() must be called from a user gesture.
  */
 export {};

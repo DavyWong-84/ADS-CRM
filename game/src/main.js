@@ -141,7 +141,7 @@ async function start(kept) {
 
   audio = createAudio();
   audio.setEnabled({ sfx: G.save.settings.sfx, music: G.save.settings.music });
-  audio.music(true); // starts at the first tap, if the music setting allows
+  audio.music(true, 'home'); // starts at the first tap, if the music setting allows
 
   G.venue = homeStageId(data, G.save); // its shop is the one shown behind the menus
   stage = createStage({ canvas, styleName: data.STAGES[G.venue].style || 'night' });
@@ -236,7 +236,6 @@ function showFront({ stageId, el, look, decor = {}, clip = false, foot = 0 }) {
   const moved = !G.front || G.front.stageId !== stageId || G.front.clip !== clip;
   G.front = { stageId, el, look, clip, foot };
   G.venue = stageId;
-  audio.music(true, stageId);          // each venue has its own tune
   if (G.frontBroken) { if (G.stall !== stageId) showStall(); return G.frontReady = Promise.resolve(false); }
   if (!G.looking) stage.showFront(true);
   const owned = { ...ownedDecor(G.save, data), ...decor };
@@ -271,7 +270,6 @@ function showStall() {
   stage.showFront(false);
   speed.settle = 1;
   const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
-  audio.music(true, stageId); // each venue has its own tune
   stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data) });
   // on the title the 头家 stands in the middle, in the clothes the player put on
   stage.setAmbient(true, { types: ['auntie', 'uncle', 'student'], makeHost: () => plus.looks.boss(plus.collection.worn(G.save, 'outfit'), plus.hero.figureOf(G.save)) });
@@ -328,7 +326,7 @@ function startLevel(levelId, paidUses = {}) {
   const tall = level.twoItems > 0;
   const row = !!powers && Object.keys(powers.skills).length > 0;
   if (tall !== G.tallSlips || row !== G.skillRow) { G.tallSlips = tall; G.skillRow = row; layout(); }
-  audio.music(true, stageId);
+  audio.music(true, stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
   stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: trayOrder(G.save, stageId, data) });
@@ -389,6 +387,7 @@ function toMenu(screen, screenParams) {
   if (screen === 'home' && !plus.hero.chosen(G.save)) screen = 'who';     // first of all: who the player is
   if (!G.frontBroken) stage.showFront(true);
   app.dataset.screen = screen;
+  if (screen !== 'intro') audio.music(true, 'home');       // the menus have a tune of their own; between two levels the venue's goes on
   ui.show(screen, screenParams);
   if (screen === 'home' && G.save.seen.newsDue) ui.show('news');
 }
@@ -506,8 +505,8 @@ const callbacks = {
     } else {
       stage.setView('title', { immediate: true });
       if (app.dataset.screen !== 'result' && !G.frontBroken) stage.showFront(true);
-      // another venue's counter may have been looked at: back to the tune of the one on the screen
-      if (app.dataset.screen !== 'result' && G.front) { G.venue = G.front.stageId; audio.music(true, G.venue); }
+      // another venue's counter may have been looked at: back to the one on the screen
+      if (app.dataset.screen !== 'result' && G.front) G.venue = G.front.stageId;
     }
     layout();
   },
