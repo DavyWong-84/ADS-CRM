@@ -712,6 +712,6 @@ export function createMenus(ctx) {
   }
 
   // the sheets of what comes on top of cooking
-  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), tryout: extra.tryout };
+  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), journey: ctx.plus.createJourney({ ...ctx, accessOf }), tryout: extra.tryout };
   return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

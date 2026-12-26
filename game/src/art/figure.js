@@ -136,6 +136,17 @@ function mouthShape(w, h, { flip = false, top = 0, n = 9 } = {}) {
   return flip ? pts.map(([x, y]) => [-x, -y]) : pts;
 }
 
+// A plate that bends round a head of radius r, from columns [x, one end, other end] from left to right; its
+// edge goes back into the face.
+function bentPlate(columns, thick, r) {
+  const pos = [], idx = [], z = (x) => thick - 0.45 * x * x / r;
+  for (const [x, a, b] of columns) for (const [y, back] of [[Math.max(a, b), 0.02], [Math.max(a, b), 0], [Math.min(a, b), 0], [Math.min(a, b), 0.02]]) pos.push(x, y, z(x) - back);
+  for (let i = 0; i < columns.length - 1; i++) for (let j = 0; j < 3; j++) { const o = i * 4 + j; idx.push(o, o + 1, o + 5, o, o + 5, o + 4); }
+  const g = skin(pos, idx), nor = g.attributes.normal;
+  for (let i = 0; i < pos.length / 3; i++) if (i % 4 === 1 || i % 4 === 2) nor.setXYZ(i, 0.9 * pos[i * 3] / r, 0, 1); // lit like the flat of a face, not like its edge
+  return g;
+}
+
 // What a face is made of unless a person says otherwise (sizes in metres, places in radians).
 const FACE = {
   eyeU: 0.37, eyeV: 0.16, eye: [0.045, 0.061], glint: 0.024, lashes: false,
@@ -156,18 +167,19 @@ export function buildFace(p) {
     const from = inner + F.browUp + (s > 0 ? F.raise : 0), h = seen(0.2, from);
     return part(head.line([[s * in0, from], [s * mid0, heightFor(mid0, h + slant / 2 + arch)], [s * out0, heightFor(out0, h + slant)]], (t) => lerp(F.brow[0], F.brow[1], t), 0.004), p.brow, 'soft');
   });
-  // a wide mouth would stand off a round face at its corners
-  const hug = (geo) => {
-    const pos = geo.attributes.position;
-    if (p.bent) for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) - 0.42 * pos.getX(i) ** 2 / head.r);
-    return geo;
-  };
+  // Open mouths are plates. A wide flat one stands off a round face at its corners, so a bent one follows it.
+  const mouth = (w, h, { flip = false, top = 0, thick }) => (p.bent
+    ? bentPlate([-1, -0.92, -0.72, -0.4, 0, 0.4, 0.72, 0.92, 1].map((x) => [x * w, -top * (1 - x * x), -h * Math.sqrt(1 - x * x)].map((v, i) => (i && flip ? -v : v))), thick, head.r)
+    : flat(mouthShape(w, h, { flip, top }), thick));
+  const teethRow = (w, low) => (p.bent
+    ? bentPlate([[-0.93, 0.004, 0.005], [-0.78, 0.006, low], [-0.4, 0.01, low], [0, 0.012, low], [0.4, 0.01, low], [0.78, 0.006, low], [0.93, 0.004, 0.005]].map(([x, up, down]) => [x * w, -up, -down]), 0.017, head.r)
+    : flat([[-w * 0.78, -low], [w * 0.78, -low], [w * 0.93, -0.004], [0, -0.012], [-w * 0.93, -0.004]], 0.016));
   const grin = (w0, h0, { teeth = 0.34, flip = false } = {}) => {
-    const w = w0 * F.smile * F.wide, h = h0 * F.smile, g = group([part(hug(flat(mouthShape(w, h, { flip, top: flip ? 0 : 0.012 }), 0.012)), MOUTH, 'soft')]);
-    if (F.lips) g.add(part(hug(flat(mouthShape(w + 0.013, h + 0.012, { flip, top: flip ? 0 : 0.004 }), 0.006)), F.lips, 'soft', { p: [0, flip ? -0.007 : 0.007, 0.002] }));
+    const w = w0 * F.smile * F.wide, h = h0 * F.smile, g = group([part(mouth(w, h, { flip, top: flip ? 0 : 0.012, thick: 0.012 }), MOUTH, 'soft')]);
+    if (F.lips) g.add(part(mouth(w + 0.013, h + 0.012, { flip, top: flip ? 0 : 0.004, thick: 0.009 }), F.lips, 'soft', { p: [0, flip ? -0.007 : 0.007, 0] }));
     g.add(part(sph(1, 6, 4).scale(w * 0.5, h * 0.32, 0.006), TONGUE, 'soft', { p: [0, (flip ? 0.3 : -0.68) * h, 0.011] }));
-    if (teeth) g.add(part(hug(flat([[-w * 0.78, -h * teeth], ...(p.bent ? [[0, -h * teeth]] : []), [w * 0.78, -h * teeth], [w * 0.93, -0.004], [0, -0.012], [-w * 0.93, -0.004]], p.bent ? 0.02 : 0.016)), TOOTH, 'soft'));
-    return head.stick(g, flip ? 0 : F.crooked * 0.5, F.mouthV + (flip ? -0.08 : 0.04), -0.006, flip ? 0 : F.crooked);
+    if (teeth) g.add(part(teethRow(w, h * teeth), TOOTH, 'soft'));
+    return head.stick(g, flip ? 0 : F.crooked * 0.5, F.mouthV + (flip ? -0.08 : 0.04), p.bent ? -0.004 : -0.006, flip ? 0 : F.crooked);
   };
   const mouthLine = (w, bend) => part(head.line([-1, -0.5, 0, 0.5, 1].map((t) => [t * w + F.crooked * 0.3, F.mouthV - 0.03 - bend * (1 - t * t) + F.crooked * 0.22 * t]), 0.0135), F.lips ? darken(F.lips, 0.4) : LINE, 'soft');
   const [ew, eh] = F.eye;

@@ -277,14 +277,14 @@ export const PERSONS = {
       skull.add(glasses(p, 0x343a4c));
       for (const s of [-1, 1]) skull.add(head.lump(hair, s * 1.36, 0.2, [0.04, 0.1, 0.026], { roll: s * -0.12, ws: 7, hs: 4 }));
       // the strand that came loose
-      lock(hat ? [[0.2, 0.7, 0.03], [0.1, 0.6, 0.034], [0.09, 0.5, 0.026], [0.18, 0.4, 0.02]] : [[0.5, 0.98, 0.07], [0.24, 0.82, 0.085], [0.12, 0.62, 0.05], [0.2, 0.44, 0.028]], pointed(0.02), pointed(0.014), 6);
+      lock(hat ? [[0.2, 0.7, 0.03], [0.1, 0.6, 0.034], [0.09, 0.5, 0.026], [0.18, 0.4, 0.02]] : [[0.5, 1.1, 0.012], [0.3, 0.92, 0.075], [0.13, 0.68, 0.066], [0.2, 0.46, 0.028]], pointed(0.02), pointed(0.014), 6);
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.8, reach: hat ? 1.5 : 1.56, seg: 18, pad: 0.055, soft: true }), hair, 'soft'));
       if (hat) return;
       // combed over from a parting on his left: three broad locks one way, one the other
       const full = (r, root = 0.4) => (t) => r * lerp(root, 1, smoothstep(t * 3)) * (1 - 0.96 * smoothstep(t * 1.7 - 0.7));
       lock([[0.54, 0.8, 0.0], [0.15, 0.9, 0.028], [-0.42, 0.82, 0.026], [-0.95, 0.58, 0.01], [-1.3, 0.26, 0.0]], full(0.085), full(0.068), 8);
       lock([[0.64, 1.02, 0.004], [0.0, 1.16, 0.014], [-0.8, 0.98, 0.012], [-1.3, 0.62, 0.006], [-1.52, 0.26, 0.0]], full(0.105), full(0.06, 0.2), 8);
-      lock([[0.9, 1.18, 0.0], [-0.4, 1.48, 0.004], [-1.6, 1.12, 0.004], [-1.85, 0.55, 0.0]], full(0.125), full(0.046, 0.1), 7);
+      lock([[0.9, 1.18, 0.0], [-0.4, 1.48, 0.004], [-1.6, 1.12, 0.004], [-1.85, 0.55, 0.0]], full(0.125, 0.12), full(0.046, 0.05), 7);
       lock([[0.58, 0.82, 0.0], [0.86, 0.66, 0.012], [1.16, 0.4, 0.006], [1.36, 0.12, 0.0]], full(0.075), full(0.045), 6);
     },
     // 白衬衫: white shirt, sleeves rolled up, the tie loosened, his good trousers, and a thermos cup
@@ -332,7 +332,7 @@ export const PERSONS = {
     head: headOf({ r: 0.292, wide: 1.0, tall: 0.96, deep: 0.99, jaw: 0.16 }),
     body: bodyOf({ torso: [[0.33, 0.14], [0.38, 0.186], [0.5, 0.186], [0.6, 0.18], [0.7, 0.187], [0.8, 0.183], [0.88, 0.162], [0.94, 0.124], [0.98, 0.086], [1.0, 0.066]], deep: 0.8, shoulder: 0.2, hip: 0.096, arm: 0.8, hand: 0.84, leg: 0.84, foot: 0.92 }),
     bent: true, kebaya: true, skin: 0xdb9b68, hair: 0x33211f, brow: 0x33211f, ears: 0.84, blush: 0.5, nose: [0.024, 0.02, 0.024], noseV: 0.02,
-    face: { eyeU: 0.38, eyeV: 0.12, eye: [0.047, 0.064], glint: 0.026, lashes: true, brow: [0.015, 0.0095], browSpan: [0.22, 0.56], browUp: -0.04, sweat: 0.055, lips: 0xb84d3f, smile: 0.98, wide: 1.14, mouthV: -0.265 },
+    face: { eyeU: 0.38, eyeV: 0.12, eye: [0.047, 0.064], glint: 0.026, lashes: true, brow: [0.015, 0.0095], browSpan: [0.22, 0.56], browUp: -0.015, sweat: 0.055, lips: 0xb84d3f, smile: 0.98, wide: 1.14, mouthV: -0.265 },
     hairdo(p, skull, hat) {
       const { head } = p, hair = p.hair, lock = (pts, w, h, steps) => skull.add(part(head.lock(pts, w, h, steps), hair, 'soft'));
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.76, reach: hat ? 1.52 : 1.62, seg: 18, pad: 0.055, rings: hat ? 3 : 4, soft: true }), hair, 'soft'));

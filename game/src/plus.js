@@ -5,11 +5,14 @@ export * as collection from './game/collection.js';
 export * as hero from './game/hero.js';
 export * as daily from './game/daily.js';
 export * as business from './game/business.js';
+export * as coming from './game/coming.js';
+export * as balance from './game/balance.js';
 export { createLife } from './life.js';
 export { createHome } from './ui/home.js';
 export { createHeroPanel } from './ui/heropanel.js';
 export { createWhoScreen } from './ui/whoscreen.js';
 export { createDaily } from './ui/dailysheet.js';
+export { createJourney } from './ui/journey.js';
 export { createSkillBar, SKILL_BAR_H } from './ui/skillbar.js';
 export { createCollection } from './ui/collection.js';
 export { createFriends } from './ui/friends.js';
@@ -22,13 +25,14 @@ export { dressUpgrades } from './art/upgrades.js';
 
 import { XP_NEXT } from './game/hero.js';
 import { LOOK_SLOTS } from './game/powers.js';
+import { LEVELS_IN_ROUND } from './game/balance.js';
 
-export const STYLES = ['./ui/skillbar.css', './ui/extras.css', './ui/life.css', './ui/home.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css'].map((file) => new URL(file, import.meta.url).href);
+export const STYLES = ['./ui/skillbar.css', './ui/extras.css', './ui/life.css', './ui/home.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css'].map((file) => new URL(file, import.meta.url).href);
 
 // 试玩版 (flags.js) is for looking around: every level is open and there are coins to try things with.
 const START_COINS = 800;
 
-// The first venue is finished, so that its building trades, and the 头家 has points to give.
+// The first round is done, so that its building trades, and the 头家 has points to give.
 const START_LEVEL = 12, START_PIECES = 30, START_STARS = 2;
 
 /** 试玩版 only. Called with the loaded save; true when something new was set out in it (once each). */
@@ -41,7 +45,7 @@ export function prepareSave(save, data) {
   }
   if (!save.seen.trialLife) {
     save.seen.trialLife = true;
-    for (const { id } of data.STAGES[data.STAGE_ORDER[0]].levels) save.stars[id] = Math.max(START_STARS, save.stars[id] ?? 0);
+    for (const { id } of data.STAGES[data.STAGE_ORDER[0]].levels.slice(0, LEVELS_IN_ROUND)) save.stars[id] = Math.max(START_STARS, save.stars[id] ?? 0);
     save.hero.xp = Math.max(save.hero.xp, XP_NEXT.slice(1, START_LEVEL).reduce((sum, xp) => sum + xp, 0));
     save.seen.hero = true;
     for (const slot of Object.keys(LOOK_SLOTS)) save.kit.pieces[slot] = Math.max(START_PIECES, save.kit.pieces[slot] ?? 0);

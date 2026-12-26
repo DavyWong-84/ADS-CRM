@@ -68,10 +68,10 @@ export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wai
 
 /* ----------------------------------------------------------------- stars */
 
-const ASK_FIRST = 0.96, ASK_STEP = 0.0016, ASK_TOP = 1.2;
+const ASK_FIRST = 0.96, ASK_STEP = 0.0013, ASK_TOP = 1.15;
 /**
  * Three stars as a share of what good hands take at their first visit, with the growth expected there. Under 1 in the
- * first venue (skill alone is enough), over it later: whoever wants them comes back stronger. Level 120 asks 1.15, from 151 on it stays.
+ * first venue (skill alone is enough), over it later: whoever wants them comes back stronger. Level 120 asks 1.11, from 147 on it stays.
  */
 export const askOf = (n) => Math.min(ASK_TOP, ASK_FIRST + ASK_STEP * (n - 1));
 /** [1 star, 2 stars, 3 stars] for a wanted third star: 50, 100, 200. Rounded down to numbers that read well, halves and quarters too. */
