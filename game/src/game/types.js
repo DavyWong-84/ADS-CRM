@@ -80,6 +80,8 @@
  * @property {number} tipMul
  * @property {Object<string, number>} priceAdd   RM added per recipe id
  * @property {number} feverTime      seconds of 镬气全开 (base 8)
+ * @property {number} [priceMul]     what every dish costs more (hero.js: 手艺)
+ * @property {number} [twice]        chance that a cooked dish comes out as two portions (hero.js: 力量)
  */
 
 /* ------------------------------------------------------------------ sim.js */
@@ -166,7 +168,8 @@
  *   'add'             { slotId, ingredient, index }   ingredient actually entered the slot
  *   'reject'          { kind: 'ingredient'|'slot'|'hold', id, reason }
  *   'cookStart'       { slotId, dish }
- *   'cookDone'        { slotId, dish }
+ *   'cookDone'        { slotId, dish, twice }    twice: there are two portions in it
+ *   'twice'           { slotId, dish, uid | amount }  the second portion went to customer uid, or was packed for `amount`
  *   'burn'            { slotId }
  *   'trash'           { slotId } | { hold }
  *   'toHold'          { slotId, hold, dish }

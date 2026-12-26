@@ -12,13 +12,13 @@ const PATIENCE_BACK = 0.2;        // share of the maximum given back when one di
 
 const TIP_RATE = 0.3;             // tip per dish = price x TIP_RATE x patience left x customer type x upgrades ...
 const TIP_PERFECT_MUL = 1.3;      // ... x this when the dish left the fire inside the perfect window
+const PACKED_SHARE = 0.5;         // of its price for a second portion nobody waits for
 const TIP_FEVER_MUL = 2;          // ... x this during 镬气全开
 
 const HEAT_PERFECT_SERVE = 0.16;
 const HEAT_SERVE = 0.07;
 const HEAT_BURN = -0.3;
 const HEAT_LOST = -0.2;
-const FEVER_COOK_MUL = 0.6;       // cooking time multiplier during 镬气全开
 
 /* ----------------------------------------------------------------- dishes */
 
@@ -286,6 +286,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
   const packetDice = seededRandom(seed * 31 + 7);
+  const twiceDice = seededRandom(seed * 47 + 11);
   let packetsLeft = powers?.packet?.perLevel ?? 0;
   let packetsMissed = 0;      // customers in a row who could have left one and did not
   const isOn = (skill) => state.skills !== null && state.skills.on[skill] > 0;
@@ -295,7 +296,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       state.slots.push({
         id: station.type + index, station: station.type, index, state: 'empty',
         contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false,
-        match: null, next: [...roots[station.type].children.keys()], dish: null, cleanT: 0, cookMul: 1,
+        match: null, next: [...roots[station.type].children.keys()], dish: null, cleanT: 0, twice: false,
       });
     }
   }
@@ -444,7 +445,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   function dishPrice(dish) {
     const recipe = data.RECIPES[dish.recipe];
     const modsPrice = dish.mods.reduce((sum, mod) => sum + (recipe.mods[mod].price || 0), 0);
-    return recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice;
+    return roundMoney((recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice) * (loadout.priceMul ?? 1));
   }
 
   function serve({ customer, index }, dish, perfect, from) {
@@ -588,7 +589,6 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       emit('helped', { slotId: slot.id });
       if (!heat && !findOutlet(item.key)) return true;
       slot.dish = slot.match;
-      slot.cookMul = 1 - powers.skills.helper.value.quick;
       refresh(slot);
       if (isSettled(slot)) fire(slot);
       return true;
@@ -621,7 +621,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         if (customer && customer.state === 'waiting') customer.patience = Math.min(1, customer.patience + value);
       }
     } else if (id === 'helper') {
-      state.skills.helping = value.dishes;
+      state.skills.helping = value;
     } else {
       state.skills.on[id] = value;
     }
@@ -676,7 +676,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   }
 
   function reset(slot, toState) {
-    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0, cookMul: 1 });
+    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0, twice: false });
     refresh(slot);
   }
 
@@ -723,8 +723,24 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       state.holds[outlet.hold] = { ...copyDish(dish), perfect };
       emit('toHold', { slotId: slot.id, hold: outlet.hold, dish: copyDish(dish) });
     }
+    const { twice } = slot;
     reset(slot, 'empty');
+    if (twice) secondPortion(slot, dish, perfect);
     return outletResult(outlet);
+  }
+
+  // A strong 头家 now and then gets two portions out of one go. The other one goes to whoever waits
+  // for the same dish; when nobody does, it is packed and sold for half the price.
+  function secondPortion(slot, dish, perfect) {
+    const taker = findTaker(dish.key);
+    if (taker) {
+      emit('twice', { slotId: slot.id, dish: copyDish(dish), uid: taker.customer.uid });
+      serve(taker, dish, perfect, slot.id);
+      return;
+    }
+    const amount = roundMoney(dishPrice(dish) * PACKED_SHARE);
+    state.money = roundMoney(state.money + amount);
+    emit('twice', { slotId: slot.id, dish: copyDish(dish), amount });
   }
 
   function trash(slot) {
@@ -733,8 +749,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     return { ok: true, action: 'trash' };
   }
 
-  const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul * (state.fever > 0 ? FEVER_COOK_MUL : 1)
-    * (isOn('boost') ? powers.boostCookMul : 1);
+  const cookSeconds = (dish) => data.RECIPES[dish.recipe].cook * loadout.cookMul;
   const burnSeconds = (slot) => data.STATIONS[slot.station].doneWindow * loadout.doneWindowMul;
   const secondsToBurn = (slot) => (1 - slot.doneT) * burnSeconds(slot);
 
@@ -758,11 +773,12 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         if (slot.pending.length) enter(slot, slot.pending.shift());
         else if (slot.dish) fire(slot);
       } else if (slot.state === 'cooking') {
-        left = advance(slot, 'cookT', cookSeconds(slot.dish) * slot.cookMul, left);
+        left = advance(slot, 'cookT', cookSeconds(slot.dish), left);
         if (slot.cookT < 1) break;
         slot.state = 'done';
         slot.perfect = true;
-        emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish) });
+        slot.twice = loadout.twice > 0 && twiceDice() < loadout.twice;
+        emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish), twice: slot.twice });
       } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze')) {
         const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
@@ -781,6 +797,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         break;
       }
     }
+    // 猛火: while it runs, whatever is done is done just right
+    if (slot.state === 'done' && isOn('boost')) slot.perfect = true;
   }
 
   /* --------------------------------------------- orders versus the kitchen */

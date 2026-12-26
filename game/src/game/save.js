@@ -3,6 +3,7 @@
 // touched only through the injected { getItem, setItem }.
 
 import { stageOpen } from './growth.js';
+import { incomeShare } from './hero.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
@@ -25,7 +26,13 @@ export function defaultSave() {
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     opened: [],      // venues that stay open by an earlier rule (growth.js openedOnce); null in a save that has not been asked yet
     // skills, cards, looks and records (collection.js)
-    kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, looks: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, sinceLook: 0 },
+    kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
+    hero: { who: 'towkay', xp: 0, spent: {} },                          // hero.js
+    stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
+    daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
+    gifts: 0,
+    shops: {},                                                          // business.js
+    skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
 }
 
@@ -50,6 +57,8 @@ const starCount = (value) => (count(value) === undefined ? undefined : Math.min(
 const flag = (value) => (typeof value === 'boolean' ? value : undefined);
 const word = (value) => (typeof value === 'string' ? value : undefined);
 
+const FOUND_LOOKS = { enamel: ['wok', 1], porcelain: ['wok', 10], gold: ['wok', 20], apron: ['outfit', 1], batik: ['outfit', 10], fortune: ['outfit', 20] };
+
 // Stored text can be anything (another version, a hand-edited or cut-off value): take
 // what has the right shape and fill the rest with defaults.
 function readSave(text) {
@@ -67,11 +76,22 @@ function readSave(text) {
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
-    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
-    save.kit.looks = cleanMap(raw.kit.looks, flag);
+    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
+    // looks used to be found whole, each by itself
+    for (const [look, [slot, level]] of Object.entries(FOUND_LOOKS)) if (isRecord(raw.kit.looks) && raw.kit.looks[look] === true) save.kit.gear[slot] = Math.max(save.kit.gear[slot] ?? 0, level);
     save.kit.wear = cleanMap(raw.kit.wear, word);
-    save.kit.sinceLook = count(raw.kit.sinceLook) ?? 0;
   }
+  if (isRecord(raw.hero)) {
+    save.hero = { who: word(raw.hero.who) ?? save.hero.who, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count) };
+  }
+  if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
+  if (isRecord(raw.daily)) {
+    const { day, done, chests, gift, snacks, bags } = raw.daily;
+    save.daily = { day: word(day) ?? '', done: cleanMap(done, amount), chests: Array.isArray(chests) ? chests.map((taken) => taken === true) : [], gift: gift === true, snacks: count(snacks) ?? 0, bags: count(bags) ?? 0 };
+  }
+  save.gifts = count(raw.gifts) ?? 0;
+  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
+  save.skip = amount(raw.skip) ?? 0;
   return save;
 }
 
@@ -230,15 +250,15 @@ export function restar(save, data) {
 
 /**
  * Books a finished level into the save. Every run pays its money as coins, replays
- * included; stars and best money only ever go up.
+ * included, and what the 头家 wears adds its share (`extra` of them); stars and best money only ever go up.
  * @param {{money: number, stars: number}} result  sim.result()
  */
 export function applyResult(save, levelId, result) {
-  const coins = Math.round(result.money);
+  const extra = Math.round(result.money * incomeShare(save)), coins = Math.round(result.money) + extra;
   const starsBefore = save.stars[levelId] ?? 0;
   const newBest = result.money > (save.best[levelId] ?? 0);
   save.coins += coins;
   save.stars[levelId] = Math.max(starsBefore, result.stars);
   if (newBest) save.best[levelId] = result.money;
-  return { coins, stars: result.stars, newBest, firstClear: starsBefore === 0 && result.stars > 0 };
+  return { coins, extra, stars: result.stars, newBest, firstClear: starsBefore === 0 && result.stars > 0 };
 }

@@ -17,9 +17,8 @@ import { t } from '../lang/lang.js';
 // (FREE_USES); coins (`price`, before a level) and now and then a red packet give more. `values`
 // is what it does at level 1, 2, ... 15; shards of the same skill raise its level.
 const SECONDS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 14];
-// The helper gets another portion at some levels; at the others his portions cook faster.
-const HELPER = [[1, 0], [1, 0.1], [1, 0.2], [2, 0.2], [2, 0.25], [2, 0.3], [2, 0.35], [2, 0.4], [3, 0.4], [3, 0.45], [3, 0.5], [3, 0.55], [4, 0.55], [4, 0.6], [5, 0.7]]
-  .map(([dishes, quick]) => ({ dishes, quick }));
+// No skill makes anything cook faster: only the 头家's own 敏捷 and the stoves of the shop do (hero.js).
+const PORTIONS = Array.from({ length: 15 }, (_, i) => i + 1);
 const percent = (share) => `${Math.round(share * 100)}%`;
 export const SKILLS = {
   freeze: {
@@ -28,7 +27,7 @@ export const SKILLS = {
   },
   boost: {
     name: '猛火', short: '猛火', from: 'kopitiam-3', price: 40, values: SECONDS,
-    line: (v) => t`${v} 秒内火力全开，煮什么都快 3 倍。`, gain: (v) => t`${v} 秒`,
+    line: (v) => t`${v} 秒内火候全开：熟了的菜，几时端都算「刚刚好」。`, gain: (v) => t`${v} 秒`,
   },
   tea: {
     name: '凉茶', short: '凉茶', from: 'kopitiam-7', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
@@ -39,9 +38,8 @@ export const SKILLS = {
     line: (v) => t`${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => t`${v} 秒`,
   },
   helper: {
-    name: '帮手', short: '帮手', from: 'daichow-6', price: 50, values: HELPER,
-    line: ({ dishes, quick }) => t`帮手替你下料，把最急的 ${dishes} 份做好放上火${quick ? t`，还熟得快 ${percent(quick)}` : ''}。`,
-    gain: ({ dishes, quick }) => t`${dishes} 份${quick ? t`，快 ${percent(quick)}` : ''}`,
+    name: '帮手', short: '帮手', from: 'daichow-6', price: 50, values: PORTIONS,
+    line: (v) => t`帮手替你下料，把最急的 ${v} 份做好放上火。`, gain: (v) => t`${v} 份`,
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
@@ -49,7 +47,6 @@ export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
 // the shards are rare: red packets and bags hold few, a player who only cooks ends near level 2.
 export const SHARDS_FOR_LEVEL = [4, 6, 8, 10, 13, 16, 20, 24, 29, 34, 40, 46, 53, 60];
 export const FREE_USES = [1, 8, 15];              // the levels at which a skill comes along once, twice, three times
-export const BOOST_COOK_MUL = 1 / 3;
 export const MAX_EXTRA_USES = 2;                  // of one skill, bought before one level
 
 /* ---------------------------------------------------------------- tempers */
@@ -132,19 +129,40 @@ export const GRADES = [
 
 /* ------------------------------------------------------------------ looks */
 
+// What the 头家 cooks with and wears. Each slot is one road of GEAR_MAX_LEVEL levels, paid with pieces:
+// 普通 1 to 9, then 稀有 0 to 9, then 传说 0 to 10 (ten levels of one kind make the next kind). What
+// it gives grows with every level; its look changes with the kind (LOOKS). Nothing worn makes the
+// cooking faster.
 export const LOOKS = {
-  // `rarity` 1 普通, 2 稀有, 3 传说. `effect` joins the loadout like an upgrade.
-  iron: { slot: 'wok', name: '老铁镬', rarity: 0, line: '一开档就跟着你的镬。', effect: {} },
-  enamel: { slot: 'wok', name: '红珐琅镬', rarity: 1, line: '熟了之后，烧焦慢 20%。', effect: { doneWindowMul: 1.2 } },
-  porcelain: { slot: 'wok', name: '青花镬', rarity: 2, line: '小费多 15%。', effect: { tipMul: 1.15 } },
-  gold: { slot: 'wok', name: '黄金镬', rarity: 3, line: '小费多 30%。', effect: { tipMul: 1.3 } },
-  singlet: { slot: 'outfit', name: '白背心', rarity: 0, line: '头家的老行头，凉快。', effect: {} },
-  apron: { slot: 'outfit', name: '红围裙', rarity: 1, line: '客人多等 8%。', effect: { patienceMul: 1.08 } },
-  batik: { slot: 'outfit', name: '峇迪衫', rarity: 2, line: '客人多等 14%。', effect: { patienceMul: 1.14 } },
-  fortune: { slot: 'outfit', name: '财神装', rarity: 3, line: '客人多等 22%。', effect: { patienceMul: 1.22 } },
+  // `rarity` 1 普通, 2 稀有, 3 传说
+  iron: { slot: 'wok', name: '老铁镬', rarity: 0, line: '一开档就跟着你的镬。' },
+  enamel: { slot: 'wok', name: '红珐琅镬', rarity: 1 },
+  porcelain: { slot: 'wok', name: '青花镬', rarity: 2 },
+  gold: { slot: 'wok', name: '黄金镬', rarity: 3 },
+  singlet: { slot: 'outfit', name: '白背心', rarity: 0, line: '头家的老行头，凉快。' },
+  apron: { slot: 'outfit', name: '红围裙', rarity: 1 },
+  batik: { slot: 'outfit', name: '峇迪衫', rarity: 2 },
+  fortune: { slot: 'outfit', name: '财神装', rarity: 3 },
 };
-export const LOOK_SLOTS = { wok: { name: '镬', start: 'iron' }, outfit: { name: '头家的衣服', start: 'singlet' } };
 export const RARITY_NAMES = ['', '普通', '稀有', '传说'];
+export const LOOK_SLOTS = {
+  // `gives`: attribute points and share of coins at a level. The wok adds one point a level, by turns;
+  // the clothes bring in more coins, from the levels played and from the shops
+  wok: {
+    name: '镬', piece: '镬碎片', start: 'iron', attr: 'strength',
+    gives: (level) => ({ points: { strength: Math.ceil(level / 3), craft: Math.ceil((level - 1) / 3), energy: Math.floor(level / 3) }, income: 0 }),
+  },
+  outfit: {
+    name: '时装', piece: '时装碎片', start: 'singlet', attr: 'charm',
+    gives: (level) => ({ points: { charm: Math.floor(level / 3) }, income: level ? 0.01 + 0.003 * level : 0 }),
+  },
+};
+export const GEAR_MAX_LEVEL = 30;
+/** Pieces for level 1, 2, ... 30 (798 in all). A whole ordinary look that is there already is worth WHOLE_PIECES. */
+export const GEAR_PIECES = [10, 10, 12, 12, 14, 14, 16, 16, 18, 20, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50];
+export const WHOLE_PIECES = 10;
+/** What the step into a kind asks of the 头家: his level and points of his own in the slot's `attr`. */
+export const GEAR_NEEDS = { 1: { level: 5 }, 10: { level: 30, points: 25 }, 20: { level: 60, points: 50 } };
 
 /* ------------------------------------------------------------- lucky bags */
 
@@ -153,19 +171,19 @@ export const RARITY_NAMES = ['', '普通', '稀有', '传说'];
 // so a bag there costs more and holds more (`sizes`, by the venue the shop has grown into).
 export const BAG = {
   from: 'hawker-7',
-  odds: { coins: 57, shards: 16, card: 24, look: 3 },   // percent
+  perDay: 10,                                            // bags sold in a day
+  odds: { coins: 50, shards: 14, card: 20, pieces: 14, look: 2 },   // percent; look: a whole one, always 普通
   // the coins inside: a little back most of the time, now and then the big one. On average
   // about two fifths of the price comes back, so bags never pay for themselves
   coinSizes: [{ name: '小包', weight: 70 }, { name: '中包', weight: 25 }, { name: '大奖', weight: 5 }],
   sizes: {
-    hawker: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2], double: 5 },
-    kopitiam: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2], double: 5 },
-    daichow: { price: 200, five: 900, coins: [[40, 120], [168, 268], [688, 688]], shards: [3, 5], cards: [1, 3], double: 6 },
-    restaurant: { price: 400, five: 1800, coins: [[80, 240], [328, 528], [1388, 1388]], shards: [4, 7], cards: [2, 3], double: 8 },
+    hawker: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2] },
+    kopitiam: { price: 100, five: 450, coins: [[20, 60], [88, 128], [388, 388]], shards: [2, 4], cards: [1, 2] },
+    daichow: { price: 200, five: 900, coins: [[40, 120], [168, 268], [688, 688]], shards: [3, 5], cards: [1, 3] },
+    restaurant: { price: 400, five: 1800, coins: [[80, 240], [328, 528], [1388, 1388]], shards: [4, 7], cards: [2, 3] },
   },
-  rarityWeights: { 1: 60, 2: 30, 3: 10 },
-  lookEvery: 40,                               // at the latest the 40th bag holds a look
-  sameCard: 0.7,                               // (a look the player already has becomes `double` shards)
+  pieces: [2, 5],                              // of a wok or of clothes, whatever the size of the shop
+  sameCard: 0.7,
 };
 
 /* ----------------------------------------------------------------- lesson */
