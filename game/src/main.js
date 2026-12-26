@@ -10,6 +10,7 @@ import { createTutorial } from './game/tutorial.js';
 import { createDishLesson } from './game/dishlesson.js';
 import { createStage } from './stage/stage.js';
 import { createArranger } from './arrange.js';
+import { LAYOUTS, layoutOf, layoutOpen } from './game/layouts.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
 import { homeStageId } from './ui/venues.js';
@@ -122,7 +123,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS });
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
@@ -270,7 +271,7 @@ function showStall() {
   stage.showFront(false);
   speed.settle = 1;
   const stageId = G.stall = G.venue, stageDef = data.STAGES[stageId];     // G.stall: whose counter stands there empty
-  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data) });
+  stage.load({ stageId, stageDef, level: null, loadout: computeLoadout(G.save, stageId, data), data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), trayOrder: trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data) });
   // on the title the 头家 stands in the middle, in the clothes the player put on
   stage.setAmbient(true, { types: ['auntie', 'uncle', 'student'], makeHost: () => plus.looks.boss(plus.collection.worn(G.save, 'outfit'), plus.hero.figureOf(G.save)) });
   stage.setView(G.looking ? 'shop' : 'title', { immediate: G.mode === 'boot' });
@@ -329,7 +330,7 @@ function startLevel(levelId, paidUses = {}) {
   audio.music(true, stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: trayOrder(G.save, stageId, data) });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data) });
   stage.setView('play');
   G.mode = 'play';
   app.dataset.screen = 'hud';
@@ -349,7 +350,7 @@ function arrangeTrays(then) {
   // until the player has moved a tray once, a hand shows how: from the first tray to the one beside it
   const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id));
   const demo = !G.save.seen.trayMoved && from && to && from.visible && to.visible ? { from, to } : null;
-  ui.show('arrange', { start: then === 'start', demo });
+  ui.show('arrange', { start: then === 'start', demo, stageId });
 }
 
 // The guided steps a level begins with, or null: its own, or the lesson about skills and red packets
@@ -443,6 +444,16 @@ const callbacks = {
   },
   arrange: () => arrangeTrays('pause'),
   arrangeReset: () => G.arranger && G.arranger.reset([...G.entry.stageDef.trays]),
+  // 阵型: the whole counter is set out in another way, and stays so in this venue
+  layOut: (id) => {
+    if (!G.arranger || !layoutOpen(G.save, id, data)) return false;
+    G.arranger.stop();
+    G.save.layouts[G.entry.stageId] = id;
+    keep(null);
+    stage.trays.layOut(id);
+    audio.play('toss');
+    return true;
+  },
   arrangeDone: () => {
     if (!G.arranger) return;
     G.arranger.stop();

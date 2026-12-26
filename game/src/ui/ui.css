@@ -1248,6 +1248,13 @@
   100% { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1.2); }
 }
 .tk-arrange__board .tk-panel__title { margin: 0; font-size: var(--tk-fs-5); }
+/* 阵型 (layouts.js): the five ways to set out the counter */
+.tk-layouts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.tk-layouts__one { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 5px 2px 6px; border: 2px solid transparent; border-radius: 12px; background: #3A2F66; color: #FFF4DC; font: 400 13px/1.1 var(--tk-font-display); white-space: nowrap; }
+.tk-layouts__one.is-on { border-color: var(--tk-yellow); background: #5B4699; }
+.tk-layouts__one.is-shut { opacity: 0.5; }
+.tk-layoutpic { display: block; width: min(100%, 46px); aspect-ratio: 2.72 / 2.62; }
+.tks-note__icon .tk-layoutpic { width: 52px; padding: 5px; border-radius: 12px; background: #3A2F66; box-sizing: border-box; }
 
 /* Chit with one big "next ingredient": its picture, how far along the dish is, and its name. */
 .tk-slip__paper--guide { --tk-w: var(--tk-guide-w); }

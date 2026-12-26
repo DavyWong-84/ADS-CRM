@@ -73,7 +73,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
       {
         picture: h('div', { class: 'tk-help__reward' }, glyph('swap')),
         title: t('食材位置，自己摆'),
-        text: t('开档前或暂停时点「摆食材」，按住一盘拖到顺手的位置。每间店会记住你的摆法。'),
+        text: t('开档前或暂停时点「摆食材」，按住一盘拖到顺手的位置，也可以换阵型。每间店会记住你的摆法。'),
       },
       {
         picture: ringPicture(cooker, dish, 'ready', { pips: recipe.steps.length }),

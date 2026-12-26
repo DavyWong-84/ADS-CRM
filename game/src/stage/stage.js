@@ -6,7 +6,8 @@
 // (onEvent), and asks it what was tapped (pick) and where things are on screen
 // (anchor, used by the DOM overlay).
 import THREE from '../three.js';
-import { D, trayColumns, trayWidth, stationLayout } from '../art/dims.js';
+import { D } from '../art/dims.js';
+import { setOut } from '../game/layouts.js';
 import { C, part, rbox, torus, group, bake, clamp, lerp } from '../art/kit.js';
 import { applyStyle, finishForStyle, setOutlineView } from '../art/style.js';
 import { tray } from '../art/cookware.js';
@@ -63,8 +64,8 @@ function disposeTree(root) {
 }
 
 // Lid for ingredient trays that are not used in the current level.
-function trayLid(trayW) {
-  const w = trayW - 0.03, d = D.trayD - 0.03;
+function trayLid(trayW, trayD) {
+  const w = trayW - 0.03, d = trayD - 0.03;
   return group([
     part(rbox(w, 0.014, d, 0.006, 1), C.steel, 'metal', { p: [0, D.trayH + 0.006, 0] }),
     part(torus(0.045, 0.008, 6, 12, Math.PI), C.steelDark, 'metal', { p: [0, D.trayH + 0.012, 0] }),
@@ -115,13 +116,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     b = null;
   }
 
-  // Where the ingredient trays of a stage stand: two rows of `cols`.
-  function trayGrid(stageDef) {
-    const cols = stageDef.trayCols || 5, xs = trayColumns(cols);
-    return { cols, w: trayWidth(cols), at: (i) => [xs[i % cols], D.trayZ[Math.floor(i / cols)]] };
-  }
-
-  // Backdrop, counter, roof and the steel trays: built once per venue.
+  // Backdrop, counter and roof: built once per venue.
   function ensureSet(stageId, stageDef) {
     const id = stageId + '|' + styleName;
     if (set && set.id === id) return;
@@ -137,15 +132,6 @@ export function createStage({ canvas, styleName = 'night' }) {
     add(def.counter());
     add(def.frame(stageDef.sign || stageDef.name));
     def.fixtures(add);
-    const trays = new THREE.Group();
-    const grid = trayGrid(stageDef);
-    stageDef.trays.forEach((_, i) => {
-      const t = tray({ w: grid.w });
-      const [x, z] = grid.at(i);
-      t.position.set(x, D.counterY, z);
-      trays.add(t);
-    });
-    g.add(bake(trays));
     finishForStyle(g, style);
     scene.add(g);
     set = { id, group: g, updaters, def };
@@ -155,27 +141,48 @@ export function createStage({ canvas, styleName = 'night' }) {
   // makeWok builds the wok the player has chosen (without it the iron one);
   // greets: a tap on a customer counts too; upgrades = { owned, fresh, dress }: the bought upgrades
   // of this venue shown as things, `fresh` = ids bought since the player last saw the shop.
-  // trayOrder: the ingredients in the order the player put them on the counter.
-  function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null, trayOrder = stageDef.trays }) {
+  // trayOrder: the ingredients in the order the player put them on the counter;
+  // layout: how the counter is set out (game/layouts.js).
+  function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null, trayOrder = stageDef.trays, layout = 'rows' }) {
     unload();
     const want = wanted || stageDef.style || 'night';
     if (!style || style.name !== want) setStyle(want);
     ensureSet(stageId, stageDef);
     const world = new THREE.Group();
     b = {
-      world, stageDef, level, loadout, data, greets, venue: stageDef.set || stageId,
-      trays: new Map(), trayW: D.trayW, trayHalfW: D.counterW / 10, slots: [], slotById: new Map(), holds: [],
+      world, stageId, stageDef, level, loadout, data, greets, makeWok, upgrades, venue: stageDef.set || stageId,
+      counter: null, layout: null, trays: new Map(), slots: [], slotById: new Map(), holds: [],
       actors: new Map(), atPos: [], posX: customerXs(level ? level.maxWaiting : 3),
       updaters: [], dishProtos: new Map(), hint: null, hintRing: null, ambient: [],
     };
+    scene.add(world);
+    setCounter(layout, trayOrder);
+    refit(true);
+  }
+
+  // Everything on the counter, set out in one of the layouts. Also while a level stands still: its
+  // customers and the dishes on the shelf stay, what lies on the stoves comes back with the next frame.
+  function setCounter(layoutId, trayOrder) {
+    const { stageId, stageDef, level, loadout, data, makeWok } = b, first = !b.counter;
+    if (!first) { setHint(null); b.world.remove(b.counter); disposeTree(b.counter); }
+    const counter = b.counter = new THREE.Group();
+    b.updaters = []; b.trays = new Map(); b.slots = []; b.slotById = new Map();
     const add = (o, x = 0, y = 0, z = 0, ry = 0) => {
       if (!o) return null;
       o.position.set(x, y, z);
       if (ry) o.rotation.y = ry;
-      world.add(o);
+      counter.add(o);
       if (o.userData.update) b.updaters.push(o.userData.update);
       return o;
     };
+
+    // cooking stations, left to right in the order the stage lists them (the rules use the same order and ids)
+    const stations = [];
+    for (const station of stageDef.stations) {
+      const count = clamp((loadout.slots && loadout.slots[station.type]) ?? station.base, 0, station.max);
+      for (let i = 0; i < count; i++) stations.push({ type: station.type, id: station.type + i });
+    }
+    const out = b.layout = setOut(layoutId, stageDef.trayCols || 5, stations.map((st) => st.type));
 
     // ingredient trays: unused ones stay covered
     const used = new Set();
@@ -187,28 +194,18 @@ export function createStage({ canvas, styleName = 'night' }) {
       }
     }
     const statics = new THREE.Group();
-    const grid = trayGrid(stageDef);
-    const trayInfo = tray({ w: grid.w }).userData;
-    b.trayW = grid.w;
-    b.trayHalfW = D.counterW / grid.cols / 2;
-    b.grid = grid;
     trayOrder.forEach((id, home) => {
-      const [x, z] = grid.at(home);
-      const active = used.has(id), y = D.counterY + (active ? trayInfo.foodY : 0);
-      const obj = add(active ? Foods.pile(id, { w: trayInfo.innerW, d: trayInfo.innerD }) : bake(trayLid(grid.w)), x, y, z);
+      const [x, z] = out.trays[home], steel = tray({ w: out.w, d: out.d }), { foodY, innerW, innerD } = steel.userData;
+      steel.position.set(x, D.counterY, z);
+      statics.add(steel);
+      const active = used.has(id), y = D.counterY + (active ? foodY : 0);
+      const obj = add(active ? Foods.pile(id, { w: innerW, d: innerD }) : bake(trayLid(out.w, out.d)), x, y, z);
       // home = number of its place on the counter; obj = the food or the lid; lift = how far it is held up
       b.trays.set(id, { id, home, x, y, z, lift: 0, obj, pile: active ? obj : null, active, moving: null });
     });
 
-    // cooking stations, left to right in the order the stage lists them (the rules use the same order and ids)
-    const stations = [];
-    for (const station of stageDef.stations) {
-      const count = clamp((loadout.slots && loadout.slots[station.type]) ?? station.base, 0, station.max);
-      for (let i = 0; i < count; i++) stations.push({ type: station.type, id: station.type + i });
-    }
-    const xs = stationLayout(stations.map((st) => st.type));
     stations.forEach(({ type, id }, i) => {
-      const rig = createRig(type, { x: xs[i], add, statics, makeWok });
+      const rig = createRig(type, { x: out.stations[i][0], z: out.stations[i][1], add, statics, makeWok });
       const slot = { id, type, rig, nodeX: rig.node.position.x, food: null, key: '', flying: 0, last: 'empty', puff: 0, level: 0.35 };
       b.slots.push(slot);
       b.slotById.set(id, slot);
@@ -216,20 +213,20 @@ export function createStage({ canvas, styleName = 'night' }) {
 
     // warming shelf (保温架) along the pass
     const hn = clamp(loadout.holds || 0, 0, 3);
-    const rack = hn > 0 ? add(holdRack(hn), 0, D.counterY, D.passZ) : null;
-    const plateY = D.counterY + (rack ? rack.userData.plateY || 0.02 : 0.02);
-    b.holds = (rack && rack.userData.slots ? rack.userData.slots : spread(hn, 0.86)).map((x) => ({ x, y: plateY, obj: null }));
+    const rack = hn > 0 ? add(holdRack(hn, out.shelf), 0, D.counterY, D.passZ) : null;
+    b.holds = (rack ? rack.userData.slots : []).map((x, i) => ({ x, y: D.counterY + rack.userData.plateY, obj: b.holds[i]?.obj ?? null }));
+    for (const h of b.holds) if (h.obj) h.obj.position.x = h.x;
 
-    world.add(bake(statics));
+    counter.add(bake(statics));
     // props fill whatever part of the counter the level leaves empty
-    set.def.dress(add, { stations: stations.length, holds: hn, menu: menuLines() });
-    if (upgrades) {
-      const things = upgrades.dress(stageId, upgrades.owned, { add, holds: hn, play: !!level, stations: b.slots.map(({ type, rig }) => ({ type, x: rig.x, z: rig.z, rig })) });
-      upgrades.fresh.forEach((id, i) => (things[id] ?? []).forEach((obj) => dropIn(obj, 0.35 + i * 0.25)));
+    set.def.dress(add, { stations: out.props ? stations.length : 4, holds: out.spare ? 3 : hn, menu: menuLines() });
+    if (b.upgrades) {
+      const { owned, fresh, dress } = b.upgrades;
+      const things = dress(stageId, owned, { add, holds: hn, lane: out.lane, spare: out.spare, play: !!level, stations: b.slots.map(({ type, rig }) => ({ type, x: rig.x, z: rig.z, rig })) });
+      if (first) fresh.forEach((id, i) => (things[id] ?? []).forEach((obj) => dropIn(obj, 0.35 + i * 0.25)));
     }
-    finishForStyle(world, style);
-    scene.add(world);
-    refit(true);
+    finishForStyle(counter, style);
+    b.world.add(counter);
   }
 
   // Something new in the shop: it lands with a bounce and a few sparks.
@@ -696,7 +693,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (kind === 'ingredient') {
       const tr = b.trays.get(hint.id);
       if (!tr) return;
-      const w = b.trayW + 0.03, d = D.trayD + 0.03, t = 0.026;
+      const w = b.layout.w + 0.03, d = b.layout.d + 0.03, t = 0.026;
       const shape = new THREE.Shape();
       const rr = (s, hw, hd, r) => { s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r); s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd); s.lineTo(-hw + r, hd); s.quadraticCurveTo(-hw, hd, -hw, hd - r); s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd); };
       rr(shape, w / 2, d / 2, 0.05);
@@ -704,7 +701,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       rr(hole, w / 2 - t, d / 2 - t, 0.035);
       shape.holes.push(hole);
       geo = new THREE.ShapeGeometry(shape, 6);
-      const [x, z] = b.grid.at(tr.home);
+      const [x, z] = b.layout.trays[tr.home];
       at = [x, D.counterY + D.trayH + 0.012, z];
     } else if (kind === 'hold') {
       const h = b.holds[hint.id];
@@ -742,17 +739,17 @@ export function createStage({ canvas, styleName = 'night' }) {
     });
   }
 
-  const allHome = (immediate) => { for (const tr of b.trays.values()) glide(tr, ...b.grid.at(tr.home), 0, immediate); };
+  const allHome = (immediate) => { for (const tr of b.trays.values()) glide(tr, ...b.layout.trays[tr.home], 0, immediate); };
   const trayList = () => [...b.trays.values()].sort((a, c) => a.home - c.home).map((tr) => tr.id);
 
   // Where a finger points on the counter, and whose place that is (null beside the trays).
   function placeUnder(clientX, clientY) {
     const point = onCounter(clientX, clientY);
     if (!point) return { point: null, id: null };
-    const halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
+    const [halfW, halfD] = b.layout.reach;
     let id = null, best = 1.15;       // a little beyond the edge still counts
     for (const tr of b.trays.values()) {
-      const [x, z] = b.grid.at(tr.home), far = Math.max(Math.abs(point[0] - x) / b.trayHalfW, Math.abs(point[1] - z) / halfD);
+      const [x, z] = b.layout.trays[tr.home], far = Math.max(Math.abs(point[0] - x) / halfW, Math.abs(point[1] - z) / halfD);
       if (far < best) { best = far; id = tr.id; }
     }
     return { point, id };
@@ -763,7 +760,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     lift(id) {
       allHome();
       const tr = b.trays.get(id);
-      glide(tr, ...b.grid.at(tr.home), LIFTED);
+      glide(tr, ...b.layout.trays[tr.home], LIFTED);
       setHint({ kind: 'ingredient', id });
     },
     /** Moves the tray to the finger. Returns the one it would change places with, or null. */
@@ -771,8 +768,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       const tr = b.trays.get(id), { point, id: over } = placeUnder(clientX, clientY);
       tweens.cancel(tr.moving);
       if (point) {
-        const [left, back] = b.grid.at(0), [right, front] = b.grid.at(b.trays.size - 1);
-        placeTray(tr, clamp(point[0], left, right), clamp(point[1], back - 0.12, front + 0.12), LIFTED);
+        const xs = b.layout.trays.map(([x]) => x), zs = b.layout.trays.map(([, z]) => z);
+        placeTray(tr, clamp(point[0], Math.min(...xs), Math.max(...xs)), clamp(point[1], Math.min(...zs) - 0.12, Math.max(...zs) + 0.12), LIFTED);
       }
       setHint(over ? { kind: 'ingredient', id: over } : null);
       return over && over !== id ? over : null;
@@ -791,6 +788,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       allHome();
     },
     settle(immediate = false) { setHint(null); allHome(immediate); },
+    /** Sets the counter out in another layout; the trays keep their order. */
+    layOut(layoutId) { setCounter(layoutId, trayList()); },
   };
 
   /* -------------------------------------------------------------- picking */
@@ -825,7 +824,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     const top = at(TRAY_TOP);
     if (top) {
       b.holds.forEach((h, i) => consider('hold', i, Math.hypot(top[0] - h.x, top[1] - D.passZ) / (D.plateR * 1.35)));
-      const halfW = b.trayHalfW, halfD = (D.trayZ[1] - D.trayZ[0]) / 2;
+      const [halfW, halfD] = b.layout.reach;
       // covered trays count too: the rules answer that tap with "not used today"
       for (const tr of b.trays.values()) {
         consider('ingredient', tr.id, Math.max(Math.abs(top[0] - tr.x) / halfW, Math.abs(top[1] - tr.z) / (halfD * 1.04)));
@@ -872,7 +871,8 @@ export function createStage({ canvas, styleName = 'night' }) {
       // on the customers' edge of the counter, in front of where this customer stood
       const x = b.posX[Number(parts[1])];
       if (x == null) return HIDDEN;
-      p = project(x + 0.2, D.counterY + 0.02, D.counterZ0 + 0.06);
+      // (beside the trays, where those come as far as that edge)
+      p = project(b.layout.spare ? clamp(x + 0.2, -0.6, 0.6) : x + 0.2, D.counterY + 0.02, D.counterZ0 + 0.06);
     } else if (parts[0] === 'slot') {
       const s = slotById(parts[1]);
       if (!s) return HIDDEN;
@@ -885,7 +885,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       const tr = b.trays.get(parts[1]);
       if (!tr) return HIDDEN;
       // ':tag' = the middle of the tray's front edge, where its name tag hangs
-      p = project(tr.x, D.counterY + D.trayH + tr.lift, tr.z + (parts[2] === 'tag' ? D.trayD / 2 : 0));
+      p = project(tr.x, D.counterY + D.trayH + tr.lift, tr.z + (parts[2] === 'tag' ? b.layout.d / 2 : 0));
     } else return HIDDEN;
     p.s = scale;
     return p;

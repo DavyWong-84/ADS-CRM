@@ -21,9 +21,10 @@
 // Dev-only: the real stage with a hand-made game state, to judge composition and
 // animation without the rules engine. Query: stage (hawker|kopitiam|daichow), level,
 // slots (e.g. wok:3 or pot:2), holds, view (play|title), style, t (seconds to simulate
-// before the shot), marks=1 (draw anchors), scene (busy|empty|burnt), fever=1.
+// before the shot), layout (game/layouts.js), owned (1|2: every upgrade bought), marks=1 (draw anchors), scene (busy|empty|burnt), fever=1.
 import * as data from '../src/game/data.js';
 import { createStage } from '../src/stage/stage.js';
+import { dressUpgrades } from '../src/art/upgrades.js';
 import { fontsReady } from '../src/art/kit.js';
 
 const q = new URLSearchParams(location.search);
@@ -39,7 +40,7 @@ try {
   const stage = createStage({ canvas: document.getElementById('c'), styleName: q.get('style') || stageDef.style || 'night' });
   const fit = () => stage.resize(innerWidth, innerHeight, { top: 0, bottom: 0, hud: 58, slip: 112, titleTop: innerHeight * 0.3, titleBottom: innerHeight * 0.2 });
   fit();
-  stage.load({ stageId, stageDef, level, loadout, data, style: q.get('style') || undefined });
+  stage.load({ stageId, stageDef, level, loadout, data, style: q.get('style') || undefined, layout: q.get('layout') || 'rows', upgrades: q.get('owned') ? { dress: dressUpgrades, fresh: [], owned: Object.fromEntries((data.UPGRADES[stageId] || []).map((u) => [u.id, Math.min(u.levels.length, Number(q.get('owned')))])) } : null });
   const viewName = q.get('view') || 'play';
   stage.setView(viewName, { immediate: true });
 

@@ -43,7 +43,7 @@ const HEATED = ['wok', 'pot', 'claypot', 'steamer', 'roaster', 'grill'];
 // pipe leads back to the station. One object: origin on the worktop in the middle of the
 // lane between stations and trays. Level 2: bigger brass gauges on one polished manifold
 // with red valve wheels.
-function gauges(stations, level, z) {
+function gauges(stations, level) {
   const big = level > 1, r = big ? 0.095 : 0.074, rim = big ? P.brass : lighten(C.steel, 0.25), pipe = big ? P.brass : P.copper;
   // to the right of each station's middle: there the crowns leave room and no button of the overlay is in the way
   const g = group([], null, 'gauges'), xs = stations.filter((st) => HEATED.includes(st.type)).map((st) => st.x + 0.17);
@@ -276,12 +276,12 @@ function heiScroll() {
 /* ------------------------------------------------------------------- looks */
 
 const ROOF = { x: 1.29, y: 2.6, z: -1.8 }; // the far corners of the roof, beside the plaque
-const LANE_Z = 0.85; // between the stations and the first row of trays
 
 export const UPGRADE_LOOKS = {
   fire: (level, env) => [env.add(burnerCrowns(env.stations, level), 0, Y, D.wokZ)],
 
-  steady: (level, env) => [env.add(gauges(env.stations, level, LANE_Z), 0, Y, LANE_Z)],
+  // in the free strip before each row of stations
+  steady: (level, env) => [...new Set(env.stations.map((st) => st.z))].map((z) => env.add(gauges(env.stations.filter((st) => st.z === z), level), 0, Y, z + env.lane)),
 
   carpet: (level, env) => [env.add(redCarpet(level), 0, 0, -2.45)],
 

@@ -6,6 +6,8 @@ import { levelNumber, chestState, roundsDone } from '../game/growth.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
 import { cameTo } from '../game/save.js';
+import { LAYOUTS, layoutFrom } from '../game/layouts.js';
+import { layoutPicture } from './layouts.js';
 import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon } from './lifeicons.js';
 import { bar, giftParts } from './lifeparts.js';
 import { t } from '../lang/lang.js';
@@ -103,6 +105,8 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     if (fresh.greet) return note(t('新玩意'), h('span', { class: 'tks-helpsay' }, t('马上来！')), GREET.name, null, GREET.line);
     if (fresh.regulars) return note(t('新客人'), heart(), REGULARS.name, Object.values(REGULARS.people).map((person) => person.name).join(t('、')), REGULARS.line);
     if (fresh.craft) return note(t('新玩意'), glyph('star'), t('合成食材'), t('在主页的「收藏」里'), t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」：用到它的菜，以后都卖贵一点。`);
+    const layout = layoutFrom(level.id);
+    if (layout) return note(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, null, t('点「摆食材」就能换，每间店可以摆得不一样。'));
     return null;
   }
 

@@ -468,13 +468,13 @@ export function menuBoard(lines = ['炒粿条 RM8', '福建面 RM9']) {
 
 /* -------------------------------------------------------------- hold rack */
 
-// 保温架: a slim warming shelf with n plate positions along x (pitch 0.86, centred on
+// 保温架: a slim warming shelf with n plate positions along x (`pitch` apart, centred on
 // x = 0). Origin on the counter top under its centre; 0.5 deep (z).
 // userData.slots = x of each position, userData.plateY = where a plate's origin goes,
 // userData.topY = height of the flat shelf between positions.
-export function holdRack(n = 3) {
+export function holdRack(n = 3, pitch = 0.86) {
   n = Math.max(1, Math.min(3, Math.round(n)));
-  const pitch = 0.86, topY = 0.02, plateY = 0.024, depth = 0.5, w = (n - 1) * pitch + 0.56;
+  const topY = 0.02, plateY = 0.024, depth = 0.5, w = (n - 1) * pitch + 0.56;
   const slots = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch);
   const g = group([
     part(rbox(w, topY, depth, 0.01, 2), P.rack, 'soft', { p: [0, topY / 2, 0] }),

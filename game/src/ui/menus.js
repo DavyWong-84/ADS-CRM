@@ -16,6 +16,7 @@ import { upgradesOn } from '../game/save.js';
 import { createMyShop } from './myshop.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { createHelp } from './help.js';
+import { layoutPicker } from './layouts.js';
 import { TRIAL } from '../flags.js';
 import { VERSION } from '../version.js';
 import { t, LANGUAGES, language, otherLanguages } from '../lang/lang.js';
@@ -480,10 +481,11 @@ export function createMenus(ctx) {
   // A board over the customers; the trays below it are moved on the canvas (src/arrange.js).
   const arrange = {
     el: h('section', { class: 'tk-arrange', hidden: true }),
-    render({ start = false, demo = null } = {}) {
+    render({ start = false, demo = null, stageId } = {}) {
+      const again = () => this.render({ start, stageId });
       this.el.replaceChildren(demo ? dragHand(this.el, demo) : '', h('div', { class: 'tk-panel tk-arrange__board' },
         h('h2', { class: 'tk-panel__title' }, t('摆食材')),
-        h('p', null, t('按住一盘，拖到你顺手的位置，两盘就会对调。')),
+        layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }) ?? h('p', null, t('按住一盘，拖到你顺手的位置，两盘就会对调。')),
         h('div', { class: 'tk-panel__row' },
           button(t('恢复原样'), { variant: 'paper', icon: 'retry', onclick: () => on.arrangeReset() }),
           button(start ? t('摆好，开档') : t('摆好了'), { variant: 'red', icon: 'check', onclick: () => on.arrangeDone() }))));

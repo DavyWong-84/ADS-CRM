@@ -274,13 +274,17 @@ const ROW = {
   2: { beans: [0, 0.02], kaya: [0.83, 0] },
   3: { beans: [-0.43, 0.02], kaya: [0.43, 0.02] }, // on the shelf, between its places
 };
-const row = (env) => ROW[Math.min(3, Math.max(1, env.holds))];
+function onShelf(env, thing, name, i) {
+  if (env.spare) return env.add(thing, env.spare[i][0], Y, env.spare[i][1]);
+  const [x, y] = ROW[Math.min(3, Math.max(1, env.holds))][name];
+  return env.add(thing, x, Y + y, D.passZ - 0.05);
+}
 
 export const UPGRADE_LOOKS = {
   // in front of the grill's box, in front of a pot's burner
-  charcoal: (level, env) => env.stations.filter((st) => st.type !== 'bar').map(({ type, x }) => (type === 'grill'
-    ? env.add(emberPan(level, 0.5), x, Y, D.wokZ + D.grillD / 2 + 0.085)
-    : env.add(emberPan(level, 0.4), x, Y, D.wokZ + 0.385))),
+  charcoal: (level, env) => env.stations.filter((st) => st.type !== 'bar').map(({ type, x, z }) => (type === 'grill'
+    ? env.add(emberPan(level, 0.5), x, Y, z + D.grillD / 2 + 0.085)
+    : env.add(emberPan(level, 0.4), x, Y, z + 0.385))),
 
   // hung on the station itself, so that it shakes along with it
   mesh: (level, env) => env.stations.filter((st) => st.type !== 'bar').map(({ type, rig }) => {
@@ -305,9 +309,9 @@ export const UPGRADE_LOOKS = {
   // above the canopy, one over each gap between two order slips
   fan: (level, env) => [-1, 1].map((sx) => env.add(ceilingFan(level, sx), sx * 0.7, 3.02, -0.98)),
 
-  beans: (level, env) => { const [x, y] = row(env).beans; return [env.add(beanSack(), x, Y + y, D.passZ - 0.05)]; },
+  beans: (level, env) => [onShelf(env, beanSack(), 'beans', 0)],
 
-  homekaya: (level, env) => { const [x, y] = row(env).kaya; return [env.add(kayaJar(), x, Y + y, D.passZ - 0.05)]; },
+  homekaya: (level, env) => [onShelf(env, kayaJar(), 'kaya', 1)],
 
   hei: (level, env) => [env.add(quickPlaque(), -POST_X - 0.01, 1.82, POST_Z + 0.09)],
 };

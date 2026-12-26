@@ -23,7 +23,8 @@ const EDGE = D.counterW / 2;
  *   counter() -> Object3D        worktop at y = D.counterY
  *   frame(name) -> Object3D      posts, roof and the signboard carrying `name`
  *   fixtures(add)                things standing around the counter for the whole venue
- *   dress(add, { stations, holds, menu })   counter-top props for one level; `add(obj, x, y, z, ry)`
+ *   dress(add, { stations, holds, menu })   counter-top props for one level; `add(obj, x, y, z, ry)`;
+ *                                stations = 4 or holds = 3 also mean: no room for things in that row
  * }
  */
 export const SETS = {

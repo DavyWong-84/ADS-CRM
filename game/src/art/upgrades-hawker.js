@@ -334,7 +334,7 @@ export const UPGRADE_LOOKS = {
   prawns(level, env) {
     // beside the only place of the shelf, between its two or in the right-hand gap of three
     const [x, y] = env.holds === 2 ? [0, 0.02] : env.holds >= 3 ? [0.43, 0.02] : [0.43, 0];
-    return [env.add(prawnTub(), x, Y + y, D.passZ - 0.06)];
+    return [env.spare ? env.add(prawnTub(), env.spare[0][0], Y, env.spare[0][1]) : env.add(prawnTub(), x, Y + y, D.passZ - 0.06)];
   },
 
   hei: (level, env) => [env.add(flameScroll(), -POST_X - 0.02, 1.86, POST_Z + 0.1)],

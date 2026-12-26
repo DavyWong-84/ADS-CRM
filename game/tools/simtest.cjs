@@ -30,6 +30,7 @@ let createTutorial;
 let powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
 let gemsOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
 let codesOf;                  // 礼包码 (codes.js)
+let layouts, dims;            // how the counter is set out (layouts.js), its measures (art/dims.js)
 let heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
@@ -1169,7 +1170,7 @@ function saveTests() {
 
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
-      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' }, seen: {}, trays: {}, opened: [],
+      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' }, seen: {}, trays: {}, layouts: {}, opened: [],
       kit: { skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
       ...EMPTY_LIFE,
     });
@@ -1220,7 +1221,7 @@ function saveTests() {
     const storage = memoryStorage();
     storage.items.set('towkay.save.v1', JSON.stringify({
       v: 1, coins: -5, stars: { a: 9, b: 'x', c: 2.7 }, best: { a: 'much', b: 12.5 }, upgrades: { hawker: { wok: 1.9, fire: -1 }, bad: 3 },
-      settings: { sfx: 'yes', music: false }, seen: { tip: true, other: 1 }, trays: { hawker: ['egg', 5], kopitiam: 'kaya' }, junk: 1,
+      settings: { sfx: 'yes', music: false }, seen: { tip: true, other: 1 }, trays: { hawker: ['egg', 5], kopitiam: 'kaya' }, layouts: { hawker: 'sides', kopitiam: 5, x: ['rows'] }, junk: 1,
       kit: { skillLv: { freeze: 2, tea: 'x' }, shards: { freeze: 3.8 }, cards: 7, looks: { gold: true, x: 1 }, wear: { wok: 'gold', outfit: 3 }, sinceLook: -2 },
       hero: { who: 5, xp: 12.5, spent: { charm: 3, craft: -1 } }, stamina: { have: 'x', at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, 0], gift: 1, snacks: 2 },
       gifts: 3.2, shops: { hawker: { lv: 2, at: 5 }, kopitiam: { lv: 0, at: 5 }, x: 1 }, skip: -3, ever: { counts: { serve: 7.9, combo: 'x' }, dishes: [1] },
@@ -1228,7 +1229,7 @@ function saveTests() {
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
-      settings: { sfx: true, music: false, hints: true, unlockAll: false, lang: '' }, seen: { tip: true }, trays: { hawker: ['egg'] }, opened: null,
+      settings: { sfx: true, music: false, hints: true, unlockAll: false, lang: '' }, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1 }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, bags: 0 },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
@@ -1251,6 +1252,53 @@ function saveTests() {
       assert.deepEqual(saves.trayOrder(again, 'hawker', data), table, bad.join());
     }
     assert.notEqual(saves.trayOrder(save, 'hawker', data), save.trays.hawker, 'a copy');
+  });
+
+  test('layouts: five, each given by a level that brings nothing else; an unknown or closed one counts as none', () => {
+    const storage = memoryStorage(), store = saves.createStore(storage), save = store.load(), { LAYOUTS, LAYOUT_IDS } = layouts;
+    assert.equal(LAYOUT_IDS.length, 5);
+    assert.deepEqual(LAYOUT_IDS.filter((id) => layouts.layoutOpen(save, id, data)), ['rows']);
+    const givers = LAYOUT_IDS.slice(1).map((id) => LAYOUTS[id].from), all = data.STAGES.hawker.levels.map(({ id }) => id);
+    assert.deepEqual([...givers].sort((a, b) => all.indexOf(a) - all.indexOf(b)), givers, 'in the order of the levels');
+    for (const id of givers) assert.ok(all.includes(id) && layouts.layoutFrom(id), id);
+    save.layouts.hawker = 'sides';
+    assert.equal(layouts.layoutOf(save, 'hawker', data), 'rows', 'not come yet');
+    for (const id of all.slice(0, 10)) save.stars[id] = 1;
+    store.save(save);
+    const again = saves.createStore(storage).load();
+    assert.equal(layouts.layoutOf(again, 'hawker', data), 'sides');
+    assert.equal(layouts.layoutOf(again, 'kopitiam', data), 'rows', 'every venue has its own');
+    again.layouts.hawker = 'constructor';
+    assert.equal(layouts.layoutOf(again, 'hawker', data), 'rows');
+  });
+
+  test('layouts: everything stands on the counter, no tray lies on another and no two share a finger\'s room', () => {
+    const { D } = dims, half = D.counterW / 2;
+    for (const stageId of data.STAGE_ORDER) {
+      const { stations, trays } = data.STAGES[stageId];
+      for (const most of ['base', 'max']) {
+        const types = stations.flatMap((one) => Array(one[most]).fill(one.type));
+        for (const id of layouts.LAYOUT_IDS) {
+          const set = layouts.setOut(id, Math.ceil(trays.length / 2), types), name = `${stageId} ${most} ${id}`;
+          assert.equal(set.trays.length, trays.length, name);
+          assert.equal(set.stations.length, types.length, name);
+          for (const [x, z] of set.trays) {
+            assert.ok(Math.abs(x) + set.w / 2 <= half + 0.01, `${name}: tray at ${x} over the side`);
+            assert.ok(z + set.d / 2 <= D.counterZ1 + 0.01 && z - set.d / 2 >= D.counterZ0, `${name}: tray at ${z} over the edge`);
+          }
+          const apart = (a, b, w, d) => Math.abs(a[0] - b[0]) >= w - 0.011 || Math.abs(a[1] - b[1]) >= d - 0.011;
+          set.trays.forEach((a, i) => set.trays.slice(i + 1).forEach((b) => {
+            assert.ok(apart(a, b, set.w, set.d), `${name}: trays ${a} and ${b} overlap`);
+            assert.ok(apart(a, b, set.reach[0] * 2, set.reach[1] * 2), `${name}: a finger between ${a} and ${b} could mean both`);
+          }));
+          set.stations.forEach((a, i) => set.stations.slice(i + 1).forEach((b, j) => {
+            const w = (type) => dims.STATION_WIDTH[type] ?? D.stationW;
+            assert.ok(apart(a, b, (w(types[i]) + w(types[i + 1 + j])) / 2, 0.6), `${name}: stoves ${a} and ${b} overlap`);
+          }));
+          for (const [i, [x]] of set.stations.entries()) assert.ok(Math.abs(x) + (dims.STATION_WIDTH[types[i]] ?? D.stationW) / 2 <= half + 0.01, `${name}: stove at ${x} over the side`);
+        }
+      }
+    }
   });
 
   test('restar: old takings get the stars they are worth today, none is lost', () => {
@@ -3433,6 +3481,8 @@ async function loadAll() {
   gemsOf = await load('gems.js');
   unlocksOf = await load('unlocks.js');
   codesOf = await load('codes.js');
+  layouts = await load('layouts.js');
+  dims = await load('../art/dims.js');
   stage = data.STAGES.hawker;
 }
 

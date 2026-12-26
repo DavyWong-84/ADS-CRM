@@ -27,6 +27,7 @@ export function defaultSave() {
     settings: { sfx: true, music: true, hints: true, unlockAll: false, lang: '' },     // lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
+    layouts: {},     // per venue, how the counter is set out (layouts.js)
     opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
     road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
     // skills, cards, looks and records (collection.js)
@@ -84,6 +85,7 @@ function readSave(text) {
   save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
   save.seen = cleanMap(raw.seen, flag);
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
+  save.layouts = cleanMap(raw.layouts, word);
   save.road = count(raw.road) ?? 10;
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
