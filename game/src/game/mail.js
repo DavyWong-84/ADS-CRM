@@ -1,15 +1,25 @@
-// 邮箱: what waits for the player until he takes it. Two kinds of letters: the stamina that would have come
-// back while it was full, counted by the day and posted the next day, so many at most ('over'); and what
-// the cards of a member bring every day ('life', 'month': cards.js).
-//   save.mail = { day: '2026-12-26', at: 0, over: 12, box: [{ id: 'over', day: '2026-12-25', stamina: 60, gems?, coins? }] }
+// 邮箱: what waits for the player until he takes it. Three kinds of letters: the stamina that would have come
+// back while it was full, counted by the day and posted the next day, so many at most ('over'); what the
+// cards of a member bring every day ('life', 'month': cards.js); and what two of the 厨神 send (staff.js
+// LEGENDS): stamina every day ('stamina'), 燕窝 every week ('nest').
+//   save.mail = { day: '2026-12-26', at: 0, over: 12, box: [{ id: 'over', day: '2026-12-25', stamina: 60, gems?, coins?, nest? }] }
 //     day, over: the day that is being counted and what it has so far; at: up to when it is counted
 // Pure functions on the save; the stamina itself is daily.js.
-import { STAMINA, staminaState, dayOf, addStamina } from './daily.js';
+import { staminaState, dayOf, weekOf, addStamina } from './daily.js';
 import { cardLetters } from './cards.js';
+import { legendPowers, addStock } from './staff.js';
 
 export const MAIL = { perDay: 60, keep: 7 };          // twelve levels' worth a day; of each kind the letters of a week, newer ones throw away older ones
 
 const post = (mail, letter) => { mail.box = [...mail.box, letter]; const own = mail.box.filter(({ id }) => id === letter.id); if (own.length > MAIL.keep) mail.box = mail.box.filter((one) => one !== own[0]); };
+
+/** What the 厨神 send, today and this week: from the day the first of them is in the house. */
+function legendLetters(save, now) {
+  const { stamina, nest } = legendPowers(save), { sent } = save.staff, day = dayOf(now), week = weekOf(now), letters = [];
+  if (stamina > 0 && day > sent.day) { sent.day = day; letters.push({ id: 'stamina', day, stamina }); }
+  if (nest > 0 && week > sent.week) { sent.week = week; letters.push({ id: 'nest', day, stamina: 0, nest }); }
+  return letters;
+}
 
 /** Counts what has been lost since it was last asked, and posts what the days before today have. Before every change of the stamina. */
 export function countOver(save, data, now) {
@@ -27,7 +37,7 @@ export function countOver(save, data, now) {
     mail.over = 0;
     mail.at = Math.max(mail.at, now);
   }
-  for (const letter of cardLetters(save, now)) post(mail, letter);
+  for (const letter of [...cardLetters(save, now), ...legendLetters(save, now)]) post(mail, letter);
 }
 
 /** The letters that wait, newest first: [{ index, id, day, stamina }]; over: what will be posted tomorrow. */
@@ -39,10 +49,11 @@ export function takeMail(save, data, now) {
   countOver(save, data, now);
   const { box } = save.mail, sum = (what) => box.reduce((all, letter) => all + (letter[what] ?? 0), 0);
   if (!box.length) return { ok: false, reason: 'empty' };
-  const stamina = sum('stamina'), gems = sum('gems'), coins = sum('coins');
+  const stamina = sum('stamina'), gems = sum('gems'), coins = sum('coins'), nest = sum('nest');
   save.mail.box = [];
   addStamina(save, data, now, stamina);
   save.gems += gems;
   save.coins += coins;
-  return { ok: true, stamina, gems, coins };
+  if (nest) addStock(save, 'nest', nest);
+  return { ok: true, stamina, gems, coins, nest };
 }

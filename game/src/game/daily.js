@@ -16,7 +16,7 @@ import { cardExtras } from './cards.js';
 /* ---------------------------------------------------------------- stamina */
 
 export const STAMINA = {
-  max: 115, level: 5, seconds: 60,     // with the ten 精力 everybody begins with: 120, enough for 24 levels
+  max: 118, level: 5, seconds: 60,     // with the ten 精力 everybody begins with: 120, enough for 24 levels
   most: 999,                           // gifts may fill it past its limit, it only does not come back by itself then
   snack: { gives: 60, gems: 10, perDay: 3 },     // the one way to buy it: for 钻石, only so many a day
 };

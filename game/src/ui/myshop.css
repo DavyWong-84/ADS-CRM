@@ -95,6 +95,7 @@
 .tk-version__meta { display: inline-flex; align-items: center; gap: 3px; min-height: 18px; color: rgba(42, 26, 20, 0.75); font: 700 var(--tk-fs-2)/1.3 var(--tk-font-display); }
 .tk-version__meta .tk-glyph { color: var(--tk-yellow-edge); font-size: var(--tk-fs-2); }
 .tk-version__meta b { padding: 0 6px; border-radius: 6px; background: var(--tk-jade); color: #fff; font-weight: 400; white-space: nowrap; }
+.tk-version__meta .is-free { background: none; box-shadow: inset 0 0 0 1.5px var(--tk-jade); color: #0E6B4D; }
 .tk-version.is-shown { background: var(--tk-paper); box-shadow: 0 0 0 3px var(--tk-yellow); }
 .tk-myshop__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 456px; min-height: 40px; margin: 0 auto; }
 .tk-myshop__row .tk-btn { flex: none; }

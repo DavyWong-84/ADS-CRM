@@ -126,7 +126,7 @@
 .tkp-attr__bar i { position: absolute; inset: 0 auto 0 0; }
 .tkp-attr__bar .is-own, .tkp-rule .is-own { background: linear-gradient(180deg, color-mix(in srgb, var(--tkp-c) 60%, #fff), var(--tkp-c) 60%); }
 .tkp-attr__bar .is-gear, .tkp-rule .is-gear { background: repeating-linear-gradient(115deg, #7CE0B4 0 4px, #C9F7E2 4px 7px); }
-.tkp-attr__bar .is-half { width: 2px; margin-left: -1px; background: rgba(255, 244, 220, 0.75); }
+.tkp-attr__bar .is-bend { width: 2px; margin-left: -1px; background: rgba(255, 244, 220, 0.75); }
 .tkp-attr__line { color: var(--tk-paper); font-size: var(--tk-fs-2); line-height: 1.3; }
 .tkp-plus { flex: none; min-width: 48px; min-height: 44px; margin-bottom: 4px; padding: 0 5px; font-size: var(--tk-fs-4); }
 .tkp-attr__full { flex: none; width: 48px; color: var(--tk-yellow); font: 700 var(--tk-fs-2)/1.2 var(--tk-font-display); text-align: center; }

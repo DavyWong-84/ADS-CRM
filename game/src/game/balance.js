@@ -4,7 +4,8 @@
 //
 // Rules behind the numbers:
 //   - Points are added first and turned into an effect once; one bonus is never multiplied by another
-//     of its kind. An attribute is full at 100 points, gear and decorations included.
+//     of its kind. An attribute is full at 100 points, gear and decorations included; from 50 on a point
+//     does twice as much, so that keeping to one or two of them pays.
 //   - Cooking gets faster only through the player's own 敏捷 and the stoves of the shop.
 //   - Three stars ask twice what two ask, two twice what one asks. What they ask depends on the number
 //     of the level in the whole game (its place on the road), never on how many levels there are: new
@@ -45,14 +46,14 @@ export function expectedAt(n) {
 export const START_POINTS = 50, POINTS_PER_LEVEL = 2;
 export const ATTR_MAX = 100;                                     // where an attribute is full, everything counted
 export const GEAR_MAX = 20;                                      // what gear and decorations together can add to one attribute
-export const HALF_FROM = 50;                                     // from here on a point does half as much
-/** What ten points do. */
+export const DOUBLE_FROM = 50;                                   // from here on a point does twice as much
+/** What ten points do, up to there. */
 export const PER10 = {
-  strength: { twice: 0.02 },
-  agility: { quick: 0.02 },
-  craft: { price: 0.03 },
-  energy: { stamina: 5, rest: 0.02 },
-  charm: { wait: 0.02, tip: 0.03 },
+  strength: { twice: 0.01 },
+  agility: { quick: 0.01 },
+  craft: { price: 0.015 },
+  energy: { stamina: 2.5, rest: 0.01 },
+  charm: { wait: 0.01, tip: 0.015 },
 };
 /** Points and share of coins of a slot's gear, by its level 0 to 30. */
 export const GEAR_GIVES = {
@@ -65,7 +66,7 @@ export const COOK_FLOOR = 0.6;                                   // a dish never
 
 /**
  * 天赋: what each of the four people is born with, by its level 1 to 5 (hero.js TALENTS says whose it is).
- * Small on purpose: at the top it is worth about what 30 points of an attribute are, and it stands
+ * Small on purpose: at the top it is worth about what 60 points of an attribute are, and it stands
  * beside the attributes, outside their ceiling below.
  */
 export const TALENT = {
@@ -76,6 +77,21 @@ export const TALENT = {
 };
 /** TALENT_STEPS[n]: what the step from level n to n + 1 asks: the level of the 头家, coins. */
 export const TALENT_STEPS = [null, { hero: 15, cost: 800 }, { hero: 30, cost: 3000 }, { hero: 45, cost: 9000 }, { hero: 60, cost: 25000 }];
+
+/**
+ * 厨神: what the gift of each of the twelve is worth, by grade from S up (staff.js LEGENDS says whose it is): the
+ * first number is S, a grade above it takes the next one. None of them makes anything quicker, and like the talents they stand
+ * outside the ceiling below: the stars never count on one.
+ */
+export const LEGEND = {
+  perfect: [0.15],                                               // 「刚刚好」 lasts longer
+  wait: [0.05], twice: [0.04], tip: [0.10],                      // as the attributes do
+  best: [0.10],                                                  // the dearest dish of the level sells for more
+  rescue: [1],                                                   // burnt dishes a level that come back by themselves
+  xp: [0.05], endless: [0.20],                                   // experience of levels; coins of 不打烊
+  income: [0.10], hours: [4],                                    // every venue: an hour's earnings, hours the till holds
+  stamina: [20], nest: [1],                                      // by letter: a day, a week
+};
 
 /** The most that everything together may ever come to. simtest.cjs builds a player who owns it all and compares. */
 export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wait: 0.15, tip: 0.225, income: 0.1 };

@@ -3,7 +3,7 @@
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
 import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
-import { ownedDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
+import { shownDecor, hangDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
@@ -239,7 +239,7 @@ function showFront({ stageId, el, look, decor = {}, clip = false, foot = 0 }) {
   G.venue = stageId;
   if (G.frontBroken) { if (G.stall !== stageId) showStall(); return G.frontReady = Promise.resolve(false); }
   if (!G.looking) stage.showFront(true);
-  const owned = { ...ownedDecor(G.save, data), ...decor };
+  const owned = { ...shownDecor(G.save, data), ...decor };
   for (const id of Object.keys(owned)) if (owned[id] === null) delete owned[id];
   const outfit = plus.collection.worn(G.save, 'outfit'), who = plus.hero.figureOf(G.save);
   const state = { stage: stageId, decor: owned, look: `${who} ${outfit}`, boss: () => plus.looks.boss(outfit, who) };
@@ -408,6 +408,7 @@ function finishLevel() {
   const reward = level.endless ? plus.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   const news = shopNews(starsBefore, G.save, level.id, data);
+  if (news?.decor) { news.decor.hung = G.save.decor[news.decor.id]; delete G.save.decor[news.decor.id]; }     // the better one goes up in place of what was chosen
   const gained = life.finished({ level, stageId: G.entry.stageId, starsBefore, result, reward, packets: G.gifts.length, skills: G.skillsUsed });
   store.save(G.save);
   ui.setSave(G.save);
@@ -491,6 +492,8 @@ const callbacks = {
     audio.play('add');
     if (await G.frontReady) await stage.front.setDecor(id, version, { drop: true });     // tapped while the shop is still being put up: once it stands
   },
+  // one of the player's own is chosen, and stays
+  hangDecor: (id, version) => { if (hangDecor(G.save, data, id, version)) { keep(null); callbacks.tryDecor(id, version); } },
   openShop: (stageId) => ui.show('shop', { stageId: stageId || G.venue }),
   openRecipes: (stageId) => ui.show('recipes', { stageId: stageId || G.venue }),
   buy: (stageId, upgradeId) => {
@@ -705,7 +708,7 @@ function stuckSlot() {
 const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
-  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect',
+  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;

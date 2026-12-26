@@ -421,7 +421,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       call: '', say: '', kitchen: null, dumping: false, noteRoom: 0,
       // Share of the done window that still counts as perfect. Starts from the data table and
       // is corrected the first time the sim's own `perfect` flag drops (upgrades stretch the window).
-      perfectShare: station.heat ? station.perfectWindow / station.doneWindow : 1,
+      perfectShare: station.heat ? Math.min(0.9, (station.perfectWindow * (lastState?.perfectMul ?? 1)) / station.doneWindow) : 1,
       sawPerfect: false,
     };
   }
@@ -750,6 +750,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         if (rings.has(evt.slotId)) shake(rings.get(evt.slotId).inner);
         break;
       }
+      case 'rescue':
+        float('slot:' + evt.slotId, anchor, 'tk-float--perfect', t('救回来了！'));
+        break;
       case 'toHold':
         float('hold:' + evt.hold, anchor, 'tk-float--note', t('先放保温架'));
         break;

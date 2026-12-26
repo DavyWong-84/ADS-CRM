@@ -1,6 +1,7 @@
 // How the player's one shop grows with the stars: from the street stall to the restaurant.
-// Pure functions on a Save and the data tables; nothing here is stored, everything follows
-// from save.stars, so a replay with more stars changes the shop at once.
+// Pure functions on a Save and the data tables; what the player has is not stored, it follows
+// from save.stars, so a replay with more stars changes the shop at once. Only which of the earned
+// versions hangs there is the player's choice (save.decor).
 //
 //   - a venue has three rounds of ten levels (balance.js). Every third level of a round brings something,
 //     how much of it depends on the stars of those three levels together (VERSION_STARS): in the first
@@ -56,6 +57,25 @@ export function ownedDecor(save, data) {
     }
   }
   return owned;
+}
+
+/** The version of a decoration that hangs in the shop: the one the player chose, else the best one earned; null = none yet. */
+export function shownVersion(save, slot) {
+  const { version } = decorState(save, slot), chosen = save.decor?.[slot.id];
+  return version === null ? null : Math.min(version, chosen ?? version);
+}
+/** Every decoration as it hangs in the shop. What it adds to the 头家 goes by the best one earned (ownedDecor), whatever hangs there. */
+export function shownDecor(save, data) {
+  const owned = ownedDecor(save, data);
+  for (const id of Object.keys(owned)) owned[id] = Math.min(owned[id], save.decor?.[id] ?? owned[id]);
+  return owned;
+}
+/** Hangs up an earned version. The best one is no choice of its own, so that a better one earned later comes up by itself. */
+export function hangDecor(save, data, id, version) {
+  const best = ownedDecor(save, data)[id];
+  if (best === undefined || !Number.isInteger(version) || version < 0 || version > best) return false;
+  if (version === best) delete save.decor[id]; else save.decor[id] = version;
+  return true;
 }
 
 // The level that is followed by the renovation into this venue; null when it needs none.

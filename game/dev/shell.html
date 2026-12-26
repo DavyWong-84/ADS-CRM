@@ -27,6 +27,7 @@
 import * as data from './src/game/data.js';
 import * as plus from './src/plus.js';
 import { defaultSave } from './src/game/save.js';
+import * as growth from './src/game/growth.js';
 import { VERSION_NAMES } from './src/game/growth.js';
 import { DECOR_NAMES } from './src/art/front/names.js';
 import { createUI } from './src/ui/ui.js';
@@ -51,7 +52,7 @@ function playedTo(levelId, { level = 1, stars = 2, coins = 0, kit = {}, ...more 
   return Object.assign(save, more);
 }
 // staff of these grades: the first of them mind the venues in turn, the rest are free
-const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: i * 5 + grade, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [] }; };
+const team = (grades, posts = {}) => { const list = grades.map((grade, i) => ({ id: i + 1, grade, perk: ['keeper', 'runner', 'buyer'][i % 3], face: i * 5 + grade, attr: ['strength', 'craft', 'energy', 'charm'][i % 4] })); return { next: list.length + 1, list, posts, jobs: [], day: today, done: [], sent: { day: today, week: '' } }; };
 const shops = (hours, levels) => Object.fromEntries(Object.entries(levels).map(([id, lv]) => [id, { lv, at: Date.now() - hours * HOUR }]));
 const SAVES = {
   new: () => defaultSave(),
@@ -120,6 +121,7 @@ const on = new Proxy({
   toHome: () => ui.show('home'), toMap: (stageId) => ui.show('map', stageId ? { stageId } : undefined), toTitle: () => ui.show('title'),
   openShop: (stageId) => ui.show('shop', { stageId: stageId || 'hawker' }), openRecipes: (stageId) => ui.show('recipes', { stageId }),
   playNext: () => log('playNext'),
+  hangDecor: (id, version) => { if (growth.hangDecor(save, data, id, version)) keep(); },
   setting: (key, value) => { save.settings[key] = value; },
   // the 3D shop in a window of a menu: its picture stands in
   front: ({ stageId, el }) => { const place = () => { const r = el.getBoundingClientRect(); Object.assign(back.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', backgroundImage: `url(assets/front/${stageId}.webp)` }); }; place(); requestAnimationFrame(place); return Promise.resolve(true); },

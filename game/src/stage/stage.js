@@ -562,6 +562,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       case 'cookStart': { const s = slotById(evt.slotId); if (s && s.rig.fx) particles.emit(s.rig.fx.start, above(s, -0.04), { count: 10 }); break; }
       case 'cookDone': { const s = slotById(evt.slotId); if (s) particles.emit('steam', above(s), { count: 6 }); break; }
       case 'burn': { const s = slotById(evt.slotId); if (s) particles.emit('smoke', above(s), { count: 12 }); break; }
+      case 'rescue': { const s = slotById(evt.slotId); if (s) particles.emit('sparkle', above(s), { count: 16 }); break; }
       case 'trash': {
         if (evt.slotId) { const s = slotById(evt.slotId); if (s) particles.emit('smoke', above(s), { count: 6 }); }
         else if (evt.hold != null) { const h = b.holds[evt.hold]; if (h && h.obj) { b.world.remove(h.obj); h.obj = null; } }

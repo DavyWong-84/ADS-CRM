@@ -5,7 +5,7 @@
 import { h, glyph } from './dom.js';
 import { button, iconButton, coins, infoButton } from './parts.js';
 import { DECOR_NAMES } from '../art/front/names.js';
-import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, levelNumber } from '../game/growth.js';
+import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 
 const PICTURE = (id, version) => `assets/decor/${id}-${version}.webp`;
@@ -31,6 +31,8 @@ export function createMyShop(ctx) {
   const picture = (id, version, cls = '') => h('img', { class: `tk-decorpic ${cls}`, src: PICTURE(id, version), alt: decorName(id, version), loading: 'lazy', draggable: 'false' });
   const starCount = (have, of) => h('span', { class: 'tk-count' }, glyph('star'), `${have}/${of}`);
 
+  // Under the three versions: what is still to be had, or that all of them are the player's to choose from.
+  const versionNote = (slot, state) => (state.version !== null && state.next === null ? [whole(t('三款都是你的，随你换'))] : advice(slot, state));
   // What the player can still do about a decoration, in one line (its pieces, for h()).
   function advice(slot, state) {
     if (state.version === null) {
@@ -45,17 +47,17 @@ export function createMyShop(ctx) {
 
   /** The card after every third level: what those levels bring, or have brought. */
   function decorCard(slot) {
-    const state = decorState(ctx.getSave(), slot), got = state.version !== null;
+    const state = decorState(ctx.getSave(), slot), got = state.version !== null, hung = shownVersion(ctx.getSave(), slot);
     return h('button', {
-      class: 'tk-decor tk-on' + (got ? ` is-v${state.version}` : ' is-waiting'), type: 'button',
-      'aria-label': t`${DECOR_NAMES[slot.id].kind}，${got ? VERSION_NAMES[state.version] + decorName(slot.id, state.version) : t('还没有')}，${state.stars}/9 颗星`,
+      class: 'tk-decor tk-on' + (got ? ` is-v${hung}` : ' is-waiting'), type: 'button',
+      'aria-label': t`${DECOR_NAMES[slot.id].kind}，${got ? VERSION_NAMES[hung] + decorName(slot.id, hung) : t('还没有')}，${state.stars}/9 颗星`,
       onclick: () => ctx.show('myshop', { stageId: slot.stageId, slotId: slot.id }),
     },
-      picture(slot.id, state.version ?? 0),
+      picture(slot.id, hung ?? 0),
       h('span', { class: 'tk-decor__body' },
         h('span', { class: 'tk-decor__name' }, h('b', null, DECOR_NAMES[slot.id].kind),
-          got ? h('span', { class: `tk-grade is-v${state.version}` }, VERSION_NAMES[state.version]) : h('span', { class: 'tk-decor__tag' }, t('奖励'))),
-        h('span', { class: 'tk-decor__line' }, got ? decorName(slot.id, state.version) + ' · ' : null, advice(slot, state))),
+          got ? h('span', { class: `tk-grade is-v${hung}` }, VERSION_NAMES[hung]) : h('span', { class: 'tk-decor__tag' }, t('奖励'))),
+        h('span', { class: 'tk-decor__line' }, got ? decorName(slot.id, hung) + ' · ' : null, advice(slot, state))),
       starCount(state.stars, 9));
   }
 
@@ -102,11 +104,11 @@ export function createMyShop(ctx) {
         slots.map((s) => {
           const state = decorState(save, s);
           return h('button', { class: 'tk-slot tk-on' + (s === slot ? ' is-current' : '') + (state.version === null ? ' is-waiting' : ''), type: 'button', onclick: () => ctx.show('myshop', { stageId: id, slotId: s.id }) },
-            picture(s.id, state.version ?? 0), h('span', null, DECOR_NAMES[s.id].kind));
+            picture(s.id, shownVersion(save, s) ?? 0), h('span', null, DECOR_NAMES[s.id].kind));
         }));
 
       this.el.replaceChildren(
-        h('header', { class: 'tk-bar' }, iconButton('back', t('返回'), () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, t('我的店')), infoButton(() => this.el, t('我的店'), () => h('p', null, t('每过 3 关，店里就多一样东西。'), t('星星越多，东西越好。'))), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
+        h('header', { class: 'tk-bar' }, iconButton('back', t('返回'), () => on.toMap(id)), h('h2', { class: 'tk-bar__title' }, t('我的店')), infoButton(() => this.el, t('我的店'), () => h('p', null, t('每过 3 关，店里就多一样东西。'), t('星星越多，东西越好。'), t('拿到的每一款都可以随时换。'), t('属性照最好的一款算。'))), h('span', { class: 'tk-bar__gap' }), coins(save.coins)),
         ...[ctx.venueTabs(ids, id, (next) => ctx.show('myshop', { stageId: next }))].filter(Boolean),
         windowEl,
         h('div', { class: 'tk-myshop__foot' }, chips, slot ? versionRow(slot) : summary(id, slots)));
@@ -120,24 +122,28 @@ export function createMyShop(ctx) {
     return h('p', { class: 'tk-myshop__note' }, words.map((line) => h('span', { class: 'tk-nowrap' }, line)));
   }
 
-  // The three versions side by side; a tap hangs that one in the window to look at.
+  // The three versions side by side. A tap hangs that one in the window: one of the player's own stays there, the
+  // others are only to look at.
   function versionRow(slot) {
-    const state = decorState(ctx.getSave(), slot), note = h('p', { class: 'tk-myshop__note' }, advice(slot, state));
+    const state = decorState(ctx.getSave(), slot), note = h('p', { class: 'tk-myshop__note' }, versionNote(slot, state));
+    const hung = shownVersion(ctx.getSave(), slot);
+    const reached = (version) => state.version !== null && version <= state.version;
+    const meta = (version) => (version === hung ? h('b', null, t('现在用的')) : reached(version) ? h('b', { class: 'is-free' }, t('换这款')) : [glyph('star'), `${VERSION_STARS[version]}`]);
     const cards = [0, 1, 2].map((version) => {
-      const own = state.version === version, reached = state.version !== null && version <= state.version;
-      const el = h('button', { class: `tk-version tk-on is-v${version}` + (own ? ' is-own is-shown' : ''), type: 'button', onclick: () => {
+      const el = h('button', { class: `tk-version tk-on is-v${version}` + (version === hung ? ' is-own is-shown' : ''), type: 'button', onclick: () => {
         if (shown === version) return;
+        if (reached(version)) { on.hangDecor(slot.id, version); return; }     // saved: the page is drawn anew
         shown = version;
         cards.forEach((card, i) => card.classList.toggle('is-shown', i === version));
-        note.replaceChildren(...(reached ? advice(slot, state) : [t('先看看样子。'), levelRange(slot), whole(t`拿 ${VERSION_STARS[version]} 颗星就换上`)]));
+        note.replaceChildren(t('先看看样子。'), levelRange(slot), whole(t`拿 ${VERSION_STARS[version]} 颗星就换上`));
         on.tryDecor(slot.id, version);
       } },
         picture(slot.id, version),
         h('span', { class: 'tk-version__name' }, decorName(slot.id, version)),
-        h('span', { class: 'tk-version__meta' }, own ? h('b', null, t('现在用的')) : [glyph('star'), `${VERSION_STARS[version]}`]));
+        h('span', { class: 'tk-version__meta' }, meta(version)));
       return el;
     });
-    shown = state.version;
+    shown = hung;
     // the level of the three with the fewest stars is where the next ones are easiest to get
     const save = ctx.getSave(), starsOf = (level) => save.stars[level.id] ?? 0;
     const target = slot.levels.filter((level) => ctx.isLevelOpen(level) && starsOf(level) < 3).sort((a, b) => starsOf(a) - starsOf(b))[0];
@@ -176,7 +182,7 @@ export function createMyShop(ctx) {
         h('div', { class: 'tk-reward__head' }, h('span', { class: 'tk-stamp tk-stamp--big' }, before === null ? t('店里添新东西') : t('换上更好的'))),
         windowEl, foot);
       // first the shop as it was, then closer, then the new thing comes down
-      const shot = { stageId, el: windowEl, decor: { [id]: before } };
+      const shot = { stageId, el: windowEl, decor: { [id]: news.decor.hung ?? before } };
       on.front({ ...shot, look: 'shop' }).then((ok) => {
         if (this.el.hidden) return;
         if (!ok) { foot.classList.remove('is-quiet'); return; }     // no shop to show it in: the card says what it is

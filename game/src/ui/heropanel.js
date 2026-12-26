@@ -138,7 +138,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       h('div', { class: 'tkp-attr__body' },
         h('div', { class: 'tkp-attr__head' }, h('b', null, ATTRS[id].name),
           h('div', { class: 'tkp-attr__bar', role: 'img', 'aria-label': t`自己 ${own} 点，装备和装饰 ${gear} 点` },
-            h('i', { class: 'is-own', style: { width: part(own) } }), gear > 0 && h('i', { class: 'is-gear', style: { left: part(own), width: part(gear) } }), h('i', { class: 'is-half', style: { left: part(hero.HALF_FROM) } })),
+            h('i', { class: 'is-own', style: { width: part(own) } }), gear > 0 && h('i', { class: 'is-gear', style: { left: part(own), width: part(gear) } }), h('i', { class: 'is-bend', style: { left: part(hero.DOUBLE_FROM) } })),
           h('span', { class: 'tkp-attr__value' }, String(own), gear > 0 && h('i', null, `+${gear}`)))),
       free > 0 && (max ? h('span', { class: 'tkp-attr__full' }, t('加满'))
         : h('button', { class: 'tk-btn tk-btn--yellow tkp-plus tk-on', type: 'button', 'aria-label': t`${ATTRS[id].name}加 ${count} 点`, onclick: () => give(id, count) }, h('span', null, `+${count}`))));
@@ -188,7 +188,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     const all = hero.attributes(getSave(), data);
     return [
       h('ul', { class: 'tkp-about' }, ATTR_ORDER.map((id) => h('li', null, attrIcon(id), h('b', null, ATTRS[id].name), h('span', null, ATTRS[id].line(all[id].effect))))),
-      h('p', null, t`每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.HALF_FROM} 点效果减半。`),
+      h('p', null, t`每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.DOUBLE_FROM} 点效果加倍。`),
       h('p', null, t`镬、时装、店里的装饰和看店的员工也会加，每样最多 ${hero.GEAR_MAX} 点；一样属性 ${hero.ATTR_MAX} 点就满。`)];
   }
 

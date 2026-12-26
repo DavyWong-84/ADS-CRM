@@ -3,7 +3,7 @@
 // 派工 (today's errands), 合成 (ten of a grade become one of the next). New ones come from the page of draws.
 // Same shape as the other sheets: { el, render(params) }, redrawn by the shell after every change of the save.
 import { h, glyph } from './dom.js';
-import { button, sheetBar } from './parts.js';
+import { button, sheetBar, infoButton } from './parts.js';
 import { coinIcon, shardIcon } from './skillicons.js';
 import { staffIcon, stockIcon, staminaIcon, attrIcon, GRADE_COLOURS } from './lifeicons.js';
 import { big, everySecond, longTime } from './lifeparts.js';
@@ -18,7 +18,10 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
   const venues = () => builtStageIds(data).filter((id) => shopOf(id));
   const bag = () => plus.collection.drawPrice(getSave(), data);
-  const nameOf = (one) => STAFF_NAMES[one.face % STAFF_NAMES.length];
+  // a 厨神 goes by the title; the full name where there is room for it
+  const plainName = (one) => STAFF_NAMES[one.face % STAFF_NAMES.length];
+  const nameOf = (one) => rules.legendOf(one)?.title ?? plainName(one);
+  const fullName = (one) => { const legend = rules.legendOf(one); return legend ? `${legend.title} · ${plainName(one)}` : plainName(one); };
 
   let page = 'team';
   // The window: { post: stageId, seat: id of who sits there | null } | { errand: id } (a tap sends) | { all: true, look: id | null }
@@ -29,11 +32,11 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
 
   // What a member of staff brings, in words.
   function brings(one) {
-    const own = rules.worth(one), lines = [t`看店：这间店每小时 +${percent(own.income)}`];
+    const own = rules.worth(one), legend = rules.legendOf(one), lines = [t`看店：这间店每小时 +${percent(own.income)}`];
     if (own.hours) lines.push(t`${PERKS.keeper.name}：钱箱多装 ${own.hours} 小时`);
     if (own.errand) lines.push(t`${PERKS.runner.name}：派工多拿 ${percent(own.errand)}`);
     if (own.crate) lines.push(t`${PERKS.buyer.name}：建材包 ${percent(own.crate)} 机会多 1 个`);
-    return lines;
+    return [legend && h('small', { class: 'tkm-gift' }, legend.line), ...lines.map((line) => h('small', null, line))];
   }
   const attrTag = (one) => { const { attr, points } = rules.worth(one); return attr && h('span', { class: 'tkm-attr' }, attrIcon(attr), `${ATTRS[attr].name} +${points}`); };
   // 「S 级厨神」: the letter first, D to S
@@ -59,8 +62,8 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     return h('li', { class: `tkm-one ${cls}`, style: { '--grade': GRADE_COLOURS[one.grade] } },
       h('span', { class: 'tkm-face' }, staffIcon(one)),
       h('div', { class: 'tkm-who' },
-        h('p', { class: 'tkm-name' }, h('strong', null, nameOf(one)), gradeTag(one.grade), attrTag(one)),
-        brings(one).map((line) => h('small', null, line)),
+        h('p', { class: 'tkm-name' }, h('strong', null, fullName(one)), gradeTag(one.grade), attrTag(one)),
+        brings(one),
         h('em', null, whereText(one))),
       action);
   }
@@ -158,7 +161,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     const look = win.look && shown.find(({ id }) => id === win.look), at = look && rules.whereabouts(save, look.id);
     return h('div', { class: 'tkm-window', onclick: (event) => { if (event.target === event.currentTarget) closeWindow(); } },
       h('div', { class: 'tkm-win', role: 'dialog', 'aria-modal': 'true' },
-        h('header', null, h('h3', null, win.all ? t('全部员工') : errand ? t`${errand.name}：派谁？` : t`谁来看「${data.STAGES[win.post].name}」？`),
+        h('header', null, h('h3', null, win.all ? [t('全部员工'), infoButton(() => el, gradeName(rules.LEGEND_FROM), legendList)] : errand ? t`${errand.name}：派谁？` : t`谁来看「${data.STAGES[win.post].name}」？`),
           h('button', { class: 'tkm-win__close tk-on', type: 'button', 'aria-label': t('关闭'), onclick: closeWindow }, glyph('cross'))),
         seated && h('ul', { class: 'tkm-list' }, card(seated, button(t('叫回'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => recall(seated) }))),
         h('nav', { class: 'tkm-grades' }, GRADES.map(({ letter: sign, name }, grade) => {
@@ -242,6 +245,14 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
   }
 
   /* --------------------------------------------------------------- what 「！」 says */
+  // The twelve 厨神 and what each does; the ones in the house in colour. Behind the 「！」 of the window with everybody.
+  function legendList() {
+    const mine = new Set(getSave().staff.list.filter((one) => rules.legendOf(one)).map(({ face }) => face % rules.LEGENDS.length));
+    return [h('p', null, t('每位有自己的能力，拥有就生效，不用看店。同一位只算一次。')), h('ul', { class: 'tkm-legends' }, rules.LEGENDS.map((_, face) => {
+      const one = { grade: rules.LEGEND_FROM, face }, { title, line } = rules.legendOf(one);
+      return h('li', { class: mine.has(face) ? 'is-mine' : '' }, staffIcon(one), h('b', null, title), h('span', null, line));
+    }))];
+  }
   const ABOUT = {
     team: () => [h('p', null, t('员工看店，那间店每小时赚得更多。B 级师傅起还加头家的属性。')),
       h('ul', { class: 'tkm-about' }, GRADES.map(({ income, points }, grade) => h('li', null, letter(grade), h('b', null, gradeName(grade)), h('span', null, `+${percent(income)}` + (points ? t`，属性 +${points}` : ''))))),

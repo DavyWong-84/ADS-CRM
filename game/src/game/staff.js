@@ -5,7 +5,10 @@
 //   save.stock = { brick: 0, wood: 0, tile: 0, neon: 0 }
 //   save.staff = { next: 1, list: [{ id, grade, perk, face, attr }], posts: { hawker: [id] }, jobs: [{ task, who, until }],
 //                  day: '', done: [taskId] }      (done: of that day)
+//                  sent: { day: '', week: '' } }      sent: the last letters of the 厨神 who send something (mail.js)
 // Nothing here costs real money; every price is in coins.
+import { LEGEND } from './balance.js';
+import { t } from '../lang/lang.js';
 
 const HOUR = 3600000;
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -81,6 +84,40 @@ export const PERKS = {
 /** Attributes of the 头家 that staff can add to. Speed comes from his own points and the stoves alone. */
 export const STAFF_ATTRS = ['strength', 'craft', 'energy', 'charm'];
 export const STAFF_NAMES = ['阿明', '小芬', '阿强', '丽丽', '福伯', '珍姐', '阿龙', '梁太', '阿杰', '美凤', '钟叔', '苏姨'];
+
+/**
+ * 厨神: from this grade on everybody is somebody, with a title and a gift of his own. By face, like STAFF_NAMES. A gift
+ * works as soon as he is in the house, wherever he is; two of the same person count once. How much: balance.js LEGEND.
+ */
+export const LEGEND_FROM = 4;
+const share = (part) => `${Math.round(part * 1000) / 10}%`;
+export const LEGENDS = [
+  { title: '火神', key: 'perfect', line: (by) => t`「刚刚好」的时间长 ${share(by)}` },
+  { title: '花仙', key: 'wait', line: (by) => t`客人多等 ${share(by)}` },
+  { title: '狮王', key: 'twice', line: (by) => t`${share(by)} 机会多出一份` },
+  { title: '蝶后', key: 'tip', line: (by) => t`小费 +${share(by)}` },
+  { title: '仙翁', key: 'stamina', line: (by) => t`每天多送 ${by} 体力` },
+  { title: '财神', key: 'income', line: (by) => t`所有店每小时多赚 ${share(by)}` },
+  { title: '龙王', key: 'best', line: (by) => t`每关最贵的菜贵 ${share(by)}` },
+  { title: '算神', key: 'hours', line: (by) => t`所有店的钱箱多装 ${by} 小时` },
+  { title: '星君', key: 'endless', line: (by) => t`「不打烊」金币 +${share(by)}` },
+  { title: '凤凰', key: 'rescue', line: (by) => t`每关 ${by} 次，煮焦了自动救回` },
+  { title: '鹤仙', key: 'xp', line: (by) => t`闯关经验 +${share(by)}` },
+  { title: '月神', key: 'nest', line: (by) => t`每周多送 ${by} 个燕窝` },
+];
+/** { title, key, by, line } of a 厨神, line in words; null for everybody else. */
+export function legendOf({ grade, face }) {
+  if (grade < LEGEND_FROM) return null;
+  const { title, key, line } = LEGENDS[face % LEGENDS.length], steps = LEGEND[key], by = steps[Math.min(grade - LEGEND_FROM, steps.length - 1)];
+  return { title, key, by, line: line(by) };
+}
+/** What the 厨神 of the house do, by key of LEGEND: { perfect: 0.15, wait: 0, … }. */
+export function legendPowers(save) {
+  const all = Object.fromEntries(Object.keys(LEGEND).map((key) => [key, 0]));
+  for (const one of save.staff.list) { const own = legendOf(one); if (own) all[own.key] = Math.max(all[own.key], own.by); }
+  return all;
+}
+
 /** `price`: in lucky bags, like that of a 建材包: all three draws cost the same; `most`: room in the house. */
 export const HIRE = { price: 1, most: 99 };
 /** By the grade that is given: so many of it, all free, become one of the next; `nest`: the 燕窝 that step asks for besides. */
@@ -125,10 +162,10 @@ export function worth({ grade, perk, attr }) {
 }
 
 const posted = (save) => Object.values(save.staff.posts).flat().map((id) => member(save, id)).filter(Boolean);
-/** The staff of a venue and what they add to it: { ids, income, hours }. */
+/** The staff of a venue and what is added to it, by them and by the 厨神 who do something for every venue: { ids, income, hours }. */
 export function staffOf(save, stageId) {
   const ids = (save.staff.posts[stageId] ?? []).filter((id) => member(save, id));
-  let income = 0, hours = 0;
+  let { income, hours } = legendPowers(save);
   for (const id of ids) { const own = worth(member(save, id)); income += own.income; hours += own.hours ?? 0; }
   return { ids, income, hours };
 }

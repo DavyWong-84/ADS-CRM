@@ -4,13 +4,13 @@
 //   save.hero { who: 'mei', xp: 1250, spent: { strength: 6 } }
 //
 // The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
-import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor } from './balance.js';
+import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
-import { staffPoints } from './staff.js';
+import { staffPoints, legendPowers } from './staff.js';
 import { ownedDecor } from './growth.js';
 import { t } from '../lang/lang.js';
 
-export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM } from './balance.js';
+export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM } from './balance.js';
 
 // Who the player is. Chosen once, before the first level (a save from before there was a choice: at the next
 // visit). Everybody begins with 50 points, each with another strong side; the looks are in art/looks.js.
@@ -65,6 +65,9 @@ export function playXp({ stars = 0, first = false, endless = false, served = 0 }
   if (endless) return PLAY_XP.base + Math.min(PLAY_XP.endlessMax, Math.floor(served / 5));
   return PLAY_XP.base + PLAY_XP.star * stars + (first ? PLAY_XP.first : 0);
 }
+
+/** The same as a player gets it: more with 鹤仙 in the house (staff.js LEGENDS). */
+export const levelXp = (save, run) => Math.round(playXp(run) * (1 + legendPowers(save).xp));
 
 /** { level, into, need }: how far into the level; need is null at the top. */
 export function heroLevel(save) {
@@ -184,7 +187,7 @@ export function gear(save, data) {
   return [...worn, ...decor, { kind: 'staff', points: staffPoints(save) }].filter(({ points }) => Object.keys(points).length);
 }
 
-const strengthOf = (points) => Math.min(points, HALF_FROM) / 10 + Math.max(0, points - HALF_FROM) / 20;
+const strengthOf = (points) => Math.min(points, DOUBLE_FROM) / 10 + Math.max(0, points - DOUBLE_FROM) / 5;
 /** What so many points of an attribute do, e.g. { quick: 0.1 }. */
 export const effectOf = (id, points) => Object.fromEntries(Object.entries(PER10[id]).map(([key, value]) => [key, value * strengthOf(points)]));
 
@@ -225,26 +228,32 @@ export function raiseTalent(save) {
 }
 export const talentReady = (save) => { const next = talentState(save)?.next; return !!next && next.ready && save.coins >= next.cost; };
 
-/** Attributes and talent together, as a level gets them: { twice, quick, price, stamina, rest, wait, tip, heat }. */
+/** Attributes, talent and 厨神 together, as a level gets them: { twice, quick, price, stamina, rest, wait, tip, heat }. */
 export function allEffects(save, data) {
-  const all = heroEffects(save, data), born = talentState(save);
+  const all = heroEffects(save, data), born = talentState(save), legend = legendPowers(save);
   all.heat = 0;
   if (born?.key === 'quick') all.quick = 1 - (1 - all.quick) * (1 - born.by);
   if (born?.key === 'wait') all.wait = (1 + all.wait) * (1 + born.by) - 1;
   if (born?.key === 'tip') all.tip = (1 + all.tip) * (1 + born.by) - 1;
   if (born?.key === 'heat') all.heat = born.by;
+  all.twice += legend.twice;
+  all.wait = (1 + all.wait) * (1 + legend.wait) - 1;
+  all.tip = (1 + all.tip) * (1 + legend.tip) - 1;
   return all;
 }
 
 /** Adds the 头家 to a loadout from save.js computeLoadout (changes and returns it). */
 export function addHero(loadout, save, data) {
-  const { twice, quick, price, wait, tip, heat } = allEffects(save, data);
+  const { twice, quick, price, wait, tip, heat } = allEffects(save, data), { perfect, best, rescue } = legendPowers(save);
   loadout.heatMul = 1 + heat;
   loadout.cookMul = Math.max(Math.min(loadout.cookMul, COOK_FLOOR), loadout.cookMul * (1 - quick));
   loadout.patienceMul *= 1 + wait;
   loadout.tipMul *= 1 + tip;
   loadout.priceMul += price;
   loadout.twice = twice;
+  loadout.perfectMul = 1 + perfect;
+  loadout.bestMul = 1 + best;
+  loadout.rescue = rescue;
   return loadout;
 }
 

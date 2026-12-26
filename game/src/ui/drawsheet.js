@@ -54,7 +54,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
       closed: () => (trades() ? null : t`第 ${plus.balance.LEVELS_IN_VENUE} 关开`),
       cost: (count) => staff.dealOf(HIRE.price * collection.drawPrice(getSave(), data), count),
       act: (count) => { const res = on.hireStaff(count); return res.ok ? { ...res, gifts: res.list } : res; },
-      tile: (one) => ({ icon: staffIcon(one), name: staff.STAFF_NAMES[one.face % staff.STAFF_NAMES.length], prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, tone: GRADE_COLOURS[one.grade], letter: GRADES[one.grade].letter }),
+      tile: (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.STAFF_NAMES[one.face % staff.STAFF_NAMES.length], prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, tone: GRADE_COLOURS[one.grade], letter: GRADES[one.grade].letter }),
       info: staffInfo,
     },
     stock: {

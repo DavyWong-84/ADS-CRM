@@ -3,7 +3,7 @@
 // Pure rules, like the rest of game/: `now` in ms, `random` handed in.
 import { staminaState, spendStamina, STAMINA } from './daily.js';
 import { openSkills, craftOpen, shardGift, cardGift, keepGift } from './collection.js';
-import { playXp, addXp, incomeShare } from './hero.js';
+import { levelXp, addXp, incomeShare } from './hero.js';
 import { shopState, collect } from './business.js';
 import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
 import { PACKET } from './powers.js';
@@ -46,7 +46,7 @@ export function sweep(save, data, now, random, level, times) {
     }
   }
   save.coins += coins;
-  const xp = playXp({ stars: SWEEP.stars, first: false, endless: false, served: level.customers }) * count;
+  const xp = levelXp(save, { stars: SWEEP.stars, first: false, endless: false, served: level.customers }) * count;
   addXp(save, xp);
   return { ok: true, times: count, coins, xp, served: level.customers * count, gifts: [...found.values()] };
 }

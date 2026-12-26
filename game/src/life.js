@@ -159,7 +159,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
     const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
-    const own = hero.addXp(save, hero.playXp({ stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
+    const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,

@@ -17,7 +17,7 @@ import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, chestSlots, chestState } from './growth.js';
 import { LEVELS_IN_ROUND } from './balance.js';
-import { addStock, dealOf } from './staff.js';
+import { addStock, dealOf, legendPowers } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 
@@ -344,7 +344,7 @@ export const endlessRecord = (save, stageId) => ({ money: save.kit.bestMoney[sta
 export function applyEndless(save, stageId, result) {
   const before = endlessRecord(save, stageId);
   const money = Math.round(result.money);
-  const extra = Math.round(result.money * ENDLESS.coinShare * incomeShare(save)), coins = Math.round(result.money * ENDLESS.coinShare) + extra;
+  const extra = Math.round(result.money * ENDLESS.coinShare * (incomeShare(save) + legendPowers(save).endless)), coins = Math.round(result.money * ENDLESS.coinShare) + extra;
   save.coins += coins;
   save.kit.bestMoney[stageId] = Math.max(before.money, money);
   save.kit.bestServed[stageId] = Math.max(before.served, result.served);

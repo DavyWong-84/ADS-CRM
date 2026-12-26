@@ -27,6 +27,7 @@ export function defaultSave() {
     settings: { sfx: true, music: true, hints: true, unlockAll: false, skipDraw: false, lang: '' },     // lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
+    decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
     layouts: {},     // per venue, how the counter is set out (layouts.js)
     opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
     road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
@@ -42,7 +43,7 @@ export function defaultSave() {
     opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
-    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [] },      // staff.js
+    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },      // staff.js
     ever: { counts: {}, dishes: {} },                                   // records.js
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
@@ -81,6 +82,7 @@ function readSave(text) {
   save.coins = count(raw.coins) ?? 0;
   save.gems = count(raw.gems) ?? 0;
   save.stars = cleanMap(raw.stars, starCount);
+  save.decor = cleanMap(raw.decor, (version) => ([0, 1, 2].includes(version) ? version : undefined));
   save.best = cleanMap(raw.best, amount);
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
@@ -108,8 +110,8 @@ function readSave(text) {
   save.gifts = count(raw.gifts) ?? 0;
   if (isRecord(raw.mail)) {
     const { day, at, over, box } = raw.mail;
-    save.mail = { day: word(day) ?? '', at: amount(at) ?? 0, over: count(over) ?? 0, box: (Array.isArray(box) ? box : []).filter((letter) => isRecord(letter) && word(letter.id) !== undefined && count(letter.stamina) >= 1)
-      .map(({ id, day: sent, stamina, gems, coins }) => ({ id, day: word(sent) ?? '', stamina: count(stamina), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }) })) };
+    save.mail = { day: word(day) ?? '', at: amount(at) ?? 0, over: count(over) ?? 0, box: (Array.isArray(box) ? box : []).filter((letter) => isRecord(letter) && word(letter.id) !== undefined && (count(letter.stamina) >= 1 || count(letter.nest) >= 1))
+      .map(({ id, day: sent, stamina, nest, gems, coins }) => ({ id, day: word(sent) ?? '', stamina: count(stamina) ?? 0, ...(count(nest) && { nest: count(nest) }), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }) })) };
   }
   if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
   if (isRecord(raw.pass)) {
@@ -120,14 +122,14 @@ function readSave(text) {
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
-    const { next, list, posts, jobs, day, done } = raw.staff, ids = new Set();
+    const { next, list, posts, jobs, day, done, sent } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
     const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
       .map(({ id, grade, perk, face, attr }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft' }));
     save.staff = {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
       jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
-      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [],
+      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') },
     };
   }
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };

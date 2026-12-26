@@ -270,6 +270,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     served: 0,
     lost: 0,
     heat: 0,
+    perfectMul: loadout.perfectMul ?? 1,      // how much longer 「刚刚好」 lasts (火神)
+    rescues: loadout.rescue ?? 0,             // burnt dishes that still come back by themselves (凤凰)
     fever: 0,
     combo: 0,
     customers: new Array(stage.counterSlots).fill(null),
@@ -450,10 +452,14 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   const stationOf = (dish) => data.STATIONS[data.RECIPES[dish.recipe].station];
 
+  // 龙王: the dearest dish of the level sells for more
+  const costOf = (id) => data.RECIPES[id].price + (loadout.priceAdd[id] || 0);
+  const dearest = (loadout.bestMul ?? 1) > 1 ? level.recipes.reduce((top, id) => (costOf(id) > costOf(top) ? id : top)) : null;
+
   function dishPrice(dish) {
     const recipe = data.RECIPES[dish.recipe];
     const modsPrice = dish.mods.reduce((sum, mod) => sum + (recipe.mods[mod].price || 0), 0);
-    return roundMoney((recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice) * (loadout.priceMul ?? 1));
+    return roundMoney((recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice) * (loadout.priceMul ?? 1) * (dish.recipe === dearest ? loadout.bestMul : 1));
   }
 
   function serve({ customer, index }, dish, perfect, from) {
@@ -791,8 +797,14 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze')) {
         const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
-        slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow;
+        slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow * state.perfectMul;
         if (slot.doneT < 1) break;
+        if (state.rescues > 0) {
+          state.rescues--;
+          Object.assign(slot, { doneT: 0, perfect: true });
+          emit('rescue', { slotId: slot.id });
+          continue;
+        }
         slot.state = 'burnt';
         slot.dish = null;
         burnt++;
