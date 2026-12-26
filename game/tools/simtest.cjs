@@ -2940,10 +2940,11 @@ function shopTests() {
   });
 
   test('staff: what they add where they mind a shop, ten, then five of a grade make one of the next', () => {
+    assert.deepEqual(staffOf.GRADES.map(({ income }) => income), [0.01, 0.02, 0.04, 0.1, 0.24]);      // the owner's own numbers
     const save = finish(saveAt(1), 'hawker', 1), random = seededRandom(5);
     businessOf.openShops(save, data, NOON);
     const plain = businessOf.shopState(save, 'hawker', NOON);
-    assert.deepEqual([plain.hour, plain.plain, plain.hours], [Math.round(plain.plain * 1.04), businessOf.SHOPS.hawker.hour, 9]);      // the 学徒 who came with it keeps the till
+    assert.deepEqual([plain.hour, plain.plain, plain.hours], [Math.round(plain.plain * 1.01), businessOf.SHOPS.hawker.hour, 9]);      // the 学徒 who came with it keeps the till
     // one seat at first: nobody else gets in
     const chef = hired(save, 4, 'buyer'), charm = heroOf.attributes(save, data).charm.gearAll;
     assert.equal(staffOf.post(save, 'hawker', chef.id, 1).reason, 'seats');

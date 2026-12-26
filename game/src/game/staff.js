@@ -63,16 +63,17 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
 
 /**
  * The five grades, white to gold. `odds`: percent when hiring.
- * Every one who minds a venue adds `income` (a share) to what it earns in an hour. From 师傅 on he also
+ * Every one who minds a venue adds `income` (a share) to what it earns in an hour, about twice as much with every
+ * grade: 1, 2, 4, 10, 24 percent. From 师傅 on he also
  * adds `points` to one attribute of the 头家 (never 敏捷; they count as gear, inside its limit of +20).
  * Besides, each has one perk (PERKS): `hours` more that the till holds, `errand` share more brought back
  * from an errand, `crate` chance of one thing more in a 建材包.
  */
 export const GRADES = [
-  { id: 'trainee', letter: 'D', name: '学徒', odds: 62, income: 0.04, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
-  { id: 'helper', letter: 'C', name: '帮厨', odds: 26, income: 0.07, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
-  { id: 'master', letter: 'B', name: '师傅', odds: 9, income: 0.11, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
-  { id: 'star', letter: 'A', name: '名厨', odds: 2.5, income: 0.16, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
+  { id: 'trainee', letter: 'D', name: '学徒', odds: 62, income: 0.01, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
+  { id: 'helper', letter: 'C', name: '帮厨', odds: 26, income: 0.02, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
+  { id: 'master', letter: 'B', name: '师傅', odds: 9, income: 0.04, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
+  { id: 'star', letter: 'A', name: '名厨', odds: 2.5, income: 0.10, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
   { id: 'legend', letter: 'S', name: '厨神', odds: 0.5, income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
 ];
 /** The one more thing a member of staff is good at; each as likely as the others. */
