@@ -20,6 +20,7 @@ export const DRAWS = ['bag', 'staff', 'stock'];
 // the show, in ms after the tap
 const BURST_AT = 760, DEAL_AT = 900, TURN_AFTER = 420, TURN_EVERY = 130, PRIZE_WAIT = 420;
 const GUARD_MS = 350;            // the tap that skips the show must not close it as well
+const HURRY_MS = 700;            // taps that follow a skip or a close this quickly are the same impatience: they pay for nothing
 const ROWS_OF_TEN = [3, 4, 3];
 
 export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx }) {
@@ -51,7 +52,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     },
     staff: {
       name: t('员工'), picture: () => staffIcon({ grade: 4, face: 4 }), icon: hatIcon,
-      closed: () => (trades() ? null : t`第 ${plus.balance.LEVELS_IN_VENUE} 关开`),
+      closed: () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.LEVELS_IN_VENUE - 1)} 关开`),
       cost: (count) => staff.dealOf(HIRE.price * collection.drawPrice(getSave(), data), count),
       act: (count) => { const res = on.hireStaff(count); return res.ok ? { ...res, gifts: res.list } : res; },
       tile: (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.STAFF_NAMES[one.face % staff.STAFF_NAMES.length], prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, tone: GRADE_COLOURS[one.grade], letter: GRADES[one.grade].letter }),
@@ -59,7 +60,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     },
     stock: {
       name: t('建材'), picture: crateIcon, icon: crateIcon,
-      closed: () => (trades() ? null : t`第 ${plus.balance.LEVELS_IN_VENUE} 关开`),
+      closed: () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.LEVELS_IN_VENUE - 1)} 关开`),
       cost: (count) => staff.dealOf(CRATE.price * collection.drawPrice(getSave(), data), count),
       act: (count) => on.buyCrates(count),
       tile: (gift) => (gift.coins ? { icon: coinIcon(), name: `+${gift.coins}`, prize: 0, tone: '#F2B933' }
@@ -117,6 +118,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   } }, h('i', null, glyph('check')), t('跳过动效'));
   const corner = h('div', { class: 'tkd3-corner' });
   const showing = h('div', { class: 'tkd3-show', hidden: true }, stage, corner, purse, after);
+  let hurried = 0;               // when the last impatient tap was
+  const inHurry = () => { const now = performance.now(), yes = now - hurried < HURRY_MS; if (yes) hurried = now; return yes; };
   let steps = [], timer = 0, overAt = 0, last = null;            // last: { kind, count }, for 「再抽」
   const busy = () => steps.length > 0;
   function setIdle(kind) { idle.className = `tkd3-idle is-${kind}`; idle.replaceChildren(h('span', { class: 'tkx-rays' }), KINDS[kind].picture()); }
@@ -191,7 +194,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }
 
   function draw(kind, count, tapped, free = false) {
-    if (busy() || performance.now() - overAt < GUARD_MS) return;
+    if (busy() || performance.now() - overAt < GUARD_MS || inHurry()) return;
     const rule = KINDS[kind], res = free ? rule.actFree() : rule.act(count);      // stored, and this sheet redrawn, when it returns
     if (res?.ok) { play(kind, free ? MANY : count, res.gifts); return; }
     sfx('error');
@@ -226,7 +229,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const top = h('div'), el = h('section', { class: 'tk-sheet tkd3', hidden: true }, top, rowsBox, showing);
   // a tap anywhere hurries the show on; once it is over, it leads back
   showing.addEventListener('click', (event) => {
-    if (busy()) { event.stopPropagation(); skip(); } else if (!event.target.closest('button') && performance.now() - overAt > GUARD_MS) leave();
+    if (busy()) { event.stopPropagation(); skip(); hurried = performance.now(); }
+    else if (!event.target.closest('button') && performance.now() - overAt > GUARD_MS && !inHurry()) { leave(); hurried = performance.now(); }
   }, { capture: true });
 
   function render({ kind } = {}) {

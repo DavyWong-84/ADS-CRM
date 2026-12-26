@@ -6,9 +6,11 @@ import { button, iconButton, sheetBar } from './parts.js';
 import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
 import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, presentIcon, mailIcon, GRADE_COLOURS, passIcon, cashIcon } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
+import { courtIcon } from './court.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { cameTo } from '../game/save.js';
+import { COURT_SHOWN } from '../upcoming.js';
 import { TOWN } from './townplan.js';
 import { TRIAL } from '../flags.js';
 import { t } from '../lang/lang.js';
@@ -44,7 +46,7 @@ export function createHome(ctx) {
     const level = open.find((one) => starsOf(one) === 0) ?? open.find((one) => starsOf(one) < 3);
     if (level) return level;
     const { stageId } = stageOfLevel(data, open.at(-1).id);
-    return collection.endlessOpen(getSave(), stageId, data) ? collection.endlessLevel(stageId, data) : open.at(-1);
+    return collection.endlessOpen(getSave(), stageId, data) ? collection.endlessLevel(stageId, data, on.now()) : open.at(-1);
   }
 
   /* ----------------------------------------------------- coins on their way */
@@ -87,12 +89,14 @@ export function createHome(ctx) {
     return { el, render, fly, hold: () => { from = getSave().coins; landed = 0; }, release: () => { from = null; render(); } };
   }
 
+  let emptiedAt = -1e9;      // the second half of a double tap finds an empty till: nothing to say about it
   // 终身卡: every till at once, coins from each of them.
   function collectEvery() {
     const starts = lots.filter(({ stageId }) => business.shopState(getSave(), stageId, on.now())?.till > 0).map(({ stageId, till }) => [stageId, till.getBoundingClientRect(), business.shopState(getSave(), stageId, on.now()).till]);
     purse.hold();
     const res = on.collectAll();
-    if (!res.ok) { purse.release(); sfx('error'); toast(t('钱箱还是空的，等一下再来收')); return; }
+    if (!res.ok) { purse.release(); if (performance.now() - emptiedAt < 1500) return; sfx('error'); toast(t('钱箱还是空的，等一下再来收')); return; }
+    emptiedAt = performance.now();
     sfx('coin');
     for (const [stageId, start, much] of starts) if (res.shops.includes(stageId)) purse.fly(start, much);
   }
@@ -102,7 +106,8 @@ export function createHome(ctx) {
     const start = from.getBoundingClientRect();
     purse.hold();
     const res = on.collectShop(stageId);
-    if (!res.ok) { purse.release(); sfx('error'); toast(t('钱箱还是空的，等一下再来收')); return; }
+    if (!res.ok) { purse.release(); if (performance.now() - emptiedAt < 1500) return; sfx('error'); toast(t('钱箱还是空的，等一下再来收')); return; }
+    emptiedAt = performance.now();
     sfx('coin');
     purse.fly(start, res.coins);
     if (res.tasks) toast(t`每日任务完成：${daily.TASKS.find(({ id }) => id === res.tasks[0]).text}`);
@@ -118,7 +123,7 @@ export function createHome(ctx) {
   // is one button: 后厨 = 技能, 食材, 菜谱 and 背包 (kitchen.js); 抽卡 = 福袋, 员工 and 建材 (drawsheet.js).
   const DOCK = [
     { id: 'hero', icon: () => homeIcon('hero'), label: t('头家'), from: HERO_FROM, open: unlocked(HERO_FROM), dot: (save) => (heroRules.freePoints(save) > 0 ? t('有点数可以加') : heroRules.gearReady(save) && t('有东西可以升级')), go: () => show('hero') },
-    { id: 'staff', icon: manageIcon, label: t('员工'), when: t('30 关后开'), from: null, open: (save) => Object.keys(save.shops).length > 0, closed: () => t`${data.STAGES[stageIds[0]].name}${plus.balance.LEVELS_IN_VENUE} 关都过了，就能请员工`, dot: (save) => (plus.staff.staffWaiting(save, on.now()) ? t('有人回来了') : plus.staff.mergeable(save).length > 0 && t('可以合成')), go: () => show('staff') },
+    { id: 'staff', icon: manageIcon, label: t('员工'), when: t`第 ${levelNumber(data, stageIds[0], plus.balance.LEVELS_IN_VENUE - 1)} 关开`, from: null, open: (save) => Object.keys(save.shops).length > 0, closed: () => t`${data.STAGES[stageIds[0]].name}${plus.balance.LEVELS_IN_VENUE} 关都过了，就能请员工`, dot: (save) => (plus.staff.staffWaiting(save, on.now()) ? t('有人回来了') : plus.staff.mergeable(save).length > 0 && t('可以合成')), go: () => show('staff') },
     { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
     { id: 'kitchen', icon: () => homeIcon('album'), label: t('后厨'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
     { id: 'draw', icon: bagIcon, label: t('抽卡'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: (save) => daily.openingState(save, data, on.now()).ready && t('今天的免费福袋还没抽'), go: () => show('draw') },
@@ -266,6 +271,7 @@ export function createHome(ctx) {
         daily.dailyOpen(save, data) && sideButton(mailIcon(), t('邮箱'), () => show('mail'), letters > 0 && t('有信')),
       ].filter(Boolean) : []));
       right.replaceChildren(...(begun ? [
+        COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && sideButton(courtIcon(), plus.foodcourt.COURT.name, () => show('court')),
         sideButton(homeIcon('shop'), t('我的店'), () => show('myshop')),
         collection.regularsOpen(save, data) && sideButton(homeIcon('friends'), t('熟客'), () => show('friends')),
         plus.pass.offered(save, data) && sideButton(passIcon(), t('会员卡'), () => show('pass')),

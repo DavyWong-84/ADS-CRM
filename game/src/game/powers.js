@@ -19,7 +19,7 @@ import { t } from '../lang/lang.js';
 // is what it does at level 1, 2, ... 15; shards of the same skill raise its level.
 const SECONDS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 14];
 // No skill makes anything cook faster: only the 头家's own 敏捷 and the stoves of the shop do (hero.js).
-const PORTIONS = Array.from({ length: 15 }, (_, i) => i + 1);
+const PORTIONS = Array.from({ length: 15 }, (_, i) => i + 3);
 const percent = (share) => `${Math.round(share * 100)}%`;
 export const SKILLS = {
   freeze: {
@@ -40,7 +40,8 @@ export const SKILLS = {
   },
   helper: {
     name: '帮手', short: '帮手', from: 'hawker-26', price: 50, values: PORTIONS,
-    line: (v) => t`帮手替你下料，把最急的 ${v} 份做好放上火。`, gain: (v) => t`${v} 份`,
+    passive: { wait: 2.5, every: 6 },      // works by itself: on an order nobody has begun for so many seconds, and so many between two
+    line: (v) => t`带着就会自己帮忙，不用点：看到没人顾的单，替你下料、放上火，一关 ${v} 份。熟了你来端。`, gain: (v) => t`${v} 份`,
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
@@ -208,12 +209,13 @@ export const BAG = {
 export const LESSON = {
   from: 'hawker-5',
   key: 'skills',
+  skill: 'freeze',      // only in a level this one came along to
   script: {
     flags: { keepPackets: true },     // the packet waits until the lesson has pointed at it
     after: { keepPackets: false },
     steps: [
-      { id: 'freeze', text: '新本事！客人等急了，就点「冻结时间」：时间停住，你照样可以煮。现在点一下试试。', target: 'hud:skill:freeze', until: { type: 'skill', id: 'freeze' }, waitFor: { type: 'customerArrive' }, allow: { kind: 'skill', id: 'freeze' } },
-      { id: 'packet', text: '上菜够快，客人会留红包！快点一下，里面可能是技能碎片。', target: 'hud:packet', until: { type: 'packetTaken' }, waitFor: { type: 'packet' }, allow: { kind: 'packet', id: 0 }, free: true },
+      { id: 'freeze', text: '新本事！客人等急了，就点「冻结时间」：时间停住，你照样可以煮。现在点一下试试。', target: 'hud:skill:freeze', until: { type: 'skill', id: 'freeze' }, waitFor: { type: 'customerArrive' }, allow: { kind: 'skill', id: 'freeze' }, still: true },
+      { id: 'packet', text: '上菜够快，客人会留红包！快点一下，里面可能是技能碎片。', target: 'hud:packet', until: { type: 'packetTaken' }, waitFor: { type: 'packet' }, allow: { kind: 'packet', id: 0 }, free: true, still: true },
     ],
   },
 };

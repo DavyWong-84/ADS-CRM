@@ -25,8 +25,7 @@ export function createMyShop(ctx) {
   const { data, on, stageIds, accessOf } = ctx;
   const whole = (text) => h('span', { class: 'tk-nowrap' }, text);     // never broken across two lines
   const levelRange = (slot) => {
-    const last = levelNumber(data, slot.stageId, slot.at);
-    return whole(t`第 ${last - slot.levels.length + 1}–${last} 关`);
+    return whole(t`第 ${levelNumber(data, slot.stageId, slot.at - slot.levels.length + 1)} 到 ${levelNumber(data, slot.stageId, slot.at)} 关`);
   };
   const picture = (id, version, cls = '') => h('img', { class: `tk-decorpic ${cls}`, src: PICTURE(id, version), alt: decorName(id, version), loading: 'lazy', draggable: 'false' });
   const starCount = (have, of) => h('span', { class: 'tk-count' }, glyph('star'), `${have}/${of}`);

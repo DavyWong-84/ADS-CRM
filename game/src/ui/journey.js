@@ -206,7 +206,7 @@ function wayThrough(venues) {
 }
 
 export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
-  const { VENUES, ROUNDS, LEVELS_IN_ROUND, LEVELS_IN_VENUE } = plus.balance;
+  const { ROUNDS, LEVELS_IN_ROUND } = plus.balance;
   const built = builtStageIds(data).map((id, i) => ({ id, n: i + 1, at: data.STAGES[id].at })), coming = plus.coming.comingVenues();
   const venues = [...built, ...coming], inTown = built.filter((venue) => !spotOf(venue));
   const el = h('section', { class: 'tk-screen tkj-journey', hidden: true });
@@ -270,7 +270,6 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
   // like on the home page: scaffolding until the venue trades, which it does from its first finished round on
   const pictureOf = (id) => TOWN.shops[id][roundsDone(getSave(), id) >= ROUNDS ? 'open' : 'site'];
   const dishes = (names) => h('span', { class: 'tkj-dishes' }, names.map((name, i) => [h('span', { class: 'tk-nowrap' }, i < names.length - 1 ? `${name} ·` : name), ' ']));
-  const levels = ([first, last]) => h('span', { class: 'tkj-levels' }, t`第 ${first}–${last} 关`);
   const emblem = (id) => picture('tkj-emblem', EMBLEMS[id]?.() ?? '');
   const number = (n) => h('b', { class: 'tkj-no' }, String(n));
 
@@ -281,7 +280,7 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
   }));
 
   function builtCard({ id, n }, here) {
-    const stage = data.STAGES[id], { open, need } = accessOf(id), stars = starsIn(getSave(), stage), most = stage.levels.length * 3, first = levelNumber(data, id, 0);
+    const stage = data.STAGES[id], { open, need } = accessOf(id), stars = starsIn(getSave(), stage), most = stage.levels.length * 3;
     const done = roundsDone(getSave(), id) === ROUNDS, isHere = open && here.id === id;
     return h('button', { class: `tkj-card ${open ? (isHere ? 'is-here' : 'is-open') : 'is-locked'} tk-on`, type: 'button', 'data-n': n, onclick: () => on.toMap(id) },
       number(n),
@@ -290,9 +289,8 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
         h('span', { class: 'tkj-head' }, h('b', { class: 'tkj-name' }, stage.name), open ? h('span', { class: 'tkj-stars' }, glyph('star'), h('b', null, String(stars)), `/${most}`) : h('span', { class: 'tkj-lock' }, glyph('lock'))),
         dishes(stage.recipes.map((recipe) => data.RECIPES[recipe].name)),
         open
-          ? h('span', { class: 'tkj-foot' }, levels([first, first + stage.levels.length - 1]), rounds(stage), isHere && h('span', { class: 'tkj-go' }, t('去闯关'), glyph('play')))
-          : [h('span', { class: 'tkj-foot' }, levels([first, first + stage.levels.length - 1])),
-            h('span', { class: 'tkj-need' }, t`先过完「${need.name}」${need.levels} 关`, bar(need.have, need.levels, '', `${need.have}/${need.levels}`))]));
+          ? h('span', { class: 'tkj-foot' }, rounds(stage), isHere && h('span', { class: 'tkj-go' }, t('去闯关'), glyph('play')))
+          : h('span', { class: 'tkj-need' }, t`先打完「${need.name}」`, bar(need.have, need.levels))));
   }
 
   function comingCard(venue) {
@@ -305,7 +303,7 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
         h('span', { class: 'tkj-head' }, h('b', { class: 'tkj-name' }, name), h('span', { class: 'tk-stamp tkj-wait' }, t('等更新'))),
         h('span', { class: 'tkj-scene' }, scene),
         dishes(venue.dishes),
-        h('span', { class: 'tkj-foot' }, levels(plan.levels), h('span', { class: 'tkj-hero' }, homeIcon('hero'), t`大约 ${plan.hero[0]}–${plan.hero[1]} 级`))));
+        h('span', { class: 'tkj-foot' }, h('span', { class: 'tkj-hero' }, homeIcon('hero'), t`大约 ${plan.hero[0]}–${plan.hero[1]} 级`))));
   }
 
   /* ------------------------------------------------------------- the whole */
@@ -323,7 +321,7 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
     const begin = () => { travels = true; };
     el.replaceChildren(
       h('header', { class: 'tk-bar tkj-bar' }, iconButton('back', t('回主页'), () => on.toHome()), h('h2', { class: 'tk-bar__title' }, t('大关地图')), h('span', { class: 'tk-bar__gap' }),
-        h('span', { class: 'tkj-far' }, h('b', null, t`第 ${levelNo} 关`), ` / ${VENUES * LEVELS_IN_VENUE}`)),
+        h('span', { class: 'tkj-far' }, h('b', null, t`第 ${levelNo} 关`))),
       h('div', { class: 'tkj-sea' }, h('div', { class: 'tkj-map', style: { '--ratio': `${WIDTH} / ${HEIGHT}` } }, map,
         h('span', { class: 'tkj-lens' }, coming.find(({ id }) => LENS.venues[id])?.place),
         town(here), venues.filter(spotOf).map(pin))),

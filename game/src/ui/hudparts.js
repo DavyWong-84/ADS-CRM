@@ -4,6 +4,7 @@
 // looks like the game.
 import { h, glyph, svgEl, clamp } from './dom.js';
 import { variantIngredients, modLabels, ingredientIcon, dishIcon, nameTag } from './dishes.js';
+import { skillIcon } from './skillicons.js';
 import { t, isLongName } from '../lang/lang.js';
 
 /* ------------------------------------------------------------ order chit */
@@ -90,8 +91,9 @@ export function ringNode(station) {
   const nextBox = h('div', { class: 'tk-ring__next' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
   const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
+  const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'));        // 帮手 has done this one
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
-    svg, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, h('i', { class: 'tk-ring__spin' }));
+    svg, hat, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, h('i', { class: 'tk-ring__spin' }));
   return {
     inner, arc, pips, nextBox, prompt, dump,
     prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: t('倒掉') },

@@ -154,7 +154,7 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     return h('button', {
       class: 'tkm-person tk-on' + (win.look === one.id ? ' is-current' : '') + (fresh?.one?.id === one.id ? ' is-fresh' : '') + (here ? ' is-here' : ''), type: 'button', style: { '--grade': GRADE_COLOURS[one.grade] },
       onclick: () => { if (!win.all) { send(one); return; } win.look = win.look === one.id ? null : one.id; sfx('tap'); render(); },
-    }, staffIcon(one), h('b', null, nameOf(one)), h('span', { class: gift ? '' : 'is-none' }, gift || t('没有加成')), h('small', null, at ? (at.post ? data.STAGES[at.post].name : t('派工中')) : here ? t('已在店里') : PERKS[one.perk].name));
+    }, staffIcon(one), h('b', null, nameOf(one)), h('span', { class: gift ? '' : 'is-none' }, gift || t('没有加成')), h('small', null, at ? (at.post ? data.STAGES[at.post].name : t('派工中')) : here ? t('已在店里') : [PERKS[one.perk].name, own.attr && [' ', attrIcon(own.attr)]]));
   }
 
   function windowPart() {
@@ -240,15 +240,17 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
     const save = getSave(), { rise: grade, face } = win, { need, same, nest, joker: cards } = rules.mergeState(save)[grade];
     // the 小丑卡 comes along by itself where somebody is missing without it; from then on it is as the player taps it
     const byCard = cards > 0 && (win.card ?? (!rules.party(save, grade, face, win.picked).full && rules.party(save, grade, face, win.picked, true).full));
-    const { alike, any, pool, joker, full } = rules.party(save, grade, face, win.picked, byCard);
-    const next = { grade: grade + 1, face }, legend = rules.legendOf(next), enough = nest.have >= nest.need;
+    const { alike, any, pool, joker, full, own } = rules.party(save, grade, face, win.picked, byCard, win.lead);
+    const next = { ...alike[0], grade: grade + 1, face }, legend = rules.legendOf(next), enough = nest.have >= nest.need;
     // another one instead of this one: the next in the row who does not go yet
     const swap = (at) => {
       const from = pool.indexOf(any[at]), other = [...pool.slice(from + 1), ...pool.slice(0, from)].find((one) => !any.includes(one));
       if (!other) { sfx('error'); return; }
       win.picked = any.map((one, i) => (i === at ? other.id : one.id)); sfx('tap'); render();
     };
-    const slot = (one, word, tap) => h(tap && one ? 'button' : 'div', { class: 'tkm-slot' + (one ? '' : ' is-empty') + (tap && one ? ' tk-on' : ''), ...(tap && one ? { type: 'button', onclick: tap, 'aria-label': t`随意：${plainName(one)}，点一下换人` } : {}), style: { '--grade': GRADE_COLOURS[grade] } },
+    // which of several of the same person rises: his perk and his attribute stay
+    const turnLead = own.length > 1 && (() => { win.lead = own[(own.indexOf(alike[0]) + 1) % own.length].id; sfx('tap'); render(); });
+    const slot = (one, word, tap) => h(tap && one ? 'button' : 'div', { class: 'tkm-slot' + (one ? '' : ' is-empty') + (tap && one ? ' tk-on' : ''), ...(tap && one ? { type: 'button', onclick: tap, 'aria-label': t`${word}：${plainName(one)}，点一下换人` } : {}), style: { '--grade': GRADE_COLOURS[grade] } },
       h('span', { class: 'tkm-slot__face' }, one ? staffIcon(one) : '?'), h('small', null, word));
     const playCard = (on) => { win.card = on; sfx(on ? 'star' : 'tap'); render(); };
     const cardSlot = (word) => h('button', { class: 'tkm-slot is-joker tk-on', type: 'button', 'aria-label': t('小丑卡，点一下收回'), onclick: () => playCard(false) }, h('span', { class: 'tkm-slot__face' }, stockIcon('jokerA')), h('small', null, word));
@@ -259,20 +261,20 @@ export function createStaff({ data, on, plus, getSave, show, closeSheet, toast, 
         h('div', { class: 'tkm-people' }, rules.risers(save, grade).map((one) => {
           const count = one.ones.length;
           return h('button', { class: 'tkm-person tk-on' + (one.face === face ? ' is-current' : ''), type: 'button', 'aria-pressed': String(one.face === face), style: { '--grade': GRADE_COLOURS[grade] },
-            onclick: () => { win.face = one.face; win.picked = []; delete win.card; sfx('tap'); render(); } }, staffIcon({ grade, face: one.face }), h('b', null, plainName(one)), h('span', { class: count < same.need ? 'is-short' : '' }, `${count}/${same.need}`));
+            onclick: () => { win.face = one.face; win.picked = []; delete win.card; delete win.lead; sfx('tap'); render(); } }, staffIcon({ grade, face: one.face }), h('b', null, plainName(one)), h('span', { class: count < same.need ? 'is-short' : '' }, `${count}/${same.need}`));
         })),
         h('div', { class: 'tkm-rise__out', style: { '--grade': GRADE_COLOURS[grade + 1] } },
           h('span', { class: 'tkm-step__face' }, staffIcon(next), letter(grade + 1)),
-          h('div', null, h('b', null, fullName(next)), h('small', null, legend ? legend.line : t`看店：这间店每小时 +${percent(GRADES[grade + 1].income)}`),
+          h('div', null, h('b', null, fullName(next)), alike[0] && h('p', { class: 'tkm-rise__keeps' }, PERKS[next.perk].name, attrTag(next)), h('small', null, legend ? legend.line : t`看店：这间店每小时 +${percent(GRADES[grade + 1].income)}`),
             legend && save.staff.list.some((one) => one.face === face && one.grade >= rules.LEGEND_FROM) && h('small', { class: 'is-short' }, t('这位厨神已经有了，能力只算一次。')))),
-        h('div', { class: 'tkm-slots' }, Array.from({ length: same.need }, (_, i) => (joker === 'same' && i === alike.length ? cardSlot(t('一样')) : slot(alike[i], i ? t('一样') : t('自己')))),
+        h('div', { class: 'tkm-slots' }, Array.from({ length: same.need }, (_, i) => (joker === 'same' && i === alike.length ? cardSlot(t('一样')) : slot(alike[i], i ? t('一样') : t('自己'), !i && turnLead))),
           Array.from({ length: need - same.need }, (_, i) => (joker === 'any' && i === need - same.need - 1 ? cardSlot(t('随意')) : slot(any[i], t('随意'), () => swap(i))))),
         h('div', { class: 'tkm-rise__go' }, h('span', { class: 'tkm-nest' }, stockIcon('nest'), h('b', { class: enough ? '' : 'is-short' }, `${nest.have}/${nest.need}`)),
           cards !== null && h('button', { class: 'tkm-card tk-on' + (byCard ? ' is-on' : ''), type: 'button', disabled: !cards, 'aria-pressed': String(!!byCard), 'aria-label': t`小丑卡 ${cards}`, onclick: () => playCard(!byCard) }, stockIcon('jokerA'), h('b', null, byCard ? `1/${cards}` : `×${cards}`)),
-          button(t('合成'), { variant: 'yellow', disabled: !full || !enough, onclick: () => merge(grade, face, any.map(({ id }) => id), !!byCard) }))));
+          button(t('合成'), { variant: 'yellow', disabled: !full || !enough, onclick: () => merge(grade, face, any.map(({ id }) => id), !!byCard, win.lead) }))));
   }
-  function merge(grade, face, picked, card) {
-    const res = on.mergeStaff(grade, face, picked, card);
+  function merge(grade, face, picked, card, lead) {
+    const res = on.mergeStaff(grade, face, picked, card, lead);
     if (!res.ok) return;
     win = null;
     fresh = { one: res.one };

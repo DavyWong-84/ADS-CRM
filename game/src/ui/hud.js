@@ -4,7 +4,7 @@
 // actually changed, and anything that follows a 3D anchor moves with a transform (no
 // layout work per frame).
 import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
-import { modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
+import { variantIngredients, modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
 import { t, nameWidth } from '../lang/lang.js';
@@ -155,6 +155,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let shown = nothingShown();    // what the DOM currently displays, to skip writes that change nothing
   let feverOn = false, feverMax = 0, ended = false;
   let hintsShown = null;
+  let guided = [], guideSig = '', guideKey = '';     // 小抄 (frameGuide)
   let kitchen = null, kitchenSig = '';   // which order each slot and kept dish is for (dishes.js kitchenPlan)
   let tickedFor = null;          // the kitchen plan the chits' ticks were last worked out from
   const slips = [];              // per counter position
@@ -199,8 +200,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   // On the arranging board one dish is looked at: its trays carry the number of their step (menus.js dishRow).
   // steps: [{ id, mark, extra }], or null when the board goes.
-  function markTrays(steps) {
+  function markTrays(steps, blue = false) {
     for (const rec of trayTags) {
+      const at = steps ? steps.findIndex(({ id }) => id === rec.id) : -1;
+      rec.el.classList.toggle('is-guide', blue && at >= 0);
+      rec.el.classList.toggle('is-next', blue && at === 0);
       const step = steps?.find(({ id }) => id === rec.id);
       rec.el.classList.toggle('is-marked', !!step);
       rec.el.classList.toggle('is-other', !!steps && !step);
@@ -208,6 +212,21 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (step) rec.el.append(h('i', { class: 'tk-traytag__mark' + (step.extra ? ' is-extra' : '') }, step.mark));
     }
   }
+
+  // 小抄: for the dishes the player has one for. The most urgent order of them that can be worked on turns blue at
+  // the counter, and so do its trays, each with the number of its step; what is in already loses its number.
+  function frameGuide(state, plan) {
+    const item = guided.length ? plan.toMake.find((one) => guided.includes(one.recipe) && plan.now.has(plan.keys.get(one)) && !secretOf(state, one)) : null;
+    const key = item ? plan.keys.get(item) : '', sig = item ? key + ':' + (plan.have.get(key) ?? []).join() : '';
+    if (sig === guideSig) return;
+    guideSig = sig;
+    guideKey = key;
+    if (!item) { markTrays(null); return; }
+    const left = [...(plan.have.get(key) ?? [])];
+    const steps = variantIngredients(data, item).map(({ id }, i) => ({ id, mark: String(i + 1) })).filter(({ id }) => { const at = left.indexOf(id); if (at >= 0) left.splice(at, 1); return at < 0; });
+    markTrays(steps, true);
+  }
+  const secretOf = (state, item) => state.customers.some((customer) => customer?.secret && customer.items.includes(item));
 
   function frameTrayTags(anchor) {
     for (const rec of trayTags) {
@@ -225,7 +244,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       // four figures fill the board on a narrow phone: the cents go
       moneyValue.textContent = state.money >= 1000 ? state.money.toFixed(0) : state.money.toFixed(2);
       moneyValue.classList.toggle('is-long', moneyValue.textContent.length > 5);
-      const scale = clamp(level.endless ? state.money / Math.max(level.record, 1) : (state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
+      const scale = clamp(level.court ? (state.served % level.endless.wave) / level.endless.wave : level.endless ? state.money / Math.max(level.record, 1) : (state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
       const lit = state.goal.filter((g) => state.money >= g).length;
       if (lit !== shown.starsLit) {
@@ -326,6 +345,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
           tickHints(rec, item, progress.get(key) ?? []);
           rec.el.classList.toggle('is-now', plan.now.has(key));   // the chit to work on now
         }
+        if (guided.length) { const mine = guideKey === `${customer.uid}:${index}`; if (mine !== rec.guided) { rec.guided = mine; rec.el.classList.toggle('is-guided', mine); slip.paper.classList.toggle('is-guided', slip.items.some((one) => one.guided)); } }
       });
 
       const leaving = customer.state === 'leaving';
@@ -476,6 +496,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       ring.noteRoom = noteRoom;
       if (noteRoom) ring.prompt.style.setProperty('--tk-room', noteRoom + 'px'); else ring.prompt.style.removeProperty('--tk-room');
     }
+    const helped = slot.helped === true;
+    if (helped !== ring.helped) { ring.helped = helped; ring.inner.dataset.helped = helped ? '1' : '0'; }
     // 长按倒掉 takes the place of the next-ingredient pill; a burnt dish already says 倒掉
     const dumping = dump && (slot.state === 'building' || slot.state === 'cooking' || slot.state === 'done');
     if (dumping !== ring.dumping) { ring.dumping = dumping; ring.inner.dataset.dump = dumping ? '1' : '0'; }
@@ -788,6 +810,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     frameHeat(state);
     frameRings(state, anchor, plan, extra?.dump ?? null);
     frameHolds(state, anchor, plan);
+    if (guided.length) frameGuide(state, plan);
     frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
     framePress(extra?.press ?? null, anchor);
@@ -819,8 +842,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
    * @param {object} stageDef  the venue being played; its wording is used in the HUD's messages
    * @param {object} levelDef  the level; its dishes and requests decide what a refused tap is told
    * @param {object|null} play  the `powers` of the run, null when it has none
+   * @param {string[]} sheets  the dishes the player has a 小抄 for
    */
-  function start(stageDef, levelDef, play = null) {
+  function start(stageDef, levelDef, play = null, sheets = []) {
+    guided = sheets;
+    guideSig = guideKey = '';
     if (extras) extras.start(play, root);
     stage = stageDef;
     level = levelDef;

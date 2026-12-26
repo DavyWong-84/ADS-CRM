@@ -20,14 +20,13 @@ const share = (value) => Math.round(value * 100) / 100, tenth = (value) => Math.
 /**
  * @param {string} stageId
  * @param {object[]} first  the ten levels of the first round
- * @param {[string, string, string[]|null, number[]][]} rows  name, theme, dishes (null: the whole menu), stars
- * @param {string[]} menu   the dishes of the venue
+ * @param {[string, string, string[], number[]][]} rows  name, theme, dishes (balance.js DISHES_AT_ONCE), stars
  */
-export function laterLevels(stageId, first, rows, menu) {
+export function laterLevels(stageId, first, rows) {
   const base = first[LEVELS_IN_ROUND - 1];
   const mods = [...new Set(first.flatMap((level) => level.mods))];
-  return rows.map(([name, theme, dishes, stars], i) => {
-    const step = laterRound(i), { tip, types = base.types, ...times } = THEMES[theme], recipes = dishes ?? menu;
+  return rows.map(([name, theme, recipes, stars], i) => {
+    const step = laterRound(i), { tip, types = base.types, ...times } = THEMES[theme];
     return {
       id: `${stageId}-${LEVELS_IN_ROUND + 1 + i}`, name, theme, recipes, mods: mods.filter((mod) => recipes.includes(mod.split('.')[0])), types, stars,
       customers: Math.round(base.customers * step.customers * (times.customers ?? 1)),

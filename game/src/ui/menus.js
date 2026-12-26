@@ -419,12 +419,13 @@ export function createMenus(ctx) {
           h('p', { class: 'tk-board__meta' }, h('span', { class: 'tk-nowrap' }, t`${shiftWord(stage)} ${level.customers} 位客人`), t(' · 卖'), menu)),
         // what is new and the advice: for the first time; whoever has been here knows
         starsOf(level.id) === 0 && [extra.newNote(level), introNote(level), tipNote(level)],
+        extra.sheets(level, () => rerenderIntro(level)),
         extra.shelf(level, () => rerenderIntro(level)),
         h('div', { class: 'tk-actions' },
           startButton,
           passCard.sweepRow(level, () => intro.el),
           h('div', { class: 'tk-actions__row' },
-            button(t('回地图'), { variant: 'ghost', icon: 'back', onclick: () => on.toMap() }),
+            button(t('回地图'), { variant: 'ghost', icon: 'back', onclick: () => (level.endless ? on.toMap() : on.toMap(stageId, roundOf(index))) }),
             played && button(t('摆食材'), { variant: 'ghost', icon: 'swap', onclick: begin({ arrange: true }) }))))));
       this.fit();
     },
@@ -442,7 +443,7 @@ export function createMenus(ctx) {
   new ResizeObserver(() => intro.fit()).observe(intro.el);
 
   /* ------------------------------------------------------------------ pause */
-  let inEndless = false;         // the level in play is a 不打烊
+  let inEndless = false, inCourt = null;         // the level in play is a 不打烊; it is 美食中心 (the level)
   const pause = {
     el: h('section', { class: 'tk-overlay tk-pause', hidden: true }),
     render() {
@@ -453,9 +454,9 @@ export function createMenus(ctx) {
         h('div', { class: 'tk-panel__row' },
           button(t('重新开档'), { variant: 'paper', icon: 'retry', onclick: () => on.retry() }),
           // what is bought now is not on the counter of the level in play: the shop says so
-          shopButton(mapStageId, '', () => ctx.show('shop', { stageId: mapStageId, midLevel: true }))),
+          !inCourt && shopButton(mapStageId, '', () => ctx.show('shop', { stageId: mapStageId, midLevel: true }))),
         h('div', { class: 'tk-panel__row' },
-          button(t('看菜谱'), { variant: 'paper', icon: 'book', onclick: () => on.openRecipes(mapStageId) }),
+          button(t('看菜谱'), { variant: 'paper', icon: 'book', onclick: () => (inCourt ? ctx.show('recipes', { dishes: inCourt.recipes }) : on.openRecipes(mapStageId)) }),
           button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help', { stageId: mapStageId }) })),
         button(t('摆食材'), { variant: 'paper', icon: 'swap', cls: 'tk-btn--small', onclick: () => on.arrange() }),
         // 不打烊 has no last customer: leaving it closes the shop and brings the bill (main.js)
@@ -496,12 +497,12 @@ export function createMenus(ctx) {
   // carry the same numbers (hud.js markTrays), so that they can be put within reach.
   const arrange = {
     el: h('section', { class: 'tk-arrange', hidden: true }),
-    render({ start = false, demo = null, stageId, level, chosen = level?.recipes[0] } = {}) {
-      const again = (more) => this.render({ start, stageId, level, chosen, ...more });
+    render({ start = false, demo = null, stageId, level, stageDef, chosen = level?.recipes[0] } = {}) {
+      const again = (more) => this.render({ start, stageId, level, stageDef, chosen, ...more });
       this.el.replaceChildren(demo ? dragHand(this.el, demo) : '', h('div', { class: 'tk-panel tk-arrange__board' },
         h('h2', { class: 'tk-panel__title' }, t('摆食材')),
         level && dishRow(level, chosen, (id) => { ctx.sfx('tap'); again({ chosen: id }); }),
-        layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }),
+        layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }, stageDef),
         h('div', { class: 'tk-panel__row' },
           button(t('恢复原样'), { variant: 'paper', icon: 'retry', onclick: () => on.arrangeReset() }),
           button(start ? t('摆好，开档') : t('摆好了'), { variant: 'red', icon: 'check', onclick: () => on.arrangeDone() }))));
@@ -538,6 +539,7 @@ export function createMenus(ctx) {
     },
     render({ level, result: run, reward, gifts, news = null, gained = null }) {
       this.leave();
+      if (level.court) { billShop = null; this.el.replaceChildren(foodCourt.courtBill({ level, run, reward, gifts, gained })); return; }
       const { stageId, stage, index } = stageOfLevel(data, level.id);
       mapStageId = stageId;
       if (level.endless) { billShop = null; this.el.replaceChildren(extra.endlessBill({ level, stage, run, reward, gifts, gained })); return; }
@@ -701,7 +703,13 @@ export function createMenus(ctx) {
 
   const recipes = {
     el: h('section', { class: 'tk-sheet tk-recipes', hidden: true }),
-    render({ stageId, kitchen = false } = {}) {
+    // dishes: only these, as sold in 美食中心
+    render({ stageId, kitchen = false, dishes = null } = {}) {
+      if (dishes) {
+        const home = (id) => data.STAGES[stageIds.find((one) => data.STAGES[one].recipes.includes(id))];
+        this.el.replaceChildren(sheetBar(t('菜谱'), () => ctx.closeSheet()), h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' }, h('ul', { class: 'tk-recipelist' }, dishes.map((id) => recipeCard(home(id), id))))));
+        return;
+      }
       const id = knownStage(stageId);
       const stage = data.STAGES[id];
       // one chapter per station, in the order the stations stand on the counter
@@ -753,10 +761,12 @@ export function createMenus(ctx) {
   /** The shell calls this when a level starts. */
   function levelStarted(level) {
     inEndless = !!level.endless;
-    mapStageId = stageOfLevel(data, level.id).stageId;
+    inCourt = level.court ? level : null;
+    if (!inCourt) mapStageId = stageOfLevel(data, level.id).stageId;
   }
 
   // the sheets of what comes on top of cooking
-  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), pass: passCard.pass, ...ctx.plus.createCodeSheet(ctx), ...ctx.plus.createPackSheet(ctx), journey: ctx.plus.createJourney({ ...ctx, accessOf }), ...ctx.plus.createStaff(ctx), ...ctx.plus.createDraw(ctx), ...ctx.plus.createMail(ctx), tryout: extra.tryout };
+  const foodCourt = ctx.plus.createCourt({ ...ctx, extra });
+  const more = { court: foodCourt.court, ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), pass: passCard.pass, ...ctx.plus.createCodeSheet(ctx), ...ctx.plus.createPackSheet(ctx), journey: ctx.plus.createJourney({ ...ctx, accessOf }), ...ctx.plus.createStaff(ctx), ...ctx.plus.createDraw(ctx), ...ctx.plus.createMail(ctx), tryout: extra.tryout };
   return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

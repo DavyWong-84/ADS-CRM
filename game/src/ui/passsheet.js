@@ -2,7 +2,8 @@
 // level and what they bring. They cannot be bought yet: the button says so until payment is connected.
 import { h, glyph } from './dom.js';
 import { button, sheetBar, infoWindow } from './parts.js';
-import { staminaIcon, gemIcon, sweepIcon, cashIcon, manageIcon, xpIcon } from './lifeicons.js';
+import { GUIDE_SHOWN } from '../upcoming.js';
+import { staminaIcon, gemIcon, sheetIcon, sweepIcon, cashIcon, manageIcon, xpIcon } from './lifeicons.js';
 import { coinIcon, skillIcon } from './skillicons.js';
 import { giftRow, big } from './lifeparts.js';
 import { t } from '../lang/lang.js';
@@ -23,16 +24,18 @@ const emblem = (id) => { const box = h('span', { class: 'tkv-emblem', 'aria-hidd
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createPass({ data, plus, on, getSave, closeSheet, show, toast, sfx }) {
   const rules = plus.pass, { STAMINA } = plus.daily, { SWAP } = plus.gems;
+  const sheet = () => (GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []);
   // what only this card can do: [icon, words]
   const OWN = {
-    life: () => [[sweepIcon(), t('一键扫荡')], [cashIcon(), t('一键收钱')], [manageIcon(), t('一键派工')]],
-    month: ({ snacks, swaps, skills }) => [[skillIcon('boost'), t('每关带技能'), `+${skills}`], [staminaIcon(), t('每天买体力'), `+${snacks}`], [coinIcon(), t('每天换金币'), `+${swaps}`]],
+    life: () => [[sweepIcon(), t('一键扫荡')], [cashIcon(), t('一键收钱')], [manageIcon(), t('一键派工')], ...sheet()],
+    month: ({ snacks, swaps, skills }) => [[skillIcon('boost'), t('每关带技能'), `+${skills}`], [staminaIcon(), t('每天买体力'), `+${snacks}`], [coinIcon(), t('每天换金币'), `+${swaps}`], ...sheet()],
   };
   const about = () => h('ul', { class: 'tk-about' }, [
     [t('一键扫荡'), t`拿过三颗星的关卡，不用再煮，直接拿奖励。每次一样用 ${STAMINA.level} 点体力。`],
     [t('一键收钱'), t('全部店的钱箱，一下收完。')],
     [t('一键派工'), t('今天的差事，一下派完。')],
     [t('月卡'), t`每一关可以带 ${plus.powers.BRING + plus.cards.CARDS.month.skills} 个技能。体力每天可以买 ${STAMINA.snack.perDay + plus.cards.CARDS.month.snacks} 份，金币可以用钻石换 ${SWAP.more + plus.cards.CARDS.month.swaps} 次。`],
+    ...(GUIDE_SHOWN ? [[t('每关小抄'), t('客人点到这道菜，要下的料就变蓝，还有 1、2、3 的先后。人人有 1 道菜，每张卡多 1 道。')]] : []),
     [t('每天得'), t('每天进来，礼物就寄到邮箱。头家等级越高，金币越多。')],
   ].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))));
 

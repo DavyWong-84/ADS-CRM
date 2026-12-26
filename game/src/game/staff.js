@@ -151,8 +151,8 @@ export function whereabouts(save, id) {
 }
 export const freeStaff = (save) => save.staff.list.filter(({ id }) => !whereabouts(save, id));
 
-function addMember(save, grade, perk, face) {
-  const id = save.staff.next++, one = { id, grade, perk, face, attr: STAFF_ATTRS[(id + face) % STAFF_ATTRS.length] };
+function addMember(save, grade, perk, face, attr = null) {
+  const id = save.staff.next++, one = { id, grade, perk, face, attr: attr ?? STAFF_ATTRS[(id + face) % STAFF_ATTRS.length] };
   save.staff.list.push(one);
   return one;
 }
@@ -221,29 +221,31 @@ export function risers(save, grade) {
 /**
  * Who goes when a person rises: { alike: [himself, the same ones], any: [the others], pool, joker, full }. pool: everybody who can be
  * one of the others, first those there are fewest of, so that nobody's pair is broken up without need; `picked`: ids chosen for them. `card`: a 小丑卡 goes too; joker: in whose place,
- * 'same' (when there are too few of him) or 'any'; full: nobody is missing.
+ * 'same' (when there are too few of him) or 'any'; full: nobody is missing. `lead`: the id of the one of him who rises (there may be
+ * several, each with a perk and an attribute of his own); own: all of him.
  */
-export function party(save, grade, face, picked = [], card = false) {
-  const people = risers(save, grade), own = people.find((one) => one.face === face)?.ones ?? [], alike = own.slice(0, MERGE.same[grade]);
+export function party(save, grade, face, picked = [], card = false, lead = null) {
+  const people = risers(save, grade), all = people.find((one) => one.face === face)?.ones ?? [];
+  const own = [...all.filter((one) => one.id === lead), ...all.filter((one) => one.id !== lead)], alike = own.slice(0, MERGE.same[grade]);
   const joker = !card || !own.length ? null : alike.length < MERGE.same[grade] ? 'same' : 'any', others = MERGE.people[grade] - MERGE.same[grade] - (joker === 'any' ? 1 : 0);
   const pool = [...people.filter((one) => one.face !== face).reverse().flatMap(({ ones }) => ones), ...own.slice(alike.length)];
   const wanted = picked.map((id) => pool.find((one) => one.id === id)).filter(Boolean), rest = pool.filter((one) => !wanted.includes(one));
   const any = [...wanted, ...rest].slice(0, others);
-  return { alike, any, pool, joker, full: alike.length + (joker === 'same' ? 1 : 0) === MERGE.same[grade] && any.length === others };
+  return { alike, any, pool, joker, own: all, full: alike.length + (joker === 'same' ? 1 : 0) === MERGE.same[grade] && any.length === others };
 }
-/** Free ones of a grade become one of the next: he keeps the name and the perk of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are, `card` that a 小丑卡 goes for one of them. */
-export function merge(save, grade, face, picked, card = false) {
+/** Free ones of a grade become one of the next: he keeps the name, the perk and the attribute of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are, `card` that a 小丑卡 goes for one of them, `lead` which of him. */
+export function merge(save, grade, face, picked, card = false, lead = null) {
   const step = mergeState(save)[grade], help = card ? 1 : 0;
   if (card && !(step?.joker > 0)) return { ok: false, reason: 'joker' };
   if (!step || step.have + help < step.need) return { ok: false, reason: 'few' };
-  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need), full: true };
+  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card, lead) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need), full: true };
   const given = [...alike, ...any];
   if (!full) return { ok: false, reason: 'same' };
   if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };
   save.staff.list = save.staff.list.filter((one) => !given.includes(one));
   if (step.nest) addStock(save, 'nest', -step.nest.need);
   if (card) addStock(save, MERGE.joker[grade], -1);
-  return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face) };
+  return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face, step.same ? given[0].attr : null) };
 }
 
 /** Is the same person minding that venue already, whatever the grade? One venue never has anybody twice; `but`: the id of one who leaves it. */

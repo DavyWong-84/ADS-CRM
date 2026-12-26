@@ -16,7 +16,7 @@
 import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, chestSlots, chestState } from './growth.js';
-import { LEVELS_IN_ROUND } from './balance.js';
+import { LEVELS_IN_ROUND, dishesAtOnce } from './balance.js';
 import { addStock, dealOf, legendPowers } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
@@ -66,10 +66,10 @@ export const levelSkills = (levelId, data) => SKILL_ORDER.filter((id) => reached
 export const bringLimit = (save, now) => BRING + cardExtras(save, now).skills;
 /**
  * The skills that come along: the ones chosen last (save.kit.bring, the newest at the end), filled up in the
- * usual order. In the level that brings a new skill that one always does.
+ * usual order. In the level that brings a new skill that one does, until the level is passed.
  */
 export function broughtSkills(save, level, data, now) {
-  const open = levelSkills(rulesId(level), data), fresh = newIn(level.id).skill;
+  const open = levelSkills(rulesId(level), data), fresh = save.stars[level.id] > 0 ? null : newIn(level.id).skill;
   const wanted = [fresh, ...[...save.kit.bring].reverse(), ...open].filter((id) => open.includes(id));
   const taken = [...new Set(wanted)].slice(0, bringLimit(save, now));
   return open.filter((id) => taken.includes(id));
@@ -83,7 +83,7 @@ export function bringSkill(save, id) {
 
 /* ----------------------------------------------------------------- skills */
 
-const freeUses = (level) => FREE_USES.filter((from) => level >= from).length;
+const freeUses = (level) => FREE_USES.filter((from) => level >= from).length;       // (a passive skill grows by its value alone)
 
 /** { level, max, value, next, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
 export function skillInfo(save, id) {
@@ -93,7 +93,7 @@ export function skillInfo(save, id) {
   const shards = save.kit.shards[id] ?? 0;
   return {
     level, max: values.length, value: values[level - 1], next: need === null ? null : values[level],
-    uses: freeUses(level), nextUses: freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
+    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
   };
 }
 
@@ -324,12 +324,16 @@ const levelRegulars = (save, level) => Object.entries(REGULARS.people)
 
 /* ------------------------------------------------------------------ 不打烊 */
 
-/** The level object of a venue's 不打烊: made from the last level of its first round. */
-export function endlessLevel(stageId, data) {
-  const last = data.STAGES[stageId].levels[LEVELS_IN_ROUND - 1];
+/** The level object of a venue's 不打烊: made from the last level of its first round. As many dishes as in a level of
+ * the venue; every day the next ones of its menu take their turn. */
+export function endlessLevel(stageId, data, now = 0) {
+  const { recipes: menu, levels } = data.STAGES[stageId], last = levels[LEVELS_IN_ROUND - 1];
+  const today = Math.floor(new Date(now).setHours(12, 0, 0, 0) / 86400000), count = Math.min(menu.length, dishesAtOnce(data.STAGE_ORDER.indexOf(stageId)));
+  const recipes = Array.from({ length: count }, (_, i) => menu[(today + i) % menu.length]);
+  const mods = [...new Set(levels.flatMap((level) => level.mods))].filter((mod) => recipes.includes(mod.split('.')[0]));
   return {
     ...last, id: `${stageId}-endless`, like: last.id, name: ENDLESS.name, intro: null, tutorial: null, tip: null,
-    recipes: [...data.STAGES[stageId].recipes], twoItems: Math.min(last.twoItems, ENDLESS.twoItems),
+    recipes, mods, twoItems: Math.min(last.twoItems, ENDLESS.twoItems),
     modChance: last.modChance * ENDLESS.mods, customers: ENDLESS.customers, stars: [],
     arrive: last.arrive.map((gap) => gap * ENDLESS.arrive), patience: last.patience * ENDLESS.patience,
     endless: ENDLESS,
@@ -377,7 +381,7 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
   return {
     skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
       const { uses, value } = skillInfo(save, id);
-      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value }];
+      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value, ...(SKILLS[id].passive && { passive: SKILLS[id].passive }) }];
     })),
     tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
     nerve: tempers.length ? NERVE : 0,

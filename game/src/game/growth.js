@@ -154,12 +154,5 @@ export function shopNews(starsBefore, save, levelId, data) {
   return decor || grown ? { decor, grown } : null;
 }
 
-/** Levels are counted through all venues: the 茶室 starts with number 31. */
-export function levelNumber(data, stageId, index) {
-  let number = index + 1;
-  for (const id of data.STAGE_ORDER) {
-    if (id === stageId) break;
-    number += data.STAGES[id] ? data.STAGES[id].levels.length : 0;
-  }
-  return number;
-}
+/** How a level is called: the number of its venue and its own in it, '1-10'; the 茶室 starts with 2-1. */
+export const levelNumber = (data, stageId, index) => `${data.STAGE_ORDER.indexOf(stageId) + 1}-${index + 1}`;

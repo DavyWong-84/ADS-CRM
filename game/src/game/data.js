@@ -96,28 +96,28 @@ export const CUSTOMER_TYPES = {
 
 /* ----------------------------------------------------------------- stages */
 
-// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+// The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [
-  ['老地方见', 'calm', ['ckt', 'hokkien', 'ohchien'], [60, 120, 240]],
+  ['老地方见', 'calm', ['ckt', 'hokkien'], [65, 130, 260]],
   ['学生放学', 'school', ['ckt', 'carrotcake'], [55, 110, 220]],
-  ['外卖响不停', 'rush', ['ckt', 'hokkien'], [95, 190, 380]],
-  ['加蛋又加辣', 'wishes', ['ckt', 'hokkien', 'ohchien'], [90, 180, 360]],
-  ['一家四口', 'family', null, [75, 150, 300]],
-  ['旅行巴士停下来', 'tour', ['ckt', 'ohchien', 'carrotcake'], [85, 170, 340]],
-  ['蚝煎之夜', 'crowd', ['ohchien', 'ckt'], [110, 220, 440]],
-  ['打烊前一波', 'rush', null, [105, 210, 420]],
-  ['发薪水那天', 'crowd', null, [110, 220, 440]],
-  ['排到马路对面', 'feast', null, [120, 240, 480]],
-  ['街坊来捧场', 'calm', null, [85, 170, 340]],
-  ['球赛散场', 'crowd', ['ckt', 'hokkien', 'carrotcake'], [125, 250, 500]],
+  ['外卖响不停', 'rush', ['hokkien', 'ohchien'], [90, 180, 360]],
+  ['加蛋又加辣', 'wishes', ['ckt', 'ohchien'], [90, 180, 360]],
+  ['一家四口', 'family', ['hokkien', 'carrotcake'], [70, 140, 280]],
+  ['旅行巴士停下来', 'tour', ['ckt', 'ohchien'], [100, 200, 400]],
+  ['蚝煎之夜', 'crowd', ['ohchien', 'hokkien'], [110, 220, 440]],
+  ['打烊前一波', 'rush', ['ckt', 'carrotcake'], [95, 190, 380]],
+  ['发薪水那天', 'crowd', ['ohchien', 'carrotcake'], [100, 200, 400]],
+  ['排到马路对面', 'feast', ['ckt', 'hokkien'], [135, 270, 540]],
+  ['街坊来捧场', 'calm', ['hokkien', 'carrotcake'], [80, 160, 320]],
+  ['球赛散场', 'crowd', ['ckt', 'hokkien'], [140, 280, 560]],
   ['黑白都要', 'wishes', ['ckt', 'carrotcake'], [115, 230, 460]],
-  ['骑手接力', 'rush', null, [125, 250, 500]],
-  ['阿嫲带孙', 'family', null, [110, 220, 440]],
-  ['外地车牌', 'tour', null, [125, 250, 500]],
-  ['辣到流汗', 'wishes', null, [130, 260, 520]],
-  ['补习班下课', 'school', ['ckt', 'hokkien', 'carrotcake'], [110, 220, 440]],
-  ['佳节前夕', 'crowd', null, [150, 300, 600]],
-  ['一条街最旺', 'feast', null, [155, 310, 620]],
+  ['骑手接力', 'rush', ['hokkien', 'ohchien'], [140, 280, 560]],
+  ['阿嫲带孙', 'family', ['ohchien', 'carrotcake'], [95, 190, 380]],
+  ['外地车牌', 'tour', ['ckt', 'ohchien'], [140, 280, 560]],
+  ['辣到流汗', 'wishes', ['ckt', 'hokkien'], [145, 290, 580]],
+  ['补习班下课', 'school', ['hokkien', 'carrotcake'], [100, 200, 400]],
+  ['佳节前夕', 'crowd', ['ckt', 'ohchien'], [160, 320, 640]],
+  ['一条街最旺', 'feast', ['ckt', 'hokkien'], [170, 340, 680]],
 ];
 
 // Level fields (see types.js LevelDef). `stars` are money thresholds for 1/2/3 stars;
@@ -147,22 +147,22 @@ export const STAGES = {
         stars: [30, 60, 120], intro: { mod: 'ckt.egg' } },
       { id: 'hawker-5', name: '两口镬', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.35, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
-        stars: [38, 76, 152], intro: { tip: '客人越来越多，一口镬快不够用了。到「升级」加炉头，就能两碟一起炒。' } },
-      { id: 'hawker-6', name: '蚝煎香', recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg'], modChance: 0.3, twoItems: 0,
+        stars: [38, 76, 152], intro: { tip: '客人越来越多，一口镬快不够用了。回地图点「升级」加炉头，就能两碟一起炒。' } },
+      { id: 'hawker-6', name: '蚝煎香', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg'], modChance: 0.3, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
         stars: [44, 88, 176], intro: { dish: 'ohchien' } },
-      { id: 'hawker-7', name: '辣不辣', recipes: ['ckt', 'hokkien', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'hokkien.spicy', 'ohchien.spicy'], modChance: 0.4, twoItems: 0,
+      { id: 'hawker-7', name: '辣不辣', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'ohchien.spicy'], modChance: 0.4, twoItems: 0,
         customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
         stars: [55, 110, 220], intro: { mod: 'ckt.spicy' } },
-      { id: 'hawker-8', name: '黑的还是白的', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'carrotcake.black'], modChance: 0.4, twoItems: 0,
+      { id: 'hawker-8', name: '黑的还是白的', recipes: ['hokkien', 'carrotcake'], mods: ['hokkien.spicy', 'carrotcake.black'], modChance: 0.4, twoItems: 0,
         customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [50, 100, 200], intro: { dish: 'carrotcake', tip: '单子上写「要黑的」，就多下一份黑酱油。' } },
-      { id: 'hawker-9', name: '夜市高峰', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'hokkien.spicy', 'ohchien.spicy', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.45, twoItems: 0,
+        stars: [48, 96, 192], intro: { dish: 'carrotcake', tip: '单子上写「要黑的」，就多下一份黑酱油。' } },
+      { id: 'hawker-9', name: '夜市高峰', recipes: ['ckt', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.45, twoItems: 0,
         customers: 20, arrive: [2.2, 3.6], maxWaiting: 3, patience: 30, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [65, 130, 260], intro: { mod: 'ckt.noSprout' } },
-      { id: 'hawker-10', name: '一档难求', recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'hokkien.spicy', 'ohchien.spicy', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.5, twoItems: 0.3,
+        stars: [60, 120, 240], intro: { mod: 'ckt.noSprout' } },
+      { id: 'hawker-10', name: '一档难求', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'ohchien.spicy'], modChance: 0.5, twoItems: 0.3,
         customers: 22, arrive: [2.2, 3.4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [100, 200, 400], intro: { tip: '今晚有客人一次点两碟：两碟都上齐才收钱。先上其中一碟，他会愿意多等一会儿。' } },
+        stars: [110, 220, 440], intro: { tip: '今晚有客人一次点两碟：两碟都上齐才收钱。先上其中一碟，他会愿意多等一会儿。' } },
     ],
   },
   kopitiam: kopitiam.STAGE,
@@ -170,7 +170,7 @@ export const STAGES = {
   restaurant: restaurant.STAGE,
 };
 
-STAGES.hawker.levels.push(...laterLevels('hawker', STAGES.hawker.levels, LATER, STAGES.hawker.recipes));
+STAGES.hawker.levels.push(...laterLevels('hawker', STAGES.hawker.levels, LATER));
 
 export const STAGE_ORDER = ['hawker', 'kopitiam', 'daichow', 'restaurant'];
 // What comes after them is in coming.js.

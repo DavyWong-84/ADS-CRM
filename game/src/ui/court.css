@@ -1,0 +1,74 @@
+/* 美食中心 (court.js). Prefix tkc-. Its own look: a bright hall in the daytime, white and light wood, not the night of the other pages. */
+.tkc.tkc { background: #F4ECDB; color: var(--tk-ink); }
+.tkc-in { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; }
+.tkc .tk-bar { background: #35595F; max-width: none; padding-block: 6px; }
+.tkc .tk-bar__title { color: #fff; }
+.tkc-purse { display: flex; align-items: center; gap: 6px; }
+.tkc-gems { display: inline-flex; align-items: center; gap: 3px; color: #fff; font: 700 var(--tk-fs-4)/1 var(--tk-font-body); --tk-icon: 24px; }
+.tkc-gems svg { width: 24px; height: 24px; }
+
+.tkc-hall { position: relative; flex: 0 1 146px; min-height: 0; overflow: hidden; }
+.tkc-hall img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+.tkc-best, .tkc-next { position: absolute; bottom: 8px; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.95); box-shadow: 0 2px 5px rgba(60, 40, 20, 0.28); font: 500 var(--tk-fs-3)/1 var(--tk-font-body); white-space: nowrap; }
+.tkc-best { left: 10px; }
+.tkc-best b { font-size: var(--tk-fs-5); color: var(--tk-red); }
+.tkc-next { right: 10px; }
+.tkc-next > b { color: #35595F; }
+.tkc-prize { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
+.tkc-prize svg { width: 24px; height: 24px; }
+.tkc-prize b + svg, .tkc-prize b + * { margin-left: 5px; }
+
+/* the menu board: white, with a red edge, like the light box over the stall */
+.tkc-board { position: relative; margin: 10px 10px 0; border: 3px solid var(--tk-red); border-radius: 14px; background: #fff; }
+.tkc-tabs { display: grid; grid-template-columns: 1fr 1fr; margin: -1px -1px 0; }
+.tkc-tab { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 6px; border: 0; background: #F7DAD3; color: #8A3A30; font: 700 var(--tk-fs-3)/1.2 var(--tk-font-body); }
+.tkc-tab:first-child { border-radius: 11px 0 0; }
+.tkc-tab:last-child { border-radius: 0 11px 0 0; }
+.tkc-tab.is-on { background: #fff; color: var(--tk-ink); }
+.tkc-tab i { font-style: normal; }
+.tkc-tab__prize { display: inline-flex; align-items: center; }
+.tkc-tab__prize svg { width: 22px; height: 22px; }
+.tkc-tab__done { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: 14px; }
+.tkc-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 72px); justify-content: space-evenly; margin: 0; padding: 8px 6px 7px; list-style: none; }
+.tkc-slot__one { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; }
+.tkc-slot__plate { position: relative; display: grid; place-items: center; width: min(58px, 100%); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: #F1EBDF; box-shadow: inset 0 0 0 2px #E2D8C5; --tk-icon: 56px; }
+.tkc-slot.is-empty .tkc-slot__plate { background: none; box-shadow: none; border: 2px dashed #C9BBA2; color: #B3A48A; }
+.tkc-slot.is-empty i { font: 500 26px/1 var(--tk-font-body); }
+/* 刷新 */
+.tkc-slot.is-deal .tkc-slot__plate { background: #FFC832; box-shadow: inset 0 0 0 2px var(--tk-ink); color: var(--tk-ink); }
+.tkc-slot.is-deal .tkc-slot__plate svg { width: 28px; height: 28px; }
+.tkc-slot__off { position: absolute; top: -3px; right: -5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #5C4B40; color: #fff; font-size: 11px; }
+.tkc-slot__name { display: block; overflow: hidden; height: 19px; margin-top: 3px; font: 700 var(--tk-fs-2)/19px var(--tk-font-body); text-align: center; white-space: nowrap; }
+
+/* the row of stalls: one for each venue */
+.tkc-stalls { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 6px; }
+.tkc-stall { flex: 0 1 auto; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(90, 60, 30, 0.22); }
+.tkc-stall__sign { display: flex; align-items: center; height: 24px; margin: 0; padding: 0 12px; border-radius: 12px 12px 0 0; background: var(--awning); color: #fff; font: 700 var(--tk-fs-2)/1 var(--tk-font-body); letter-spacing: 0.06em; }
+.tkc-stall__row { display: grid; grid-template-columns: repeat(var(--most), minmax(0, 1fr)); margin: 0; padding: 4px 3px 4px; list-style: none; }
+.tkc-dish { display: block; width: 100%; padding: 2px 0; border: 0; border-radius: 9px; background: none; color: inherit; }
+.tkc-dish__pic { position: relative; display: grid; place-items: center; width: 44px; max-width: 100%; aspect-ratio: 1; margin: 0 auto; border-radius: 50%; --tk-icon: 42px; }
+.tkc-dish__pic i { position: absolute; right: -4px; bottom: -2px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: 13px; }
+.tkc-dish__name { display: block; overflow: hidden; margin-top: 2px; font: 500 var(--tk-fs-1)/17px var(--tk-font-body); text-align: center; white-space: nowrap; }
+.tkc-dish.is-taken { background: #DDF1E6; }
+.tkc-dish.is-taken .tkc-dish__name { font-weight: 700; }
+.tkc-dish.is-pale > * { opacity: 0.38; }
+
+.tkc-foot { display: flex; align-items: center; gap: 12px; padding: 8px 14px calc(var(--tk-safe-b) + 16px); }
+.tkc-foot .tkc-go { flex: 1; min-height: 60px; }
+.tkc-go:disabled { opacity: 1; --face: #D9CFBC; --edge: #B9AD97; color: #7A6C5B; font-size: var(--tk-fs-4); letter-spacing: 0; }
+.tkc-skill { position: relative; flex: none; display: flex; align-items: center; gap: 2px; height: 58px; padding: 0 9px; border: 2px solid var(--tk-ink); border-radius: 14px; background: #fff; box-shadow: 0 3px 0 #C9BBA2; }
+.tkc-skill svg.tkx-svg { width: 40px; height: 40px; }
+.tkc-skill i { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #35595F; color: #fff; font-size: 14px; }
+
+/* a short phone: the picture goes, its two notes stay */
+@media (max-height: 760px) { .tkc-hall { flex-basis: 74px; } .tkc-hall img { object-position: 50% 78%; } .tkc-board { margin-top: 8px; } .tkc-stalls { gap: 6px; padding-top: 8px; } .tkc-foot { padding-bottom: calc(var(--tk-safe-b) + 11px); } }
+@media (max-height: 690px) { .tkc-hall { flex: none; height: 44px; background: #DCE7E4; } .tkc-hall img { display: none; } .tkc-best, .tkc-next { bottom: 5px; } .tkc-slot__plate { width: 50px; --tk-icon: 48px; } }
+@media (min-width: 440px) { .tkc-dish__pic { width: 50px; --tk-icon: 48px; } .tkc-dish__name { font-size: var(--tk-fs-2); } }
+.tkc-dish__name:lang(th), .tkc-slot__name:lang(th) { overflow: hidden; height: 17px; font-size: var(--tk-fs-1); text-overflow: ellipsis; }
+
+/* the bill, and the floor while cooking */
+.tkc-floors { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 6px 0 2px; font-family: var(--tk-font-body); }
+.tkc-floors b { font-size: 60px; font-weight: 800; line-height: 1; color: var(--tk-red); }
+.tkc-floors small { font-size: var(--tk-fs-5); font-weight: 700; }
+.tkc-floors .tk-stamp { position: absolute; right: 0; top: 2px; }
+.tkc-got { display: grid; justify-items: center; margin-top: 8px; }

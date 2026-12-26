@@ -41,7 +41,7 @@ export function everySecond(el, tick) {
 }
 
 /** 稀有 3 级, 普通 1 级; level as in hero.js gearLevel. */
-export const kindText = ({ rarity, step }) => (rarity ? t`${RARITY_NAMES[rarity]} ${step} 级` : t('还没有'));
+export const kindText = ({ rarity, step }) => (rarity ? t`${RARITY_NAMES[rarity]} ${step} 级` : t('原装'));
 
 /** One thing a gift, a chest or a bag held, as [picture, text]. */
 export function giftParts(data, gift) {

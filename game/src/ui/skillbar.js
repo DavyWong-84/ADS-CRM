@@ -11,7 +11,7 @@ export const SKILL_BAR_H = 66;                // px the camera keeps free for th
 const PACKET_W = 46, PACKET_H = 56;
 const PACKET_LAST_SECONDS = 3;                // it starts to blink this long before it goes
 const CALL_AT = 0.3;                          // patience at which the skill that would help lights up
-const REFUSALS = localize({ 'none-left': '这关用完了', running: '还在用着', 'not-needed': '现在还不用' });
+const REFUSALS = localize({ 'none-left': '这关用完了', running: '还在用着', 'not-needed': '现在还不用', 'by-itself': '不用点，自己会帮忙' });
 
 /**
  * @param {{ data: object, on: object, powers: object }} ctx  powers = game/powers.js
@@ -31,13 +31,14 @@ export function createSkillBar({ data, on, powers }) {
   let waves = [];                // per place at the counter: the 招呼 bubble { el, x, y, shown }
   let secrets = new Map();       // customer uid -> the cover over an order that is only 老样子
   let greets = false, livesLeft = null;
+  let floor = 0, paid = 0, perFloor = 0;   // 美食中心: the floor in play, and how many customers one has (0 = another level)
   let root = null;               // the HUD's root: carries the classes of running skills
 
   function build(skills) {
     buttons = new Map(Object.entries(skills).map(([id, { value }]) => {
       const count = h('b', { class: 'tks-skill__count' });
       const el = h('button', {
-        class: 'tks-skill tk-on', type: 'button', 'aria-label': SKILLS[id].name, 'data-skill': id,
+        class: 'tks-skill tk-on' + (SKILLS[id].passive ? ' is-passive' : ''), type: 'button', 'aria-label': SKILLS[id].name, 'data-skill': id,
         style: { '--tks-c': SKILL_COLOURS[id] }, onclick: () => on.useSkill(id),
       }, h('span', { class: 'tks-skill__face' }, skillIcon(id)), h('span', { class: 'tks-skill__name' }, SKILLS[id].short), count);
       return [id, { el, count, full: value, uses: -1, share: -1, called: false }];
@@ -66,7 +67,7 @@ export function createSkillBar({ data, on, powers }) {
   }
 
   function frameButtons(state) {
-    const { uses, on: left, helping } = state.skills;
+    const { uses, on: left } = state.skills;
     const waiting = state.customers.filter((c) => c && c.state === 'waiting');
     const inNeed = waiting.some((c) => c.patience < CALL_AT) && !(left.freeze > 0);
     for (const [id, rec] of buttons) {
@@ -76,7 +77,7 @@ export function createSkillBar({ data, on, powers }) {
         rec.count.textContent = String(uses[id]);
       }
       const seconds = left[id] ?? 0;
-      const share = id === 'helper' ? (helping > 0 ? 1 : 0) : Math.ceil((seconds / rec.full) * 60) / 60;
+      const share = Math.ceil((seconds / rec.full) * 60) / 60;
       if (share !== rec.share) {
         rec.share = share;
         rec.el.style.setProperty('--tks-left', String(share));
@@ -138,16 +139,20 @@ export function createSkillBar({ data, on, powers }) {
   // customers may walk away.
   function resetTopbar(level, moneyBox) {
     livesLeft = null;
+    floor = 0; paid = 0;
+    perFloor = level.court ? level.endless.wave : 0;
     root.classList.toggle('is-endless', !!level.endless);
-    moneyBox.classList.toggle('has-record', !!level.endless && level.record > 0);
+    root.classList.toggle('is-court', !!level.court);
+    moneyBox.classList.toggle('has-record', !!level.endless && (!!level.court || level.record > 0));
   }
 
   function frameLives(state, el, strikes) {
-    const left = Math.max(0, strikes - state.lost);
-    if (left === livesLeft) return;
+    const left = Math.max(0, strikes - state.lost), on = perFloor ? Math.floor(state.served / perFloor) + 1 : 0;
+    if (left === livesLeft && on === floor) return;
     if (livesLeft !== null) pop(el);
     livesLeft = left;
-    el.replaceChildren(h('span', { class: 'tks-lives', 'aria-label': t`还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
+    floor = on;
+    el.replaceChildren(...(on ? [h('b', { class: 'tks-floor' }, t`第 ${on} 层`)] : []), h('span', { class: 'tks-lives', 'aria-label': t`还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
   }
 
   function frame(state, anchor) {
@@ -164,7 +169,7 @@ export function createSkillBar({ data, on, powers }) {
 
   /** What was in a packet, as picture and words (also used on the bill). */
   function giftLabel(gift) {
-    if (gift.kind === 'use') return [skillIcon(gift.skill), t`${SKILLS[gift.skill].short} +${gift.count} 次`];
+    if (gift.kind === 'use') return [skillIcon(gift.skill), SKILLS[gift.skill].passive ? t`${SKILLS[gift.skill].short}再帮几份` : t`${SKILLS[gift.skill].short} +${gift.count} 次`];
     if (gift.kind === 'shards') return [shardIcon(gift.skill), t`${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
     if (gift.kind === 'card') return [nameTag(data, gift.ingredient), t` 食材卡 ×${gift.count}`];
     return [coinIcon(), `+${data.CURRENCY}${gift.amount}`];
@@ -176,14 +181,21 @@ export function createSkillBar({ data, on, powers }) {
       show.banner(SKILLS[evt.id].name, 'tks-banner', 1100, { '--tks-c': SKILL_COLOURS[evt.id] });
       const rec = buttons.get(evt.id);
       if (rec) pop(rec.el);
+    } else if (evt.type === 'helped') {
+      show.float('slot:' + evt.slotId, anchor, 'tks-call tks-call--help', skillIcon('helper'), t('这份我来！'));
+      const rec = buttons.get('helper');
+      if (rec) pop(rec.el);
     } else if (evt.type === 'packetTaken') {
       show.float('packet:' + evt.pos, anchor, 'tks-float', ...giftLabel(evt.gift));
     } else if (evt.type === 'reject' && evt.kind === 'skill' && REFUSALS[evt.reason]) {
       show.float('hud:skill:' + evt.id, anchor, 'tk-float--reject', REFUSALS[evt.reason]);
     } else if (evt.type === 'twice') {
       show.float('slot:' + evt.slotId, anchor, 'tks-float', evt.amount ? t`多出一份，打包卖 +${data.CURRENCY}${evt.amount.toFixed(2)}` : t('多出一份！'));
+    } else if (perFloor && evt.type === 'customerPaid') {
+      paid++;
+      if (paid % perFloor === 0) show.banner(t`第 ${paid / perFloor + 1} 层`, 'tks-banner', 1100, { '--tks-c': '#1FA67A' });
     } else if (evt.type === 'wave') {
-      show.banner(t`第 ${evt.number} 轮，更快了！`, 'tks-banner', 1100, { '--tks-c': '#E5342B' });
+      if (!perFloor) show.banner(t`第 ${evt.number} 轮，更快了！`, 'tks-banner', 1100, { '--tks-c': '#E5342B' });
     } else if (evt.type === 'greet') {
       const at = `customer:${evt.pos}:body`;
       show.float(at, anchor, 'tks-call', GREET.calls[evt.uid % GREET.calls.length]);

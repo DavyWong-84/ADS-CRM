@@ -7,12 +7,14 @@ import { street } from '../art/street.js';
 import * as Kopi from '../art/kopitiam.js';
 import * as Dai from '../art/daichow.js';
 import * as Resto from '../art/resto.js';
+import * as Court from '../art/foodcourt.js';
 
 // How far each backdrop is toned down so the counter keeps the player's eye.
 const STREET_CALM = 0.38;
 const HALL_CALM = 0.3;
 const YARD_CALM = 0.38;
 const BANQUET_CALM = 0.25;
+const COURT_CALM = 0.16;
 
 const Y = D.counterY;
 const EDGE = D.counterW / 2;
@@ -109,6 +111,21 @@ export const SETS = {
         add(Resto.orchidPot(), -0.66, Y, D.passZ);
         add(Resto.menuStand(), 0.64, Y, D.passZ);
       }
+    },
+  },
+
+  // 美食中心: a stall in the bright food court of a mall
+  foodcourt: {
+    backdrop: () => Court.courtHall({ seed: 1, calm: COURT_CALM }),
+    counter: () => Court.courtCounter(),
+    frame: (name) => Court.courtFrame({ name }),
+    fixtures() {},
+    dress(add, { holds }) {
+      if (holds <= 2) {
+        add(Court.pagers(), -EDGE + 0.24, Y, D.passZ + 0.02);
+        add(Court.cutlery(), EDGE - 0.22, Y, D.passZ + 0.02);
+      }
+      if (holds <= 1) add(Court.stallNumber(), 0.64, Y, D.passZ);
     },
   },
 };

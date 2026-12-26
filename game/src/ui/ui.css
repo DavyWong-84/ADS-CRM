@@ -1252,8 +1252,9 @@
 .tk-traytag.is-marked.is-marked { visibility: visible; opacity: 1; }
 .is-arranging .tk-traytag.is-other.is-other { opacity: 0.45; }
 .tk-traytag.is-marked .tk-tag { border-color: var(--tk-yellow); box-shadow: 0 0 0 2px var(--tk-yellow), 0 0 14px 5px rgba(255, 200, 50, 0.85); }
-.tk-traytag__mark, .tk-traymark i { display: grid; place-items: center; min-width: 30px; height: 30px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-yellow); color: var(--tk-ink); font: 700 var(--tk-fs-4)/1 var(--tk-font-body); font-style: normal; }
-.tk-traytag__mark { position: absolute; translate: -50% -150%; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); animation: tk-mark-in 0.24s ease-out both; }
+.tk-traytag__mark, .tk-traymark i { display: grid; place-items: center; min-width: 20px; height: 20px; border: 1.5px solid var(--tk-ink); border-radius: 50%; background: var(--tk-yellow); color: var(--tk-ink); font: 700 var(--tk-fs-2)/1 var(--tk-font-body); font-style: normal; }
+/* small, at the upper left corner of the tray: food and name stay free */
+.tk-traytag__mark { position: absolute; translate: calc(-50% - 27px) -215%; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); animation: tk-mark-in 0.24s ease-out both; }
 .tk-traytag__mark.is-extra, .tk-traymark.is-extra i { background: #fff; }
 @keyframes tk-mark-in { from { scale: 0.2; opacity: 0; } }
 .tk-dishrow { display: grid; gap: 7px; }
@@ -1264,7 +1265,6 @@
 .tk-dishrow__steps { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 9px; min-height: 28px; }
 .tk-dishrow__steps > b { font: 700 var(--tk-fs-3)/1.2 var(--tk-font-body); }
 .tk-traymark { display: inline-flex; align-items: center; gap: 3px; }
-.tk-traymark i { min-width: 20px; height: 20px; border-width: 1.5px; font-size: var(--tk-fs-2); }
 .tk-arrange { position: absolute; inset: 0; padding: calc(var(--tk-safe-t) + 12px) var(--tk-sp-4) 0; background: linear-gradient(180deg, rgba(17, 12, 36, 0.86) 34%, rgba(17, 12, 36, 0) 60%); }
 .tk-arrange__board { width: min(100%, 380px); margin: 0 auto; padding: var(--tk-sp-4); gap: var(--tk-sp-2); text-align: center; pointer-events: auto; }
 /* how a tray is moved: a hand goes from one tray to the next until the player puts a finger down */
@@ -1688,3 +1688,11 @@
 .tk-tab { position: relative; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 2px; border: 2px solid rgba(255, 244, 220, 0.3); border-radius: 10px; background: rgba(255, 244, 220, 0.08); color: var(--tk-paper); font: 700 var(--tk-fs-3)/1.2 var(--tk-font-display); }
 .tk-tab.is-current { border-color: var(--tk-yellow); background: rgba(255, 200, 50, 0.16); color: var(--tk-yellow); }
 .tk-tab .tk-btn__dot { position: absolute; top: -4px; right: -4px; }
+
+/* 小抄: the dish the player has a cheat sheet for. One blue for the order and for its trays; the next one to tap beats. */
+.tk-traytag.is-guide .tk-tag { border-color: #fff; background: #1E78E6; color: #fff; box-shadow: 0 0 0 2px #1E78E6, 0 0 12px 4px rgba(60, 150, 255, 0.75); }
+.tk-traytag.is-guide .tk-traytag__mark { background: #1E78E6; border-color: #fff; color: #fff; }
+.tk-traytag.is-guide.is-next .tk-traytag__mark { animation: tk-mark-in 0.24s ease-out both, tk-guide-beat 0.7s 0.24s ease-in-out infinite alternate; }
+@keyframes tk-guide-beat { to { scale: 1.22; } }
+.tk-slip__paper.is-guided { outline: 4px solid #1E78E6; outline-offset: -1px; box-shadow: 0 0 14px 4px rgba(60, 150, 255, 0.7); }
+.tk-item.is-guided .tk-item__name { color: #1457B0; }

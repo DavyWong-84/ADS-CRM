@@ -158,6 +158,9 @@
 .is-endless .tk-goal__tick { display: none; }
 .is-endless .tk-goal { visibility: hidden; }
 .is-endless .has-record .tk-goal { visibility: visible; }
+/* 美食中心: the floor over the hearts, the bar under the takings fills with its customers */
+.is-court .tk-served__val { display: grid; justify-items: center; gap: 4px; }
+.tks-floor { color: var(--tk-yellow); font-size: var(--tk-fs-3); }
 .tks-endless {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 70px; margin-top: 16px; padding: 8px 14px; border: 2.5px solid var(--tk-yellow); border-radius: var(--tk-r-plastic);
   background: linear-gradient(100deg, #7A1420, #B3261E); color: var(--tk-paper); text-align: left; box-shadow: 0 4px 0 #4C0B12;
@@ -200,3 +203,26 @@
 .is-looking :is(.tk-title, .tk-map, .tk-intro, .tk-result, .tkh-home, .tkj-journey, .tkh-venue, .tkp-hero) { visibility: hidden; }
 
 /* Thai: longer words on the three buttons of the map */
+
+/* 帮手 works by himself: his button only says how many portions are left, and his hat hangs over what he has put on the fire */
+.tks-skill.is-passive { border-style: dashed; box-shadow: none; }
+.tk-ring__hat { position: absolute; left: 50%; top: -6px; display: none; translate: -50% -50%; z-index: 2; }
+.tk-ring__hat svg { display: block; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.tk-ring__inner[data-helped="1"] .tk-ring__hat { display: block; animation: tks-hat 0.4s ease-out; }
+@keyframes tks-hat { from { scale: 0.2; translate: -50% -110%; } 60% { scale: 1.2; } }
+.tks-call--help { display: inline-flex; align-items: center; gap: 4px; }
+.tks-call--help svg { width: 22px; height: 22px; }
+
+/* 小抄: which dish gets the blue numbers */
+.tks-sheets { display: grid; gap: 7px; padding: 8px 10px 10px; border: 2px solid #1E78E6; border-radius: 16px; background: #EAF3FF; color: var(--tk-ink); }
+.tks-sheets__head { display: flex; align-items: baseline; gap: 10px; color: #1457B0; font: 700 var(--tk-fs-4)/1.2 var(--tk-font-body); }
+.tks-sheets__head span { color: #3D5B85; font: 500 var(--tk-fs-2)/1.2 var(--tk-font-body); }
+.tks-sheets__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 84px); justify-content: start; gap: 8px; }
+.tks-sheets__more { display: grid; align-content: center; gap: 5px; padding: 4px 2px; border: 2px dashed #1E78E6; border-radius: 12px; background: none; color: #1457B0; font: 700 var(--tk-fs-2)/1.2 var(--tk-font-body); }
+.tks-sheets__more span { display: block; }
+.tks-sheets__more b { margin-right: 4px; font-size: var(--tk-fs-3); }
+.tks-sheets__dish { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 2px solid var(--tk-ink); border-radius: 12px; background: #fff; color: var(--tk-ink); font: 700 var(--tk-fs-2)/1.2 var(--tk-font-body); }
+.tks-sheets__dish img, .tks-sheets__dish .tk-icon { width: 46px; height: 46px; object-fit: contain; }
+.tks-sheets__dish.has { border-color: #1E78E6; background: #CFE3FF; }
+.tks-sheets__dish i { position: absolute; top: -8px; right: -6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1E78E6; color: #fff; }
+.tks-sheets__dish i svg { width: 13px; height: 13px; }

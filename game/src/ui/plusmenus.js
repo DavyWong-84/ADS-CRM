@@ -6,13 +6,14 @@ import { levelNumber, chestState, roundsDone } from '../game/growth.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
 import { cameTo } from '../game/save.js';
+import { dishIcon } from './dishes.js';
 import { LAYOUTS, layoutFrom } from '../game/layouts.js';
 import { layoutPicture } from './layouts.js';
 import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon, monthIcon } from './lifeicons.js';
 import { bar, giftParts } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
-export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus, levelUp }) {
+export function createPlusMenus({ data, icons, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus, levelUp }) {
   const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
   const { newIn, openSkills, levelSkills, broughtSkills, bringLimit, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
   const { LEVELS_IN_ROUND, LEVELS_IN_VENUE } = plus.balance;
@@ -49,7 +50,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     const open = endlessOpen(getSave(), stageId, data);
     return h('button', {
       class: 'tks-endless tk-on' + (open ? '' : ' is-locked'), type: 'button',
-      onclick: () => (open ? show('intro', { level: endlessLevel(stageId, data) }) : toast(t`先在第 ${endlessFrom(stageId)} 关拿到一颗星`)),
+      onclick: () => (open ? show('intro', { level: endlessLevel(stageId, data, on.now()) }) : toast(t`先在第 ${endlessFrom(stageId)} 关拿到一颗星`)),
     },
       h('span', { class: 'tks-endless__name' }, ENDLESS.name),
       h('span', { class: 'tks-endless__body' }, h('b', null, open ? recordText(endlessRecord(getSave(), stageId)) : t`第 ${endlessFrom(stageId)} 关过了就开`), h('small', null, t('客人没有完，越来越快'))),
@@ -128,13 +129,14 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
           sfx('buy');
           bought[id] = extra + 1;
           rerender();
-        } }, h('span', { class: 'tks-shelf__small' }, skillIcon(id)), h('b', null, '+1'), coinIcon(), String(price));
+        } }, h('span', { class: 'tks-shelf__small' }, skillIcon(id)), h('b', null, `+${SKILLS[id].passive ? skillInfo(save, id).value : 1}`), coinIcon(), String(price));
     };
     const choose = (id) => () => {
       if (taken.includes(id)) return;
+      const save = getSave(), wish = { ...save, kit: { ...save.kit, bring: [...save.kit.bring.filter((one) => one !== id), id] } };
+      if (!broughtSkills(wish, level, data, on.now()).includes(id)) { sfx('error'); toast(t`第一次玩这关，先试新技能「${SKILLS[newIn(level.id).skill].short}」`); return; }
       on.bringSkill(id);
       const now = broughtSkills(getSave(), level, data, on.now());
-      if (!now.includes(id)) { sfx('error'); return; }          // the new skill of this level keeps its place
       for (const one of Object.keys(bought)) if (!now.includes(one)) delete bought[one];
       sfx('tap');
       rerender();
@@ -147,11 +149,25 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
         const has = taken.includes(id);
         return h('li', { class: 'tks-shelf__item' + (has ? ' is-taken' : '') },
           h('button', { class: 'tks-shelf__pick tk-on', type: 'button', 'aria-pressed': String(has), 'aria-label': SKILLS[id].name, onclick: choose(id) },
-            h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${skillInfo(save, id).uses + (bought[id] ?? 0)}`)),
+            h('span', { class: 'tks-shelf__icon' }, skillIcon(id), h('b', null, `×${(skillInfo(save, id).uses + (bought[id] ?? 0)) * (SKILLS[id].passive ? skillInfo(save, id).value : 1)}`)),
             h('span', { class: 'tks-shelf__name' }, SKILLS[id].short),
             has && h('i', { class: 'tks-shelf__tick' }, glyph('check'))));
       })),
       h('div', { class: 'tks-shelf__buys' }, taken.map(buy)));
+  }
+
+  // 小抄, on the card of a level: which of its dishes get the blue numbers. A tap changes it; a card brings one more.
+  function sheets(level, rerender) {
+    const save = getSave(), now = on.now(), { count } = plus.cheatsheet.sheetCount(save, now);
+    if (!count) return null;
+    const has = plus.cheatsheet.sheetsFor(save, level, now, data), all = has.length === level.recipes.length;
+    const more = plus.pass.offered(save, data) ? plus.cards.cardsState(save, now).filter((card) => !card.on && !all) : [];
+    return h('div', { class: 'tks-sheets' },
+      h('div', { class: 'tks-sheets__head' }, h('b', null, t('小抄')), h('span', null, t('要下的料会变蓝'))),
+      h('div', { class: 'tks-sheets__row' },
+        level.recipes.map((id) => h('button', { class: 'tks-sheets__dish tk-on' + (has.includes(id) ? ' has' : ''), type: 'button', 'aria-pressed': String(has.includes(id)), onclick: () => { if (!has.includes(id) && on.takeSheet(id, level).ok) rerender(); } },
+          dishIcon(data, icons, { recipe: id, mods: [] }), h('b', null, data.RECIPES[id].name), has.includes(id) && h('i', null, glyph('check')))),
+        more.length > 0 && h('button', { class: 'tks-sheets__more tk-on', type: 'button', onclick: () => { sfx('tap'); show('pass'); } }, more.map(({ id }) => h('span', null, h('b', null, '+1'), id === 'life' ? t('终身卡') : t('月卡'))))));
   }
 
   /** The extra uses chosen on the card of this level, and their price; asked for once, when the level starts. */
@@ -246,7 +262,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     const done = roundsDone(getSave(), stageId) > round, last = levelNumber(data, stageId, LEVELS_IN_VENUE - 1), left = LEVELS_IN_VENUE - (round + 1) * LEVELS_IN_ROUND;
     const shop = plus.business.shopState(getSave(), stageId, on.now());
     const [name, line] = left > 0
-      ? [done ? t`第 ${round + 1} 轮打完了` : t`第 ${round + 1} 轮`, t`再过 ${left} 关，这间店就在主页开张`]
+      ? [done ? t`第 ${round + 1} 轮打完了` : t`第 ${round + 1} 轮`, t`过了第 ${last} 关，这间店就在主页开张`]
       : [done ? t('开张了') : t('开张营业'), done && shop ? t`现在每小时 ${shop.hour} 金币，到主页收钱` : t`过了第 ${last} 关，这间店就在主页开张：每小时都有金币`];
     const opens = left === 0 && done;
     return h('button', { class: 'tks-roundcard tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => (opens ? on.toHome() : toast(left > 0 ? line : t`先过第 ${last} 关`)) },
@@ -322,5 +338,5 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     },
   };
 
-  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, countUp, newNote, shelf, takeBought, billGifts, growButton, refreshGrowButton, jokerPrize, endlessPlate, endlessBoard, endlessBill };
+  return { tryout, helpSteps, titleBadge, plateTag, levelPrice, chestCard, roundCard, billLife, countUp, newNote, shelf, sheets, takeBought, billGifts, growButton, refreshGrowButton, jokerPrize, endlessPlate, endlessBoard, endlessBill };
 }

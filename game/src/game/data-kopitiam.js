@@ -75,28 +75,28 @@ const MORNING = ['uncle', 'auntie', 'grandma', 'office', 'student'];
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
 const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 
-// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+// The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [
-  ['熟面孔', 'calm', ['toast', 'kopi', 'eggs', 'teh'], [40, 80, 160]],
+  ['熟面孔', 'calm', ['toast', 'kopi', 'eggs'], [42, 84, 168]],
   ['校车到站', 'school', ['toast', 'eggs', 'teh'], [44, 88, 176]],
-  ['上班前一杯', 'rush', ['toast', 'kopi', 'teh'], [55, 110, 220]],
+  ['上班前一杯', 'rush', ['toast', 'kopi', 'teh'], [60, 120, 240]],
   ['牛油多一点', 'wishes', ['toast', 'kopi', 'currymee'], [80, 160, 320]],
-  ['阿嫲早餐会', 'family', null, [65, 130, 260]],
-  ['老街导览', 'tour', ['kopi', 'teh', 'wantan', 'currymee'], [80, 160, 320]],
-  ['十点茶歇', 'crowd', ['kopi', 'teh', 'cham', 'toast'], [65, 130, 260]],
-  ['打包十份', 'rush', ['wantan', 'currymee', 'kopi'], [110, 220, 440]],
-  ['公假早市', 'crowd', null, [95, 190, 380]],
-  ['坐到五脚基', 'feast', null, [95, 190, 380]],
-  ['雨天热咖喱', 'calm', ['currymee', 'kopi', 'teh', 'toast'], [75, 150, 300]],
-  ['考试周', 'school', ['toast', 'eggs', 'kopi', 'wantan'], [75, 150, 300]],
-  ['加叉烧', 'wishes', ['currymee', 'toast', 'kopi', 'cham'], [105, 210, 420]],
-  ['清晨五点半', 'rush', null, [105, 210, 420]],
-  ['星期天一家人', 'family', null, [95, 190, 380]],
-  ['游客来找老味道', 'tour', null, [105, 210, 420]],
-  ['午饭一小时', 'rush', ['wantan', 'currymee', 'teh', 'cham'], [130, 260, 520]],
-  ['拉茶比赛', 'crowd', ['teh', 'cham', 'kopi', 'eggs'], [75, 150, 300]],
-  ['开学第一天', 'school', null, [95, 190, 380]],
-  ['整条街的早餐', 'feast', null, [135, 270, 540]],
+  ['阿嫲早餐会', 'family', ['toast', 'eggs', 'cham'], [55, 110, 220]],
+  ['老街导览', 'tour', ['toast', 'kopi', 'wantan'], [80, 160, 320]],
+  ['十点茶歇', 'crowd', ['toast', 'kopi', 'cham'], [70, 140, 280]],
+  ['打包十份', 'rush', ['wantan', 'currymee', 'kopi'], [115, 230, 460]],
+  ['公假早市', 'crowd', ['eggs', 'kopi', 'wantan'], [90, 180, 360]],
+  ['坐到五脚基', 'feast', ['toast', 'cham', 'currymee'], [115, 230, 460]],
+  ['雨天热咖喱', 'calm', ['currymee', 'teh', 'eggs'], [75, 150, 300]],
+  ['考试周', 'school', ['toast', 'kopi', 'wantan'], [80, 160, 320]],
+  ['加叉烧', 'wishes', ['currymee', 'toast', 'kopi'], [115, 230, 460]],
+  ['清晨五点半', 'rush', ['toast', 'wantan', 'teh'], [115, 230, 460]],
+  ['星期天一家人', 'family', ['currymee', 'eggs', 'cham'], [105, 210, 420]],
+  ['游客来找老味道', 'tour', ['toast', 'kopi', 'eggs'], [85, 170, 340]],
+  ['午饭一小时', 'rush', ['wantan', 'currymee', 'teh'], [150, 300, 600]],
+  ['拉茶比赛', 'crowd', ['teh', 'cham', 'eggs'], [80, 160, 320]],
+  ['开学第一天', 'school', ['toast', 'teh', 'wantan'], [105, 210, 420]],
+  ['整条街的早餐', 'feast', ['toast', 'kopi', 'currymee'], [155, 310, 620]],
 ];
 
 // `stars` are measured with tools/simtest.cjs.
@@ -126,28 +126,28 @@ export const STAGE = {
     { id: 'kopitiam-4', name: '生熟蛋', recipes: ['toast', 'kopi', 'eggs'], mods: ['toast.butter', 'kopi.o'], modChance: 0.35, twoItems: 0.45,
       customers: 12, arrive: [2.8, 4.2], maxWaiting: 3, patience: 40, types: MORNING,
       stars: [26, 52, 104], tutorial: 'pot', intro: { dish: 'eggs' } },
-    { id: 'kopitiam-5', name: '拉茶', recipes: ['toast', 'kopi', 'eggs', 'teh'], mods: ['toast.butter', 'kopi.o'], modChance: 0.35, twoItems: 0.45,
+    { id: 'kopitiam-5', name: '拉茶', recipes: ['toast', 'eggs', 'teh'], mods: ['toast.butter'], modChance: 0.35, twoItems: 0.45,
       customers: 14, arrive: [3.2, 4.8], maxWaiting: 3, patience: 38, types: MORNING,
-      stars: [30, 60, 120], intro: { dish: 'teh' } },
-    { id: 'kopitiam-6', name: '云吞面', recipes: ['toast', 'kopi', 'teh', 'wantan'], mods: ['toast.butter', 'kopi.o'], modChance: 0.3, twoItems: 0.4,
+      stars: [32, 64, 128], intro: { dish: 'teh' } },
+    { id: 'kopitiam-6', name: '云吞面', recipes: ['toast', 'kopi', 'wantan'], mods: ['toast.butter', 'kopi.o'], modChance: 0.3, twoItems: 0.4,
       customers: 14, arrive: [3.2, 4.8], maxWaiting: 3, patience: 38, types: [...MORNING, 'kid'],
-      stars: [38, 76, 152], intro: { dish: 'wantan' } },
-    { id: 'kopitiam-7', name: '午市人潮', recipes: ['toast', 'kopi', 'teh', 'eggs', 'wantan'], mods: ['toast.butter', 'kopi.o'], modChance: 0.4, twoItems: 0.45,
+      stars: [40, 80, 160], intro: { dish: 'wantan' } },
+    { id: 'kopitiam-7', name: '午市人潮', recipes: ['toast', 'teh', 'wantan'], mods: ['toast.butter'], modChance: 0.4, twoItems: 0.45,
       customers: 16, arrive: [2.8, 4.2], maxWaiting: 3, patience: 36, types: EVERYONE,
-      stars: [42, 84, 168] },
-    { id: 'kopitiam-8', name: '咖喱面', recipes: ['toast', 'kopi', 'teh', 'wantan', 'currymee'], mods: ALL_MODS, modChance: 0.4, twoItems: 0.45,
+      stars: [50, 100, 200] },
+    { id: 'kopitiam-8', name: '咖喱面', recipes: ['toast', 'kopi', 'currymee'], mods: ['toast.butter', 'kopi.o', 'currymee.charsiu'], modChance: 0.4, twoItems: 0.45,
       customers: 18, arrive: [2.8, 4.2], maxWaiting: 3, patience: 36, types: EVERYONE,
       stars: [60, 120, 240], intro: { dish: 'currymee', tip: '单子上写「加叉烧」的咖喱面，多下一份叉烧。' } },
-    { id: 'kopitiam-9', name: '鸳鸯', recipes: ['toast', 'kopi', 'eggs', 'teh', 'wantan', 'currymee', 'cham'], mods: ALL_MODS, modChance: 0.45, twoItems: 0.45,
+    { id: 'kopitiam-9', name: '鸳鸯', recipes: ['toast', 'wantan', 'cham'], mods: ['toast.butter'], modChance: 0.45, twoItems: 0.45,
       customers: 22, arrive: [2.4, 3.8], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [60, 120, 240], intro: { dish: 'cham' } },
-    { id: 'kopitiam-10', name: '座无虚席', recipes: ['toast', 'kopi', 'eggs', 'teh', 'wantan', 'currymee', 'cham'], mods: ALL_MODS, modChance: 0.5, twoItems: 0.5,
+      stars: [75, 150, 300], intro: { dish: 'cham' } },
+    { id: 'kopitiam-10', name: '座无虚席', recipes: ['toast', 'teh', 'currymee'], mods: ['toast.butter', 'currymee.charsiu'], modChance: 0.5, twoItems: 0.5,
       customers: 26, arrive: [2.2, 3.4], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [80, 160, 320] },
+      stars: [95, 190, 380] },
   ],
 };
 
-STAGE.levels.push(...laterLevels('kopitiam', STAGE.levels, LATER, STAGE.recipes));
+STAGE.levels.push(...laterLevels('kopitiam', STAGE.levels, LATER));
 
 export const UPGRADES = [
   { id: 'pot', name: '加汤锅', desc: '多一口汤锅，面和蛋可以一起煮', levels: [{ cost: 180, effect: { slots: { pot: 1 } } }] },

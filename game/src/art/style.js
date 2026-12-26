@@ -49,6 +49,21 @@ export const STYLES = {
     },
     ground: 0x5a2420,
   },
+  // indoors in a mall at noon: white light from everywhere (美食中心)
+  court: {
+    label: '黏土玩具 · 美食中心',
+    shading: 'clay', tone: 'neutral', exposure: 1.0,
+    sky: ['#e9e4d8', '#f3eee2', '#fbf4e4'],
+    fog: { color: 0xeee8db, near: 13, far: 40 },
+    hemi: { sky: 0xffffff, ground: 0xcfb793, intensity: 0.42 },
+    key: { color: 0xfff8ea, intensity: 3.0, pos: [3.0, 8.0, 3.5] },
+    fill: { color: 0xd3e6ff, intensity: 0.5, pos: [-4.5, 4.5, -5.0] },
+    env: {
+      top: 0xd8dde2, horizon: 0xefe4d0, ground: 0x8a7a66, intensity: 0.8,
+      lamps: [[0xffffff, 2.5, 7, 3, 5.0, 3.4], [0xfff0d8, -5, 4, 2, 1.6, 2.4], [0xffffff, 5, 5, -4, 1.4, 2.4]],
+    },
+    ground: 0xcfc6b4,
+  },
   toon: {
     label: '卡通描边',
     shading: 'toon', tone: 'none', exposure: 1.0,

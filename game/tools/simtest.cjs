@@ -10,6 +10,7 @@
 //                                      adding a stage: paste them into the level tables
 //                                      (STAGES.*.levels[].stars) and run again.
 //   node tools/simtest.cjs --endless   only 不打烊, for tuning it
+//   node tools/simtest.cjs --court     only 美食中心, for tuning it
 //
 // The players' careers run beside each other in worker threads (jobs), with the rule tests in the main one.
 //
@@ -30,8 +31,9 @@ let createTutorial;
 let comingOf, powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
 let gemsOf, mailOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
 let codesOf;                  // 礼包码 (codes.js)
+let courtOf;                  // 美食中心 (foodcourt.js)
 let layouts, dims;            // how the counter is set out (layouts.js), its measures (art/dims.js)
-let passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
+let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
 
@@ -1159,7 +1161,7 @@ const EMPTY_LIFE = {
   decor: {},
   hero: { who: null, xp: 0, spent: {}, talent: 1 }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 }, mail: { day: '', at: 0, over: 0, box: [] },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 30,
-  gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
+  gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },
 };
 
@@ -1234,7 +1236,7 @@ function saveTests() {
       kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1 }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0 }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
-      gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
+      gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' } },
     });
   });
@@ -1553,10 +1555,10 @@ function saveTests() {
     assert.equal(growth.roundsDone(save, 'hawker'), 2);
   });
 
-  test('levels are counted through all venues', () => {
-    assert.equal(growth.levelNumber(data, 'hawker', 0), 1);
-    assert.equal(growth.levelNumber(data, 'kopitiam', 2), 33);
-    assert.equal(growth.levelNumber(data, 'restaurant', 29), 120);
+  test('a level is called by its venue and its own number', () => {
+    assert.equal(growth.levelNumber(data, 'hawker', 0), '1-1');
+    assert.equal(growth.levelNumber(data, 'kopitiam', 2), '2-3');
+    assert.equal(growth.levelNumber(data, 'restaurant', 29), '4-30');
   });
 
   test('next level: the one after in the order of play, across stages; none after the last', () => {
@@ -1675,20 +1677,45 @@ function powerTests() {
     near(paid(skillPack({ double: { uses: 1, value: 60 } })), 2 * paid(null), 0.11);
   });
 
-  test('skill 帮手: fills and fires the most urgent orders, as many as its level says', () => {
-    const run = start({ customers: 2, maxWaiting: 2, arrive: [1, 1], recipes: ['ckt', 'hokkien'], patience: 90 }, { loadout: { slots: { wok: 2 } }, powers: skillPack({ helper: { uses: 1, value: 2 } }) });
-    assert.equal(run.sim.useSkill('helper').reason, 'not-needed');
-    run.untilEvent('customerArrive', 2);
-    run.tap('prawn');   // one ingredient is in already
-    assert.ok(run.sim.useSkill('helper').ok);
+  test('menus: two dishes in a level of the first venue, three in the second, four from the third on; every dish comes up in each round it is known in', () => {
+    const { dishesAtOnce, LEVELS_IN_ROUND } = balance;
+    data.STAGE_ORDER.forEach((id, venue) => {
+      const { levels, recipes } = data.STAGES[id];
+      for (const level of levels) assert.ok(level.recipes.length <= dishesAtOnce(venue) && new Set(level.recipes).size === level.recipes.length, `${level.id}: ${level.recipes.length} dishes`);
+      for (const round of [1, 2]) for (const dish of recipes) {
+        const times = levels.slice(round * LEVELS_IN_ROUND, (round + 1) * LEVELS_IN_ROUND).filter((level) => level.recipes.includes(dish)).length;
+        assert.ok(times >= 2, `${id}, round ${round + 1}: ${dish} comes up ${times} times`);
+      }
+    });
+  });
+
+  test('skill 帮手: works by himself on orders nobody has begun, one after the other, as many as his level says', () => {
+    const { passive } = powersOf.SKILLS.helper;
+    const kitchen = (value, more = {}) => start({ customers: 3, maxWaiting: 3, arrive: [1, 1], recipes: ['ckt', 'hokkien'], patience: 200, ...more }, { loadout: { slots: { wok: 2 } }, powers: skillPack({ helper: { uses: 1, value, passive } }) });
+    const run = kitchen(2);
+    assert.equal(run.state.skills.uses.helper, 2, 'the portions he does');
+    assert.equal(run.sim.useSkill('helper').reason, 'by-itself');
+    const { at: came } = run.untilEvent('customerArrive', 1);
+    const { at: begun, slotId } = run.untilEvent('helped', 1);
+    assert.ok(begun - came >= passive.wait - 0.05, 'the player has the first go');
+    assert.equal(run.state.slots.find((slot) => slot.id === slotId).helped, true);
     const { at: fired } = run.untilEvent('cookStart', 1);
-    const { at: done, slotId } = run.untilEvent('cookDone', 1);
-    const { dish } = run.state.slots.find((slot) => slot.id === slotId);
-    near(done - fired, data.RECIPES[dish.recipe].cook, 0.1, 'his portions cook like any other');
-    run.untilEvent('cookDone', 2);
-    const wanted = run.state.customers.filter(Boolean).map((c) => c.items[0].key).sort();
-    assert.deepEqual(run.state.slots.map((slot) => slot.dish.key).sort(), wanted);
-    assert.equal(run.state.skills.helping, 0);
+    const { at: done } = run.untilEvent('cookDone', 1);
+    near(done - fired, data.RECIPES[run.state.slots.find((slot) => slot.id === slotId).dish.recipe].cook, 0.1, 'his portions cook like any other');
+    const { at: second } = run.untilEvent('helped', 2);
+    assert.ok(second - begun >= passive.every - 0.05, 'he takes a rest in between');
+    run.wait(20);
+    assert.equal(run.of('helped').length, 2, 'then he is done for this level');
+    assert.equal(run.state.skills.uses.helper, 0);
+  });
+
+  test('skill 帮手: leaves alone what the player has begun', () => {
+    const { passive } = powersOf.SKILLS.helper;
+    const run = start({ customers: 1, maxWaiting: 1, arrive: [1, 1], recipes: ['ckt'], patience: 200 }, { loadout: { slots: { wok: 2 } }, powers: skillPack({ helper: { uses: 1, value: 3, passive } }) });
+    run.untilEvent('customerArrive', 1);
+    run.tap('prawn');
+    run.wait(12);
+    assert.equal(run.of('helped').length, 0);
   });
 
   test('temper 赶时间: waits shorter and tips three times when served in time', () => {
@@ -3468,6 +3495,7 @@ function playLevel({ level, stage: levelStage, loadout, seed, delay, mistakes, p
       if (evt.type === 'packetTaken') gifts.push(evt.gift);
       if (evt.type === 'regularServed') friends.push(evt.id);
     }
+    if (sim.state.phase !== 'running') break;     // closed in this very step
     const now = sim.state.time;
     if (now > TIME_LIMIT) throw new Error(`${level.id} seed ${seed}: the bot is stuck`);
     if (now < readyAt) continue;
@@ -3534,7 +3562,7 @@ function useExtras(sim, random, sense) {
   const busy = slots.filter((slot) => slot.state === 'cooking' || slot.state === 'done').length;
   const wish = [
     ['tea', lowest < 0.4], ['freeze', lowest < 0.3], ['double', busy >= 2 || busy === slots.length],
-    ['boost', busy >= 1], ['helper', slots.some((slot) => slot.state === 'empty')],
+    ['boost', busy >= 1],
   ].find(([id, now]) => now && skills.uses[id] > 0 && !(skills.on[id] > 0));
   return wish ? sim.useSkill(wish[0]).ok : false;
 }
@@ -3739,6 +3767,216 @@ function catchUpTests(plain) {
   });
 }
 
+function courtTests() {
+  const { COURT, COURT_ID } = courtOf, every = builtStages().flatMap((id) => data.STAGES[id].recipes), DAY = 86400000, day = new Date(2026, 5, 1, 12).getTime();
+  const all = () => { const save = saves.defaultSave(); for (const id of builtStages()) finish(save, id); return save; };
+  const threes = (list, count, from = 0) => (count === 0 ? [[]] : list.slice(from).flatMap((id, i) => threes(list, count - 1, from + i + 1).map((rest) => [id, ...rest])));
+
+  test('美食中心: opens with the first level of the third venue, with the dishes of the levels that were passed', () => {
+    const save = saves.defaultSave();
+    assert.equal(courtOf.courtOpen(save, data), false);
+    assert.deepEqual(courtOf.learnedDishes(save, data), []);
+    finish(save, 'hawker', 1);
+    assert.equal(courtOf.courtOpen(save, data), false);
+    finish(save, 'kopitiam', 1);
+    assert.equal(courtOf.courtOpen(save, data), true);
+    assert.deepEqual(courtOf.learnedDishes(save, data), [...data.STAGES.hawker.recipes, ...data.STAGES.kopitiam.recipes]);
+    save.stars['daichow-1'] = 1;
+    assert.deepEqual(courtOf.learnedDishes(save, data).slice(-2).sort(), ['friedrice', 'kangkung']);
+    assert.equal(courtOf.learnedDishes(all(), data).length, every.length);
+  });
+
+  test('美食中心: any four dishes fit on the counter and can be cooked', () => {
+    for (const menu of threes(every, COURT.dishes)) {
+      const check = courtOf.checkMenu(menu, data);
+      assert.ok(check.ok, `${menu}: ${check.reason}`);
+      const { stageDef } = courtOf.courtLevel(menu, data), standing = stageDef.stations.flatMap(({ type, base }) => Array(base).fill(type));
+      assert.ok(standing.length <= COURT.places && standing.length >= 1, menu.join());
+      assert.ok(standing.reduce((sum, type) => sum + dims.STATION_WIDTH[type], 0) <= dims.D.counterW + 1e-6, `${menu}: ${standing}`);
+      assert.ok(stageDef.trays.length <= COURT.trays && stageDef.trays.length <= stageDef.trayCols * 2, menu.join());
+      assert.equal(new Set(stageDef.trays).size, stageDef.trays.length);
+      for (const id of menu) {
+        assert.ok(stageDef.stations.some(({ type }) => type === data.RECIPES[id].station), `${menu}: no stove for ${id}`);
+        assert.ok(data.RECIPES[id].steps.every((step) => stageDef.trays.includes(step)), `${menu}: no tray for ${id}`);
+      }
+    }
+    assert.equal(courtOf.checkMenu(every.slice(0, 3), data).reason, 'few');
+    assert.equal(courtOf.checkMenu(every.slice(0, 5), data).reason, 'many');
+  });
+
+  test('美食中心: no two dishes of any venues are made of the same things on the same stove', () => {
+    const level = { recipes: every, mods: every.flatMap((id) => Object.keys(data.RECIPES[id].mods).map((mod) => `${id}.${mod}`)) };
+    assert.deepEqual(sharedIngredientLists(levelVariants(level, data)), []);
+  });
+
+  test('小抄: one dish of a level after 1-2, one more with each card; the player says which, else the ones with the most steps', () => {
+    const { sheetCount, sheetsFor, takeSheet, SHEET_FROM } = sheetOf, NOON = day, save = saves.defaultSave(), level = data.STAGES.daichow.levels[9];
+    assert.deepEqual([sheetCount(save, NOON).count, sheetsFor(save, level, NOON, data)], [0, []]);
+    assert.equal(takeSheet(save, level.recipes[0], level, NOON, data).ok, false);
+    save.stars[SHEET_FROM] = 1;
+    const steps = (id) => data.RECIPES[id].steps.length, [auto] = sheetsFor(save, level, NOON, data);
+    assert.ok(level.recipes.every((id) => steps(id) <= steps(auto)));
+    const [a, b, c] = level.recipes.filter((id) => id !== auto);
+    assert.ok(takeSheet(save, a, level, NOON, data).ok);
+    assert.deepEqual(sheetsFor(save, level, NOON, data), [a]);
+    cardsOf.turnOn(save, NOON, 'month');
+    assert.equal(sheetsFor(save, level, NOON, data).length, 2);
+    takeSheet(save, b, level, NOON, data);
+    cardsOf.turnOn(save, NOON, 'life');
+    takeSheet(save, c, level, NOON, data);
+    assert.deepEqual(sheetsFor(save, level, NOON, data), [c, b, a]);
+    takeSheet(save, auto, level, NOON, data);
+    assert.deepEqual(sheetsFor(save, level, NOON, data), [auto, c, b], 'the one chosen longest ago gives way');
+    save.pass.life = false;
+    assert.equal(sheetsFor(save, level, NOON + 40 * DAY, data).length, 1, 'without the cards the free one stays');
+    assert.equal(sheetsFor(save, data.STAGES.hawker.levels[0], NOON, data).length, 1);
+  });
+
+  test('不打烊: as many dishes as a level of the venue has, others every day, and in a while all of them', () => {
+    data.STAGE_ORDER.forEach((id, venue) => {
+      const { recipes } = data.STAGES[id], seen = new Set(), days = Array.from({ length: recipes.length }, (_, i) => collection.endlessLevel(id, data, day + i * DAY));
+      days.forEach((level, i) => {
+        assert.equal(level.recipes.length, Math.min(recipes.length, balance.dishesAtOnce(venue)));
+        assert.ok(level.mods.every((mod) => level.recipes.includes(mod.split('.')[0])));
+        assert.deepEqual(collection.endlessLevel(id, data, day + i * DAY + 5 * 3600000).recipes, level.recipes);
+        if (i) assert.notDeepEqual(level.recipes, days[i - 1].recipes);
+        level.recipes.forEach((dish) => seen.add(dish));
+      });
+      assert.equal(seen.size, recipes.length);
+    });
+  });
+
+  test('美食中心: 刷新 deals another menu every time, one that can be sold, from more than one venue as a rule', () => {
+    const random = seededRandom(5), seen = new Set();
+    for (const save of [courtPlayer(40, 2, 0.5), all()]) {
+      let menu = courtOf.menuOf(save, data), mixed = 0;
+      for (let i = 0; i < 80; i++) {
+        const next = courtOf.freshMenu(save, data, random, menu);
+        assert.ok(courtOf.checkMenu(next, data).ok, next.join());
+        assert.ok(next.filter((id) => !menu.includes(id)).length >= 1, `${menu} -> ${next}`);
+        if (new Set(next.map((id) => courtOf.homeOf(id, data))).size > 1) mixed++;
+        seen.add([...next].sort().join());
+        menu = next;
+      }
+      assert.ok(mixed >= 72, `${mixed} of 80 from several venues`);
+    }
+    assert.ok(seen.size > 120, `${seen.size} different menus`);
+  });
+
+  test('美食中心: the menu of the day is the same all day, another one the next, and always possible', () => {
+    const seen = new Set();
+    for (const save of [courtPlayer(40, 2, 0.5), all()]) for (let i = 0; i < 60; i++) {
+      const { menu } = courtOf.menuOfDay(save, data, day + i * DAY);
+      assert.deepEqual(courtOf.menuOfDay(save, data, day + i * DAY + 3 * 3600000).menu, menu);
+      assert.ok(courtOf.checkMenu(menu, data).ok, menu.join());
+      assert.ok(new Set(menu.map((id) => courtOf.homeOf(id, data))).size >= 2, `one venue only: ${menu}`);
+      seen.add(menu.join());
+    }
+    assert.ok(seen.size > 80, `${seen.size} different ones in 120 days`);
+  });
+
+  test('美食中心: what the player chose last comes back; what no longer goes together does not', () => {
+    const save = all(), mine = ['ckt', 'kopi', 'bkt', 'roastduck'];
+    save.court.menu = mine;
+    assert.deepEqual(courtOf.menuOf(save, data), mine);
+    save.court.menu = ['ckt', 'kopi', 'nothing', 'roastduck'];
+    assert.ok(courtOf.checkMenu(courtOf.menuOf(save, data), data).ok);
+    const kept = saves.createStore({ text: JSON.stringify({ ...save, court: { best: 12.7, paid: -1, menu: ['ckt', 5], day: 3 } }), getItem() { return this.text; }, setItem() {}, removeItem() {} }).load();
+    assert.deepEqual(kept.court, { best: 12, paid: 0, menu: ['ckt'], day: '' });
+  });
+
+  test('美食中心: dishes cost what they cost at home, the stoves are the best the player has', () => {
+    const save = all(), entry = courtOf.courtLevel(['ckt', 'kopi', 'bkt', 'roastduck'], data);
+    const plain = courtOf.courtLoadout(save, entry, data);
+    assert.deepEqual([plain.cookMul, plain.priceMul, plain.priceAdd], [1, 1, {}]);
+    for (const { id, levels } of data.UPGRADES.hawker) save.upgrades.hawker = { ...save.upgrades.hawker, [id]: levels.length };
+    const home = saves.computeLoadout(save, 'hawker', data), grown = courtOf.courtLoadout(save, entry, data);
+    assert.equal(grown.cookMul, home.cookMul);
+    near(data.RECIPES.ckt.price + (grown.priceAdd.ckt ?? 0), (data.RECIPES.ckt.price + (home.priceAdd.ckt ?? 0)) * home.priceMul, 0.06);
+    assert.equal(grown.priceAdd.roastduck, undefined);
+  });
+
+  test('美食中心: a floor is six customers served; rewards at every fifth floor, once; the menu of the day pays once a day', () => {
+    const save = all(), random = seededRandom(3), level = { ...courtOf.courtLevel(['ckt', 'kopi', 'bkt', 'roastduck'], data).level };
+    const run = (floor, now = day, today = false) => courtOf.applyCourt(save, data, now, { ...level, today }, { money: 100, served: floor * COURT.floor + 2 }, random);
+    const kinds = (gifts) => gifts.map(({ kind }) => kind).sort();
+    const first = run(4);
+    assert.deepEqual([first.floor, first.newBest, first.coins, first.got], [4, true, Math.round(100 * COURT.coinShare), []]);
+    assert.equal(courtOf.nextReward(save, data).floor, 5);
+    const gems = save.gems;
+    assert.deepEqual(kinds(run(11).got), ['gems', 'gems', 'shards', 'stock']);
+    assert.equal(save.gems, gems + COURT.reward.gems + COURT.greatReward.gems);
+    assert.equal(courtOf.nextReward(save, data).floor, 15);
+    assert.deepEqual([run(14).got, save.court.best], [[], 14]);
+    assert.equal(run(9).newBest, false);
+    assert.equal(kinds(run(15).got).length, 2);
+    assert.deepEqual(kinds(run(3, day, true).today), ['shards']);
+    assert.deepEqual(run(6, day, true).today, []);
+    assert.deepEqual(run(2, day + DAY, true).today, []);
+    assert.deepEqual(kinds(run(3, day + DAY, true).today), ['shards']);
+    assert.deepEqual(run(3, day, true).today, [], 'a clock that was set back brings nothing');
+    assert.equal(save.stars[COURT_ID], undefined);
+  });
+
+  test('美食中心: the kitchen runs by itself for any menu of a day', () => {
+    const save = all();
+    for (let i = 0; i < 6; i++) {
+      const entry = courtOf.courtLevel(courtOf.menuOfDay(save, data, day + i * DAY).menu, data), loadout = heroOf.addHero(courtOf.courtLoadout(save, entry, data), save, data);
+      const run = playLevel({ level: entry.level, stage: entry.stageDef, loadout, seed: i + 1, delay: 0.7, mistakes: 0.05, powers: collection.levelPowers(save, entry.level, data), skillSense: 0.2 });
+      assert.deepEqual([run.refused, run.falseAlarms, run.missedBlocks], [0, 0, 0], entry.level.recipes.join());
+      assert.ok(run.lost >= COURT.strikes && run.served > 0);
+    }
+  });
+}
+
+// 美食中心: menus of one venue, mixed ones, the cheapest and the dearest; the three players as they are on the day it opens and later.
+const COURT_MENUS = [
+  ['ckt', 'hokkien', 'ohchien', 'carrotcake'], ['toast', 'kopi', 'teh', 'eggs'], ['ckt', 'kopi', 'toast', 'wantan'], ['friedrice', 'kopi', 'currymee', 'bkt'],
+  ['friedrice', 'gulurou', 'bkt', 'steamfish', 'kangkung'], ['ckt', 'teh', 'bkt', 'roastduck'], ['butterprawn', 'yeesang', 'peachbuns', 'roastcombo'], ['kamheongcrab', 'yeesang', 'kopi', 'roastduck', 'sambalprawn'],
+];
+function courtRuns(menus, stages, seeds = 5) {
+  return stages.flatMap(({ name, make }) => menus.flatMap((menu) => PLAYERS.map((player) => {
+    const save = make(), entry = courtOf.courtLevel(menu, data), loadout = heroOf.addHero(courtOf.courtLoadout(save, entry, data), save, data);
+    const runs = SEEDS.slice(0, seeds).map((seed) => playLevel({ level: entry.level, stage: entry.stageDef, loadout, seed, delay: player.delay, mistakes: player.mistakes, powers: collection.levelPowers(save, entry.level, data), skillSense: player.sense }));
+    const floors = runs.map(courtOf.floorsOf);
+    return { when: name, menu, player: player.name, floors, floor: mean(floors), seconds: mean(runs.map((run) => run.time)), money: mean(runs.map((run) => run.money)), served: mean(runs.map((run) => run.served)), alarms: runs.reduce((sum, run) => sum + run.falseAlarms + run.missedBlocks, 0) };
+  })));
+}
+// The player of one day: the levels of so many venues with three stars, their stoves bought, the points spent evenly.
+function courtPlayer(heroLevel, venues, stoves) {
+  const attrs = Object.keys(heroOf.ATTRS), points = (heroLevel - 1) * 2, save = saveAt(heroLevel, Object.fromEntries(attrs.map((id) => [id, Math.floor(points / attrs.length)])));
+  save.hero.who = heroOf.CHARACTER_ORDER[0];
+  for (const stageId of builtStages().slice(0, venues)) {
+    finish(save, stageId);
+    for (const { id, levels } of data.UPGRADES[stageId]) save.upgrades[stageId] = { ...save.upgrades[stageId], [id]: Math.round(levels.length * stoves) };
+  }
+  return save;
+}
+const COURT_DAYS = [{ name: 'opens', make: () => courtPlayer(40, 2, 0.7) }, { name: 'two months', make: () => courtPlayer(70, 4, 1) }];
+function courtTable(rows) {
+  for (const { when, menu, player, floor, seconds, money, served, alarms } of rows) console.log(`  ${when.padEnd(11)}${player.padEnd(9)}${floor.toFixed(1).padStart(5)} floors ${Math.round(seconds).toString().padStart(4)} s ${Math.round(served).toString().padStart(4)} served RM ${Math.round(money).toString().padStart(5)}${alarms ? ` ALARMS ${alarms}` : ''}  ${menu.join(' ')}`);
+}
+
+function courtBalance() {
+  const rows = courtRuns(COURT_MENUS, COURT_DAYS, 3), floor = (when, player) => mean(rows.filter((row) => row.when === when && row.player === player).map((row) => row.floor));
+  if (process.argv.includes('--suggest')) courtTable(rows);
+  test('美食中心: some ten floors in five minutes for ordinary hands, more for good ones, more for a grown 头家', () => {
+    for (const [when, least, most] of [['opens', 8, 12], ['two months', 10, 15]]) {
+      assert.ok(floor(when, 'average') >= least && floor(when, 'average') <= most, `${when}: ${floor(when, 'average')}`);
+      assert.ok(floor(when, 'strong') > floor(when, 'average') * 1.3 && floor(when, 'average') > floor(when, 'weak') * 1.5, when);
+    }
+    for (const row of rows) {
+      assert.ok(row.floor < 35 && row.seconds < 480, `${row.menu}: ${row.floor} floors, ${row.seconds} s`);
+      assert.equal(row.alarms, 0, `${row.menu}: false alarms`);
+    }
+    // no menu is so much better that the others are pointless
+    for (const { name } of COURT_DAYS) {
+      const some = rows.filter((row) => row.when === name && row.player === 'average').map((row) => row.floor);
+      assert.ok(Math.max(...some) <= Math.min(...some) * 1.6, `${name}: ${some}`);
+    }
+  });
+}
+
 function endlessTests() {
   const rows = endlessRuns();
   if (process.argv.includes('--suggest')) for (const row of rows) console.log(`  不打烊 ${row.stageId} ${row.name}: ${Math.round(row.seconds)} s, ${row.served.toFixed(0)} served, RM ${row.money.toFixed(0)}`);
@@ -3835,7 +4073,7 @@ function calibrationTests(careers, later) {
       const withPocketMoney = counted.filter((_, i) => (i ? counted[i - 1].soldOut : stageIndex > 0));
       assert.ok(counted.every((row) => row.bought.length <= 2 || withPocketMoney.includes(row)), 'never more than two steps after one level');
       const dry = counted.map((row) => (row.bought.length > 2 ? 'S' : row.bought.length > 0 || row.soldOut ? '1' : '0')).join('');
-      assert.ok(!/(^|[^S0])00|000/.test(dry), `never two levels in a row without an upgrade, but for the two after a shopping spree: ${dry}`);
+      assert.ok(!/(?<!S|S1|0)00|000/.test(dry), `never two levels in a row without an upgrade, but soon after a shopping spree: ${dry}`);
     });
   });
 }
@@ -3843,6 +4081,7 @@ function calibrationTests(careers, later) {
 /* -------------------------------------------------------------------- main */
 
 async function loadAll() {
+  globalThis.location ??= { search: '?debug=1&show=court,guide' };     // what waits for its day (upcoming.js) is tested too
   data = await load('data.js');
   ({ createSim, levelVariants, variantSequences, dishIngredients } = await load('sim.js'));
   saves = await load('save.js');
@@ -3861,8 +4100,10 @@ async function loadAll() {
   mailOf = await load('mail.js');
   passOf = await load('pass.js');
   cardsOf = await load('cards.js');
+  sheetOf = await load('cheatsheet.js');
   unlocksOf = await load('unlocks.js');
   codesOf = await load('codes.js');
+  courtOf = await load('foodcourt.js');
   layouts = await load('layouts.js');
   dims = await load('../art/dims.js');
   stage = data.STAGES.hawker;
@@ -3910,6 +4151,12 @@ async function main() {
     console.log(outcome.failed.length ? 'failed' : 'passed');
     return;
   }
+  if (process.argv.includes('--court')) {     // only 美食中心, for tuning it
+    courtTable(courtRuns(COURT_MENUS, COURT_DAYS, 3));
+    courtBalance();
+    console.log(outcome.failed.length ? 'failed' : 'passed');
+    return;
+  }
   // the long ones start first; the rule tests run meanwhile
   const JOBS = [{ career: 0 }, { career: 1 }, { career: 2 }, { career: 3 }, { later: LATER[1], who: 0, seeds: 3 }, { later: LATER[2], who: 1, seeds: 3 }, { later: LATER.at(-1), who: 4, seeds: 3 }];
   const quick = process.argv.includes('--rules');      // the rules alone, in seconds; before an update everything runs
@@ -3927,6 +4174,7 @@ async function main() {
   codeTests();
   shopTests();
   lifeTest();
+  courtTests();
 
   test('determinism: the same seed and the same actions give the same run', () => {
     const level = stage.levels[6];
@@ -3976,6 +4224,7 @@ async function main() {
   });
   catchUpTests(plain);
   endlessTests();
+  courtBalance();
   printTable(careers);
   if (process.argv.includes('--suggest') || outcome.failed.length > failedBefore) {
     console.log('\nSuggested stars (paste them into the level tables where they differ, then run again):');

@@ -97,6 +97,7 @@ export function stillNeeded(contents, ingredients) {
  * @returns {{have: Map<string, string[]>, targets: Map<string, {key: string, missing: string[]}>,
  *            toMake: object[], uncovered: object[], now: Set<string>, wanted: Set<string>, servable: Set<string>, freeHold: boolean}}
  *   have       '<customer uid>:<item index>' -> ingredient ids already in for that order item
+ *   keys       order item of toMake -> its '<customer uid>:<item index>'
  *   targets    slot id -> the order an open slot is being filled for, and what it still needs
  *   toMake     order items no finished or committed dish exists for yet, most urgent first
  *   uncovered  those of them that no slot is being filled for either
@@ -111,7 +112,7 @@ export function kitchenPlan(data, state) {
   present.sort((a, b) => a.patience - b.patience || a.uid - b.uid);
   const usedHolds = new Set(), usedSlots = new Set();
   const plan = {
-    have: new Map(), targets: new Map(), toMake: [], uncovered: [], now: new Set(),
+    have: new Map(), keys: new Map(), targets: new Map(), toMake: [], uncovered: [], now: new Set(),
     wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
   };
 
@@ -141,6 +142,7 @@ export function kitchenPlan(data, state) {
       }
 
       plan.toMake.push(item);
+      plan.keys.set(item, key);
       let best = null;
       for (const slot of state.slots) {
         if (slot.state !== 'building' || slot.dish || usedSlots.has(slot.id)) continue;

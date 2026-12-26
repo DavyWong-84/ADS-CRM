@@ -175,6 +175,7 @@
 .tkm-rise__out { display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px; border-radius: 14px; background: var(--tk-paper); color: var(--tk-ink); }
 .tkm-rise__out > div { display: grid; gap: 2px; min-width: 0; }
 .tkm-rise__out b { font: 700 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkm-rise__keeps { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--tk-fs-2); font-weight: 700; }
 .tkm-rise__out small.is-short { color: var(--tk-red); }
 .tkm-rise__out small:not(.is-short) { color: #0A6246; }
 .tkm-rise__out small { font-size: var(--tk-fs-2); font-weight: 700; line-height: 1.3; }

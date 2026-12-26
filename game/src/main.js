@@ -17,6 +17,7 @@ import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
 import { TEXT as FRONT_TEXT } from './art/front/front.js';
+import { COURT_TEXT } from './art/foodcourt.js';
 import { t, localize, setLanguage, firstLanguage } from './lang/lang.js';
 import { DECOR_NAMES } from './art/front/names.js';
 
@@ -32,6 +33,7 @@ const HINT_LEVELS = 3; // the next ingredient is highlighted on the counter in a
 const DISHES_TAUGHT = 3;     // new dishes of a venue whose first helping is made together (game/dishlesson.js)
 const hintsFor = (level, index) => index < HINT_LEVELS || !!level.tutorial || !!(level.intro && (level.intro.dish || level.intro.mod));
 const DUMP_TIP_GAP_MS = 9000;
+const COURT_TUNE = 'kopitiam';
 
 // How each kind of station sounds: `loop` while it cooks, `start` when the cook sets it
 // going, `add` when an ingredient lands in it, `serve` when its dish goes out. A missing
@@ -101,7 +103,7 @@ function localizeTables(...modules) {
 // 不打烊, the level without an end, one per venue; its name is written in the language of the moment.
 function addEndless() {
   for (const stageId of BUILT_STAGES) {
-    const level = plus.collection.endlessLevel(stageId, data);
+    const level = plus.collection.endlessLevel(stageId, data, life.now());
     LEVELS.set(level.id, { stageId, stageDef: data.STAGES[stageId], level, index: data.STAGES[stageId].levels.length });
   }
 }
@@ -123,16 +125,16 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS });
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT });
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
-  await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
-  addEndless();
+  await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
   store = createStore(undefined, TRIAL ? TRIAL_SAVE_KEY : undefined);
   // Progress handed over by the previous version of the page goes through the same
   // checks as a stored one: its shape may be older than this code.
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
+  addEndless();
   if (keepOpened(G.save, data)) store.save(G.save);     // a save from before the shop grew, or from when a venue had ten levels
   if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
@@ -280,7 +282,7 @@ function showStall() {
 function stopLevel() {
   // a 不打烊 left half way counts as it stands
   if (G.sim && !G.ended && G.entry.level.endless) {
-    const run = G.sim.result(), reward = plus.collection.applyEndless(G.save, G.entry.stageId, run), { coins } = reward;
+    const run = G.sim.result(), reward = bookEndless(run), { coins } = reward;
     life.finished({ level: G.entry.level, stageId: G.entry.stageId, starsBefore: G.save.stars, result: run, reward, packets: G.gifts.length, skills: G.skillsUsed });
     keep(null);
     if (coins > 0) setTimeout(() => ui.toast(t`上一轮也算数，+${coins} 金币`), 0);     // once the next screen is up: a toast finds its place by it
@@ -292,18 +294,22 @@ function stopLevel() {
   if (ui) ui.tutorial.hide();
 }
 
+// 不打烊 and 美食中心 are booked in their own ways.
+const bookEndless = (result) => (G.entry.level.court ? plus.foodcourt.applyCourt(G.save, data, life.now(), G.entry.level, result, Math.random)
+  : plus.collection.applyEndless(G.save, G.entry.stageId, result));
+
 // paidUses: extra skill uses that were paid for already
 function startLevel(levelId, paidUses = {}) {
+  if (levelId.endsWith('-endless')) addEndless();     // the menu of today, should midnight have passed
   const entry = LEVELS.get(levelId);
   if (!entry) return;
   stopLevel();
   G.entry = entry;
-  G.venue = entry.stageId;
-  const { stageId, stageDef, level, index } = entry;
-  const loadout = computeLoadout(G.save, stageId, data);
+  const { stageId, stageDef, level, index } = entry, { court } = level;
+  if (!court) G.venue = stageId;
   // what the player owns changes the loadout, and skills come along
-  const kit = plus.collection;
-  kit.addKit(loadout, G.save, stageId, data);
+  const kit = plus.collection, loadout = court ? plus.foodcourt.courtLoadout(G.save, entry, data) : computeLoadout(G.save, stageId, data);
+  if (!court) kit.addKit(loadout, G.save, stageId, data);
   plus.hero.addHero(loadout, G.save, data);
   const bought = ui.takeBought(levelId);
   if (bought.price > 0 && bought.price <= G.save.coins) {
@@ -315,9 +321,10 @@ function startLevel(levelId, paidUses = {}) {
   G.paidUses = paidUses;
   G.lesson = lessonOf(level);
   const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true, now: life.callbacks.now() });
-  if (level.endless) level.record = kit.endlessRecord(G.save, stageId).money;
+  if (level.endless) level.record = court ? 0 : kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
   G.skillsUsed = 0;
+  G.helped = false;
   const seed = Number(params.get('seed')) || (Date.now() % 2147483647) || 1;
   // with a lesson about a dish the first customer orders it (sim.js lessonFirst)
   G.sim = createSim({ level: G.lesson && G.lesson.dish ? { ...level, tutorial: 'dish' } : level, stage: stageDef, data, loadout, seed, powers });
@@ -327,14 +334,14 @@ function startLevel(levelId, paidUses = {}) {
   const tall = level.twoItems > 0;
   const row = !!powers && Object.keys(powers.skills).length > 0;
   if (tall !== G.tallSlips || row !== G.skillRow) { G.tallSlips = tall; G.skillRow = row; layout(); }
-  audio.music(true, stageId);          // each venue has its own tune
+  audio.music(true, court ? COURT_TUNE : stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data) });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data) });
   stage.setView('play');
   G.mode = 'play';
   app.dataset.screen = 'hud';
-  ui.show('hud', { level, stage: stageDef, powers });
+  ui.show('hud', { level, stage: stageDef, powers, sheets: plus.cheatsheet.sheetsFor(G.save, level, life.now(), data) });
 }
 
 // The kitchen stands still and the player moves the trays about. then: see G.arrangeThen.
@@ -350,7 +357,7 @@ function arrangeTrays(then) {
   // until the player has moved a tray once, a hand shows how: from the first tray to the one beside it
   const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id));
   const demo = !G.save.seen.trayMoved && from && to && from.visible && to.visible ? { from, to } : null;
-  ui.show('arrange', { start: then === 'start', demo, stageId, level: G.entry.level });
+  ui.show('arrange', { start: then === 'start', demo, stageId, level: G.entry.level, stageDef: G.entry.stageDef });
 }
 
 // The guided steps a level begins with, or null: its own, or the lesson about skills and red packets
@@ -361,7 +368,8 @@ function lessonOf(level) {
   const own = level.tutorial && { script: data.TUTORIALS[level.tutorial], seenKey: 'tut:' + level.tutorial };
   if (own && !G.save.seen[own.seenKey]) return own;
   const skills = { script: LESSON.script, seenKey: 'tut:' + LESSON.key, packet: true };
-  if (plus.collection.reached(level.id, LESSON.from, data) && !G.save.seen[skills.seenKey]) return skills;
+  if (!G.save.seen[skills.seenKey] && plus.collection.reached(level.id, LESSON.from, data)
+    && plus.collection.broughtSkills(G.save, level, data, life.callbacks.now()).includes(LESSON.skill)) return skills;
   // a new dish: its first helping is made together, once, by a player who has not passed this level yet
   // (the first few of a venue only: after those the player knows how its kitchen works)
   const dish = !level.tutorial && level.intro && level.intro.dish;
@@ -405,7 +413,7 @@ function finishLevel() {
   const { level } = G.entry;
   const result = G.sim.result();
   const starsBefore = { ...G.save.stars };
-  const reward = level.endless ? plus.collection.applyEndless(G.save, G.entry.stageId, result) : applyResult(G.save, level.id, result);
+  const reward = level.endless ? bookEndless(result) : applyResult(G.save, level.id, result);
   if (G.tutorial && G.tutorial.done) G.save.seen[G.lesson.seenKey] = true;
   const news = shopNews(starsBefore, G.save, level.id, data);
   if (news?.decor) { news.decor.hung = G.save.decor[news.decor.id]; delete G.save.decor[news.decor.id]; }     // the better one goes up in place of what was chosen
@@ -443,6 +451,16 @@ const callbacks = {
     if (arrange) arrangeTrays('start');
     return true;
   },
+  // 美食中心: the kitchen is built for the dishes on the board
+  playCourt: (dishes, today) => {
+    if (!payStamina()) return false;
+    if (!today) G.save.court.menu = [...dishes];
+    const made = plus.foodcourt.courtLevel(dishes, data, { today });
+    LEVELS.set(made.level.id, { ...made, index: 0 });
+    startLevel(made.level.id);
+    return true;
+  },
+  toCourt: () => { toMenu('home'); ui.show('court'); },
   arrange: () => arrangeTrays('pause'),
   arrangeReset: () => G.arranger && G.arranger.reset([...G.entry.stageDef.trays]),
   // 阵型: the whole counter is set out in another way, and stays so in this venue
@@ -479,7 +497,7 @@ const callbacks = {
     if (id && isUnlocked(G.save, id, data)) ui.show('intro', { level: LEVELS.get(id).level });
     else toMenu('map', id ? { stageId: LEVELS.get(id).stageId } : undefined);
   },
-  toMap: (stageId) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId } : undefined),
+  toMap: (stageId, round) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId, round } : undefined),
   toHome: () => {
     // left before anything was served: the stamina this level cost comes back
     if (G.mode === 'play' && !G.ended && G.sim && G.sim.state.served === 0) { life.refundLevel(); keep(null); }
@@ -554,6 +572,7 @@ const callbacks = {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
     store.save(G.save);
   },
+  takeSheet: (recipe, level) => { const res = plus.cheatsheet.takeSheet(G.save, recipe, level, life.now(), data); if (res.ok) { audio.play('perfect'); keep(null); } return res; },
   // Skills and packets during a level, bags and the collection between levels.
   useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),
   tapPacket: (uid) => extraAct({ kind: 'packet', id: 0 }, () => G.sim.tapPacket(uid)),
@@ -720,6 +739,7 @@ function handle(evt) {
   if (evt.type === 'itemServed') audio.play(evt.perfect ? 'perfect' : soundOf(stationOfSlot(evt.from)).serve || 'serve');
   else if (evt.type === 'add') audio.play(soundOf(stationOfSlot(evt.slotId)).add || 'add');
   else if (SOUND_FOR[evt.type]) audio.play(SOUND_FOR[evt.type]);
+  if (evt.type === 'helped' && !G.helped) { G.helped = true; G.skillsUsed++; }     // a skill that works by itself was used as well
   if (evt.type === 'customerPaid') audio.play('happy');
   if (evt.type === 'regularServed') {
     plus.collection.befriend(G.save, evt.id);
@@ -795,7 +815,8 @@ function frame(now) {
   let simDt = 0;
   if (playing && !G.paused) {
     const step = G.tutorial && G.tutorial.current;
-    const frozen = step && step.until === 'tap';
+    const frozen = step && (step.until === 'tap' || step.still === true);      // still: only one thing can be tapped
+    G.sim.state.flags.noHelp = !!G.tutorial && !G.tutorial.done;              // 帮手 stays out of a lesson
     simDt = frozen ? 0 : dt;
     if (simDt) G.sim.update(simDt);
     if (G.tutorial) G.tutorial.update(dt);

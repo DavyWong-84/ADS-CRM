@@ -18,6 +18,9 @@
 
 export const MAX_LEVEL = 100;
 export const VENUES = 15, ROUNDS = 3, LEVELS_IN_ROUND = 10, LEVELS_IN_VENUE = ROUNDS * LEVELS_IN_ROUND;
+// So many dishes come up in one level at the most, by the place of the venue on the road: one more with each venue, four for good.
+export const DISHES_AT_ONCE = [2, 3, 4];
+export const dishesAtOnce = (venue) => DISHES_AT_ONCE[Math.min(venue, DISHES_AT_ONCE.length - 1)];
 export const NEW_LEVELS_A_DAY = 3;                               // a venue in ten days: 90 levels and level 50 in the first month
 /** The day (0 = the first) on which the ordinary player comes to level `n` of the game, 1 to 450. */
 export const dayOf = (n) => (n - 1) / NEW_LEVELS_A_DAY;

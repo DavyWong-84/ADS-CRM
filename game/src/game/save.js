@@ -41,6 +41,8 @@ export function defaultSave() {
     mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
     week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
     opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
+    sheets: [],                                                         // 小抄 (cheatsheet.js)
+    court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
     staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },      // staff.js
@@ -119,6 +121,11 @@ function readSave(text) {
     save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') } };
   }
   if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
+  if (Array.isArray(raw.sheets)) save.sheets = [...new Set(raw.sheets.filter((id) => word(id) !== undefined))].slice(0, 3);
+  if (isRecord(raw.court)) {
+    const { best, paid, menu, day } = raw.court;
+    save.court = { best: count(best) ?? 0, paid: count(paid) ?? 0, menu: (Array.isArray(menu) ? menu : []).filter((id) => word(id) !== undefined).slice(0, 8), day: word(day) ?? '' };
+  }
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {

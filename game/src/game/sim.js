@@ -282,15 +282,17 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     flags: { noPatience: false, noBurn: false, noSpawn: false, noActions: false },
     // null in the plain game. on: seconds left of a running skill; uses: how often each can still be used
     skills: powers ? {
-      uses: Object.fromEntries(Object.entries(powers.skills).map(([id, skill]) => [id, skill.uses])),
+      // of a passive one (powers.js: 帮手) the portions it still does by itself
+      uses: Object.fromEntries(Object.entries(powers.skills).map(([id, skill]) => [id, skill.passive ? skill.uses * skill.value : skill.uses])),
       on: { freeze: 0, boost: 0, double: 0 },
-      helping: 0,          // portions the helper still has to do
     } : null,
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
   const packetDice = seededRandom(seed * 31 + 7);
   const twiceDice = seededRandom(seed * 47 + 11);
+  let helperRest = 0;         // seconds until 帮手 begins another portion
+  const openWaits = new Map(); // how long an order was seen that nobody has begun: { item: seconds }
   let packetsLeft = powers?.packet?.perLevel ?? 0;
   let packetsMissed = 0;      // customers in a row who could have left one and did not
   const isOn = (skill) => state.skills !== null && state.skills.on[skill] > 0;
@@ -557,7 +559,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   function takePacket(packet) {
     state.packets.splice(state.packets.indexOf(packet), 1);
     const gift = packet.gift.kind === 'money' && isOn('double') ? { ...packet.gift, amount: packet.gift.amount * 2 } : packet.gift;
-    if (gift.kind === 'use') state.skills.uses[gift.skill] += gift.count;
+    if (gift.kind === 'use') state.skills.uses[gift.skill] += gift.count * (powers.skills[gift.skill].passive ? powers.skills[gift.skill].value : 1);
     if (gift.kind === 'money') state.money = roundMoney(state.money + gift.amount);
     emit('packetTaken', { uid: packet.uid, pos: packet.pos, gift });
   }
@@ -581,28 +583,34 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       state.skills.on[id] = Math.max(0, state.skills.on[id] - dt);
       if (state.skills.on[id] === 0) emit('skillEnd', { id });
     }
-    if (state.skills.helping > 0 && helpOnce()) state.skills.helping--;
+    if (!(state.skills.uses.helper > 0) || state.flags.noActions || state.flags.noHelp) return;
+    helperRest = Math.max(0, helperRest - dt);
+    if (helpOnce(dt)) { state.skills.uses.helper--; helperRest = powers.skills.helper.passive.every; }
   }
 
-  // The helper finishes the ingredients of the most urgent order that has a station (or can
-  // get an empty one) and puts it on the fire. False when there is nothing to do right now.
-  function helpOnce() {
-    const { items, builds, uncovered } = planKitchen();
+  // 帮手, by himself: takes an empty station and puts an order on the fire that nobody has begun for a while,
+  // the most urgent one there is a station for. What the player has begun is left alone. False when he did nothing.
+  function helpOnce(dt) {
+    const { items, uncovered } = planKitchen();
+    for (const item of openWaits.keys()) if (!uncovered.has(item)) openWaits.delete(item);
+    // 老样子 that was not told yet is the player's to remember
+    for (const customer of state.customers) if (customer?.secret) for (const item of customer.items) uncovered.delete(item);
+    for (const item of uncovered) openWaits.set(item, (openWaits.get(item) ?? 0) + dt);
+    if (helperRest > 0) return false;
     for (const item of items) {
-      const { station } = variantByKey.get(item.key);
-      const slot = builds.get(item)
-        ?? (uncovered.has(item) ? state.slots.find((s) => s.state === 'empty' && s.station === station) : null);
-      if (!slot || slot.dish) continue;
+      if (!uncovered.has(item) || openWaits.get(item) < powers.skills.helper.passive.wait) continue;
+      const { station } = variantByKey.get(item.key), { heat } = data.STATIONS[station];
+      const slot = state.slots.find((s) => s.state === 'empty' && s.station === station);
+      if (!slot || (!heat && !findOutlet(item.key))) continue;
       const steps = stepsToward(slot, item.key);
-      const heat = data.STATIONS[slot.station].heat;
-      if (!steps.length && !heat) continue;     // a mixed drink that waits for its customer
+      if (!steps.length) continue;
+      slot.helped = true;
       for (const id of steps) {
         if (slot.state === 'building' && !isSettled(slot)) slot.pending.push(id);
         else enter(slot, id);
       }
       refresh(slot);
       emit('helped', { slotId: slot.id });
-      if (!heat && !findOutlet(item.key)) return true;
       slot.dish = slot.match;
       refresh(slot);
       if (isSettled(slot)) fire(slot);
@@ -613,13 +621,10 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   /** Why a skill cannot be used now, or null. */
   function skillBlock(id) {
+    if (powers.skills[id].passive) return 'by-itself';
     if (!(state.skills.uses[id] > 0)) return 'none-left';
-    if (state.skills.on[id] > 0 || (id === 'helper' && state.skills.helping > 0)) return 'running';
+    if (state.skills.on[id] > 0) return 'running';
     if (id === 'tea' && !state.customers.some((c) => c && c.state === 'waiting' && c.patience < 0.95)) return 'not-needed';
-    if (id === 'helper') {      // every order is on the fire already
-      const { uncovered, builds } = planKitchen();
-      if (!uncovered.size && !builds.size) return 'not-needed';
-    }
     return null;
   }
 
@@ -635,8 +640,6 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       for (const customer of state.customers) {
         if (customer && customer.state === 'waiting') customer.patience = Math.min(1, customer.patience + value);
       }
-    } else if (id === 'helper') {
-      state.skills.helping = value;
     } else {
       state.skills.on[id] = value;
     }
@@ -691,7 +694,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   }
 
   function reset(slot, toState) {
-    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0, twice: false });
+    Object.assign(slot, { state: toState, contents: [], pending: [], addT: 1, cookT: 0, doneT: 0, perfect: false, dish: null, cleanT: 0, twice: false, helped: false });
     refresh(slot);
   }
 

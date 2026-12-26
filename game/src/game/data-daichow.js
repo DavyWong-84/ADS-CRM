@@ -62,28 +62,28 @@ export const RECIPES = {
 const EVENING = ['uncle', 'auntie', 'office', 'student', 'rider'];
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
 
-// The second and third round (rounds.js): name, theme, dishes (null: everything), stars.
+// The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [
   ['开桌啦', 'calm', ['friedrice', 'kangkung', 'bkt'], [125, 250, 500]],
   ['球友聚餐', 'crowd', ['friedrice', 'gulurou', 'kangkung'], [155, 310, 620]],
   ['外卖大单', 'rush', ['friedrice', 'gulurou', 'bkt'], [190, 380, 760]],
   ['炒饭加虾', 'wishes', ['friedrice', 'sambalprawn', 'kangkung'], [170, 340, 680]],
-  ['阿公生日', 'family', null, [200, 400, 800]],
-  ['外地朋友来', 'tour', ['bkt', 'steamfish', 'sambalprawn'], [320, 640, 1280]],
+  ['阿公生日', 'family', ['friedrice', 'kangkung', 'bkt', 'steamfish'], [210, 420, 840]],
+  ['外地朋友来', 'tour', ['bkt', 'steamfish', 'sambalprawn'], [310, 620, 1240]],
   ['海鲜到货', 'crowd', ['steamfish', 'sambalprawn', 'kangkung'], [320, 640, 1280]],
-  ['夜班下工', 'rush', null, [270, 540, 1080]],
-  ['公司聚餐', 'family', null, [250, 500, 1000]],
-  ['十桌连开', 'feast', null, [300, 600, 1200]],
-  ['老客带新客', 'calm', null, [230, 460, 920]],
+  ['夜班下工', 'rush', ['friedrice', 'kangkung', 'bkt', 'gulurou'], [220, 440, 880]],
+  ['公司聚餐', 'family', ['friedrice', 'gulurou', 'steamfish', 'sambalprawn'], [250, 500, 1000]],
+  ['十桌连开', 'feast', ['friedrice', 'kangkung', 'bkt', 'sambalprawn'], [260, 520, 1040]],
+  ['老客带新客', 'calm', ['kangkung', 'bkt', 'gulurou', 'steamfish'], [250, 500, 1000]],
   ['镬不离火', 'crowd', ['friedrice', 'kangkung', 'gulurou', 'sambalprawn'], [250, 500, 1000]],
   ['赶场宵夜', 'rush', ['bkt', 'friedrice', 'gulurou'], [290, 580, 1160]],
   ['每碟都加料', 'wishes', ['friedrice', 'gulurou', 'bkt', 'steamfish'], [370, 740, 1480]],
-  ['两家拼桌', 'family', null, [300, 600, 1200]],
-  ['美食团来了', 'tour', null, [330, 660, 1320]],
+  ['两家拼桌', 'family', ['friedrice', 'kangkung', 'gulurou', 'steamfish'], [290, 580, 1160]],
+  ['美食团来了', 'tour', ['bkt', 'gulurou', 'steamfish', 'sambalprawn'], [430, 860, 1720]],
   ['校友回校日', 'school', ['friedrice', 'gulurou', 'sambalprawn'], [230, 460, 920]],
-  ['雨夜爆满', 'crowd', null, [400, 800, 1600]],
-  ['订婚宴', 'family', null, [320, 640, 1280]],
-  ['大炒之王', 'feast', null, [420, 840, 1680]],
+  ['雨夜爆满', 'crowd', ['friedrice', 'kangkung', 'bkt', 'sambalprawn'], [340, 680, 1360]],
+  ['订婚宴', 'family', ['friedrice', 'kangkung', 'steamfish', 'sambalprawn'], [320, 640, 1280]],
+  ['大炒之王', 'feast', ['friedrice', 'bkt', 'gulurou', 'sambalprawn'], [390, 780, 1560]],
 ];
 
 // `stars` are measured with tools/simtest.cjs.
@@ -110,29 +110,29 @@ export const STAGE = {
       stars: [90, 180, 360], intro: { mod: 'friedrice.prawn' } },
     { id: 'daichow-4', name: '咕噜肉', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.4,
       customers: 15, arrive: [2.7, 4.1], maxWaiting: 3, patience: 42, types: EVERYONE,
-      stars: [100, 200, 400], intro: { dish: 'gulurou' } },
+      stars: [105, 210, 420], intro: { dish: 'gulurou' } },
     { id: 'daichow-5', name: '清蒸鱼', recipes: ['friedrice', 'kangkung', 'gulurou', 'steamfish'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.4,
       customers: 15, arrive: [2.7, 4.1], maxWaiting: 3, patience: 44, types: EVERYONE,
       stars: [130, 260, 520], tutorial: 'steamer', intro: { dish: 'steamfish' } },
-    { id: 'daichow-6', name: '一家大小', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'steamfish'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.55,
+    { id: 'daichow-6', name: '一家大小', recipes: ['friedrice', 'kangkung', 'bkt', 'steamfish'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.55,
       customers: 16, arrive: [2.6, 4], maxWaiting: 3, patience: 42, types: EVERYONE,
       stars: [160, 320, 640] },
-    { id: 'daichow-7', name: '参巴虾', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.5,
+    { id: 'daichow-7', name: '参巴虾', recipes: ['friedrice', 'bkt', 'gulurou', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.4, twoItems: 0.5,
       customers: 20, arrive: [2.5, 3.8], maxWaiting: 3, patience: 40, types: EVERYONE,
-      stars: [165, 330, 660], intro: { dish: 'sambalprawn' } },
-    { id: 'daichow-8', name: '周末夜', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'steamfish', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.45, twoItems: 0.5,
+      stars: [175, 350, 700], intro: { dish: 'sambalprawn' } },
+    { id: 'daichow-8', name: '周末夜', recipes: ['friedrice', 'gulurou', 'steamfish', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.45, twoItems: 0.5,
       customers: 20, arrive: [2.4, 3.6], maxWaiting: 3, patience: 36, types: EVERYONE,
-      stars: [195, 390, 780] },
-    { id: 'daichow-9', name: '喜酒外卖', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'steamfish', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.5, twoItems: 0.6,
+      stars: [200, 400, 800] },
+    { id: 'daichow-9', name: '喜酒外卖', recipes: ['friedrice', 'kangkung', 'gulurou', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.5, twoItems: 0.6,
       customers: 22, arrive: [2.2, 3.4], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [220, 440, 880] },
-    { id: 'daichow-10', name: '满堂红', recipes: ['friedrice', 'kangkung', 'bkt', 'gulurou', 'steamfish', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.5, twoItems: 0.6,
+      stars: [165, 330, 660] },
+    { id: 'daichow-10', name: '满堂红', recipes: ['friedrice', 'bkt', 'steamfish', 'sambalprawn'], mods: ['friedrice.prawn'], modChance: 0.5, twoItems: 0.6,
       customers: 26, arrive: [2, 3.2], maxWaiting: 3, patience: 34, types: EVERYONE,
-      stars: [270, 540, 1080] },
+      stars: [310, 620, 1240] },
   ],
 };
 
-STAGE.levels.push(...laterLevels('daichow', STAGE.levels, LATER, STAGE.recipes));
+STAGE.levels.push(...laterLevels('daichow', STAGE.levels, LATER));
 
 export const UPGRADES = [
   { id: 'fire', name: '猛火炉头', desc: '火力更猛，炒得快也煲得快', levels: [{ cost: 300, effect: { cookMul: 0.85 } }, { cost: 860, effect: { cookMul: 0.85 } }] },

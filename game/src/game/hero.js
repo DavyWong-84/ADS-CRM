@@ -40,7 +40,7 @@ export const TALENTS = {
   chen: { name: '十年老手', key: 'quick', line: (by) => t`煮快 ${share(by)}` },
   lin: { name: '人缘好', key: 'tip', line: (by) => t`小费 +${share(by)}` },
   mei: { name: '贴心', key: 'wait', line: (by) => t`客人多等 ${share(by)}` },
-  hui: { name: '快手快脚', key: 'heat', line: (by) => t`上菜利落，镬气涨快 ${share(by)}` },
+  hui: { name: '快手快脚', key: 'heat', line: (by) => t`镬气涨快 ${share(by)}` },
 };
 export const TALENT_MAX = TALENT_STEPS.length;
 /** What the talent of one of the four does at a level, in words. */

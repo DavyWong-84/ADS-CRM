@@ -22,9 +22,10 @@ import { prefersLessMotion } from './dom.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'draw', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'mail', 'pass', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'draw', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'mail', 'pass', 'court', 'tryout'];
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
-const TOAST_MS = 3800;         // long enough to read two lines while cooking
+const TOAST_MS = [1500, 95, 3800];      // so long, and so long per character, but no longer than
+const DOUBLE_TAP_MS = 380, DOUBLE_TAP_PX = 24;
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
 // Body text uses the device's own Chinese font (see --tk-font-body in ui.css).
@@ -115,6 +116,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   let sheets = [];               // { name, params } of the open sheets, bottom to top
   let paused = false;
   let toastTimer = 0;
+  let toastAt = -1e9;
 
   const sfx = (name) => { if (audio) audio.play(name); };
 
@@ -193,6 +195,15 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
+  // A double tap is one tap: when the first one has changed what lies under the finger, the second does not
+  // press the big button that is there now (the next step to buy, a window that opens again).
+  let lastTap = { at: -1e9, x: 0, y: 0, on: null };
+  window.addEventListener('click', (e) => {
+    const on = root.contains(e.target) ? e.target.closest('button') : null, now = performance.now(), near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
+    const again = now - lastTap.at < DOUBLE_TAP_MS && near && e.detail > 0;
+    if (again && on && on !== lastTap.on && on.matches('.tk-btn, [data-once]')) { e.stopPropagation(); e.preventDefault(); return; }
+    lastTap = { at: now, x: e.clientX, y: e.clientY, on };
+  }, { capture: true });
 
   // Re-render a screen in place, keeping the scroll position of its list.
   function rerender(screen, params) {
@@ -269,6 +280,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   }
 
   function show(screen, params = {}) {
+    if (performance.now() - toastAt > 400) toastBox.replaceChildren();       // what was said on the page before stays there
     if (SHEETS.includes(screen)) {
       openSheet(screen, params);
       return;
@@ -302,7 +314,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
       holdTaps(screen === 'result' ? BILL_HOLD_MS : 300);
       if (screen === 'reward') toastBox.replaceChildren();     // a tip left over from the bill: this moment is about the shop
       if (screen === 'hud') {
-        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null);
+        hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null, params.sheets ?? []);
         menus.levelStarted(params.level);
       } else {
         menus[screen].render(params);
@@ -330,7 +342,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     toastBox.classList.toggle('is-top', top !== null);
     toastBox.style.top = top === null ? '' : `calc(var(--tk-safe-t) + ${top}px)`;
     toastBox.replaceChildren(h('div', { class: 'tk-toast' }, text));
-    toastTimer = setTimeout(() => toastBox.replaceChildren(), TOAST_MS);
+    toastAt = performance.now();
+    toastTimer = setTimeout(() => toastBox.replaceChildren(), Math.min(TOAST_MS[2], TOAST_MS[0] + TOAST_MS[1] * String(text).length));
   }
 
   return {

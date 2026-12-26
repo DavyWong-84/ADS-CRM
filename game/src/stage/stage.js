@@ -374,6 +374,15 @@ export function createStage({ canvas, styleName = 'night' }) {
     return proto.clone(true);
   }
 
+  // Whose way of cooking this is: in the food court dishes of several venues are made on one stove.
+  function venueOf(type, contents) {
+    const { level, data, venue } = b;
+    if (!level || !level.court) return venue;
+    const makes = (id) => { const { station, steps, mods } = data.RECIPES[id]; return station === type && contents.every((one) => steps.includes(one) || Object.values(mods || {}).some(({ add }) => add === one)); };
+    const recipe = level.recipes.find(makes);
+    return Object.keys(data.STAGES).find((id) => data.STAGES[id].recipes.includes(recipe)) || venue;
+  }
+
   // Show `contents` in a station. cooked 0..1, burnt = ruined.
   function showFood(slot, contents, cooked, burnt) {
     const key = contents.join(',') + '|' + cooked.toFixed(2) + '|' + (burnt ? 1 : 0);
@@ -383,7 +392,7 @@ export function createStage({ canvas, styleName = 'night' }) {
     if (slot.food) { holder.remove(slot.food); disposeTree(slot.food); slot.food = null; }
     if (!contents.length) return;
     try {
-      slot.food = Foods.stationFood(b.venue, slot.type, contents, { ...slot.rig.foodOpts, cooked, burnt, seed: 3 + slot.id.length + contents.length });
+      slot.food = Foods.stationFood(venueOf(slot.type, contents), slot.type, contents, { ...slot.rig.foodOpts, cooked, burnt, seed: 3 + slot.id.length + contents.length });
     } catch (e) {
       // a combination the food artists did not draw must not stop the game: the station just looks empty
       console.warn('[stage] ' + e.message);
