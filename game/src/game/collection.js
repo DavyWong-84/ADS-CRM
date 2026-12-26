@@ -17,6 +17,7 @@ import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, TEMPERS, GREET, REGUL
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, chestSlots, chestState } from './growth.js';
 import { LEVELS_IN_ROUND } from './balance.js';
+import { addStock } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
@@ -150,7 +151,7 @@ function pickWeighted(weights, random) {
   return entries[entries.length - 1][0];
 }
 
-const shardGift = (save, data, random, count) => ({ kind: 'shards', skill: pick(neededSkills(save, data), random), count });
+export const shardGift = (save, data, random, count) => ({ kind: 'shards', skill: pick(neededSkills(save, data), random), count });
 
 // Shards go to skills that can still grow, as long as there is one.
 function neededSkills(save, data) {
@@ -205,6 +206,7 @@ export function keepGift(save, gift) {
   if (gift.kind === 'look') { const { slot } = LOOKS[gift.look]; save.kit.gear[slot] = Math.max(1, gearLevel(save, slot)); save.kit.wear[slot] = gift.look; }
   if (gift.kind === 'pieces') save.kit.pieces[gift.slot] = (save.kit.pieces[gift.slot] ?? 0) + gift.count;
   if (gift.kind === 'shards') save.kit.shards[gift.skill] = (save.kit.shards[gift.skill] ?? 0) + gift.count;
+  if (gift.kind === 'stock') addStock(save, gift.id, gift.count);
 }
 
 /** Opens 1 or 5 bags; free = without paying (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
@@ -224,7 +226,7 @@ export function openBags(save, count, data, random, { free = false } = {}) {
 /* ---------------------------------------------------------------- chests */
 
 /** What the three parts of a chest hold: coins (a share of what three stars ask in its last level), shards, pieces of gear. */
-export const CHEST = { coins: 0.5, shards: 4, pieces: 4 };
+export const CHEST = { coins: 0.5, shards: 4, pieces: 4, stock: [['brick', 2], ['wood', 2], ['tile', 1]] };
 const CHEST_PARTS = [
   (save, slot) => ({ kind: 'coins', amount: Math.round((slot.levels.at(-1).stars[2] * CHEST.coins) / 10) * 10 }),
   (save, slot, data, random) => shardGift(save, data, random, CHEST.shards),
@@ -241,6 +243,8 @@ export function roundChest(save, starsBefore, levelId, data, random) {
     if (!slot) continue;
     const had = chestState({ stars: starsBefore }, slot).got, state = chestState(save, slot);
     const gifts = CHEST_PARTS.slice(had, state.got).map((part) => part(save, slot, data, random));
+    // from the second venue on (there is a building to build up by then) each part comes with a little building material
+    if (data.STAGE_ORDER.indexOf(stageId) > 0) for (let part = had; part < state.got; part++) { const [id, count] = CHEST.stock[part]; gifts.push({ kind: 'stock', id, count }); }
     for (const gift of gifts) keepGift(save, gift);
     return { slot, state, gifts };
   }

@@ -34,6 +34,8 @@ export function defaultSave() {
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
     gifts: 0,
     shops: {},                                                          // business.js
+    stock: {},                                                          // building materials (staff.js)
+    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], crates: 0, hires: 0 },      // staff.js
     ever: { counts: {}, dishes: {} },                                   // records.js
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
@@ -95,6 +97,18 @@ function readSave(text) {
   }
   save.gifts = count(raw.gifts) ?? 0;
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
+  save.stock = cleanMap(raw.stock, count);
+  if (isRecord(raw.staff)) {
+    const { next, list, posts, jobs, day, done, crates, hires } = raw.staff, ids = new Set();
+    const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
+      .map(({ id, grade, perk, face, attr }) => ({ id, grade, perk, face: count(face) ?? 0, attr: word(attr) ?? 'craft' }));
+    save.staff = {
+      next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
+      posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
+      jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
+      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], crates: count(crates) ?? 0, hires: count(hires) ?? 0,
+    };
+  }
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
   save.skip = amount(raw.skip) ?? 0;
   return save;

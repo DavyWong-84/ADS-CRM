@@ -73,3 +73,41 @@ const HOME_ART = {
 };
 /** map | daily | album | shop | hero | recipes | friends | tools */
 export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
+
+/* ------------------------------------------------- staff and building materials */
+
+/** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
+export const GRADE_COLOURS = ['#F4EFE3', '#3DBE6E', '#FFD23F', '#E5342B', '#F2A100'];
+const SKIN = ['#F3B184', '#E39C6C', '#F8CBA6'], HAIR = ['#2A1A14', '#5B3A1E', '#8A8A93', '#1B1535'];
+/** A member of staff: a face under a cook's hat, the band in the colour of the grade; a star on it for the highest. */
+export function staffIcon({ grade, face }) {
+  const skin = SKIN[face % SKIN.length], hair = HAIR[face % HAIR.length], long = face % 2 === 1;
+  return picture('tkl-svg',
+    (long ? shape('M9.5 28C8.5 19 15 15 24 15S39.5 19 38.5 28C38.5 35 36 39.500 33 41H15C12 39.500 9.500 35 9.500 28Z', hair, 2.2) : '')
+    + disc(24, 30, 12, skin, 2.4)
+    + (long ? '' : flat('M12.6 26C14 21.500 18.500 20 24 20S34 21.500 35.4 26C30 23.500 18 23.500 12.6 26Z', hair))
+    + dot(19.6, 30.5, 1.7, INK) + dot(28.4, 30.5, 1.7, INK) + dot(16.6, 34, 2, 'rgba(229, 52, 43, 0.3)') + dot(31.4, 34, 2, 'rgba(229, 52, 43, 0.3)')
+    + line('M20.500 35.6C22.800 37.4 25.2 37.4 27.500 35.6', INK, 1.8, 'stroke-linecap="round"')
+    + shape('M13.500 20C8 19 7.500 10.500 13.500 9.500C14.500 4.200 21 3.500 24 7C27 3.500 33.500 4.200 34.500 9.500C40.500 10.500 40 19 34.500 20Z', '#FFFDF3', 2.4)
+    + shape('M13 18.500H35V23H13Z', GRADE_COLOURS[grade], 2.2)
+    + (grade === 4 ? flat(STAR(24, 13, 4.6), '#F2A100') : ''));
+}
+
+const STOCK_ART = {
+  // 砖头: three courses of red brick
+  brick: () => shape('M5 12H43V38H5Z', '#D2603A', 2.4) + line('M5 20.7H43M5 29.300H43M17 12V20.7M31 12V20.7M11 20.7V29.300M24 20.7V29.300M37 20.7V29.300M17 29.300V38M31 29.300V38', INK, 1.8),
+  // 木料: two planks, one across the other
+  wood: () => `<g transform="rotate(-20 24 24)">${shape('M4 14H44V22.500H4Z', '#D9A45B', 2.4)}${line('M10 18.2H21M27 18.2H38', '#A86B35', 1.6)}</g><g transform="rotate(16 24 28)">${shape('M4 25H44V33.500H4Z', '#B97B3E', 2.4)}${line('M9 29.200H19M30 29.200H39', '#7A4A22', 1.6)}</g>`,
+  // 瓦片: a curved roof tile on its row
+  tile: () => shape('M5 31C5 19.500 13.500 11 24 11S43 19.500 43 31Z', '#C8553D', 2.4) + line('M14.500 31C14.500 24.500 18.700 19.500 24 19.500S33.500 24.500 33.500 31', INK, 2) + shape('M3 31H45V38.500H3Z', '#8E3526', 2.4),
+  // 霓虹灯: a sign board with glowing tubes
+  neon: () => shape('M9 8H39A3 3 0 0 1 42 11V31A3 3 0 0 1 39 34H9A3 3 0 0 1 6 31V11A3 3 0 0 1 9 8Z', '#2A1B4D', 2.4) + line('M13.500 27V15L19.500 27V15', '#FF5FA2', 2.8, 'stroke-linecap="round" stroke-linejoin="round"')
+    + line('M25 15H33M25 21H31M25 27H33M25 15V27', '#5BE0E6', 2.8, 'stroke-linecap="round"') + line('M17 34V42M31 34V42', INK, 2.4),
+};
+export const stockIcon = (id) => picture('tkl-svg', STOCK_ART[id]());
+/** 建材包: a wooden crate. */
+export const crateIcon = () => picture('tkl-svg', shape('M5 15H43V41H5Z', '#D9A45B', 2.4) + line('M5 23.700H43M5 32.300H43', '#A86B35', 2) + shape('M5 15L11 8H37L43 15Z', '#EBC078', 2.4)
+  + shape('M19 20H29V36H19Z', '#B97B3E', 2) + line('M24 20V36', INK, 1.6));
+/** 经营: a clipboard with ticks. */
+export const manageIcon = () => picture('tkl-svg', shape('M9 8H39A2.500 2.500 0 0 1 41.500 10.500V41A2.500 2.500 0 0 1 39 43.500H9A2.500 2.500 0 0 1 6.500 41V10.500A2.500 2.500 0 0 1 9 8Z', '#FFF4DC', 2.4) + shape('M17 4.500H31V11.500H17Z', GOLD, 2.2)
+  + line('M12.500 20L15.500 23L20.500 17M12.500 31L15.500 34L20.500 28', JADE, 2.8, 'stroke-linecap="round" stroke-linejoin="round"') + line('M25 20.500H35.500M25 31.500H35.500', INK, 2.4, 'stroke-linecap="round"'));

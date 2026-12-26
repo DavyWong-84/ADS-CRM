@@ -268,7 +268,7 @@ export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
   /* ----------------------------------------------------------------- cards */
   const face = (cls) => h('span', { class: `tkj-face ${cls}` }, h('img', { src: personPicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0]), alt: '', draggable: 'false', decoding: 'sync' }));
   // like on the home page: scaffolding until the venue trades, which it does from its first finished round on
-  const pictureOf = (id) => TOWN.shops[id][roundsDone(getSave(), id) ? 'open' : 'site'];
+  const pictureOf = (id) => TOWN.shops[id][roundsDone(getSave(), id) >= ROUNDS ? 'open' : 'site'];
   const dishes = (names) => h('span', { class: 'tkj-dishes' }, names.map((name, i) => [h('span', { class: 'tk-nowrap' }, i < names.length - 1 ? `${name} ·` : name), ' ']));
   const levels = ([first, last]) => h('span', { class: 'tkj-levels' }, t`第 ${first}–${last} 关`);
   const emblem = (id) => picture('tkj-emblem', EMBLEMS[id]?.() ?? '');

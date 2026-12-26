@@ -6,6 +6,7 @@
 // The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
 import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, HALF_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, daysFor } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
+import { staffPoints } from './staff.js';
 import { ownedDecor } from './growth.js';
 import { t } from '../lang/lang.js';
 
@@ -164,11 +165,11 @@ export function raiseGear(save, slot) {
 }
 export const gearReady = (save) => Object.keys(LOOK_SLOTS).some((slot) => gearState(save, slot).next?.ready === true);
 
-/** Everything that adds points: [{ kind: 'wear', slot, level, points: { charm: 4 } }, { kind: 'decor', id, version, points }]. */
+/** Everything that adds points: [{ kind: 'wear', slot, level, points: { charm: 4 } }, { kind: 'decor', id, version, points }, { kind: 'staff', points }]. */
 export function gear(save, data) {
   const worn = Object.keys(LOOK_SLOTS).map((slot) => ({ kind: 'wear', slot, level: gearLevel(save, slot), points: gearGives(slot, gearLevel(save, slot)).points }));
   const decor = Object.entries(ownedDecor(save, data)).map(([id, version]) => ({ kind: 'decor', id, version, points: { [DECOR_ATTR[id]]: DECOR_POINTS[version] } }));
-  return [...worn, ...decor].filter(({ points }) => Object.keys(points).length);
+  return [...worn, ...decor, { kind: 'staff', points: staffPoints(save) }].filter(({ points }) => Object.keys(points).length);
 }
 
 const strengthOf = (points) => Math.min(points, HALF_FROM) / 10 + Math.max(0, points - HALF_FROM) / 20;

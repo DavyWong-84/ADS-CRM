@@ -1,0 +1,81 @@
+/* 经营: staff and building materials (staffsheet.js). Prefix tkm-. */
+.tkm-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tkm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 12px 8px; }
+.tkm-tab { position: relative; min-height: 40px; padding: 4px 2px; border: 2px solid rgba(255, 244, 220, 0.3); border-radius: 10px; background: rgba(255, 244, 220, 0.08); color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
+.tkm-tab.is-current { border-color: var(--tk-yellow); background: rgba(255, 200, 50, 0.16); color: var(--tk-yellow); }
+.tkm-tab .tk-btn__dot { position: absolute; top: -4px; right: -4px; }
+.tkm-col { gap: 10px; padding-bottom: 24px; }
+.tkm-list, .tkm-odds, .tkm-stock { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tkm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 4px 2px 0; color: var(--tk-paper); font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); }
+.tkm-head small { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-body, inherit); opacity: 0.75; }
+.tkm-hint { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--tk-yellow); color: var(--tk-ink); font-size: var(--tk-fs-2); text-align: center; }
+.tkm-none, .tkm-note { margin: 0; padding: 4px 6px; color: var(--tk-paper); font-size: var(--tk-fs-2); line-height: 1.5; opacity: 0.85; }
+
+/* one member of staff: the edge in the colour of the grade */
+.tkm-one, .tkm-errand { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge); color: var(--tk-ink); }
+.tkm-one { border-left: 7px solid var(--grade); }
+.tkm-one.is-fresh { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 0 0 3px var(--tk-yellow); }
+.tkm-errand { grid-template-columns: 1fr auto; }
+.tkm-errand.is-sent { opacity: 0.6; }
+.tkm-errand.is-picking { box-shadow: 0 4px 0 var(--tk-paper-edge), 0 0 0 3px var(--tk-yellow); }
+.tkm-face { display: grid; place-items: center; width: 48px; height: 48px; border: 2px solid var(--tk-ink); border-radius: 50%; background: color-mix(in srgb, var(--grade) 45%, #fff); --tk-icon: 40px; }
+.tkm-who { display: grid; gap: 1px; min-width: 0; }
+.tkm-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 0; }
+.tkm-name strong { font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkm-name > span { font-size: var(--tk-fs-2); opacity: 0.75; }
+.tkm-grade { padding: 0 7px; border: 2px solid var(--tk-ink); border-radius: 999px; background: var(--grade); color: var(--tk-ink); font: 400 var(--tk-fs-1)/1.5 var(--tk-font-display); white-space: nowrap; }
+.tkm-attr { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; border-radius: 999px; background: rgba(42, 26, 20, 0.1); font-size: var(--tk-fs-1); line-height: 1.6; white-space: nowrap; --tk-icon: 14px; }
+.tkm-who small { font-size: var(--tk-fs-2); line-height: 1.35; }
+.tkm-who em { color: #0C7A55; font-size: var(--tk-fs-1); font-style: normal; line-height: 1.5; }
+.tkm-job.is-ready em { color: var(--tk-red); font-family: var(--tk-font-display); font-size: var(--tk-fs-2); }
+.tkm-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.tkm-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border: 2px solid rgba(42, 26, 20, 0.16); border-radius: 999px; font-size: var(--tk-fs-2); line-height: 1.5; white-space: nowrap; --tk-icon: 18px; }
+
+/* a venue and its seats */
+.tkm-venue { display: grid; gap: 6px; padding: 9px 10px; border: 2px solid rgba(255, 244, 220, 0.28); border-radius: 12px; background: rgba(255, 244, 220, 0.08); color: var(--tk-paper); }
+.tkm-venue p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font-size: var(--tk-fs-2); }
+.tkm-venue strong { font: 400 var(--tk-fs-4)/1.3 var(--tk-font-display); color: var(--tk-yellow); }
+.tkm-venue__hour { display: inline-flex; align-items: center; gap: 3px; --tk-icon: 16px; }
+.tkm-venue em { color: #7CF0B0; font-style: normal; }
+.tkm-seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tkm-seat { display: grid; justify-items: center; gap: 1px; min-height: 62px; padding: 5px 2px 3px; border: 2px solid var(--tk-ink); border-radius: 10px; background: color-mix(in srgb, var(--grade) 55%, #fff); color: var(--tk-ink); --tk-icon: 34px; }
+.tkm-seat small { overflow: hidden; max-width: 100%; font-size: var(--tk-fs-1); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.tkm-seat.is-free { border-style: dashed; border-color: rgba(255, 244, 220, 0.6); background: none; color: var(--tk-paper); align-content: center; }
+.tkm-plus { font: 400 24px/1 var(--tk-font-display); font-style: normal; }
+.tkm-seat.is-picking { border-color: var(--tk-yellow); border-style: solid; background: rgba(255, 200, 50, 0.2); color: var(--tk-yellow); }
+.tkm-train { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #FFF1C2; color: var(--tk-ink); font-size: var(--tk-fs-2); }
+.tkm-train p { margin: 0; }
+
+/* hiring, crates */
+.tkm-card { display: grid; gap: 9px; padding: 13px 14px; border-radius: var(--tk-r-paper); background: var(--tk-paper); box-shadow: 0 4px 0 var(--tk-paper-edge); color: var(--tk-ink); font-size: var(--tk-fs-2); }
+.tkm-card h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 400 var(--tk-fs-5)/1.2 var(--tk-font-display); --tk-icon: 30px; }
+.tkm-card p { margin: 0; line-height: 1.5; }
+.tkm-odds { gap: 4px; }
+.tkm-odds li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding: 3px 8px 3px 4px; border-left: 6px solid var(--grade, transparent); border-radius: 6px; background: rgba(42, 26, 20, 0.06); --tk-icon: 28px; }
+.tkm-odds b { font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); white-space: nowrap; }
+.tkm-odds span { font-variant-numeric: tabular-nums; text-align: right; }
+.tkm-odds small { grid-column: 4; min-width: 7.5em; font-size: var(--tk-fs-1); opacity: 0.8; text-align: right; }
+.tkm-odds--stock li { grid-template-columns: auto 1fr auto; --tk-icon: 24px; }
+.tkm-buy { width: 100%; --tk-icon: 24px; }
+.tkm-buy b { font-weight: 400; }
+.tkm-buy.is-short { --face: #E9D9B4; --edge: #BDA878; }
+.tkm-left { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; opacity: 0.8; }
+.tkm-got { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 8px; background: #FFF1C2; }
+.tkm-got em { color: #0C7A55; font-style: normal; }
+.tkm-stock { grid-template-columns: repeat(4, 1fr); }
+.tkm-stock li { display: grid; justify-items: center; padding: 8px 2px 6px; border-radius: 10px; background: var(--tk-paper); box-shadow: 0 3px 0 var(--tk-paper-edge); color: var(--tk-ink); --tk-icon: 36px; }
+.tkm-stock li.is-fresh { box-shadow: 0 3px 0 var(--tk-paper-edge), 0 0 0 3px var(--tk-yellow); }
+.tkm-stock b { font: 400 20px/1.2 var(--tk-font-display); }
+.tkm-stock small { font-size: var(--tk-fs-1); }
+
+/* on the page of a building (home.js): what the next step needs, who minds it */
+.tkh-stockrow { display: flex; flex-wrap: wrap; gap: 5px; }
+.tkh-stockneed { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 4px; border: 2px solid rgba(42, 26, 20, 0.16); border-radius: 999px; font-size: var(--tk-fs-2); line-height: 1.5; white-space: nowrap; --tk-icon: 20px; }
+.tkh-stockneed.is-short { border-color: var(--tk-red); color: var(--tk-red); }
+.tkh-team { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; }
+.tkh-team h3 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; font: 400 var(--tk-fs-4)/1.25 var(--tk-font-display); }
+.tkh-team h3 small { font: 400 var(--tk-fs-2)/1.3 var(--tk-font-body, inherit); color: #0C7A55; }
+.tkh-team__seats { display: flex; gap: 5px; }
+.tkh-team__seat { display: grid; place-items: center; width: 42px; height: 42px; border: 2px solid var(--tk-ink); border-radius: 50%; background: color-mix(in srgb, var(--grade) 50%, #fff); --tk-icon: 34px; }
+.tkh-team__seat.is-free { border-style: dashed; border-color: rgba(42, 26, 20, 0.4); background: none; color: rgba(42, 26, 20, 0.5); font: 400 22px/1 var(--tk-font-display); }
+.tkh-needs--plain { cursor: pointer; }

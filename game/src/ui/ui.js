@@ -20,7 +20,7 @@ import { createCoach } from './coach.js';
 import { stageOfLevel } from './venues.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'staff', 'tryout'];
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 

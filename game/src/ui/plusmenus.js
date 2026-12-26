@@ -6,16 +6,16 @@ import { levelNumber, chestState, roundsDone } from '../game/growth.js';
 import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
 import { cameTo } from '../game/save.js';
-import { staminaIcon, homeIcon, pieceIcon, chestIcon } from './lifeicons.js';
+import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon } from './lifeicons.js';
 import { bar } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus }) {
   const { SKILLS, TEMPERS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES, LOOK_SLOTS } = plus.powers;
   const { newIn, openSkills, levelSkills, skillInfo, bagSize, canGrow, endlessLevel, endlessOpen, endlessRecord } = plus.collection;
-  const { LEVELS_IN_ROUND, ROUND_INCOME } = plus.balance;
+  const { LEVELS_IN_ROUND, LEVELS_IN_VENUE } = plus.balance;
   // the first level that can be played once the first 不打烊 is open
-  const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[LEVELS_IN_ROUND].id;
+  const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[1]].levels[0].id;      // the first venue is done: it trades
   const ENDLESS_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[ENDLESS.openAfter].id;
   // extra uses chosen on the card of a level; paid for when that level starts (main.js)
   let shelfLevel = null, bought = {};
@@ -155,8 +155,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
         h('b', null, t`头家 ${level} 级`), bar(need ? into : 1, need ?? 1), h('span', null, t`经验 +${gained.xp}`)),
       gained.to > gained.from && h('p', { class: 'tkl-bill__up' }, h('b', { class: 'tk-stamp tk-stamp--big' }, t('升级了！')), t`多 ${gained.points} 点属性可以加`),
       names.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成：${names.join(t('、'))}`),
-      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开始自己做生意了，到主页收钱！`)),
-      gained.raised && h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[gained.raised.id].name}」第 ${gained.raised.round} 轮打完，现在每小时 ${gained.raised.hour} 金币`),
+      gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开张了！到主页收钱，学徒已经来看店`)),
       billChest(gained.chest));
   }
 
@@ -164,7 +163,8 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   // What the three parts of a chest hold (collection.js CHEST), and what came out of one.
   const CHEST_HOLDS = [() => coinIcon(), () => shardIcon('freeze'), () => pieceIcon('wok')];
   const chestGift = (gift) => (gift.kind === 'coins' ? [coinIcon(), t`金币 +${gift.amount}`]
-    : gift.kind === 'pieces' ? [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].name}碎片 ×${gift.count}`] : giftLabel(gift));
+    : gift.kind === 'pieces' ? [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].name}碎片 ×${gift.count}`]
+    : gift.kind === 'stock' ? [stockIcon(gift.id), `${plus.staff.MATERIALS[gift.id].name} ×${gift.count}`] : giftLabel(gift));
   // how to get more out of it, in one line
   const chestAdvice = (slot, state) => (state.got === 0 ? t`这 ${slot.levels.length} 关都过了就开第 1 格`
     : state.next === null ? t('三格都开了') : t`再 ${state.next - state.stars} 颗星，开第 ${state.got + 1} 格`);
@@ -186,17 +186,18 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     return chest.state.next === null ? null : h('p', { class: 'tkl-bill__line' }, chestIcon('shut'), t`宝箱 ${chest.state.stars}/${chest.slot.levels.length * 3} 颗星：${chestAdvice(chest.slot, chest.state)}`);
   }
 
-  /** The card behind the last level of a round: the venue begins to trade, or earns more. */
+  /** The card behind the last level of a round: how far the venue is from trading; behind the last round, that it does. */
   function roundCard(stageId, round) {
-    const done = roundsDone(getSave(), stageId) > round, last = levelNumber(data, stageId, (round + 1) * LEVELS_IN_ROUND - 1);
-    const shop = plus.business.shopState(getSave(), stageId, on.now()), more = Math.round(ROUND_INCOME * 100);
-    const [name, line] = round === 0
-      ? [done ? t('开张了') : t('开张营业'), done && shop ? t`现在每小时 ${shop.hour} 金币，到主页收钱` : t`过了第 ${last} 关，这间店就自己做生意：每小时都有金币`]
-      : [t`生意更旺 +${more}%`, done ? t`第 ${round + 1} 轮打完了，每小时多赚 ${more}%` : t`过了第 ${last} 关，每小时的收入多 ${more}%`];
-    return h('button', { class: 'tks-roundcard tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => (done ? on.toHome() : toast(t`先过第 ${last} 关`)) },
+    const done = roundsDone(getSave(), stageId) > round, last = levelNumber(data, stageId, LEVELS_IN_VENUE - 1), left = LEVELS_IN_VENUE - (round + 1) * LEVELS_IN_ROUND;
+    const shop = plus.business.shopState(getSave(), stageId, on.now());
+    const [name, line] = left > 0
+      ? [done ? t`第 ${round + 1} 轮打完了` : t`第 ${round + 1} 轮`, t`再过 ${left} 关，这间店就在主页开张`]
+      : [done ? t('开张了') : t('开张营业'), done && shop ? t`现在每小时 ${shop.hour} 金币，到主页收钱` : t`过了第 ${last} 关，这间店就在主页开张：每小时都有金币`];
+    const opens = left === 0 && done;
+    return h('button', { class: 'tks-roundcard tk-on' + (done ? ' is-done' : ''), type: 'button', onclick: () => (opens ? on.toHome() : toast(left > 0 ? line : t`先过第 ${last} 关`)) },
       h('span', { class: 'tks-roundcard__pic' }, homeIcon('shop')),
       h('span', { class: 'tks-roundcard__body' }, h('b', null, name), h('small', null, line)),
-      glyph(done ? 'next' : 'lock'));
+      glyph(opens ? 'next' : done ? 'check' : 'lock'));
   }
 
   // What the red packets of the run held, sums per thing.
@@ -244,7 +245,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
     { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
     { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
     { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
-    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店的头 ${LEVELS_IN_ROUND} 关过了，就在主页的街上开张，每小时都有收入；第 2、3 轮打完，每小时再多 ${Math.round(ROUND_INCOME * 100)}%。钱箱会满，记得回来收；金币多了还可以把房子扩建。` },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店 ${LEVELS_IN_VENUE} 关都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。扩建要金币和建材，员工看店会多赚：都在主页的「经营」里。` },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
     { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
@@ -254,7 +255,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   ].filter(({ from }) => cameTo(getSave(), from, data));
 
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), who: t('再选一次人物') };
+  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物') };
   const tryout = {
     el: h('section', { class: 'tk-overlay', hidden: true }),
     render() {

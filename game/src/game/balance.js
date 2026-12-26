@@ -95,8 +95,6 @@ export function laterRound(i) {
  * cost: of the first step, as a share of what three stars ask in the venue's tenth level; each further one `more` of that on top.
  */
 export const SECRET = { steps: 12, share: 0.02, cost: 0.5, more: 0.1 };
-/** Finished rounds of a venue bring its building so much more an hour each, on top of the first one's. */
-export const ROUND_INCOME = 0.5;
 
 // Measured on the fourth venue, the last one built; each one after it takes a little more.
 const LAST_BUILT = { n: 4, price: 30, tenth: 3600, hour: 300, cost: 3000 };

@@ -4,7 +4,7 @@
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { button, iconButton, sheetBar } from './parts.js';
 import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
-import { homeIcon, staminaIcon } from './lifeicons.js';
+import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, GRADE_COLOURS } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
@@ -110,6 +110,8 @@ export function createHome(ctx) {
     { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: () => false, go: () => show('bag') },
     { id: 'album', icon: () => homeIcon('album'), label: t('收藏'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
     { id: 'hero', icon: () => homeIcon('hero'), label: t('头家'), from: HERO_FROM, open: unlocked(HERO_FROM), dot: (save) => (heroRules.freePoints(save) > 0 ? t('有点数可以加') : heroRules.gearReady(save) && t('有东西可以升级')), go: () => show('hero') },
+    // staff and building materials: nothing of it shows before the first venue trades
+    { id: 'staff', icon: manageIcon, label: t('经营'), from: null, hidden: (save) => Object.keys(save.shops).length === 0, open: () => true, dot: (save) => plus.staff.staffWaiting(save, on.now()) && t('有人回来了'), go: () => show('staff') },
     { id: 'daily', icon: () => homeIcon('daily'), label: t('每日'), from: daily.DAILY_FROM, open: (save) => daily.dailyOpen(save, data), dot: (save) => daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿'), go: () => show('daily') },
   ];
   const enter = ({ open, from, label, go }) => {
@@ -265,7 +267,7 @@ export function createHome(ctx) {
         sideButton(homeIcon('recipes'), t('菜谱'), () => on.openRecipes(current)),
         sideButton(homeIcon('shop'), t('我的店'), () => show('myshop')),
       ].filter(Boolean) : []));
-      foot.replaceChildren(playButton(level), ...(begun ? [] : [h('i', { class: 'tkh-hand' }, glyph('hand'))]), h('nav', { class: 'tkh-dock' }, DOCK.map(dockButton)));
+      foot.replaceChildren(playButton(level), ...(begun ? [] : [h('i', { class: 'tkh-hand' }, glyph('hand'))]), h('nav', { class: 'tkh-dock' }, DOCK.filter(({ hidden }) => !hidden?.(save)).map(dockButton)));
       layout();
     },
     arrive() { opening = setTimeout(celebrate, OPENING_AFTER_MS); },
@@ -349,13 +351,30 @@ export function createHome(ctx) {
       h('div', { class: 'tkh-gains' },
         gain(coinIcon(), t('每小时'), big(shop.hour), big(next.hour)),
         gain(tillIcon(), t('钱箱能装'), next.hours === shop.hours ? t`${shop.hours} 小时` : shop.hours, next.hours === shop.hours ? null : t`${next.hours} 小时`)),
-      next.ready
+      h('div', { class: 'tkh-stockrow' }, next.needs.map(({ id, need, have }) => h('span', { class: 'tkh-stockneed' + (have < need ? ' is-short' : ''), 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，有 ${have}` }, stockIcon(id), `${have}/${need}`)),
+        next.seat && h('span', { class: 'tkh-stockneed' }, homeIcon('hero'), t('多 1 个员工位'))),
+      !next.ready ? null
+        : !next.staff.ok ? h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('staff', { tab: 'team', post: stageId }) }, manageIcon(), h('span', null, h('b', null, t`要 ${next.staff.need} 位员工看店才能扩建`), h('small', null, t`现在 ${next.staff.have} 位，点这里安排`)), glyph('next'))
+        : !next.stocked ? h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('staff', { tab: 'stock' }) }, stockIcon(next.needs.find(({ need, have }) => have < need).id), h('span', null, h('b', null, t('建材不够，还不能扩建')), h('small', null, t('点这里买建材包，派工也能拿到'))), glyph('next'))
+        : null,
+      next.ready && next.staff.ok && next.stocked
         ? h('button', { class: 'tk-btn tk-btn--yellow tkh-build tk-on' + (short > 0 ? ' is-short' : ''), type: 'button', onclick: () => improve(stageId) }, h('span', null, t('扩建')), coinIcon(), h('b', null, big(next.cost)), short > 0 && h('small', null, t`还差 ${big(short)}`))
-        : h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('hero') }, homeIcon('hero'), h('span', null, h('b', null, t`头家 ${next.hero} 级才能扩建`), h('small', null, t`现在 ${heroRules.heroLevel(getSave()).level} 级，多闯关就会升`)), glyph('lock')));
+        : next.ready ? null : h('button', { class: 'tkh-needs tk-on', type: 'button', onclick: () => show('hero') }, homeIcon('hero'), h('span', null, h('b', null, t`头家 ${next.hero} 级才能扩建`), h('small', null, t`现在 ${heroRules.heroLevel(getSave()).level} 级，多闯关就会升`)), glyph('lock')));
+  }
+  // Who minds the venue: its seats, and what they add.
+  function teamCard(stageId, shop) {
+    const save = getSave(), { ids, seats, income, hours } = shop.staff, add = [income > 0 && t`每小时 +${percent(income)}`, hours > 0 && t`钱箱 +${hours} 小时`].filter(Boolean).join(t('，'));
+    return h('div', { class: 'tkh-card tkh-team' },
+      h('h3', null, t`看店的员工 ${ids.length}/${seats}`, add && h('small', null, add)),
+      h('div', { class: 'tkh-team__seats' }, Array.from({ length: seats }, (_, i) => {
+        const one = save.staff.list.find(({ id }) => id === ids[i]);
+        return one ? h('span', { class: 'tkh-team__seat', style: { '--grade': GRADE_COLOURS[one.grade] } }, staffIcon(one)) : h('span', { class: 'tkh-team__seat is-free' }, '+');
+      })),
+      button(t('安排'), { variant: 'paper', cls: 'tk-btn--small', onclick: () => show('staff', { tab: 'team', post: ids.length < seats ? stageId : undefined }) }));
   }
   function improve(stageId) {
     const before = business.shopState(getSave(), stageId, on.now()), res = on.improveShop(stageId);
-    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : t('现在还不能扩建')); return; }
+    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'stock' ? t('建材不够，还不能扩建') : res.reason === 'staff' ? t`要 ${res.need} 位员工看店才能扩建` : t('现在还不能扩建')); return; }
     sfx('buy');
     setTimeout(() => sfx('star'), 260);
     // the sheet was drawn anew by now, with the building as it is
@@ -382,7 +401,8 @@ export function createHome(ctx) {
             shop && h('div', { class: 'tkh-show__level' }, h('b', null, t`${shop.level} 级`), bar(shop.level, shop.max), h('small', null, t`最高 ${shop.max} 级`)),
             shop && h('div', { class: 'tkh-show__hour' }, coinIcon(), h('p', null, h('b', null, big(shop.hour)), h('small', null, t('每小时'))),
               shop.more > 0 && h('span', { class: 'tkh-show__more', 'aria-label': t`头家的衣服多赚 ${percent(shop.more)}` }, lookIcon(heroRules.wornLook(getSave(), 'outfit')), `+${percent(shop.more)}`))),
-          till ? till.el : h('p', { class: 'tkh-card' }, t('这里的关卡都过了，就会自己做生意。')),
+          till ? till.el : h('p', { class: 'tkh-card' }, t`这里的 ${plus.balance.LEVELS_IN_VENUE} 关都过了，这间店才开张，自己做生意。`),
+          shop && teamCard(id, shop),
           shop && improveCard(id, shop),
           h('div', { class: 'tkh-ways' },
             button(t('去闯关'), { variant: 'paper', icon: 'map', cls: 'tk-btn--small', onclick: () => on.toMap(id) }),

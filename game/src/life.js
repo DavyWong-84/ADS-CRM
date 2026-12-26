@@ -3,9 +3,9 @@
 // costs and brings. The rules are in game/; main.js hands the results to the screens.
 import * as hero from './game/hero.js';
 import * as daily from './game/daily.js';
-import { collect, improveShop, openShops, shopState } from './game/business.js';
-import { roundChest } from './game/collection.js';
-import { roundsDone } from './game/growth.js';
+import { collect, improveShop, openShops, closeUnfinished, shopState } from './game/business.js';
+import { roundChest, shardGift, keepGift } from './game/collection.js';
+import * as staff from './game/staff.js';
 import { remember } from './game/records.js';
 
 const HOUR = 3600000;
@@ -42,6 +42,24 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
     retrain: () => run((save) => hero.retrain(save)),
     raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
+    // staff and building materials (game/staff.js)
+    buyCrate: () => run((save) => staff.buyCrate(save, now(), random), ({ price }) => ({ spend: price })),
+    hireStaff: () => run((save) => staff.hire(save, now(), random), ({ price }) => ({ spend: price })),
+    trainStaff: (grade) => run((save) => staff.train(save, grade)),
+    postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? staff.post(save, stageId, id, shop.level) : { ok: false, reason: 'closed' }; }),
+    unpostStaff: (id) => run((save) => staff.unpost(save, id)),
+    sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
+    // back from an errand: skill shards and stamina are booked here, the rest by the rule
+    collectErrand: (index) => run((save) => {
+      const res = staff.collectJob(save, now(), index);
+      if (!res.ok) return res;
+      const gifts = res.gifts.map(({ what, count }) => {
+        if (what === 'shards') { const gift = shardGift(save, data, random, count); keepGift(save, gift); return { what, count, skill: gift.skill }; }
+        if (what === 'stamina') daily.addStamina(save, data, now(), count);
+        return { what, count };
+      });
+      return { ...res, gifts };
+    }),
     /** Something is shown to the player once: true the first time it is asked for. */
     firstTime: (key) => {
       const { seen } = getSave();
@@ -63,6 +81,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     },
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
     coins: (save) => { save.coins += 10000; },
+    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, 20); },
     who: (save) => { save.hero.who = null; },
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
   };
@@ -72,14 +91,14 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
 
   /** Before anything is shown: saves from before all this, and venues that trade by now. True when the save was changed. */
   function begin(save) {
-    const caught = hero.heroCatchUp(save);
+    const caught = hero.heroCatchUp(save), closed = closeUnfinished(save, data);
     // whoever has played before there was a home page is told once what is new (ui/news.js)
     const told = save.seen.home === true;
     if (!told) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
-    return openShops(save, data, now()).length > 0 || caught || !told;
+    return openShops(save, data, now()).length > 0 || caught || closed || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
@@ -89,18 +108,18 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
    * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], raised: object|null, chest: object|null }}  for the bill: levels before and
-   *   after, venues that trade from now on, { id, round, hour } of one that earns more, collection.js roundChest
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null }}  for the bill: levels before and
+   *   after, venues that trade from now on, collection.js roundChest
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
-    const save = getSave(), rounds = roundsDone(save, stageId), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
+    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.playXp({ stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
     const to = hero.heroLevel(save).level;
-    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened: openShops(save, data, now()), raised: rounds > 1 && roundsDone({ stars: starsBefore }, stageId) < rounds ? { id: stageId, round: rounds, hour: shopState(save, stageId, now()).hour } : null };
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened: openShops(save, data, now()) };
   }
 
   return { callbacks, now, begin, payForLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

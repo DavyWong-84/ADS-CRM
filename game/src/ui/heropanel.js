@@ -178,7 +178,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       h('ul', { class: 'tkp-attrs' + (free > 0 ? '' : ' is-quiet') }, ATTR_ORDER.map((id) => attrRow(id, all[id], free))),
       h('div', { class: 'tkp-rule' },
         h('p', null, h('i', { class: 'is-own' }), t`自己的点：每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.HALF_FROM} 点效果减半`),
-        h('p', null, h('i', { class: 'is-gear' }), t`镬、时装、店里的装饰加的：每样最多 ${hero.GEAR_MAX} 点。一样属性全部加起来，${hero.ATTR_MAX} 点就满`),
+        h('p', null, h('i', { class: 'is-gear' }), t`镬、时装、店里的装饰和看店的员工加的：每样最多 ${hero.GEAR_MAX} 点。一样属性全部加起来，${hero.ATTR_MAX} 点就满`),
         reset),
       totals(save), skills(save)];
   }
