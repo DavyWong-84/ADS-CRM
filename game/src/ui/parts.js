@@ -1,5 +1,6 @@
 // Small building blocks shared by the menu screens and the sheets.
 import { h, glyph } from './dom.js';
+import { big } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 /**
@@ -17,7 +18,7 @@ export function iconButton(icon, label, onclick, cls = '') {
 }
 
 export function coins(amount) {
-  return h('div', { class: 'tk-coins', 'aria-label': t`金币 ${amount}` }, h('i', { class: 'tk-coin' }), h('span', null, String(amount)));
+  return h('div', { class: 'tk-coins', 'aria-label': t`金币 ${amount}` }, h('i', { class: 'tk-coin' }), h('span', null, big(amount)));
 }
 
 export function stars(count, cls = '') {

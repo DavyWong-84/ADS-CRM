@@ -29,6 +29,7 @@ let growth;
 let createTutorial;
 let powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
 let gemsOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
+let codesOf;                  // 礼包码 (codes.js)
 let heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
@@ -2177,6 +2178,193 @@ function dailyTests() {
   });
 }
 
+/* ---------------------------------------------------------------- 礼包码 */
+
+function codeTests() {
+  const CODE = 'VIP888888';        // the testers' code; the game's source holds its hash only
+  const PACK = { gems: 5000, coins: 1000000, stamina: 500, bags: 50, shards: 400, cards: 9, pieces: 800, stock: { brick: 250, wood: 120, tile: 60, neon: 20 }, staff: [4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0], level: 60 };
+  const everyFood = [...new Set(data.STAGE_ORDER.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))], venues = data.STAGE_ORDER;
+  const { SKILL_ORDER, LOOK_SLOTS } = powersOf, { MATERIAL_IDS } = staffOf;
+  // in the second round of the stall, as a player is after a week or two
+  const midSave = () => {
+    const save = saves.defaultSave();
+    for (const level of stage.levels.slice(0, 16)) save.stars[level.id] = 2;
+    Object.assign(save, { coins: 3860, gems: 15, stamina: { have: 23, at: NOON }, stock: { brick: 2 } });
+    save.hero = { who: 'mei', xp: xpFor(20) + 60, spent: { strength: 8, agility: 6, charm: 4 }, talent: 1 };
+    Object.assign(save.kit, { skillLv: { freeze: 2 }, shards: { freeze: 8, boost: 3 }, gear: { wok: 3 }, pieces: { wok: 15, outfit: 7 }, cards: { prawn: 3 } });
+    save.seen.hero = true;
+    return save;
+  };
+  const sum = (gifts, kind, item = () => true) => gifts.filter((gift) => gift.kind === kind && item(gift)).reduce((all, gift) => all + (gift.amount ?? gift.count), 0);
+  const memory = () => { const items = new Map(); return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } }; };
+
+  test('礼包码: the testers code gives its pack, all of it booked: 钻石, coins, stamina, shards of every skill, cards of every ingredient, pieces, materials, staff, level 60, 全部解锁, every venue trading', () => {
+    const save = midSave(), before = JSON.parse(JSON.stringify(save)), had = dailyOf.staminaState(save, data, NOON).have;
+    const res = codesOf.redeem(save, data, NOON, seededRandom(5), CODE);
+    assert.deepEqual([res.ok, res.id, res.level, res.unlocked], [true, 'tester1', { from: 20, to: PACK.level }, true]);
+    // what is given by name comes first, the fifty bags after it
+    const named = res.gifts.slice(0, -PACK.bags), bagged = res.gifts.slice(-PACK.bags);
+    assert.deepEqual(named, [
+      { kind: 'stamina', count: PACK.stamina }, { kind: 'gems', count: PACK.gems }, { kind: 'coins', amount: PACK.coins },
+      ...SKILL_ORDER.map((skill) => ({ kind: 'shards', skill, count: PACK.shards })),
+      ...everyFood.map((ingredient) => ({ kind: 'card', ingredient, count: PACK.cards })),
+      ...Object.keys(LOOK_SLOTS).map((slot) => ({ kind: 'pieces', slot, count: PACK.pieces })),
+      ...MATERIAL_IDS.map((id) => ({ kind: 'stock', id, count: PACK.stock[id] })),
+      ...PACK.staff.map((grade) => ({ kind: 'staff', grade, count: 1 })),
+    ]);
+    assert.ok(bagged.every(({ kind }) => ['coins', 'shards', 'card', 'pieces', 'look'].includes(kind)), 'bags hold what bags hold');
+    assert.ok(new Set(bagged.map(({ kind }) => kind)).size >= 3, 'and not the same thing fifty times');
+    // the save holds exactly what the gifts say
+    assert.equal(save.gems - before.gems, PACK.gems);
+    assert.equal(save.coins - before.coins, sum(res.gifts, 'coins'));
+    assert.ok(sum(bagged, 'coins') > 0 && save.coins - before.coins > PACK.coins);
+    assert.deepEqual([had, dailyOf.staminaState(save, data, NOON).have], [23, 23 + PACK.stamina]);
+    for (const id of SKILL_ORDER) {
+      const more = save.kit.shards[id] - (before.kit.shards[id] ?? 0);
+      assert.deepEqual([more >= PACK.shards, more], [true, sum(res.gifts, 'shards', ({ skill }) => skill === id)], id);
+    }
+    for (const slot of Object.keys(LOOK_SLOTS)) {
+      const more = save.kit.pieces[slot] - (before.kit.pieces[slot] ?? 0);
+      assert.deepEqual([more >= PACK.pieces, more], [true, sum(res.gifts, 'pieces', (gift) => gift.slot === slot)], slot);
+    }
+    for (const id of MATERIAL_IDS) assert.equal(save.stock[id] - (before.stock[id] ?? 0), PACK.stock[id], id);
+    // every venue trades, a first 学徒 in each; the twelve who came are free, every name and perk is met
+    assert.deepEqual([businessOf.shopsOpen(before, data), res.shops, Object.keys(save.shops)], [[], venues, venues]);
+    const free = staffOf.freeStaff(save);
+    assert.deepEqual([free.map(({ grade }) => grade), save.staff.list.length, new Set(free.map(({ face }) => face)).size, new Set(free.map(({ perk }) => perk)).size], [PACK.staff, PACK.staff.length + venues.length, staffOf.STAFF_NAMES.length, Object.keys(staffOf.PERKS).length]);
+    assert.equal(businessOf.closeUnfinished(save, data), false, 'and they stay open when the game is started again');
+    const cards = (kit) => Object.values(kit.cards).reduce((all, n) => all + n, 0);
+    assert.equal(cards(save.kit) - cards(before.kit), sum(res.gifts, 'card'));
+    for (const { look } of bagged.filter(({ kind }) => kind === 'look')) assert.ok(collection.ownsLook(save, look), look);
+    // the 头家: level 40 to the point, and the points of the twenty levels are his to give
+    assert.deepEqual(heroOf.heroLevel(save), { level: PACK.level, into: 0, need: heroOf.XP_NEXT[PACK.level] });
+    assert.equal(heroOf.freePoints(save), (PACK.level - 1) * heroOf.POINTS_PER_LEVEL - 18);
+    assert.ok(heroOf.train(save, data, 'craft', 5).ok && heroOf.freePoints(save) === (PACK.level - 1) * heroOf.POINTS_PER_LEVEL - 23, 'as after any level');
+    // everything is open, and the switch says so
+    assert.deepEqual([before.settings.unlockAll, save.settings.unlockAll], [false, true]);
+    assert.ok(saves.isUnlocked(save, data.STAGES.restaurant.levels.at(-1).id, data) && collection.openSkills(save, data).length === SKILL_ORDER.length);
+    assert.equal(save.seen['code:tester1'], true);
+  });
+
+  test('礼包码: stamina ends at its top, and the gift says what was really added', () => {
+    const save = midSave();
+    save.stamina = { have: 800, at: NOON };
+    const res = codesOf.redeem(save, data, NOON, seededRandom(5), CODE), { most } = dailyOf.STAMINA;
+    assert.deepEqual([dailyOf.staminaState(save, data, NOON).have, res.gifts.find(({ kind }) => kind === 'stamina')], [most, { kind: 'stamina', count: most - 800 }]);
+    const full = midSave();
+    full.stamina = { have: most, at: NOON };
+    assert.equal(codesOf.redeem(full, data, NOON, seededRandom(5), CODE).gifts.some(({ kind }) => kind === 'stamina'), false, 'nothing fits: no line for it');
+  });
+
+  test('礼包码: typed any way (small letters, spaces, dashes, full-width); once per save; a wrong or an empty one changes nothing', () => {
+    for (const typed of [' vip-888 888 ', 'vip888888', 'VIP 888-888', 'ＶＩＰ８８８８８８', 'Vip_888_888']) {
+      assert.equal(codesOf.normalize(typed), CODE, JSON.stringify(typed));
+      assert.equal(codesOf.redeem(midSave(), data, NOON, seededRandom(5), typed).ok, true, JSON.stringify(typed));
+    }
+    const save = midSave(), fresh = JSON.stringify(save);
+    for (const typed of ['', '   ', ' - ', null, undefined]) assert.deepEqual(codesOf.redeem(save, data, NOON, seededRandom(5), typed), { ok: false, reason: 'empty' }, JSON.stringify(typed));
+    for (const typed of ['VIP88888', 'VIP8888888', 'VIP888889', 'tester1', 'ＶＩＰ', '礼包码']) assert.deepEqual(codesOf.redeem(save, data, NOON, seededRandom(5), typed), { ok: false, reason: 'unknown' }, typed);
+    assert.equal(JSON.stringify(save), fresh, 'nothing was touched');
+    assert.ok(codesOf.redeem(save, data, NOON, seededRandom(5), CODE).ok);
+    const taken = JSON.stringify(save);
+    for (const typed of [CODE, ' vip-888 888 ']) assert.deepEqual(codesOf.redeem(save, data, NOON + DAY, seededRandom(6), typed), { ok: false, reason: 'used' });
+    assert.equal(JSON.stringify(save), taken, 'the second time gives nothing');
+  });
+
+  test('礼包码: what it gave and that it was taken are kept in the save', () => {
+    const save = midSave(), storage = memory(), store = saves.createStore(storage);
+    assert.ok(codesOf.redeem(save, data, NOON, seededRandom(5), CODE).ok);
+    store.save(save);
+    const again = saves.createStore(storage).load();
+    assert.deepEqual(again, save, 'read back as it was written: nothing of the pack is lost');
+    assert.deepEqual([again.seen['code:tester1'], again.settings.unlockAll, again.gems, heroOf.heroLevel(again).level, again.stock.neon], [true, true, 15 + PACK.gems, PACK.level, PACK.stock.neon]);
+    assert.deepEqual(codesOf.redeem(again, data, NOON + DAY, seededRandom(5), CODE), { ok: false, reason: 'used' }, 'also after the game was closed');
+  });
+
+  test('礼包码: a 头家 above level 60 stays where he is; 全部解锁 that was on is not named again', () => {
+    const save = midSave();
+    save.hero.xp = xpFor(77) + 31;
+    save.settings.unlockAll = true;
+    const res = codesOf.redeem(save, data, NOON, seededRandom(5), CODE);
+    assert.deepEqual([res.ok, res.level, res.unlocked, save.hero.xp, heroOf.heroLevel(save).level, save.settings.unlockAll], [true, undefined, undefined, xpFor(77) + 31, 77, true]);
+    const exact = midSave();
+    exact.hero.xp = xpFor(PACK.level);
+    assert.deepEqual([codesOf.redeem(exact, data, NOON, seededRandom(5), CODE).level, exact.hero.xp], [undefined, xpFor(PACK.level)]);
+  });
+
+  test('礼包码: a brand-new player can take it at once, and every page still has its numbers', () => {
+    for (const who of [null, ...heroOf.CHARACTER_ORDER]) for (const seed of [1, 2, 3]) {
+      const save = saves.defaultSave(), random = seededRandom(seed);
+      if (who) heroOf.choose(save, who);
+      const full = dailyOf.staminaState(save, data, NOON).have;        // by his 精力
+      const res = codesOf.redeem(save, data, NOON, random, CODE);
+      assert.deepEqual([res.ok, res.level, res.unlocked, save.gems, heroOf.freePoints(save)], [true, { from: 1, to: PACK.level }, true, PACK.gems, (PACK.level - 1) * heroOf.POINTS_PER_LEVEL]);
+      assert.equal(dailyOf.staminaState(save, data, NOON).have, full + PACK.stamina);
+      // what the pages read
+      for (const id of SKILL_ORDER) assert.ok(collection.skillInfo(save, id).ready && collection.upgradeSkill(save, id).ok, id);
+      for (const id of collection.openIngredients(save, data)) assert.ok(collection.materialInfo(save, id).cards >= 0);
+      for (const slot of Object.keys(LOOK_SLOTS)) {
+        const gear = heroOf.gearState(save, slot);
+        assert.ok(gear.have >= PACK.pieces && gear.next.ready && heroOf.raiseGear(save, slot).ok && LOOK_SLOTS[slot] && collection.worn(save, slot), slot);
+      }
+      assert.ok(Object.values(heroOf.attributes(save, data)).every(({ total }) => total >= 4 && total <= heroOf.ATTR_MAX));
+      assert.ok(dailyOf.dailyState(save, data, NOON).tasks.length && gemsOf.gemGoods(save, data).every(({ open }) => open) && collection.bagSize(save, data) && collection.bagCost(save, 1, data) > 0);
+      assert.deepEqual([businessOf.shopsOpen(save, data), staffOf.freeStaff(save).length], [venues, PACK.staff.length], 'every venue trades, and there are hands for them');
+      // what it brought is enough to take one skill, one ingredient and one piece of gear to the top
+      for (let i = 0; i < 40 && collection.skillInfo(save, 'freeze').ready; i++) collection.upgradeSkill(save, 'freeze');
+      assert.equal(collection.skillInfo(save, 'freeze').need, null);
+      for (let i = 0; i < 5 && collection.materialInfo(save, everyFood[0]).ready; i++) assert.ok(collection.craft(save, everyFood[0]).ok);
+      assert.equal(collection.materialInfo(save, everyFood[0]).need, null);
+      assert.ok(unlocksOf.takePresents(save, data, NOON, random).length > 0 && unlocksOf.takePresents(save, data, NOON, random).length === 0, 'what it opened brings its presents once, as with the switch');
+      // the switch can be turned off again: the save is as sound as before, with what it was given
+      save.settings.unlockAll = false;
+      assert.deepEqual([saves.isUnlocked(save, stage.levels[0].id, data), saves.isUnlocked(save, stage.levels[1].id, data), collection.openSkills(save, data), heroOf.heroLevel(save).level], [true, false, [], PACK.level]);
+      const storage = memory();
+      saves.createStore(storage).save(save);
+      assert.deepEqual(saves.createStore(storage).load(), save);
+    }
+  });
+
+  test('礼包码: the table names things the game has, and the code itself is not written in the game', () => {
+    const packs = codesOf.codePacks(), fs = require('node:fs'), source = fs.readFileSync(path.join(__dirname, '..', 'src', 'game', 'codes.js'), 'utf8');
+    assert.equal(new Set(packs.map(({ id }) => id)).size, packs.length, 'every code has an id of its own');
+    for (const pack of packs) {
+      assert.ok(Object.keys(pack.pieces ?? {}).every((slot) => LOOK_SLOTS[slot]) && Object.keys(pack.stock ?? {}).every((id) => staffOf.MATERIALS[id]), pack.id);
+      assert.ok((pack.heroLevel ?? 1) <= heroOf.MAX_LEVEL && !('coins' in (pack.reward ?? {})), `${pack.id}: coins stand beside the reward table, as a plain number`);
+    }
+    assert.equal(codesOf.hashOf(codesOf.normalize(CODE)).length > 8 && /^[0-9a-z]+$/.test(codesOf.hashOf(CODE)), true);
+    assert.equal(new RegExp(CODE, 'i').test(source) || /888\s*888/.test(source), false, 'only its hash');
+  });
+
+  test('礼包码: a long list of gifts is shown as few lines, each kind and thing once, the counts added up', () => {
+    const lines = codesOf.mergeGifts([
+      { kind: 'shards', skill: 'tea', count: 2 }, { kind: 'coins', amount: 40, size: 0 }, { kind: 'card', ingredient: 'egg', count: 1 }, { kind: 'stamina', count: 30 },
+      { kind: 'pieces', slot: 'wok', count: 3 }, { kind: 'coins', amount: 388, size: 2 }, { kind: 'pieces', slot: 'wok', count: 10, whole: 'enamel' }, { kind: 'look', look: 'apron' },
+      { kind: 'shards', skill: 'freeze', count: 4 }, { kind: 'shards', skill: 'tea', count: 3 }, { kind: 'gems', count: 5 }, { kind: 'stock', id: 'tile', count: 1 }, { kind: 'card', ingredient: 'egg', count: 2 },
+    ]);
+    assert.deepEqual(lines, [
+      { kind: 'gems', count: 5 }, { kind: 'coins', amount: 428 }, { kind: 'stamina', count: 30 }, { kind: 'shards', skill: 'tea', count: 5 }, { kind: 'shards', skill: 'freeze', count: 4 },
+      { kind: 'pieces', slot: 'wok', count: 13 }, { kind: 'stock', id: 'tile', count: 1 }, { kind: 'card', ingredient: 'egg', count: 3 }, { kind: 'look', look: 'apron' },
+    ]);
+    assert.deepEqual(codesOf.mergeGifts([...everyFood.slice(0, 8).map((ingredient) => ({ kind: 'card', ingredient, count: 2 })), { kind: 'staff', grade: 4, count: 1 }, { kind: 'staff', grade: 4, count: 1 }, { kind: 'staff', grade: 0, count: 1 }]),
+      [{ kind: 'staff', grade: 4, count: 2 }, { kind: 'staff', grade: 0, count: 1 }, { kind: 'cards', count: 16 }], 'cards of many ingredients are one line, staff one line a grade');
+    const save = midSave(), gifts = codesOf.redeem(save, data, NOON, seededRandom(5), CODE).gifts, merged = codesOf.mergeGifts(gifts);
+    assert.ok(merged.length < 30 && new Set(merged.map((gift) => JSON.stringify([gift.kind, gift.skill ?? gift.slot ?? gift.id ?? gift.ingredient ?? gift.look ?? gift.grade]))).size === merged.length);
+    assert.equal(sum(merged, 'coins') + sum(merged, 'shards') + sum(merged, 'pieces') + sum(merged, 'cards'), sum(gifts, 'coins') + sum(gifts, 'shards') + sum(gifts, 'pieces') + sum(gifts, 'card'));
+    assert.equal(gifts.length, 3 + SKILL_ORDER.length + everyFood.length + 2 + MATERIAL_IDS.length + PACK.staff.length + PACK.bags, 'the gifts themselves stay as they were booked');
+  });
+
+  test('礼包码: the home page takes it through life.js, and the save is stored only when something was given', () => {
+    const save = midSave();
+    let kept = 0;
+    const { callbacks } = lifeOf.createLife({ data, getSave: () => save, keep: () => { kept++; }, random: seededRandom(5) });
+    assert.deepEqual([callbacks.redeemCode('nothing').reason, callbacks.redeemCode('').reason, kept], ['unknown', 'empty', 0]);
+    const res = callbacks.redeemCode(' vip-888 888 ');
+    assert.deepEqual([res.ok, res.level.to, kept, heroOf.heroLevel(save).level], [true, PACK.level, 1, PACK.level]);
+    assert.deepEqual([callbacks.redeemCode(CODE).reason, kept], ['used', 1]);
+  });
+}
+
 function shopTests() {
   test('a finished venue trades: coins by the hour until the till is full, nothing is lost by collecting', () => {
     const save = saves.defaultSave();
@@ -3138,6 +3326,7 @@ async function loadAll() {
   lifeOf = await load('../life.js');
   gemsOf = await load('gems.js');
   unlocksOf = await load('unlocks.js');
+  codesOf = await load('codes.js');
   stage = data.STAGES.hawker;
 }
 
@@ -3196,6 +3385,7 @@ async function main() {
   powerTests();
   heroTests();
   dailyTests();
+  codeTests();
   shopTests();
   lifeTest();
 

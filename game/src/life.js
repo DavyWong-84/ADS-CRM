@@ -9,6 +9,7 @@ import * as staff from './game/staff.js';
 import { remember } from './game/records.js';
 import { buyGood } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
+import { redeem } from './game/codes.js';
 
 const HOUR = 3600000;
 
@@ -49,6 +50,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     openWeekChest: (index) => run((save) => daily.openWeekChest(save, data, now(), index, random)),
     takeOpening: () => run((save) => daily.takeOpening(save, data, now(), random)),
     buyGood: (id) => run((save) => buyGood(save, data, now(), id, random)),
+    // 礼包码 (game/codes.js): what was typed, as it was typed
+    redeemCode: (text) => run((save) => redeem(save, data, now(), random, text)),
     buySnack: () => run((save) => daily.buySnack(save, data, now())),
     openBags: (count) => run((save) => daily.buyBags(save, count, data, now(), random)),
     collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),

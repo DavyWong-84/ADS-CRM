@@ -21,8 +21,11 @@ const TILL_HOURS = [8, 10, 12, 16];                              // from level 1
 const COST_GROWTH = 1.42;
 const HERO_STEP = 5;                                             // level n of a building asks for a 头家 of level 5 (n - 1)
 
-/** Venues that trade: those whose levels are all done. Before that there is no shop to earn anything. */
-export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && roundsDone(save, id) >= ROUNDS);
+/**
+ * Venues that trade: those whose levels are all done. Before that there is no shop to earn anything.
+ * save.seen.allTrade: the testers' code (codes.js) opened every one of them, so that staff and materials can be tried.
+ */
+export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.seen.allTrade === true || roundsDone(save, id) >= ROUNDS));
 
 /** Venues that began to trade since the last call; from now on they earn, and a first 学徒 minds each. */
 export function openShops(save, data, now) {

@@ -10,7 +10,7 @@
 //   base screens   title | who | home | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
 //   sheets         shop | recipes | help | settings | bag | album | friends | news | venue | hero | daily |
-//                  stamina | tryout    open on top of whatever is showing,
+//                  stamina | gems | giftcode | staff | tryout    open on top of whatever is showing,
 //                  also on top of each other (settings -> help); closing one returns to
 //                  what is underneath
 import { h } from './dom.js';
@@ -22,7 +22,7 @@ import { prefersLessMotion } from './dom.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'staff', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'tryout'];
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
@@ -156,13 +156,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     setTimeout(() => chip.remove(), 1600);
   }
   // The hero's level and experience as last seen. In a level and on its bill nothing is said here: the
-  // bill shows both itself (plusmenus.js billLife).
+  // bill shows both itself (plusmenus.js billLife). Nor over the sheet of a gift code, which lists the level it brought.
   let heroSeen = null;
   function watchHero() {
     if (!save.hero) return;
     const before = heroSeen, { level } = plus.hero.heroLevel(save), xp = save.hero.xp;
     heroSeen = { level, xp };
-    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who') return;
+    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who' || sheets.some(({ name }) => name === 'giftcode')) return;
     xpChip(xp - before.xp);
     if (level > before.level) setTimeout(() => levelUp(level, (level - before.level) * plus.hero.POINTS_PER_LEVEL), 450);
   }

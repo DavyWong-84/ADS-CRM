@@ -255,8 +255,21 @@
 .tkh-top.has-gems .tkh-stamina { padding-right: 9px; }
 .tkh-top.has-gems .tkh-purse { flex: none; margin-left: 0; padding: 0 9px 0 5px; }
 @media (max-width: 385px) {
-  .tkh-top.has-gems { gap: 3px; }
+  .tkh-top.has-gems { gap: 2px; }
   .tkh-gems { gap: 2px; padding: 0 6px 0 3px; font-size: 15px; --tk-icon: 19px; }
-  .tkh-top.has-gems .tkh-stamina { padding-right: 6px; }
+  .tkh-top.has-gems .tkh-stamina { padding-right: 4px; }
   .tkh-top.has-gems .tkh-purse { padding: 0 6px 0 3px; }
+}
+/* A little wider (390, 412) the four have no room to spare either once the numbers are long (stamina filled past its limit by a
+   gift, thousands of 钻石, coins in 万): the gear was pushed off the screen. They stand as close as on a small phone. */
+@media (min-width: 386px) and (max-width: 439px) {
+  .tkh-top.has-gems { gap: 3px; padding-inline: 6px; }
+  .tkh-top.has-gems .tkh-level { width: 50px; }
+  .tkh-top.has-gems .tkh-stamina { gap: 1px; padding: 0 6px 0 2px; --tk-icon: 22px; }
+  .tkh-top.has-gems .tkh-stamina__text { min-width: 52px; }
+  .tkh-top.has-gems .tkh-stamina b { font-size: 15px; }
+  .tkh-top.has-gems .tkh-gems { gap: 2px; padding: 0 6px 0 3px; font-size: 15px; --tk-icon: 19px; }
+  .tkh-top.has-gems .tkh-purse { gap: 3px; padding: 0 6px 0 3px; --tk-icon: 21px; }
+  .tkh-top.has-gems .tkh-purse b { font-size: 15px; }
+  .tkh-top.has-gems .tkh-gear { width: 42px; height: 42px; }
 }

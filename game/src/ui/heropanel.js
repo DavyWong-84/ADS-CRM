@@ -386,7 +386,9 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
   function draw() {
     const save = getSave();
     body.replaceChildren(
-      sheetBar(t('头家'), () => closeSheet(), coins(save.coins)),
+      sheetBar(t('头家'), () => closeSheet(), [
+        h('button', { class: 'tkp-code tk-on', type: 'button', onclick: () => show('giftcode') }, glyph('gift'), h('span', null, t('礼包码'))),
+        coins(save.coins)]),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tkp-col' },
         stage(save), plate(save), pages(save),
         h('div', { class: 'tkp-page__in' }, page === ATTRS_PAGE ? attrsPage(save) : page === MORE_PAGE ? morePage(save) : gearPage(save, page)))));

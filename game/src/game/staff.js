@@ -103,6 +103,8 @@ function addMember(save, grade, perk, face) {
   save.staff.list.push(one);
   return one;
 }
+/** One who comes as a gift (codes.js): { grade, perk, face }; null when the house is full. */
+export const recruit = (save, { grade, perk, face }) => (save.staff.list.length < HIRE.most ? addMember(save, grade, perk, face) : null);
 
 /**
  * What a member of staff brings: { income, points, attr, hours | errand | crate }; attr is null below 师傅.

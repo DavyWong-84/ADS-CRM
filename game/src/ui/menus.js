@@ -723,6 +723,9 @@ export function createMenus(ctx) {
         settingSwitch('music', 'music', t('音乐')),
         settingSwitch('hints', 'bulb', t('菜谱提示'), t('在客人的单子上显示下料顺序')),
         (TRIAL || ctx.keepsProgress === false || ctx.getSettings().unlockAll) && settingSwitch('unlockAll', 'lock', t('全部解锁'), t('所有店面和关卡直接开放'), t('（试玩用）')),
+        // 礼包码 (codesheet.js): the whole line opens the panel where a code is typed
+        h('button', { class: 'tk-switch tk-switch--go tk-on', type: 'button', onclick: () => ctx.show('giftcode') },
+          h('span', { class: 'tk-switch__icon' }, glyph('gift')), h('span', { class: 'tk-switch__text' }, h('b', null, t('礼包码'))), h('span', { class: 'tk-switch__knob' }, t('输入'))),
         ctx.keepsProgress === false && h('p', { class: 'tk-warn' }, t('这个浏览器存不了进度：关掉页面后星星和金币会清零。想直接看后面的店，可以开「全部解锁」。')),
         h('div', { class: 'tk-panel__row' },
           button(t('怎么玩'), { variant: 'paper', icon: 'help', onclick: () => ctx.show('help') }),
@@ -740,6 +743,6 @@ export function createMenus(ctx) {
   }
 
   // the sheets of what comes on top of cooking
-  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), journey: ctx.plus.createJourney({ ...ctx, accessOf }), ...ctx.plus.createStaff(ctx), tryout: extra.tryout };
+  const more = { ...ctx.plus.createCollection(ctx), friends: ctx.plus.createFriends(ctx), news: ctx.plus.createNews({ ...ctx, steps: extra.helpSteps }), ...ctx.plus.createHome({ ...ctx, extra }), ...ctx.plus.createHeroPanel(ctx), who: ctx.plus.createWhoScreen(ctx), ...ctx.plus.createDaily(ctx), ...ctx.plus.createCodeSheet(ctx), journey: ctx.plus.createJourney({ ...ctx, accessOf }), ...ctx.plus.createStaff(ctx), tryout: extra.tryout };
   return { title, map, ...myShop.screens, intro, pause, arrange, result, shop, recipes, help, settings, ...more, extra, levelStarted };
 }

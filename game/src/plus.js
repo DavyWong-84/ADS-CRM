@@ -11,11 +11,13 @@ export * as balance from './game/balance.js';
 export * as staff from './game/staff.js';
 export * as gems from './game/gems.js';
 export * as unlocks from './game/unlocks.js';
+export * as codes from './game/codes.js';
 export { createLife } from './life.js';
 export { createHome } from './ui/home.js';
 export { createHeroPanel } from './ui/heropanel.js';
 export { createWhoScreen } from './ui/whoscreen.js';
 export { createDaily } from './ui/dailysheet.js';
+export { createCodeSheet } from './ui/codesheet.js';
 export { createJourney } from './ui/journey.js';
 export { createStaff } from './ui/staffsheet.js';
 export { createSkillBar, SKILL_BAR_H } from './ui/skillbar.js';
@@ -32,7 +34,7 @@ import { XP_NEXT } from './game/hero.js';
 import { LOOK_SLOTS } from './game/powers.js';
 import { LEVELS_IN_ROUND } from './game/balance.js';
 
-export const STYLES = ['./ui/skillbar.css', './ui/extras.css', './ui/life.css', './ui/home.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/staff.css'].map((file) => new URL(file, import.meta.url).href);
+export const STYLES = ['./ui/skillbar.css', './ui/extras.css', './ui/life.css', './ui/home.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/staff.css', './ui/codesheet.css'].map((file) => new URL(file, import.meta.url).href);
 
 // 试玩版 (flags.js) is for looking around: every level is open and there are coins to try things with.
 const START_COINS = 800;

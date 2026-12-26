@@ -225,8 +225,8 @@ export function createHome(ctx) {
   let opening = 0, day = null;
 
   function levelRing() {
-    const { level, into, need } = heroRules.heroLevel(getSave()), entry = DOCK.find(({ id }) => id === 'hero');
-    return h('button', { class: 'tkh-level tk-on', type: 'button', style: { '--part': (need ? into / need : 1).toFixed(3) }, 'aria-label': t`头家 ${level} 级`, onclick: () => enter(entry) },
+    const { level, into, need } = heroRules.heroLevel(getSave());
+    return h('button', { class: 'tkh-level tk-on', type: 'button', style: { '--part': (need ? into / need : 1).toFixed(3) }, 'aria-label': t`头家 ${level} 级`, onclick: () => show('hero') },
       h('span', { class: 'tkh-level__face' }, heroRules.figureOf(getSave()) ? h('img', { src: personPicture(heroRules.figureOf(getSave()), heroRules.wornLook(getSave(), 'outfit')), alt: '', draggable: 'false' }) : homeIcon('hero')), h('b', null, t`${level} 级`));
   }
 

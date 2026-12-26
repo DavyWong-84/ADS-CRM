@@ -3,8 +3,8 @@
 import { h } from './dom.js';
 import { SKILLS, LOOKS, LOOK_SLOTS, RARITY_NAMES } from '../game/powers.js';
 import { shardIcon, coinIcon, bagIcon, lookIcon } from './skillicons.js';
-import { staminaIcon, pieceIcon, gemIcon, stockIcon } from './lifeicons.js';
-import { MATERIALS } from '../game/staff.js';
+import { staminaIcon, pieceIcon, gemIcon, stockIcon, staffIcon, homeIcon } from './lifeicons.js';
+import { MATERIALS, GRADES } from '../game/staff.js';
 import { nameTag } from './dishes.js';
 import { t, language } from '../lang/lang.js';
 
@@ -47,13 +47,15 @@ export const kindText = ({ rarity, step }) => (rarity ? t`${RARITY_NAMES[rarity]
 export function giftParts(data, gift) {
   switch (gift.kind) {
     case 'stamina': return [staminaIcon(), t`体力 +${gift.count}`];
-    case 'coins': return [coinIcon(), t`金币 +${gift.amount}`];
+    case 'coins': return [coinIcon(), t`金币 +${big(gift.amount)}`];
     case 'shards': return [shardIcon(gift.skill), t`${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
     case 'card': return [nameTag(data, gift.ingredient), t`食材卡 ×${gift.count}`];
     case 'pieces': return [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`];
     case 'look': return [lookIcon(gift.look), LOOKS[gift.look].name];
     case 'bag': return [bagIcon(), t`福袋 ×${gift.count}`];
     case 'gems': return [gemIcon(), t`钻石 +${gift.count}`];
+    case 'cards': return [homeIcon('album'), t`食材卡 ×${gift.count}`];            // of many ingredients at once
+    case 'staff': return [staffIcon({ grade: gift.grade, face: gift.grade }), t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}` + ` ×${gift.count}`];
     case 'stock': return [stockIcon(gift.id), `${MATERIALS[gift.id].name} ×${gift.count}`];
     default: return [];
   }

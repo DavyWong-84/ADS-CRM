@@ -26,6 +26,16 @@
 }
 .tkp-kind.is-r3 { color: var(--tk-ink); }
 
+/* 礼包码, beside the coins: whoever got a code looks for it at his own picture */
+.tkp-code {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; flex: none;
+  border: 2px solid var(--tk-ink); border-radius: var(--tk-r-pill); background: var(--tk-red); color: var(--tk-paper);
+  font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap;
+}
+.tkp-code:active { translate: 0 2px; }
+.tkp-code svg { width: 20px; height: 20px; flex: none; }
+.tkp-hero .tk-bar__title { white-space: nowrap; }
+@media (max-width: 400px) { .tkp-hero:lang(th) .tk-bar__title { font-size: 19px; } .tkp-hero:lang(th) .tkp-code { gap: 4px; padding: 0 9px; font-size: 12px; } }
 /* ---------------------------------------------------------------- the stage */
 .tkp-stage { position: relative; height: clamp(196px, 34vh, 330px); overflow: hidden; border-block: 3px solid var(--tk-ink); background: #17102E; }
 .tkp-stage__back { position: absolute; inset: -8px; background: center 38% / cover no-repeat; filter: blur(2.5px) brightness(0.5) saturate(0.85); }
