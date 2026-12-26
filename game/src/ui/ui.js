@@ -22,7 +22,8 @@ import { prefersLessMotion } from './dom.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'staff', 'tryout'];
+const SHEETS = ['shop', 'recipes', 'help', 'settings', 'bag', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'staff', 'tryout'];
+const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = 3800;         // long enough to read two lines while cooking
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
@@ -133,7 +134,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const cheerBox = h('div', { class: 'tk-levelup', hidden: true });
   let cheerTimer = 0;
   const endCheer = () => { clearTimeout(cheerTimer); cheerBox.hidden = true; cheerBox.replaceChildren(); };
-  cheerBox.addEventListener('pointerdown', endCheer);
+  cheerBox.addEventListener('pointerdown', () => { endCheer(); holdTaps(); });       // the tap that sends it away does nothing else
   function levelUp(level, points) {
     clearTimeout(cheerTimer);
     const bits = prefersLessMotion() ? [] : Array.from({ length: 34 }, (_, i) => {
@@ -141,7 +142,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
       return h('i', { class: 'tk-levelup__bit', style: { background: CHEER_COLOURS[i % CHEER_COLOURS.length], '--x': `${Math.round(Math.cos(turn) * out)}px`, '--y': `${Math.round(Math.sin(turn) * out - 60)}px`, '--turn': `${(i * 131) % 720 - 360}deg`, 'animation-delay': `${(i % 6) * 28}ms` } });
     });
     cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
-      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`), points > 0 && h('span', null, t`属性点 +${points}`)));
+      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`)));
     cheerBox.hidden = false;
     sfx('levelup');
     cheerTimer = setTimeout(endCheer, CHEER_MS);
@@ -168,6 +169,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   const menus = createMenus({
     data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
+    holdTaps: (ms) => holdTaps(ms),
     getSave: () => save,
     getSettings: () => settings,
     keepsProgress,                 // false: this browser forgets the save when the page closes
@@ -232,6 +234,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     el.hidden = false;
     if (sheetLayer.lastElementChild !== el) sheetLayer.append(el);
     menus[name].opened?.();
+    holdTaps();
   }
 
   /** Closes the sheet on top and returns to what is underneath. */
@@ -240,6 +243,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (!top) return;
     menus[top.name].el.hidden = true;
     menus[top.name].closed?.();
+    holdTaps();
     // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
     // return to: the home page is the natural place.
     if (!sheets.length && !base) on.toHome();
@@ -252,10 +256,14 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   // A second tap of a hasty finger must not land on whatever has just appeared under it.
   let tapTimer = 0;
-  function holdTaps() {
+  let heldUntil = 0;
+  function holdTaps(ms = 300) {
+    const until = performance.now() + ms;
+    if (until <= heldUntil) return;            // a longer hold is running
+    heldUntil = until;
     root.classList.add('is-changing');
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => root.classList.remove('is-changing'), 300);
+    tapTimer = setTimeout(() => root.classList.remove('is-changing'), ms);
   }
 
   function show(screen, params = {}) {
@@ -288,7 +296,8 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
         const el = name === 'hud' ? hud.el : menus[name].el;
         el.hidden = name !== screen;
       }
-      holdTaps();
+      // the bill comes up under a hand that was cooking a moment ago: its buttons wait until it has been seen
+      holdTaps(screen === 'result' ? BILL_HOLD_MS : 300);
       if (screen === 'reward') toastBox.replaceChildren();     // a tip left over from the bill: this moment is about the shop
       if (screen === 'hud') {
         hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null);

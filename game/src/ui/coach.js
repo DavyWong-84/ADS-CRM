@@ -47,7 +47,8 @@ export function createCoach({ on, hudAnchor }) {
       if (stepId === null) window.addEventListener('pointerdown', onPointerDown, true);
       stepId = step.id;
       shownAt = performance.now();
-      text.textContent = step.text;
+      text.textContent = step.text ?? '';
+      bubble.hidden = !step.text;          // a step without words: the hand and the light say it
       more.hidden = step.until !== 'tap';
       // a step the player can only wait through (allow: null) lights its target without
       // asking for a tap there

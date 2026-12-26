@@ -20,6 +20,7 @@ export function defaultSave() {
   return {
     v: SAVE_VERSION,
     coins: 0,
+    gems: 0,         // 钻石, the second money (gems.js): given, never found in a level
     stars: {},
     best: {},
     upgrades: {},
@@ -34,6 +35,8 @@ export function defaultSave() {
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
     gifts: 0,
+    week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
+    opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
     staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], crates: 0, hires: 0 },      // staff.js
@@ -73,6 +76,7 @@ function readSave(text) {
   try { raw = JSON.parse(text); } catch { return save; }
   if (!isRecord(raw) || raw.v !== SAVE_VERSION) return save;
   save.coins = count(raw.coins) ?? 0;
+  save.gems = count(raw.gems) ?? 0;
   save.stars = cleanMap(raw.stars, starCount);
   save.best = cleanMap(raw.best, amount);
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
@@ -97,6 +101,8 @@ function readSave(text) {
     save.daily = { day: word(day) ?? '', done: cleanMap(done, amount), chests: Array.isArray(chests) ? chests.map((taken) => taken === true) : [], gift: gift === true, snacks: count(snacks) ?? 0, bags: count(bags) ?? 0 };
   }
   save.gifts = count(raw.gifts) ?? 0;
+  if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
+  if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
@@ -290,9 +296,9 @@ export function restar(save, data) {
 export function applyResult(save, levelId, result) {
   const extra = Math.round(result.money * incomeShare(save)), coins = Math.round(result.money) + extra;
   const starsBefore = save.stars[levelId] ?? 0;
-  const newBest = result.money > (save.best[levelId] ?? 0);
+  const hadBest = (save.best[levelId] ?? 0) > 0, newBest = result.money > (save.best[levelId] ?? 0);
   save.coins += coins;
   save.stars[levelId] = Math.max(starsBefore, result.stars);
   if (newBest) save.best[levelId] = result.money;
-  return { coins, extra, stars: result.stars, newBest, firstClear: starsBefore === 0 && result.stars > 0 };
+  return { coins, extra, stars: result.stars, newBest, hadBest, firstClear: starsBefore === 0 && result.stars > 0 };
 }

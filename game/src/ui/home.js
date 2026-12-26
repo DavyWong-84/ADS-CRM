@@ -4,7 +4,7 @@
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { button, iconButton, sheetBar } from './parts.js';
 import { personPicture, big, clockText, longTime, everySecond, bar } from './lifeparts.js';
-import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, GRADE_COLOURS } from './lifeicons.js';
+import { homeIcon, staminaIcon, staffIcon, stockIcon, manageIcon, gemIcon, GRADE_COLOURS } from './lifeicons.js';
 import { bagIcon, coinIcon, lookIcon, picture, shape, flat, line, disc, dot, GOLD, INK } from './skillicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen } from './venues.js';
 import { levelNumber } from '../game/growth.js';
@@ -107,7 +107,7 @@ export function createHome(ctx) {
   const unlocked = (from) => (save) => cameTo(save, from, data);
   const DOCK = [
     { id: 'map', icon: () => homeIcon('map'), label: t('闯关'), from: null, open: () => true, dot: () => false, go: () => on.toMap() },
-    { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: () => false, go: () => show('bag') },
+    { id: 'bag', icon: bagIcon, label: t('福袋'), from: powers.BAG.from, open: (save) => collection.bagOpen(save, data), dot: (save) => daily.openingState(save, data, on.now()).ready && t('今天的免费福袋还没抽'), go: () => show('bag') },
     { id: 'album', icon: () => homeIcon('album'), label: t('收藏'), from: powers.SKILLS.freeze.from, open: unlocked(powers.SKILLS.freeze.from), dot: (save) => kitReady(save) && t('有东西可以升级'), go: () => show('album') },
     { id: 'hero', icon: () => homeIcon('hero'), label: t('头家'), from: HERO_FROM, open: unlocked(HERO_FROM), dot: (save) => (heroRules.freePoints(save) > 0 ? t('有点数可以加') : heroRules.gearReady(save) && t('有东西可以升级')), go: () => show('hero') },
     // staff and building materials: nothing of it shows before the first venue trades
@@ -137,7 +137,8 @@ export function createHome(ctx) {
     const stage = data.STAGES[stageId], state = () => business.shopState(getSave(), stageId, on.now());
     const pic = h('img', { class: 'tkh-lot__pic', alt: '', draggable: 'false' }), life = h('i', { class: 'tkh-lot__life' }, h('i'), h('i'), h('i'));
     const plate = h('span', { class: 'tkh-plate' });
-    const el = h('button', { class: 'tkh-lot tk-on', type: 'button', onclick: () => (state() ? show('venue', { stageId }) : on.toMap(stageId)) }, pic, life, plate);
+    const closed = () => { const { need } = stageAccess(data, getSave(), unlockAll(), stageId); return need && t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`; };
+    const el = h('button', { class: 'tkh-lot tk-on', type: 'button', onclick: () => (state() ? show('venue', { stageId }) : isOpen(stageId) || !closed() ? on.toMap(stageId) : toast(closed())) }, pic, life, plate);
     const amount = h('b'), coin = h('span', { class: 'tkh-till__coin' }, coinIcon(), coinIcon());
     const till = h('button', { class: 'tkh-till tk-on', type: 'button', onclick: () => collectTill(stageId, coin, purse) }, coin, amount, h('i', { class: 'tkh-till__full' }, t('满了')));
 
@@ -233,6 +234,9 @@ export function createHome(ctx) {
     return h('button', { class: 'tkh-stamina tk-on', type: 'button', 'aria-label': t('体力'), onclick: () => show('stamina') },
       staminaIcon(), h('span', { class: 'tkh-stamina__text' }, have, nextPoint), h('i', { class: 'tkh-plus' }, '+'));
   }
+  // 钻石: there from the day the first of them can be earned
+  const gemPill = () => (getSave().gems > 0 || daily.dailyOpen(getSave(), data)) && h('button', { class: 'tkh-gems tk-on', type: 'button', 'aria-label': t`钻石 ${getSave().gems}`, onclick: () => show('gems') },
+    gemIcon(), h('b', null, big(getSave().gems)));
   function tickStamina() {
     const state = daily.staminaState(getSave(), data, on.now());
     have.textContent = `${state.have}/${state.max}`;
@@ -254,7 +258,9 @@ export function createHome(ctx) {
     el: h('section', { class: 'tk-screen tkh-home', hidden: true }, street, top, fx, foot),
     render() {
       const save = getSave(), level = nextLevel(), current = stageOfLevel(data, level.id).stageId, begun = Object.values(save.stars).some((count) => count > 0);
-      top.replaceChildren(levelRing(), staminaPill(), purse.el, iconButton('gear', t('设置'), () => show('settings'), 'tkh-gear'));
+      const gems = gemPill();
+      top.classList.toggle('has-gems', !!gems);          // four things in the row: they stand closer
+      top.replaceChildren(...[levelRing(), staminaPill(), gems, purse.el, iconButton('gear', t('设置'), () => show('settings'), 'tkh-gear')].filter(Boolean));
       if (TRIAL) top.append(h('button', { class: 'tkh-try tk-on', type: 'button', onclick: () => show('tryout') }, h('span', null, t('试玩'))));
       purse.render();
       tickStamina();

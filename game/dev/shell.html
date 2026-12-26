@@ -58,13 +58,13 @@ const SAVES = {
   early: () => playedTo('hawker-4', { level: 5, coins: 240 }),
   // in the second round of the stall: it does not trade yet
   mid: () => playedTo('hawker-16', {
-    level: 20, coins: 3860, stamina: { have: 23, at: Date.now() - 20000 }, gifts: 2,
+    level: 20, coins: 3860, gems: 15, week: { id: daily.weekOf(Date.now()), points: 130, chests: [true] }, stamina: { have: 23, at: Date.now() - 20000 }, gifts: 2,
     hero: { who: 'mei', xp: xpFor(20) + 60, spent: { strength: 8, agility: 6, charm: 4 } },
     daily: { day: today, done: { gift: 1, play: 4, serve: 61, star3: 2, combo: 7, perfect: 33, packet: 4, skill: 2, spend: 120 }, chests: [], gift: true, snacks: 1, bags: 4 },
     kit: { ...defaultSave().kit, skillLv: { freeze: 2 }, shards: { freeze: 8, boost: 3, tea: 1 }, gear: { wok: 3, outfit: 0 }, pieces: { wok: 15, outfit: 7 }, cards: { prawn: 3, egg: 2 }, grades: { egg: 1 } },
   }),
   late: () => playedTo('daichow-17', {
-    level: 46, coins: 184500, stars: 3, shops: shops(30, { hawker: 6, kopitiam: 5 }), stock: { brick: 9, wood: 2, tile: 4 },
+    level: 46, coins: 184500, gems: 85, week: { id: daily.weekOf(Date.now()), points: 340, chests: [true, true] }, opening: { taken: 3, day: '2026-01-01' }, stars: 3, shops: shops(30, { hawker: 6, kopitiam: 5 }), stock: { brick: 9, wood: 2, tile: 4 },
     staff: { ...team([2, 0, 1, 0, 0, 1, 3], { hawker: [1, 2], kopitiam: [3] }), jobs: [{ task: 'yard', who: 4, until: Date.now() - 1000 }, { task: 'flyers', who: 5, until: Date.now() + 5400000 }] }, stamina: { have: 2, at: Date.now() - 5000 }, gifts: 11,
     hero: { who: 'chen', xp: xpFor(46) + 300, spent: { strength: 20, agility: 30, charm: 15, craft: 5 } },
     daily: { day: today, done: { gift: 1, play: 12, serve: 190, star3: 5, combo: 21, perfect: 140, packet: 9, skill: 14, spend: 5000, endless: 1, income: 2 }, chests: [true, true], gift: true, snacks: 3, bags: 10 },
@@ -101,7 +101,7 @@ if (query.get('pics') === 'real') {
 
 /* ------------------------------------------------------------------- shell */
 const params = query.get('params') ? JSON.parse(query.get('params')) : undefined;
-for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
+for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
 await setLanguage(query.get('lang') || 'zh');
 document.documentElement.lang = query.get('lang') === 'th' ? 'th' : 'zh-Hans';
 

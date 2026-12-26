@@ -246,3 +246,17 @@
   .tkh-gain em { font-size: 16px; }
   .tkh-opening .tk-stamp { padding: 3px 12px; font-size: 26px; }
 }
+
+/* 钻石, between stamina and the coins: with it the row holds four things, so they stand closer and the small plus goes */
+.tkh-gems { display: flex; flex: none; align-items: center; gap: 3px; height: 44px; min-width: 44px; margin-left: auto; padding: 0 8px 0 5px; border: 2px solid rgba(255, 244, 220, 0.32); border-radius: var(--tk-r-pill); background: rgba(27, 21, 53, 0.9); color: #9BE6FF; font: 400 16px/1 var(--tk-font-display); --tk-icon: 21px; }
+.tkh-gems b { font-weight: 400; white-space: nowrap; }
+.tkh-top.has-gems { gap: 5px; }
+.tkh-top.has-gems .tkh-plus { display: none; }
+.tkh-top.has-gems .tkh-stamina { padding-right: 9px; }
+.tkh-top.has-gems .tkh-purse { flex: none; margin-left: 0; padding: 0 9px 0 5px; }
+@media (max-width: 385px) {
+  .tkh-top.has-gems { gap: 3px; }
+  .tkh-gems { gap: 2px; padding: 0 6px 0 3px; font-size: 15px; --tk-icon: 19px; }
+  .tkh-top.has-gems .tkh-stamina { padding-right: 6px; }
+  .tkh-top.has-gems .tkh-purse { padding: 0 6px 0 3px; }
+}

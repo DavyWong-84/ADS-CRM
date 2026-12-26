@@ -4,8 +4,10 @@
 //   save.stamina { have: 42, at: 1766700000000 }      `have` as it was at the time `at`
 //   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, bags: 3 }
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
+//   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
+//   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp } from './hero.js';
-import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags } from './collection.js';
+import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen, cardGift } from './collection.js';
 import { BAG, SKILL_ORDER } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
@@ -53,6 +55,8 @@ export const snacksLeft = (save, now) => STAMINA.snack.perDay - today(save, now)
 export function buySnack(save, data, now) {
   const price = snackPrice(save, data);
   if (snacksLeft(save, now) <= 0) return { ok: false, reason: 'limit' };
+  const have = staminaState(save, data, now);
+  if (have.have >= have.max) return { ok: false, reason: 'full' };
   if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
   save.coins -= price;
   save.daily.snacks++;
@@ -103,7 +107,7 @@ export const GIFTS = [
   { stamina: 40, coins: 2 },
   { stamina: 40, shards: 3 },
   { stamina: 40, coins: 3 },
-  { stamina: 60, bag: 1 },
+  { stamina: 60, bag: 1, gems: 10 },
 ];
 
 /** { day: 0..6, ready }: the gift that comes next, and whether it can be taken today. */
@@ -119,19 +123,26 @@ export function takeGift(save, data, now, random) {
   return { ok: true, day, got };
 }
 
-/** What a reward would be right now, without giving it: { stamina, coins, shards, bag }. */
-export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, bag });
+/** What a reward would be right now, without giving it: { stamina, coins, shards, bag, gems }. `coins` of a table are counted in bags. */
+export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, bag, gems });
 
-function giveReward(save, data, now, random, reward) {
-  const { stamina, coins, shards, bag } = rewardOf(save, data, reward), got = [];
+/**
+ * Gives a reward of a table and says what it was, as gifts (ui/lifeparts.js giftParts). Besides what rewardOf
+ * names: skill [id, count] (shards of that skill), pieces [slot, count], cards (count, of one ingredient).
+ */
+export function giveReward(save, data, now, random, reward) {
+  const { stamina, coins, shards, bag, gems } = rewardOf(save, data, reward), got = [];
+  const keep = (gift) => { keepGift(save, gift); got.push(gift); };
   if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
-  if (coins) { save.coins += coins; got.push({ kind: 'coins', amount: coins }); }
+  if (coins) keep({ kind: 'coins', amount: coins });
+  if (gems) { save.gems += gems; got.push({ kind: 'gems', count: gems }); }
   if (shards) {
     const open = openSkills(save, data), growing = open.filter((id) => skillInfo(save, id).need !== null), from = growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
-    const gift = { kind: 'shards', skill: from[Math.min(from.length - 1, Math.floor(random() * from.length))], count: shards };
-    keepGift(save, gift);
-    got.push(gift);
+    keep({ kind: 'shards', skill: from[Math.min(from.length - 1, Math.floor(random() * from.length))], count: shards });
   }
+  if (reward.skill) keep({ kind: 'shards', skill: reward.skill[0], count: reward.skill[1] });
+  if (reward.pieces) keep({ kind: 'pieces', slot: reward.pieces[0], count: reward.pieces[1] });
+  if (reward.cards) keep(cardGift(save, data, random, reward.cards));
   if (bag) got.push(...openBags(save, bag, data, random, { free: true }).gifts);
   return got;
 }
@@ -162,6 +173,14 @@ export const CHESTS = [
   { at: 80, stamina: 30 },
   { at: 100, shards: 4 },
 ];
+// The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day.
+export const WEEK_CHESTS = [
+  { at: 100, stamina: 30, gems: 5 },
+  { at: 200, shards: 4, gems: 5 },
+  { at: 300, bag: 2, gems: 10 },
+  { at: 450, shards: 6, gems: 10 },
+  { at: 600, bag: 5, gems: 20 },
+];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);
 // two that need something the player may not have yet
@@ -187,6 +206,7 @@ export function note(save, data, now, counts) {
     done[key] = TASKS.some((task) => task.count === key && task.most) ? Math.max(done[key] ?? 0, n) : (done[key] ?? 0) + n;
   }
   const tasks = TASKS.filter(({ id, count, goal }) => !before.has(id) && (done[count] ?? 0) >= goal).map(({ id }) => id);
+  if (tasks.length) week(save, now).points += tasks.length * TASK_POINTS;
   return { tasks, xp: tasks.length ? addXp(save, tasks.length * TASK_XP) : null };
 }
 
@@ -197,5 +217,48 @@ export function openChest(save, data, now, index, random) {
   return { ok: true, got: giveReward(save, data, now, random, CHESTS[index]) };
 }
 
+/* --------------------------------------------------------------- the week */
+
+/** The Monday of the player's week, as a day. */
+export function weekOf(now) {
+  const d = new Date(now);
+  return dayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime());
+}
+/** save.week of this week; a new week begins empty. A clock that was set back does not begin one. */
+export function week(save, now) {
+  const id = weekOf(now);
+  if (id > save.week.id) save.week = { id, points: 0, chests: [] };
+  return save.week;
+}
+/** { points, top, chests: [{ at, ready, taken, reward }] } */
+export function weekState(save, data, now) {
+  const { points, chests } = week(save, now);
+  return { points, top: WEEK_CHESTS.at(-1).at, chests: WEEK_CHESTS.map((chest, i) => ({ at: chest.at, reward: rewardOf(save, data, chest), taken: chests[i] === true, ready: points >= chest.at && chests[i] !== true })) };
+}
+export function openWeekChest(save, data, now, index, random) {
+  const chest = weekState(save, data, now).chests[index];
+  if (!chest || !chest.ready) return { ok: false, reason: chest && chest.taken ? 'taken' : 'points' };
+  save.week.chests[index] = true;
+  return { ok: true, got: giveReward(save, data, now, random, WEEK_CHESTS[index]) };
+}
+
+/* ------------------------------------------------- fourteen days of free bags */
+
+// From the day the bags open: ten bags a day for nothing, on fourteen days. A day that was missed is not
+// lost, it comes later. They are not among the bags sold in a day.
+export const OPENING = { days: 14, bags: 10 };
+
+/** { open, taken, left, ready }: left = days still to come, ready = today's can be taken. */
+export function openingState(save, data, now) {
+  const open = bagOpen(save, data), { taken, day } = save.opening, left = Math.max(0, OPENING.days - taken);
+  return { open, taken, left, ready: open && left > 0 && dayOf(now) > day };
+}
+export function takeOpening(save, data, now, random) {
+  const state = openingState(save, data, now);
+  if (!state.ready) return { ok: false, reason: !state.open ? 'closed' : state.left ? 'taken' : 'over' };
+  save.opening = { taken: state.taken + 1, day: dayOf(now) };
+  return { ok: true, day: state.taken + 1, gifts: openBags(save, OPENING.bags, data, random, { free: true }).gifts };
+}
+
 /** Is there something to take on the daily sheet? */
-export const dailyWaiting = (save, data, now) => dailyOpen(save, data) && (giftState(save, now).ready || dailyState(save, data, now).chests.some(({ ready }) => ready));
+export const dailyWaiting = (save, data, now) => dailyOpen(save, data) && (giftState(save, now).ready || dailyState(save, data, now).chests.some(({ ready }) => ready) || weekState(save, data, now).chests.some(({ ready }) => ready));

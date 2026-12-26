@@ -17,7 +17,7 @@ import { kindText, longTime, everySecond } from './lifeparts.js';
 import { SKILLS, SKILL_ORDER, GRADES, CRAFT_FROM, LOOKS, LOOK_SLOTS, RARITY_NAMES, WHOLE_PIECES, BAG, FREE_USES } from '../game/powers.js';
 import { bagOpen, bagSize, bagCost, craftOpen, openSkills, skillInfo, materialInfo, craftGain, openIngredients } from '../game/collection.js';
 import { ATTRS, gearState } from '../game/hero.js';
-import { bagsLeft, secondsToMidnight } from '../game/daily.js';
+import { bagsLeft, secondsToMidnight, openingState, OPENING, dayOf } from '../game/daily.js';
 import { isUnlocked } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { t, localize, language } from '../lang/lang.js';
@@ -209,6 +209,23 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     toast(refusal(result ?? {}));
   }
 
+  // The fourteen days of free bags (daily.js OPENING): today's are opened here, like bought ones.
+  function freeBags(tapped) {
+    const result = on.takeOpening();         // redraws this sheet before it returns
+    if (result?.ok) { playOpening(result.gifts); return; }
+    sfx('error');
+    shake(tapped);
+  }
+  function openingRow(save) {
+    const { open, taken, left: days, ready } = openingState(save, data, on.now());
+    if (!open || (!days && !ready && save.opening.day !== dayOf(on.now()))) return null;
+    const go = ready && button(t`免费抽 ${OPENING.bags} 包`, { variant: 'red', cls: 'tkx-free__go', onclick: () => freeBags(go) });
+    if (go) go.dataset.tkx = 'free';
+    return h('div', { class: 'tkx-free' + (ready ? ' is-ready' : '') },
+      h('p', null, h('b', null, t`开张礼 ${taken}/${OPENING.days} 天`), h('small', null, ready ? t`今天的 ${OPENING.bags} 个免费福袋还没抽` : days ? t('今天的抽过了，明天还有') : t('十四天都拿完了'))),
+      go || h('span', { class: 'tkx-free__done' }, glyph('check')));
+  }
+
   function drawButton(count, again = false) {
     const missing = missingFor(count);
     const el = button(again ? t`再抽 ${count} 包` : t`抽 ${count} 包`, {
@@ -264,10 +281,11 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
     const open = bagOpen(save, data), count = open ? left() : 0, gone = open && count === 0;
     const big = h('button', { class: 'tkx-bigbag tk-on', type: 'button', 'aria-label': t('抽 1 包福袋'), disabled: count === 0, onclick: () => openBags(1, big) },
       h('span', { class: 'tkx-rays' }), bagPicture(), gone && h('span', { class: 'tk-stamp tk-stamp--big tkx-gone' }, t('今天抽完了')));
-    const again = gone ? comeBack() : null;
+    const again = gone ? comeBack() : null, free = openingRow(save);
     body.replaceChildren(
       sheetBar(t('福袋'), () => closeSheet(), coins(save.coins)),
-      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkx-bagcol' },
+      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkx-bagcol' + (free ? ' has-free' : '') },
+        free,
         big,
         !open ? h('p', { class: 'tkx-notice' }, words(t`${placeOf(BAG.from)}开始有福袋。`))
           : gone ? again.el
@@ -375,7 +393,7 @@ export function createCollection({ data, icons, on, getSave, closeSheet, show, t
         h('div', { class: 'tkx-gift__back' }, bagIcon()),
         h('div', { class: 'tkx-gift__front' + (isPrize(gift) ? ' is-prize' : '') }, giftFront(gifts, i)))));
     const more = Math.min(gifts.length > 1 ? MANY : 1, left());
-    const layer = h('div', { class: 'tkx-show tkx-opening ' + (gifts.length > 1 ? 'is-many' : 'is-one'), 'aria-live': 'polite' },
+    const layer = h('div', { class: 'tkx-show tkx-opening ' + (gifts.length > 1 ? 'is-many' : 'is-one') + (gifts.length > MANY ? ' is-lots' : ''), 'aria-live': 'polite' },
       h('div', { class: 'tkx-show__top' }, showTop()),
       h('div', { class: 'tkx-opening__bag', 'aria-hidden': 'true' }, h('span', { class: 'tkx-rays' }), bagPicture()),
       h('ul', { class: 'tkx-gifts' }, cards),

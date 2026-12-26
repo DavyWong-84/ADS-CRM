@@ -7,7 +7,7 @@ import { button, coins } from './parts.js';
 import { skillIcon, temperIcon, bagIcon, coinIcon, packetIcon, shardIcon } from './skillicons.js';
 import { cameTo } from '../game/save.js';
 import { staminaIcon, homeIcon, pieceIcon, chestIcon, stockIcon } from './lifeicons.js';
-import { bar } from './lifeparts.js';
+import { bar, giftParts } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sfx, giftLabel, plus, levelUp }) {
@@ -32,7 +32,8 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
       : fresh.temper ? [temperIcon(fresh.temper), t`${TEMPERS[fresh.temper].name}的客人`]
         : fresh.bag ? [bagIcon(), t('福袋')] : fresh.craft ? [glyph('star'), t('合成食材')]
           : fresh.greet ? [glyph('star'), GREET.name] : fresh.regulars ? [heart(), REGULARS.name] : [];
-    return text ? h('span', { class: 'tks-platetag' }, icon, text) : null;
+    // a round badge on the corner of the tile; what it stands for is on the level's card
+    return text ? h('span', { class: 'tks-platetag', role: 'img', 'aria-label': text, title: text }, icon) : null;
   }
 
   /* --------------------------------------------------------------- 不打烊 */
@@ -187,6 +188,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
       row,
       gained.tasks.length > 0 && h('p', { class: 'tkl-bill__line' }, homeIcon('daily'), t`每日任务完成 ${gained.tasks.length} 个`),
       gained.opened.map((id) => h('p', { class: 'tkl-bill__line' }, homeIcon('shop'), t`「${data.STAGES[id].name}」开张了！`)),
+      gained.presents?.length > 0 && h('p', { class: 'tkl-bill__line tks-billchest' }, homeIcon('daily'), h('b', null, t('开通礼')), gained.presents.map((gift) => h('span', { class: 'tks-gifts__item' }, giftParts(data, gift)))),
       billChest(gained.chest));
   }
 
@@ -203,7 +205,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   /** The card after every third level of the second and third round: a chest that opens part by part, with the stars of those levels. */
   function chestCard(slot) {
     const state = chestState(getSave(), slot);
-    return h('div', { class: 'tks-chest' + (state.got ? '' : ' is-waiting') + (state.next === null ? ' is-done' : '') },
+    return h('button', { class: 'tks-chest tk-on' + (state.got ? '' : ' is-waiting') + (state.next === null ? ' is-done' : ''), type: 'button', onclick: () => toast(`${t('宝箱')} · ${chestAdvice(slot, state)}`) },
       h('span', { class: 'tks-chest__pic' }, chestIcon(state.got ? 'open' : 'shut')),
       h('span', { class: 'tks-chest__body' },
         h('span', { class: 'tks-chest__parts' }, CHEST_HOLDS.map((icon, i) => h('i', { class: i < state.got ? 'is-got' : '' }, icon(), i < state.got && glyph('check')))),
@@ -286,7 +288,7 @@ export function createPlusMenus({ data, on, getSave, show, closeSheet, toast, sf
   ].filter(({ from }) => cameTo(getSave(), from, data));
 
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物') };
+  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +100'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物') };
   const tryout = {
     el: h('section', { class: 'tk-overlay', hidden: true }),
     render() {

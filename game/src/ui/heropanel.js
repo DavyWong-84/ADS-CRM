@@ -17,7 +17,7 @@ import { t } from '../lang/lang.js';
 /** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. */
 export const lookPicture = (id) => `assets/hero/${id}.webp`;
 
-const ATTRS_PAGE = 'attrs';
+const ATTRS_PAGE = 'attrs', MORE_PAGE = 'more';      // 属性, and 天赋 with what it all comes to; the other pages are the gear's slots
 const STEPS = [1, 5, Infinity];       // points a tap gives
 const ASK_MS = 4500;                  // how long 重新分配 waits for its second tap
 const BURST_AT = 750, DONE_AT = 1350; // the show of a new kind: the light bursts, the button works
@@ -117,7 +117,8 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     const tab = (id, name, icon, news) => h('button', { class: 'tkp-page tk-on' + (id === page ? ' is-current' : ''), type: 'button', 'aria-pressed': String(id === page), onclick: () => turnTo(id) }, icon, h('span', null, name), news);
     return h('nav', { class: 'tkp-pages', 'aria-label': hero.character(save).name },
       tab(ATTRS_PAGE, t('属性'), homeIcon('hero'), free > 0 && h('i', { class: 'tkp-badge', 'aria-label': t`还有 ${free} 点没加` }, String(free))),
-      Object.entries(LOOK_SLOTS).map(([slot, { name }]) => tab(slot, name, picture(hero.wornLook(save, slot)), ready(slot) && dot(t`${name}可以升级`))));
+      tab(MORE_PAGE, t('天赋'), h('span', { class: 'tkp-page__star' }, glyph('star'))),
+      Object.entries(LOOK_SLOTS).filter(([slot]) => page === slot || collection.bagOpen(save, data)).map(([slot, { name }]) => tab(slot, name, picture(hero.wornLook(save, slot)), ready(slot) && dot(t`${name}可以升级`))));
   }
 
   /* -------------------------------------------------------------- 属性 page */
@@ -135,10 +136,10 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     return h('li', { class: 'tkp-attr', 'data-attr': id, style: { '--tkp-c': ATTR_COLOURS[id] } },
       attrIcon(id),
       h('div', { class: 'tkp-attr__body' },
-        h('div', { class: 'tkp-attr__head' }, h('b', null, ATTRS[id].name), h('small', null, ATTRS[id].does),
+        h('div', { class: 'tkp-attr__head' }, h('b', null, ATTRS[id].name),
+          h('div', { class: 'tkp-attr__bar', role: 'img', 'aria-label': t`自己 ${own} 点，装备和装饰 ${gear} 点` },
+            h('i', { class: 'is-own', style: { width: part(own) } }), gear > 0 && h('i', { class: 'is-gear', style: { left: part(own), width: part(gear) } }), h('i', { class: 'is-half', style: { left: part(hero.HALF_FROM) } })),
           h('span', { class: 'tkp-attr__value' }, String(own), gear > 0 && h('i', null, `+${gear}`))),
-        h('div', { class: 'tkp-attr__bar', role: 'img', 'aria-label': t`自己 ${own} 点，装备和装饰 ${gear} 点` },
-          h('i', { class: 'is-own', style: { width: part(own) } }), gear > 0 && h('i', { class: 'is-gear', style: { left: part(own), width: part(gear) } }), h('i', { class: 'is-half', style: { left: part(hero.HALF_FROM) } })),
         h('p', { class: 'tkp-attr__line' }, ATTRS[id].line(effect))),
       free > 0 && (max ? h('span', { class: 'tkp-attr__full' }, t('加满'))
         : h('button', { class: 'tk-btn tk-btn--yellow tkp-plus tk-on', type: 'button', 'aria-label': t`${ATTRS[id].name}加 ${count} 点`, onclick: () => give(id, count) }, h('span', null, `+${count}`))));
@@ -166,22 +167,27 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     toast(t`${hero.freePoints(getSave())} 点都拿回来了，重新加吧`);
   }
 
+  // The points and the five rows: all of it on one screen. What the person was born with, what it all
+  // comes to and the small print are the 天赋 page.
   function attrsPage(save) {
-    const free = hero.freePoints(save), all = hero.attributes(save, data), price = hero.resetPrice(save);
-    const reset = price > 0 && h('button', { class: `tk-btn tk-btn--small ${asking ? 'tk-btn--red' : 'tk-btn--ghost'} tkp-reset tk-on`, type: 'button', onclick: () => askRetrain(reset) },
-      h('span', null, asking ? t('再点一次就拿回来') : t('重新分配')), h('span', { class: 'tkp-price' }, h('i', { class: 'tk-coin' }), big(price)));
+    const free = hero.freePoints(save), all = hero.attributes(save, data);
     return [
       free > 0 && h('div', { class: 'tkp-points' },
         h('p', null, withNumber(t`还有 ${free} 点没加`, free)),
         free > 1 && h('div', { class: 'tkp-steps', role: 'group', 'aria-label': t('一次加几点') }, STEPS.map((n) =>
           h('button', { class: 'tk-on' + (n === step ? ' is-current' : ''), type: 'button', 'aria-pressed': String(n === step), onclick: () => { step = n; redraw(); } }, n === Infinity ? t('全部') : `×${n}`)))),
-      talentCard(save),
-      h('ul', { class: 'tkp-attrs' + (free > 0 ? '' : ' is-quiet') }, ATTR_ORDER.map((id) => attrRow(id, all[id], free))),
+      h('ul', { class: 'tkp-attrs' + (free > 0 ? '' : ' is-quiet') }, ATTR_ORDER.map((id) => attrRow(id, all[id], free)))];
+  }
+  function morePage(save) {
+    const price = hero.resetPrice(save);
+    const reset = price > 0 && h('button', { class: `tk-btn tk-btn--small ${asking ? 'tk-btn--red' : 'tk-btn--ghost'} tkp-reset tk-on`, type: 'button', onclick: () => askRetrain(reset) },
+      h('span', null, asking ? t('再点一次就拿回来') : t('重新分配')), h('span', { class: 'tkp-price' }, h('i', { class: 'tk-coin' }), big(price)));
+    return [
+      talentCard(save), totals(save), skills(save),
       h('div', { class: 'tkp-rule' },
         h('p', null, h('i', { class: 'is-own' }), t`自己的点：每升一级得 ${hero.POINTS_PER_LEVEL} 点，过了 ${hero.HALF_FROM} 点效果减半`),
         h('p', null, h('i', { class: 'is-gear' }), t`镬、时装、店里的装饰和看店的员工加的：每样最多 ${hero.GEAR_MAX} 点。一样属性全部加起来，${hero.ATTR_MAX} 点就满`),
-        reset),
-      totals(save), skills(save)];
+        reset)];
   }
 
   // 天赋: what this person was born with, its level, and the next one for coins.
@@ -281,9 +287,10 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       asked.points && need(!next.missing?.attr, attrIcon(attr), t`自己的${ATTRS[attr].name} ${asked.points} 点`));
   }
 
+  // Where the pieces come from: a short way to the bags at the end of the bar; before the bags open, one small line.
   function whereFrom() {
     if (collection.bagOpen(getSave(), data)) {
-      return h('button', { class: 'tkp-from tk-on', type: 'button', onclick: () => show('bag') }, bagIcon(), h('span', null, t('碎片从福袋抽')), h('b', null, t('去抽'), glyph('next')));
+      return h('button', { class: 'tkp-from tk-on', type: 'button', 'aria-label': t('碎片从福袋抽'), onclick: () => show('bag') }, bagIcon(), h('b', null, t('去抽'), glyph('next')));
     }
     const at = stageOfLevel(data, BAG.from);
     return h('p', { class: 'tkp-from' }, bagIcon(), h('span', null, t`碎片从福袋抽，第 ${levelNumber(data, at.stageId, at.index)} 关起开放`));
@@ -293,6 +300,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
     const state = hero.gearState(save, slot), { next, rarity, have } = state, { piece } = LOOK_SLOTS[slot];
     const go = next && h('button', { class: 'tk-btn tk-btn--red tkp-raise tk-on' + (next.ready ? '' : ' is-short'), type: 'button', 'aria-disabled': next.ready ? null : 'true', onclick: () => raise(slot, go) },
       glyph('upgrade'), h('span', null, !rarity ? FIRST_PIECE[slot] : next.rarity > rarity ? t`升到「${RARITY_NAMES[next.rarity]}」` : t('升级')));
+    const from = next && whereFrom();
     return [
       h('section', { class: `tkp-gear is-r${rarity}` },
         h('div', { class: 'tkp-gear__top' },
@@ -304,9 +312,9 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
         giveCells(slot, state),
         next ? h('div', { class: 'tkp-gear__go' },
           needs(save, slot, next),
-          h('div', { class: 'tkp-pieces' }, pieceIcon(slot), h('span', null, piece), bar(have, next.need, have >= next.need ? 'is-full' : '', `${have} / ${next.need}`)),
+          h('div', { class: 'tkp-pieces' }, pieceIcon(slot), h('span', null, piece), bar(have, next.need, have >= next.need ? 'is-full' : '', `${have} / ${next.need}`), !next.ready && from?.tagName === 'BUTTON' && from),
+          from?.tagName === 'P' && from,
           go) : h('p', { class: 'tkp-top' }, h('span', { class: 'tk-stamp tk-stamp--big' }, t('满级')))),
-      next && whereFrom(),
       wardrobe(save, slot)];
   }
 
@@ -381,7 +389,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       sheetBar(t('头家'), () => closeSheet(), coins(save.coins)),
       h('div', { class: 'tk-scroll' }, h('div', { class: 'tkp-col' },
         stage(save), plate(save), pages(save),
-        h('div', { class: 'tkp-page__in' }, page === ATTRS_PAGE ? attrsPage(save) : gearPage(save, page)))));
+        h('div', { class: 'tkp-page__in' }, page === ATTRS_PAGE ? attrsPage(save) : page === MORE_PAGE ? morePage(save) : gearPage(save, page)))));
   }
 
   return {
@@ -391,7 +399,7 @@ export function createHeroPanel({ data, on, plus, getSave, closeSheet, show, toa
       render(params) {
         if (params !== opened) {
           opened = params;
-          page = LOOK_SLOTS[params?.slot] ? params.slot : ATTRS_PAGE;
+          page = LOOK_SLOTS[params?.slot] ? params.slot : params?.page === MORE_PAGE ? MORE_PAGE : ATTRS_PAGE;
           asking = false;
           stopShow?.();
         }

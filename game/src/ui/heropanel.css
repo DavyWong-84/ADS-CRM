@@ -273,3 +273,102 @@ button.tkp-from:active { background: #3A2E69; }
 .tkp-talent em { color: #0C7A55; font-style: normal; }
 .tkp-talent__wait, .tkp-talent__full { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(42, 26, 20, 0.1); font-size: var(--tk-fs-2); white-space: nowrap; }
 .tkp-talent .tk-btn.is-short { --face: #E9D9B4; --edge: #BDA878; }
+
+/* ------------------------------------------------------------------------------------------------
+   Every page of the sheet on one screen. The stage and the name plate take their height from the
+   screen's; four tabs; an attribute is two lines (name, bar and number; what it does now); 天赋 holds
+   what used to follow the attributes; the gear's card and the wardrobe are packed.
+   ------------------------------------------------------------------------------------------------ */
+.tkp-stage { height: clamp(100px, 18vh, 300px); }
+.tkp-slot { top: 14px; bottom: 12px; width: clamp(70px, 23.5vw, 104px); max-height: 150px; margin-top: auto; }      /* as tall as the stage lets it be */
+.tkp-slot .tkp-look { flex: 1 1 0; width: 86%; min-height: 0; height: auto; aspect-ratio: auto; }
+.tkp-slot__level { flex: none; white-space: nowrap; }
+.tkp-slot__name, .tkp-slot__pieces { flex: none; }
+.tkp-slot .tk-btn__dot { top: -7px; right: -7px; }
+.tkp-stage__floor { bottom: 6px; height: clamp(26px, 4.6vh, 42px); }
+.tkp-figure { bottom: 11px; height: calc(100% - 16px); }
+.tkp-level { width: clamp(52px, 8.2vh, 66px); height: clamp(52px, 8.2vh, 66px); }
+.tkp-level b { font-size: clamp(21px, 3.4vh, 27px); }
+.tkp-id__body { padding-top: 13px; }
+.tkp-id__row { margin-bottom: 3px; }
+.tkp-xp { height: 18px; }
+.tkp-col { padding-bottom: var(--tk-sp-2); }
+.tkp-pages { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 6px; padding: 6px 10px 0; }
+.tkp-page { gap: 3px; min-height: 40px; padding: 2px 3px; font-size: 15px; --tk-icon: 21px; }
+.tkp-page > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tkp-page .tkp-look { width: 24px; height: 24px; }
+.tkp-page__star { flex: none; display: grid; place-items: center; width: 21px; height: 21px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-yellow); color: var(--tk-ink); font-size: 11px; }
+.tkp-page.is-current .tkp-page__star { background: var(--tk-paper); }
+.tkp-page__in { gap: clamp(7px, 1.1vh, 14px); padding-top: clamp(7px, 1.1vh, 12px); }
+
+/* 属性 */
+.tkp-points { min-height: 46px; padding: 2px 4px 2px 12px; }
+.tkp-points p { font-size: 15px; }
+.tkp-points b { font-size: 22px; }
+.tkp-steps button { min-width: 42px; min-height: 40px; }
+.tkp-attrs { gap: clamp(4px, 0.9vh, 8px); }
+.tkp-attr { gap: 8px; padding: clamp(2px, 0.6vh, 7px) 8px clamp(2px, 0.6vh, 7px) 7px; --tk-icon: clamp(28px, 4.6vh, 40px); }
+.tkp-attr__head { align-items: center; gap: 8px; }
+.tkp-attr__head > b { min-width: 2.1em; font-size: 16px; }
+.tkp-attr__bar { flex: 1; min-width: 40px; height: 11px; margin: 0; }
+.tkp-attr__value { margin-left: 0; font-size: 18px; }
+.tkp-attr__value i { font-size: 14px; }
+.tkp-attr__line { overflow: hidden; margin-top: 1px; color: rgba(255, 244, 220, 0.86); font-size: var(--tk-fs-1); line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.tkp-plus { min-width: 44px; min-height: 40px; margin-bottom: 3px; font-size: 16px; }
+
+/* 天赋 */
+.tkp-talent { padding: 6px 9px; }
+.tkp-talent__pic { width: 34px; height: 34px; font-size: 18px; }
+.tkp-total { padding: 8px 12px 10px; }
+.tkp-total h3 { padding-bottom: 4px; font-size: var(--tk-fs-3); }
+.tkp-total dl { gap: 4px 16px; padding-top: 7px; }
+.tkp-total dd { font-size: 15px; }
+.tkp-skills { gap: 6px; }
+.tkp-skills .tkp-head { font-size: var(--tk-fs-3); }
+.tkp-skills__row { gap: 6px; }
+.tkp-skill { flex-direction: row; justify-content: center; gap: 3px; padding: 5px 2px; --tk-icon: 26px; }
+.tkp-skill b { margin-top: 0; font-size: var(--tk-fs-2); white-space: nowrap; }
+.tkp-skill span { display: none; }
+.tkp-rule { gap: 2px; font-size: 11px; line-height: 1.35; }
+.tkp-rule p i { width: 16px; height: 9px; margin-top: 3px; }
+.tkp-reset { margin-top: 4px; }
+
+/* 镬 and 时装 */
+.tkp-gear { gap: clamp(5px, 0.9vh, 11px); padding: clamp(7px, 1.1vh, 12px) 10px; }
+.tkp-gear__top { gap: 11px; }
+.tkp-gear__pic { width: clamp(46px, 8vh, 96px); height: clamp(46px, 8vh, 96px); padding: 3px; border-radius: 12px; }
+.tkp-gear__id { gap: 4px; }
+.tkp-gear__id h3 { font-size: var(--tk-fs-4); }
+.tkp-gives li { padding: 3px 8px; --tk-icon: 21px; }
+.tkp-gives li > b { font-size: 16px; }
+.tkp-gear__go { gap: clamp(5px, 0.9vh, 10px); }
+.tkp-needs li { padding: 3px 8px; }
+.tkp-pieces button.tkp-from { flex: none; gap: 3px; width: auto; min-height: 40px; margin: -6px 0; padding: 0 8px; border: 2px solid var(--tk-ink); border-radius: 11px; background: #3A2E69; --tk-icon: 22px; }
+p.tkp-from { min-height: 0; padding: 0; border: 0; background: none; color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-1); --tk-icon: 20px; }
+.tkp-raise { min-height: clamp(44px, 6.2vh, 54px); margin-bottom: 3px; font-size: 20px; }
+.tkp-ward { gap: 6px; }
+.tkp-ward .tkp-head { font-size: var(--tk-fs-3); }
+.tkp-item { padding-bottom: 4px; border-radius: 12px; }
+.tkp-item__pic { aspect-ratio: auto; height: clamp(42px, 7vh, 86px); padding: 2px; }
+.tkp-item__pic .tkp-look { display: block; width: auto; height: 100%; margin: 0 auto; }
+.tkp-item > b { min-height: 20px; padding: 2px 2px 0; font-size: var(--tk-fs-1); }
+.tkp-item > small { margin-top: 1px; padding: 1px 7px; font-size: 11px; }
+.tkp-item.is-worn > small, .tkp-item.is-locked > small { padding: 1px 0; font-size: 11px; }
+.tkp-item.is-locked .tk-glyph { right: 3px; top: 3px; font-size: 18px; }
+@media (max-width: 389px) { .tkp-page { font-size: 14px; } }
+.tkp-hero:lang(th) .tkp-page { font-size: 13px; }
+
+/* a short screen (a phone's browser with its bars): the motto, the small print and the labels that only repeat go */
+@media (max-height: 720px) {
+  .tkp-id__row p, .tkp-rule p, .tkp-skills .tkp-head, .tkp-ward .tkp-head small { display: none; }
+  .tkp-id__body { padding-top: 9px; }
+  .tkp-points { min-height: 44px; }
+  .tkp-attrs { gap: 4px; }
+  .tkp-plus { margin-bottom: 2px; }
+  .tkp-attr__line { line-height: 1.2; }
+  .tkp-needs li { padding-block: 2px; font-size: var(--tk-fs-1); }
+  .tkp-needs li span { white-space: nowrap; }
+  .tkp-item > small { display: none; }
+  .tkp-item.is-worn > small, .tkp-item.is-locked > small { display: inline-flex; }
+  .tkp-reset { margin-top: 0; }
+}

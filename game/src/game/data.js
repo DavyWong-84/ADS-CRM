@@ -8,6 +8,7 @@ import * as kopitiam from './data-kopitiam.js';
 import * as daichow from './data-daichow.js';
 import * as restaurant from './data-restaurant.js';
 import { laterLevels, houseSecret } from './rounds.js';
+import { STORY } from './story.js';
 
 export const CURRENCY = 'RM';
 
@@ -142,7 +143,7 @@ export const STAGES = {
         stars: [28, 56, 112], intro: { dish: 'hokkien' } },
       { id: 'hawker-4', name: '加蛋！', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.5, twoItems: 0,
         customers: 12, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid'],
-        stars: [36, 72, 144], intro: { mod: 'ckt.egg' }, tutorial: 'mods' },
+        stars: [36, 72, 144], intro: { mod: 'ckt.egg' } },
       { id: 'hawker-5', name: '两口镬', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.35, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
         stars: [44, 88, 176], intro: { tip: '客人越来越多，一口镬快不够用了。到「升级」加炉头，就能两碟一起炒。' } },
@@ -199,6 +200,10 @@ export const UPGRADES = {
 };
 for (const id of STAGE_ORDER) UPGRADES[id].push(houseSecret(id, STAGES[id].levels));
 
+// The story of each venue (story.js): every level has its name from it and a line that moves its chapter on.
+export { STORY };
+for (const id of STAGE_ORDER) STORY[id]?.levels.forEach(([name, story], i) => { if (STAGES[id].levels[i]) Object.assign(STAGES[id].levels[i], { name, story }); });
+
 /* -------------------------------------------------------------- tutorials */
 
 // Guided steps (see types.js TutorialStep). `target` is a stage anchor key, `until`
@@ -207,30 +212,22 @@ export const TUTORIALS = {
   basics: {
     flags: { noBurn: true, noPatience: true },
     steps: [
-      { id: 'hello', text: '头家，开档啦！第一位客人来了，想吃一碟炒粿条。', target: 'customer:0', until: 'tap', waitFor: { type: 'customerArrive' } },
-      { id: 'prawn', text: '客人的单子上，亮着的就是下一样要放的：虾。点一下写着「虾」的那一盘。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' } },
-      { id: 'kwayteow', text: '再下粿条。', target: 'ingredient:kwayteow', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
-      { id: 'sprout', text: '最后是豆芽。', target: 'ingredient:sprout', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
+      // three bubbles; the steps between them have the pointing hand and no words
+      { id: 'prawn', text: '客人的单子上，亮着的就是下一样要放的：虾。点一下写着「虾」的那一盘。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' }, waitFor: { type: 'customerArrive' } },
+      { id: 'kwayteow', target: 'ingredient:kwayteow', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
+      { id: 'sprout', target: 'ingredient:sprout', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
       { id: 'cook', text: '材料齐了！点一下镬，开炒。', target: 'slot:wok0', until: { type: 'cookStart' }, allow: { kind: 'slot', id: 'wok0' } },
-      { id: 'wait', text: '看着火候，圈转满就熟了。', target: 'slot:wok0', until: { type: 'cookDone' }, allow: null },
+      { id: 'wait', target: 'slot:wok0', until: { type: 'cookDone' }, allow: null },
       { id: 'serve', text: '熟了！趁圈还是绿色，点一下镬就能起镬上菜。', target: 'slot:wok0', until: { type: 'serve' }, allow: { kind: 'slot', id: 'wok0' } },
-      { id: 'paid', text: '收钱！上菜越快、起镬越准，小费越多。', target: 'hud:money', until: 'tap' },
-      { id: 'go', text: '接下来靠你了。忘了菜谱？看客人的单子，亮着的就是下一样要放的。', target: null, until: 'tap' },
     ],
     after: { noBurn: false, noPatience: false },
   },
-  // Both bubbles wait for the thing they talk about (`free`: the kitchen stays open meanwhile).
+  // The bubble waits for the thing it talks about (`free`: the kitchen stays open meanwhile). What 镬气 does
+  // the player finds out when it is full; the level with the first extra says it on its card.
   timing: {
     flags: {},
     steps: [
       { id: 'burn', text: '熟了！圈是绿色的时候起镬最好。放太久会烧焦，烧焦只能倒掉，白白浪费。', target: 'slot:wok0', until: 'tap', waitFor: { type: 'cookDone' }, free: true },
-      { id: 'heat', text: '起镬起得准，左上角的「镬气」会涨。涨满就会镬气全开：不会烧焦，小费加倍！', target: 'hud:heat', until: 'tap', waitFor: { type: 'heat' }, free: true },
-    ],
-  },
-  mods: {
-    flags: {},
-    steps: [
-      { id: 'mod', text: '有些客人会加料。单子上写「加蛋」，就在开炒之前多放一个鸡蛋。', target: 'ingredient:egg', until: 'tap', waitFor: { type: 'customerArrive' } },
     ],
   },
   ...kopitiam.TUTORIALS,

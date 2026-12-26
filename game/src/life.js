@@ -7,6 +7,8 @@ import { collect, improveShop, openShops, closeUnfinished, shopState } from './g
 import { roundChest, shardGift, keepGift } from './game/collection.js';
 import * as staff from './game/staff.js';
 import { remember } from './game/records.js';
+import { buyGood } from './game/gems.js';
+import { takePresents } from './game/unlocks.js';
 
 const HOUR = 3600000;
 
@@ -44,6 +46,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     now,
     claimGift: () => run((save) => daily.takeGift(save, data, now(), random)),
     openChest: (index) => run((save) => daily.openChest(save, data, now(), index, random)),
+    openWeekChest: (index) => run((save) => daily.openWeekChest(save, data, now(), index, random)),
+    takeOpening: () => run((save) => daily.takeOpening(save, data, now(), random)),
+    buyGood: (id) => run((save) => buyGood(save, data, now(), id, random)),
     buySnack: () => run((save) => daily.buySnack(save, data, now())),
     openBags: (count) => run((save) => daily.buyBags(save, count, data, now(), random)),
     collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
@@ -92,6 +97,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     },
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
     coins: (save) => { save.coins += 10000; },
+    gems: (save) => { save.gems += 100; },
     stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, 20); },
     who: (save) => { save.hero.who = null; },
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
@@ -109,18 +115,21 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
-    return openShops(save, data, now()).length > 0 || caught || closed || !told;
+    const opened = openShops(save, data, now()).length > 0;
+    // what opened before there were presents for it: given without a word
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
   const payForLevel = () => daily.spendStamina(getSave(), data, now()).ok;
+  const refundLevel = () => daily.addStamina(getSave(), data, now(), daily.STAMINA.level);
   const enough = () => daily.staminaState(getSave(), data, now()).have >= daily.STAMINA.level;
 
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
    * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null }}  for the bill: levels before and
-   *   after, venues that trade from now on, collection.js roundChest
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, presents: object[] }}  for the bill: levels
+   *   before and after, venues that trade from now on, collection.js roundChest, what came with something that opened (unlocks.js)
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
     const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
@@ -130,7 +139,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
     const to = hero.heroLevel(save).level;
-    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened: openShops(save, data, now()) };
+    const opened = openShops(save, data, now());
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened, presents: takePresents(save, data, now(), random) };
   }
 
   return { callbacks, now, begin, payForLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

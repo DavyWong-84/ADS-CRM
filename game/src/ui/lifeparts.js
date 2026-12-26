@@ -3,7 +3,8 @@
 import { h } from './dom.js';
 import { SKILLS, LOOKS, LOOK_SLOTS, RARITY_NAMES } from '../game/powers.js';
 import { shardIcon, coinIcon, bagIcon, lookIcon } from './skillicons.js';
-import { staminaIcon, pieceIcon } from './lifeicons.js';
+import { staminaIcon, pieceIcon, gemIcon, stockIcon } from './lifeicons.js';
+import { MATERIALS } from '../game/staff.js';
 import { nameTag } from './dishes.js';
 import { t, language } from '../lang/lang.js';
 
@@ -52,6 +53,8 @@ export function giftParts(data, gift) {
     case 'pieces': return [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`];
     case 'look': return [lookIcon(gift.look), LOOKS[gift.look].name];
     case 'bag': return [bagIcon(), t`福袋 ×${gift.count}`];
+    case 'gems': return [gemIcon(), t`钻石 +${gift.count}`];
+    case 'stock': return [stockIcon(gift.id), `${MATERIALS[gift.id].name} ×${gift.count}`];
     default: return [];
   }
 }

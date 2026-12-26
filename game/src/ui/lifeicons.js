@@ -9,6 +9,10 @@ export const ATTR_COLOURS = { strength: '#E5342B', agility: '#2FA8E6', craft: '#
 const BOLT = 'M27.5 3L9 27.5H21.5L18.5 45L39 19H26.5Z';
 /** 体力 */
 export const staminaIcon = () => picture('tkl-svg', shape(BOLT, '#5BE08A', 2.6) + flat('M25 8.5L14 24.5H18.5L27 9Z', '#D9FFE4') + flat('M22 42L36 21.5H31L22.8 33Z', '#1FA65A'));
+/** 钻石: a cut stone seen from the side */
+export const gemIcon = () => picture('tkl-svg',
+  shape('M14 7H34L45 19L24 43L3 19Z', '#36C5F4', 2.6) + flat('M14 7H34L29.5 19H18.5Z', '#B8F0FF') + flat('M3 19H18.5L24 43Z', '#1E9BD6') + flat('M45 19H29.5L24 43Z', '#1784C0')
+  + flat('M18.5 19H29.5L24 43Z', '#5AD6FF') + line('M3 19H45M14 7L18.5 19L24 43M34 7L29.5 19L24 43', INK, 1.6) + line('M9.5 15.5L15 9.5', '#FFFFFF', 2.2));
 /** Experience */
 export const xpIcon = () => picture('tkl-svg', shape(STAR(24, 25, 21), '#7CC7FF', 2.6) + flat(STAR(23, 23.5, 11), '#E1F3FF'));
 

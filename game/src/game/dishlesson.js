@@ -17,7 +17,7 @@ export function createDishLesson({ sim, data, recipe }) {
   const slotOf = (id) => sim.state.slots.find((slot) => slot.id === id);
   function guide() {
     const hint = sim.hint();
-    if (hint && hint.kind === 'ingredient') return step('dish:add:' + hint.id, t`放「${data.INGREDIENTS[hint.id].name}」。`, 'ingredient:' + hint.id);
+    if (hint && hint.kind === 'ingredient') return step('dish:add:' + hint.id, '', 'ingredient:' + hint.id);
     if (hint && hint.kind === 'slot') {
       const slot = slotOf(hint.id), station = data.STATIONS[slot.station];
       if (slot.state === 'done') return step('dish:serve:' + slot.id, t`好了！点一下，${station.serveVerb ?? t('上菜')}。`, 'slot:' + slot.id);
@@ -26,7 +26,7 @@ export function createDishLesson({ sim, data, recipe }) {
     }
     if (hint && hint.kind === 'hold') return step('dish:hold:' + hint.id, t('这一份在保温架上，点一下端给客人。'), 'hold:' + hint.id);
     const cooking = sim.state.slots.find((slot) => slot.state === 'cooking');
-    return cooking ? step('dish:wait:' + cooking.id, t('等它熟：圈转满就好了。'), 'slot:' + cooking.id, { allow: null }) : null;
+    return cooking ? step('dish:wait:' + cooking.id, '', 'slot:' + cooking.id, { allow: null }) : null;
   }
   const finish = () => { phase = 'done'; flags.noBurn = false; flags.noPatience = false; };
 

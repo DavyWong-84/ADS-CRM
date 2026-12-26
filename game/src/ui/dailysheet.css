@@ -224,3 +224,92 @@ button.tkd-task:active { background: rgba(255, 200, 50, 0.35); }
 @keyframes tkd-pop { from { opacity: 0; scale: 0.4; } 60% { opacity: 1; scale: 1.14; } to { scale: 1; } }
 @keyframes tkd-fly { from { transform: translateX(20px) scale(0.4); opacity: 1; } 70% { opacity: 1; } to { transform: translateX(var(--far)) rotate(200deg) scale(1); opacity: 0; } }
 @keyframes tkd-rise { from { opacity: 0; transform: translateY(6px) scale(0.6); } 25% { opacity: 1; transform: translateY(-8px) scale(1.1); } 70% { opacity: 1; } to { opacity: 0; transform: translateY(-54px); } }
+
+/* ------------------------------------------------------------------------------------------------
+   The sheet on one screen: two pages (任务: today's points, the week, the tasks in two columns;
+   签到: the seven days and the fourteen days of bags). Sizes follow the height of the screen.
+   ------------------------------------------------------------------------------------------------ */
+.tkd-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; width: 100%; max-width: 480px; margin: 0 auto; padding: 4px var(--tk-sp-3) 0; border-bottom: 3px solid var(--tk-yellow); }
+.tkd-tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 2px 8px; border: 2px solid var(--tk-ink); border-bottom: 0; border-radius: 12px 12px 0 0; background: #3A2E69; color: rgba(255, 244, 220, 0.85); font: 400 17px/1.15 var(--tk-font-display); --tk-icon: 26px; }
+.tkd-tab.is-current { background: var(--tk-yellow); color: var(--tk-ink); }
+.tkd-tab .tk-btn__dot { top: -5px; right: -3px; }
+.tkd-col { gap: clamp(8px, 1.4vh, 16px); padding-top: clamp(8px, 1.4vh, 14px); padding-bottom: var(--tk-sp-2); }
+
+/* today's points and chests, lower */
+.tkd-points { padding: clamp(6px, 1.1vh, 12px) var(--tk-sp-3) clamp(6px, 1.1vh, 10px); }
+.tkd-points__now b { font-size: clamp(24px, 3.8vh, 34px); }
+.tkd-track { height: clamp(94px, 14.2vh, 128px); margin-top: 2px; }
+.tkd-track__bar { top: clamp(44px, 6.9vh, 65px); height: 16px; }
+.tkd-chest__box { width: 50px; height: clamp(40px, 6.4vh, 58px); --tk-icon: clamp(34px, 5.4vh, 46px); }
+.tkd-chest.is-ready .tkd-chest__box .tk-icon { --tk-icon: clamp(38px, 6vh, 52px); }
+.tkd-chest__at { height: 22px; margin-top: 1px; }
+.tkd-chest__holds { margin-top: 2px; line-height: 1.2; }
+.tkd-chest__holds > span { display: none; }
+
+/* the week: one line under them */
+.tkd-weekrow { display: flex; align-items: center; gap: 10px; margin-top: clamp(2px, 0.6vh, 8px); padding-top: clamp(4px, 0.9vh, 9px); border-top: 2px dashed rgba(255, 244, 220, 0.18); }
+.tkd-weekrow__head { display: flex; flex: none; flex-direction: column; align-items: flex-start; }
+.tkd-weekrow__head b { color: var(--tk-paper); font: 400 var(--tk-fs-3)/1.15 var(--tk-font-display); }
+.tkd-weekrow__head span { color: var(--tk-yellow); font: 400 var(--tk-fs-2)/1.2 var(--tk-font-display); white-space: nowrap; }
+.tkd-wtrack { position: relative; flex: 1; height: 58px; margin-right: 22px; }
+.tkd-wtrack .tkd-track__bar { top: 15px; right: -10px; height: 12px; }
+.tkd-wchest { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; width: 44px; margin-left: -22px; }
+.tkd-wchest__box { position: relative; display: grid; place-items: center; width: 44px; height: 42px; padding: 0; border: 0; background: none; --tk-icon: 34px; }
+.tkd-wchest > b { margin-top: -3px; color: rgba(255, 244, 220, 0.8); font: 400 11px/1.2 var(--tk-font-display); }
+.tkd-wchest.is-shut .tk-icon { filter: saturate(0.75) brightness(0.85); }
+.tkd-wchest.is-open .tk-icon { filter: saturate(0.6) brightness(0.7); }
+.tkd-wchest.is-ready { z-index: 1; }
+.tkd-wchest.is-ready .tk-icon { --tk-icon: 40px; transform-origin: 50% 90%; animation: tkd-wiggle 1.5s ease-in-out infinite; }
+.tkd-wchest.is-ready > b { color: var(--tk-yellow); }
+.tkd-wchest .tkd-chest__done { right: 0; bottom: 2px; width: 19px; height: 19px; font-size: 12px; }
+
+/* the tasks: two columns of six */
+.tkd-listwrap { margin-top: clamp(8px, 1.4vh, 12px); }
+.tkd-list { padding: 20px 0 9px; }
+.tkd-list__lead { padding-bottom: 3px; font-size: var(--tk-fs-1); }
+.tkd-list ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tkd-list li + li { border-top: 0; }
+.tkd-list li { border-bottom: 2px dashed rgba(42, 26, 20, 0.17); }
+.tkd-list li:nth-child(odd) { border-right: 2px dashed rgba(42, 26, 20, 0.17); }
+.tkd-list li:nth-last-child(-n + 2) { border-bottom: 0; }
+.tkd-task, .tkd-task.is-done, .tkd-task.is-closed { gap: 6px; min-height: clamp(40px, 6.1vh, 52px); padding: 2px 6px 2px 8px; }
+.tkd-task__icon { width: 28px; height: 28px; --tk-icon: 27px; }
+.tkd-task__body { gap: 2px; }
+.tkd-task__text { overflow: hidden; font-size: 14px; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; }
+.tkd-task.is-done .tkd-task__text { font-size: 13px; white-space: normal; text-overflow: clip; }
+.tkd-task__bar { gap: 5px; }
+.tkd-task__bar .tkl-bar { height: 9px; }
+.tkd-task__bar small { min-width: 0; font-size: var(--tk-fs-1); }
+.tkd-task__tick { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 2px solid var(--tk-ink); border-radius: 50%; background: var(--tk-jade); color: #fff; font-size: 13px; }
+.tkd-task.is-closed small { gap: 2px; font-size: 11px; line-height: 1.15; white-space: nowrap; }
+.tkd-task.is-closed small .tk-glyph { font-size: 11px; }
+.tkd-reset { font-size: var(--tk-fs-2); }
+@media (max-width: 389px) { .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 13px; white-space: normal; } .tkd-task__icon { width: 24px; height: 24px; --tk-icon: 24px; } }
+@media (max-height: 720px) { .tkd-col.is-tasks .tkd-reset, .tkd-list__lead { display: none; } .tkd-list { padding-top: 18px; } }
+html[lang="th"] .tkd-task__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 1.2; white-space: normal; }
+html[lang="th"] .tkd-task.is-closed small { display: none; }
+
+/* the fourteen days of free bags */
+.tkd-opening { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 12px; border: 2px solid var(--tk-ink); border-radius: 14px; background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.12); color: var(--tk-paper); text-align: left; --tk-icon: 40px; }
+.tkd-opening.is-ready { box-shadow: inset 0 0 0 2px var(--tk-yellow), 0 0 14px rgba(255, 200, 50, 0.45); }
+.tkd-opening__pic { flex: none; }
+.tkd-opening__text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.tkd-opening__text b { font: 400 var(--tk-fs-3)/1.25 var(--tk-font-display); }
+.tkd-opening__text small { display: flex; align-items: center; gap: 4px; color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-2); }
+.tkd-opening__go { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--tk-yellow); font: 400 var(--tk-fs-3)/1 var(--tk-font-display); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- 钻石 */
+.tkd-gemcount { display: flex; align-items: center; justify-content: center; gap: 6px; color: #9BE6FF; font: 400 44px/1 var(--tk-font-display); text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45); --tk-icon: 44px; }
+.tkd-gemcount b { font-weight: 400; }
+.tkd-gemfrom { color: rgba(255, 244, 220, 0.8); font-size: var(--tk-fs-2); line-height: 1.35; text-align: center; }
+.tkd-gempanel .tkd-way__buy { gap: 3px; min-width: 76px; --tk-icon: 20px; }
+.tkd-gempanel .tkd-way { min-height: 54px; padding: 4px 8px 6px; }
+.tkd-gempanel .tkd-way__icon { --tk-icon: 36px; }
+.tkd-gempanel .tkd-ways { gap: 6px; }
+@media (max-height: 700px) { .tkd-gempanel { gap: 8px; padding-top: 10px; } .tkd-gemfrom { display: none; } .tkd-gemcount { font-size: 34px; --tk-icon: 34px; } .tkd-packs p { display: none; } .tkd-gempanel .tkd-way { min-height: 48px; } }
+.tkd-packs { padding: 8px 10px; border: 2px dashed rgba(255, 244, 220, 0.3); border-radius: 14px; text-align: center; }
+.tkd-packs h3 { font: 400 var(--tk-fs-3)/1.3 var(--tk-font-display); }
+.tkd-packs ul { display: flex; justify-content: center; gap: 8px; margin: 5px 0 4px; }
+.tkd-packs li { display: flex; align-items: center; gap: 3px; padding: 4px 10px; border: 2px solid var(--tk-ink); border-radius: 10px; background: rgba(12, 8, 28, 0.5); color: #9BE6FF; font: 400 var(--tk-fs-3)/1 var(--tk-font-display); opacity: 0.75; --tk-icon: 20px; }
+.tkd-packs li b { font-weight: 400; }
+.tkd-packs p { color: rgba(255, 244, 220, 0.7); font-size: var(--tk-fs-1); }

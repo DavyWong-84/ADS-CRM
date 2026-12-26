@@ -163,7 +163,7 @@ function neededSkills(save, data) {
 // Cards come for the venues the player has cooked in (at first the first one), and more often
 // than not for an ingredient that was begun: spread over forty of them, three alike would take
 // for ever.
-function cardGift(save, data, random, count) {
+export function cardGift(save, data, random, count) {
   const played = data.STAGE_ORDER.filter((id, i) => i === 0 || (isUnlocked(save, data.STAGES[id].levels[0].id, data) && data.STAGES[id].levels.some((level) => save.stars[level.id] > 0)));
   const among = [...new Set(played.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))];
   const growing = among.filter((id) => materialInfo(save, id).need !== null);

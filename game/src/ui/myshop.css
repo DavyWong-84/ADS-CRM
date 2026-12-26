@@ -172,3 +172,88 @@
 .tk-allroad b { font: 400 var(--tk-fs-4)/1.15 var(--tk-font-display); }
 .tk-allroad small { font-size: var(--tk-fs-2); line-height: 1.35; opacity: 0.85; }
 .tk-allroad > .tk-glyph { flex: none; font-size: 22px; color: var(--tk-yellow); }
+
+/* ------------------------------------------------------------------------------------------------
+   The map on one screen. A round is four rows of four: three levels and what they bring (a decoration
+   or a chest), and in the last row the round's last level with what the finished round brings. The
+   picture of the shop takes the room that is left, so nothing has to be scrolled on a phone.
+   ------------------------------------------------------------------------------------------------ */
+.tk-map { --tk-plate-h: clamp(58px, 9.6vh, 92px); }
+.tk-map .tk-mapwindow { flex: 1 1 0; height: auto; min-height: 60px; }
+.tk-map > .tk-scroll { flex: 0 1 auto; }
+.tk-map > .tk-scroll > .tk-col { gap: 8px; padding-block: 12px 8px; }
+.tk-map .tk-road { gap: 8px; padding-top: 0; }
+.tk-map .tk-road__part { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tk-map .tk-road__part + .tk-road__part::before { display: none; }
+.tk-map .tk-road__levels, .tk-map .tk-road__levels li { display: contents; }
+.tk-map .tk-plate, .tk-map .tk-road__part--last .tk-plate { flex-direction: column; justify-content: center; gap: 2px; height: var(--tk-plate-h); min-height: 0; padding: 4px 2px 5px; box-shadow: 0 3px 0 var(--tk-paper-edge), 0 3px 0 2px var(--tk-ink); }
+.tk-map .tk-plate.is-next { box-shadow: 0 3px 0 var(--tk-paper-edge), 0 3px 0 2px var(--tk-ink), 0 0 0 3px var(--tk-yellow), 0 2px 18px 5px rgba(255, 200, 50, 0.55); }
+.tk-map .tk-plate.is-locked { box-shadow: none; }
+.tk-map .tk-plate__no { min-width: clamp(20px, 3.5vh, 26px); height: clamp(20px, 3.5vh, 26px); border-radius: 13px; font-size: clamp(12px, 2.1vh, 15px); }
+.tk-map .tk-plate__name, .tk-map .tk-road__part--last .tk-plate__name { flex: none; max-width: 100%; overflow: hidden; font-size: clamp(11px, 3vw, 13px); line-height: 1.15; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.tk-map .tk-plate .tk-stars { font-size: clamp(11px, 1.8vh, 13px); }
+.tk-map .tk-plate__hint { height: 13px; font-size: 12px; }
+/* a level that brings something new: a round badge on the corner of its tile */
+.tk-map .tks-platetag { top: -7px; right: -5px; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; rotate: none; }
+.tk-map .tks-platetag svg, .tk-map .tks-platetag .tk-glyph { flex: none; width: 15px; height: 15px; font-size: 14px; }
+/* what three levels bring: a tile like theirs, the picture and the stars it counts */
+.tk-map .tk-road__part > .tk-decor, .tk-map .tk-road__part > .tks-chest { flex-direction: column; justify-content: center; gap: 2px; height: var(--tk-plate-h); min-height: 0; padding: 3px 2px 4px; box-shadow: 0 3px 0 #B8862C, 0 3px 0 2px var(--tk-ink); text-align: center; }
+.tk-map .tk-road__part > .tk-decor.is-waiting, .tk-map .tk-road__part > .tks-chest.is-waiting { box-shadow: none; }
+.tk-map .tk-road__part > .tk-decor .tk-decor__body, .tk-map .tk-road__part > .tks-chest .tks-chest__line { display: none; }
+.tk-map .tk-road__part > .tk-decor .tk-decorpic { width: calc(var(--tk-plate-h) - 34px); height: calc(var(--tk-plate-h) - 34px); border-radius: 8px; }
+.tk-map .tk-road__part > .tks-chest .tks-chest__pic { width: auto; height: calc(var(--tk-plate-h) - 48px); min-height: 14px; }
+.tk-map .tk-road__part > .tks-chest .tks-chest__pic svg { width: auto; height: 100%; }
+.tk-map .tk-road__part > .tks-chest .tks-chest__body { flex: none; }
+.tk-map .tks-chest__parts { gap: 3px; }
+.tk-map .tks-chest__parts i { width: 19px; height: 19px; border-width: 1.5px; border-radius: 5px; }
+.tk-map .tks-chest__parts i svg { width: 14px; height: 14px; }
+.tk-map .tks-chest__parts i .tk-glyph { right: -4px; bottom: -4px; width: 11px; height: 11px; border-width: 1px; font-size: 7px; }
+.tk-map .tk-road__part .tk-count { font-size: var(--tk-fs-2); }
+.tk-map .tk-road__part .tk-count .tk-glyph { font-size: 12px; }
+.tks-chest:active { translate: 0 3px; }
+/* the last row: the round's last level, and what the round brings over the other three columns */
+.tk-map .tk-road__part--last .tks-roundcard { grid-column: span 3; height: var(--tk-plate-h); min-height: 0; padding: 4px 10px 4px 6px; gap: 8px; box-shadow: 0 3px 0 #B8862C, 0 3px 0 2px var(--tk-ink); }
+.tk-map .tk-road__part--last .tks-roundcard:not(.is-done) { box-shadow: none; }
+.tk-map .tks-roundcard__pic { width: 42px; height: 42px; }
+.tk-map .tks-roundcard__pic svg { width: 40px; height: 40px; }
+.tk-map .tks-roundcard__body { gap: 2px; }
+.tk-map .tks-roundcard__body b { font-size: var(--tk-fs-3); }
+.tk-map .tks-roundcard__body small { font-size: var(--tk-fs-1); line-height: 1.3; }
+.tk-map .tk-road__part--last .tk-grow { grid-column: 1 / -1; min-height: 0; height: 44px; padding: 3px 10px 3px 5px; box-shadow: 0 3px 0 #1f1645, 0 3px 0 2px var(--tk-ink); }
+.tk-map .tk-grow.is-done { box-shadow: 0 3px 0 #B8862C, 0 3px 0 2px var(--tk-ink); }
+.tk-map .tk-grow__pic { width: 54px; height: 36px; border-radius: 7px; }
+.tk-map .tk-grow__body { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.tk-map .tk-grow__body b { font-size: var(--tk-fs-3); }
+.tk-map .tk-grow__body small { font-size: var(--tk-fs-1); }
+/* the foot: the endless shift and the whole road, side by side, a line each */
+.tk-mapfoot { display: flex; gap: 8px; }
+.tk-mapfoot > * { flex: 1 1 0; min-width: 0; }
+.tk-mapfoot .tks-endless, .tk-mapfoot .tk-allroad { min-height: 44px; margin-top: 0; padding: 4px 9px; gap: 7px; }
+.tk-mapfoot .tk-allroad small, .tk-mapfoot .tks-endless .tks-endless__body { display: none; }
+.tk-mapfoot .tks-endless { justify-content: center; }
+.tk-mapfoot .tks-endless svg { width: 16px; height: 16px; }
+.tk-mapfoot .tks-endless { border-width: 2px; box-shadow: 0 3px 0 #4C0B12; }
+.tk-mapfoot .tks-endless__name { font-size: var(--tk-fs-4); white-space: nowrap; }
+.tk-mapfoot .tk-allroad b { font-size: var(--tk-fs-3); white-space: nowrap; }
+.tk-mapfoot .tk-allroad > .tk-glyph { font-size: 18px; }
+/* Thai names of levels are long: two lines, on tiles a little taller */
+html[lang="th"] .tk-map { --tk-plate-h: clamp(72px, 10.8vh, 96px); }
+html[lang="th"] .tk-map .tk-plate__name, html[lang="th"] .tk-map .tk-road__part--last .tk-plate__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 11px; line-height: 1.12; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------------------------------------
+   The story: a line of the round's chapter under the venue's name on the map, and each level's
+   line on its board.
+   ------------------------------------------------------------------------------------------------ */
+.tk-mapwindow .tk-stagehead.has-story { flex-wrap: wrap; row-gap: 1px; inset: auto 0 0; padding-top: 14px; padding-bottom: 5px; background: linear-gradient(180deg, transparent, rgba(20, 14, 42, 0.86) 40%); }
+.tk-stagehead__story { flex: 0 0 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: rgba(255, 244, 220, 0.92); font-size: var(--tk-fs-2); line-height: 1.3; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+.tk-stagehead__story b { color: var(--tk-yellow); font-weight: 700; }
+.tk-stagehead.has-story .tk-stagehead__name { font-size: var(--tk-fs-5); }
+.tk-board__story { max-width: 30em; margin: 0 auto 4px; color: rgba(245, 240, 227, 0.9); font-size: var(--tk-fs-3); line-height: 1.4; text-wrap: balance; }
+html[lang="th"] .tk-stagehead__story { font-size: var(--tk-fs-1); line-height: 1.25; }
+html[lang="th"] .tk-round b { overflow: hidden; max-width: 100%; font-size: var(--tk-fs-2); text-overflow: ellipsis; }
+/* the kind of evening (a theme of the later rounds) stands beside the level's name */
+.tk-board__name { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; }
+.tk-board__name .tk-board__theme { margin: 0; color: rgba(245, 240, 227, 0.92); }
+.tk-board__story { font-size: var(--tk-fs-2); }
+/* a long name on a narrow tile takes two lines */
+@media (max-width: 389px) { .tk-map .tk-plate__name.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 11px; line-height: 1.12; } }

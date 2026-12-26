@@ -122,7 +122,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT);
@@ -469,7 +469,11 @@ const callbacks = {
     else toMenu('map', id ? { stageId: LEVELS.get(id).stageId } : undefined);
   },
   toMap: (stageId) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId } : undefined),
-  toHome: () => toMenu('home'),
+  toHome: () => {
+    // left before anything was served: the stamina this level cost comes back
+    if (G.mode === 'play' && !G.ended && G.sim && G.sim.state.served === 0) { life.refundLevel(); keep(null); }
+    toMenu('home');
+  },
   toTitle: () => toMenu('title'),
   front: showFront,
   // another version of a decoration is hung up in the window, to look at or because it was earned

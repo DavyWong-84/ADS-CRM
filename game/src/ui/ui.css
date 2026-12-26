@@ -99,7 +99,7 @@
 /* Only elements marked tk-on (and full-screen menus) take taps; the rest falls through to the 3D scene. */
 .tk-on { pointer-events: auto; }
 /* for a moment after a change of screen (ui.js holdTaps) */
-.tk-root.is-changing .tk-screen * { pointer-events: none; }
+.tk-root.is-changing :is(.tk-screen, .tk-sheet, .tk-overlay) * { pointer-events: none; }
 
 .tk-glyph { display: block; flex: none; width: 1em; height: 1em; }
 .tk-nowrap { white-space: nowrap; }
@@ -1567,6 +1567,7 @@
 /* a level of the hero: over everything, for a moment */
 .tk-levelup { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(closest-side, rgba(255, 214, 92, 0.28), rgba(12, 8, 28, 0.78)); animation: tk-levelup-in 0.22s ease-out both; }
 .tk-levelup[hidden] { display: none; }
+.tk-levelup { pointer-events: auto; }        /* a tap sends it away and reaches nothing under it */
 .tk-levelup__rays { position: absolute; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; background: repeating-conic-gradient(rgba(255, 214, 92, 0.34) 0 10deg, transparent 10deg 20deg); -webkit-mask-image: radial-gradient(closest-side, #000 22%, transparent 72%); mask-image: radial-gradient(closest-side, #000 22%, transparent 72%); animation: tk-levelup-turn 14s linear infinite; }
 .tk-levelup__bit { position: absolute; left: 50%; top: 46%; width: 9px; height: 14px; border-radius: 2px; opacity: 0; animation: tk-levelup-bit 1.5s cubic-bezier(0.15, 0.7, 0.4, 1) both; }
 .tk-levelup__card { position: relative; display: grid; justify-items: center; gap: 2px; padding: 16px 34px 18px; border: 3px solid var(--tk-ink); border-radius: 22px; background: var(--tk-paper); color: var(--tk-ink); box-shadow: 0 6px 0 rgba(12, 8, 28, 0.5); text-align: center; animation: tk-levelup-card 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }

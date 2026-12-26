@@ -9,6 +9,8 @@ export * as coming from './game/coming.js';
 export * as rounds from './game/rounds.js';
 export * as balance from './game/balance.js';
 export * as staff from './game/staff.js';
+export * as gems from './game/gems.js';
+export * as unlocks from './game/unlocks.js';
 export { createLife } from './life.js';
 export { createHome } from './ui/home.js';
 export { createHeroPanel } from './ui/heropanel.js';

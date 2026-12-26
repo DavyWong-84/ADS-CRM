@@ -476,3 +476,27 @@
 .tks-roundcard > .tk-glyph { flex: none; font-size: 22px; }
 .tks-billchest { flex-wrap: wrap; }
 .tks-billchest b { font: 400 var(--tk-fs-3)/1.2 var(--tk-font-display); }
+
+/* the fourteen days of free bags: today's, above the bag */
+.tkx-free { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px 8px 14px; border: 2px solid var(--tk-ink); border-radius: 14px; background: linear-gradient(175deg, #FFD75E, var(--tk-yellow) 55%, #F5B51C); box-shadow: inset 0 0 0 2px var(--tk-yellow), inset 0 0 0 3.5px var(--tk-red), 0 3px 0 rgba(0, 0, 0, 0.4); color: var(--tk-ink); }
+.tkx-free p { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.tkx-free b { font: 400 var(--tk-fs-4)/1.2 var(--tk-font-display); }
+.tkx-free small { font-size: var(--tk-fs-2); line-height: 1.3; }
+.tkx-free__go { flex: none; min-height: 46px; }
+.tkx-free__go span { animation: tkd-press 1.1s ease-in-out infinite alternate; }
+.tkx-free:not(.is-ready) { background: var(--tk-night-up); box-shadow: inset 0 0 0 2px rgba(255, 244, 220, 0.12); color: var(--tk-paper); }
+.tkx-free__done { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--tk-jade); color: #fff; }
+/* ... and the bag below gives it its room */
+.tkx-bagcol.has-free .tkx-bigbag { --tkx-bag: clamp(58px, calc(100vh - 790px), 250px); }
+@media (max-height: 860px) { .tkx-bagcol.has-free .tkx-left__row { display: none; } }
+@media (max-width: 389px) { .tkx-free { padding: 6px 8px 6px 10px; } .tkx-free b { font-size: var(--tk-fs-3); } .tkx-free small { font-size: var(--tk-fs-1); } }
+/* ten bags at once: their cards in two columns */
+.is-lots .tkx-gifts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: clamp(56px, 10.4vh, 84px); align-content: center; gap: 7px 6px; }
+.is-lots .tkx-gift { min-height: 0; }
+/* ... small: the picture, the name and how many; what to do with it is said where it is used */
+.is-lots .tkx-gift__pic { width: clamp(48px, 14vw, 62px); --tk-icon: clamp(36px, 10.5vw, 46px); --tkx-frame: clamp(40px, 11.5vw, 50px); }
+.is-lots .tkx-gift__pic.is-look img.tk-icon { --tk-icon: clamp(46px, 13vw, 58px); }
+.is-lots .tkx-gift__text { gap: 2px; padding: 2px 4px 2px 7px; }
+.is-lots .tkx-gift__text p, .is-lots .tkx-gift__key, .is-lots .tkx-kind { display: none; }
+.is-lots .tkx-gift__name { gap: 0 4px; font-size: clamp(13px, 3.7vw, 15px); line-height: 1.15; }
+.is-lots .tkx-gift__new { font-size: var(--tk-fs-1); }

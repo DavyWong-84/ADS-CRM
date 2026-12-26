@@ -10,8 +10,9 @@
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
 import { button, sheetBar } from './parts.js';
 import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED, coinIcon, bagIcon, shardIcon, packetIcon, skillIcon } from './skillicons.js';
-import { staminaIcon, chestIcon, homeIcon } from './lifeicons.js';
-import { giftRow, bar, big, everySecond, clockText, longTime } from './lifeparts.js';
+import { staminaIcon, chestIcon, homeIcon, gemIcon, pieceIcon } from './lifeicons.js';
+import { giftRow, giftParts, bar, big, everySecond, clockText, longTime } from './lifeparts.js';
+import { LOOK_SLOTS } from '../game/powers.js';
 import { builtStageIds, canAffordUpgrade, homeStageId, stageOfLevel } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
@@ -64,11 +65,13 @@ const TASK_ART = {
 };
 
 /** What a reward will be (daily.rewardOf), as [picture, word, amount]. The skill of a piece is not known before. */
-const rewardParts = ({ stamina, coins, shards, bag }) => [
+const rewardParts = ({ stamina, coins, shards, bag, gems, pieces }) => [
   bag > 0 && [bagIcon(), t('福袋'), `×${bag}`],
   shards > 0 && [shardIcon('any'), t('碎片'), `×${shards}`],
+  pieces && [pieceIcon(pieces[0]), LOOK_SLOTS[pieces[0]].piece, `×${pieces[1]}`],
   coins > 0 && [coinIcon(), t('金币'), `+${big(coins)}`],
   stamina > 0 && [staminaIcon(), t('体力'), `+${stamina}`],
+  gems > 0 && [gemIcon(), t('钻石'), `+${gems}`],
 ].filter(Boolean);
 // ... and in a line of text that breaks between the things only
 const rewardLine = (reward) => rewardParts(reward).map(([, word, amount], i, all) => [h('span', { class: 'tk-nowrap' }, `${word} ${amount}` + (i < all.length - 1 ? t('、') : '')), h('wbr')]);
@@ -76,7 +79,7 @@ const rewardLine = (reward) => rewardParts(reward).map(([, word, amount], i, all
 /* ----------------------------------------------------------------- reveal */
 
 /** Shows what was in a box or a chest, over `host`; `body` is out of reach meanwhile. `after` runs once it is put away. */
-function createReveal(host, body, data, sfx, after) {
+function createReveal(host, body, data, sfx, after, held = () => {}) {
   let layer = null, timer = 0, openedAt = 0, expected = false;
   function open() {
     clearTimeout(timer);
@@ -92,7 +95,7 @@ function createReveal(host, body, data, sfx, after) {
   }
   function tapped() {
     if (!openedAt) open();
-    else if (performance.now() - openedAt >= CLOSE_GUARD) { drop(); after(); }
+    else if (performance.now() - openedAt >= CLOSE_GUARD) { drop(); after(); held(); }
   }
   return {
     get showing() { return expected || layer !== null; },
@@ -130,10 +133,10 @@ const share = (part, whole) => Math.min(100, Math.max(0, (part / whole) * 100));
 
 /**
  * @param {object} ctx  see createMenus (menus.js); of `on`: now, claimGift, openChest, buySnack, toMap, toHome, openShop
- * @returns {{ daily: { el, render, closed }, stamina: { el, render, closed } }}
+ * @returns {{ daily: { el, render, closed }, stamina: { el, render, closed }, gems: { el, render } }}
  */
-export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, sfx }) {
-  const rules = plus.daily, { STAMINA, GIFTS, TASK_POINTS, TASK_XP } = rules;
+export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, sfx, holdTaps = () => {} }) {
+  const rules = plus.daily, { STAMINA, GIFTS, TASK_POINTS, TASK_XP, WEEK_CHESTS, OPENING } = rules;
   const staminaNow = () => rules.staminaState(getSave(), data, on.now());
   const firstVenue = () => data.STAGES[builtStageIds(data)[0]];
 
@@ -154,13 +157,22 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
     then(res);
     reveal.show({ title: t`${at} 分的宝箱`, shut: chestIcon('ready'), opened: chestIcon('open'), gifts: res.got });
   }
+  function takeWeekChest(index, reveal, then = () => {}) {
+    const { at } = rules.weekState(getSave(), data, on.now()).chests[index];
+    reveal.expect();
+    const res = on.openWeekChest(index);
+    if (!res.ok) { reveal.drop(); return; }
+    then(res);
+    reveal.show({ title: t`本周 ${at} 分的宝箱`, shut: chestIcon('ready'), opened: chestIcon('open'), gifts: res.got, bagged: WEEK_CHESTS[index].bag ?? 0 });
+  }
 
   /* ========================================================= 天天有礼 */
   const dailyBody = h('div', { class: 'tkd-body' });
   const dailyEl = h('section', { class: 'tk-sheet tkd-daily', hidden: true }, dailyBody);
   let shownPoints = 0;           // the points the player has seen the bar at; it fills when the sheet opens
-  let stamped = null;            // what has just been taken ('gift' or the number of a chest): its stamp comes down once
-  const dailyReveal = createReveal(dailyEl, dailyBody, data, sfx, () => { drawDaily(); stamped = null; });
+  let stamped = null;            // what has just been taken ('gift', the number of a chest, 'w' + that of a chest of the week): its stamp comes down once
+  let tab = 'tasks';             // 'tasks' (today's points, the week, the tasks) or 'gift' (the seven days, the fourteen days of bags)
+  const dailyReveal = createReveal(dailyEl, dailyBody, data, sfx, () => { drawDaily(); stamped = null; }, holdTaps);
 
   /* ----------------------------------------------------- the gift */
   function giftPart() {
@@ -217,7 +229,31 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
         h('h3', null, t('今天的分数')),
         h('p', { class: 'tkd-points__now' }, h('b', null, String(points)), t('分')),
         h('p', { class: 'tkd-points__hint' }, chests.some(({ ready }) => ready) ? h('b', null, t('有宝箱可以开！')) : next ? t`再 ${next.at - points} 分开宝箱` : t('四个宝箱都开了'))),
-      h('div', { class: 'tkd-track' }, h('div', { class: 'tkd-track__bar' }, fill), h('ol', null, chests.map((chest, i) => chestButton(chest, i, points)))));
+      h('div', { class: 'tkd-track' }, h('div', { class: 'tkd-track__bar' }, fill), h('ol', null, chests.map((chest, i) => chestButton(chest, i, points)))),
+      weekPart());
+  }
+
+  // The week: the points of its days add up to five chests. One line under today's.
+  function weekChest({ at, ready, taken, reward }, index, { points, top }) {
+    const state = taken ? 'open' : ready ? 'ready' : 'shut', holds = rewardParts(reward).map(([, word, amount]) => `${word} ${amount}`).join(t('、'));
+    const label = t`本周 ${at} 分的宝箱` + ` ${holds}`, fresh = stamped === 'w' + index && !dailyReveal.showing;
+    const chest = taken
+      ? h('span', { class: 'tkd-wchest__box' + (fresh ? ' is-fresh' : ''), role: 'img', 'aria-label': label }, chestIcon(state), h('i', { class: 'tkd-chest__done' }, glyph('check')))
+      : h('button', {
+        class: 'tkd-wchest__box tk-on', type: 'button', 'aria-label': label,
+        onclick: () => {
+          if (ready) { takeWeekChest(index, dailyReveal, () => { stamped = 'w' + index; }); return; }
+          shake(chest);
+          toast(`${holds} · ` + t`还差 ${at - points} 分，做任务就有`);
+        },
+      }, chestIcon(state));
+    return h('li', { class: `tkd-wchest is-${state}`, style: { left: (at / top) * 100 + '%' } }, chest, h('b', null, String(at)));
+  }
+  function weekPart() {
+    const week = rules.weekState(getSave(), data, on.now()), fill = h('i', { style: { width: share(week.points, week.top) + '%' } });
+    return h('div', { class: 'tkd-weekrow' },
+      h('p', { class: 'tkd-weekrow__head' }, h('b', null, t('本周')), h('span', null, `${week.points}/${week.top}`)),
+      h('div', { class: 'tkd-wtrack' }, h('div', { class: 'tkd-track__bar' }, fill), h('ol', null, week.chests.map((chest, i) => weekChest(chest, i, week)))));
   }
 
   /* ----------------------------------------------------- the tasks */
@@ -227,7 +263,7 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
     if (!canAffordUpgrade(data, save, stageId) && plus.collection.bagOpen(save, data)) show('bag');
     else on.openShop(stageId);
   };
-  const PLACES = { gift: () => dailyBody.querySelector('.tk-scroll').scrollTo({ top: 0, behavior: 'smooth' }), spend: spendThere, income: () => on.toHome() };
+  const PLACES = { gift: () => { tab = 'gift'; drawDaily(); }, spend: spendThere, income: () => on.toHome() };
   const goTo = (id) => (PLACES[id] ?? (() => on.toMap()))();
   // the level after which it can be done; both are rules of the first venue
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.LEVELS_IN_ROUND);
@@ -235,12 +271,11 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   function taskRow({ id, text, have, goal, done, open }) {
     const icon = h('span', { class: 'tkd-task__icon' }, TASK_ART[id]?.() ?? homeIcon('daily'));
     if (!open) return h('li', { class: 'tkd-task is-closed' }, icon, h('span', { class: 'tkd-task__body' }, h('span', { class: 'tkd-task__text' }, text), h('small', null, glyph('lock'), t`第 ${opensAfter(id)} 关过了就开`)));
-    if (done) return h('li', { class: 'tkd-task is-done' }, icon, h('span', { class: 'tkd-task__body' }, h('span', { class: 'tkd-task__text' }, text)), h('span', { class: 'tk-stamp tkd-task__stamp' }, t('做好了')));
+    if (done) return h('li', { class: 'tkd-task is-done' }, icon, h('span', { class: 'tkd-task__body' }, h('span', { class: 'tkd-task__text' }, text)), h('i', { class: 'tkd-task__tick', role: 'img', 'aria-label': t('做好了') }, glyph('check')));
     return h('li', null, h('button', { class: 'tkd-task tk-on', type: 'button', onclick: () => goTo(id) },
       icon,
       h('span', { class: 'tkd-task__body' }, h('span', { class: 'tkd-task__text' }, text),
-        h('span', { class: 'tkd-task__bar' }, bar(have, goal), h('small', null, `${have}/${goal}`))),
-      h('span', { class: 'tkd-task__gain' }, t`+${TASK_POINTS} 分`), glyph('next')));
+        h('span', { class: 'tkd-task__bar' }, bar(have, goal), h('small', null, `${have}/${goal}`)))));
   }
 
   function tasksPart(tasks) {
@@ -255,6 +290,18 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
         h('ul', null, sorted.map(taskRow))));
   }
 
+  // The fourteen days of free bags are taken where bags are opened; here is how far they are.
+  function openingPart() {
+    const { open, taken, left, ready } = rules.openingState(getSave(), data, on.now());
+    if (!left && !open) return null;
+    const at = stageOfLevel(data, plus.powers.BAG.from);
+    return h(open && left ? 'button' : 'div', { class: 'tkd-opening tk-on' + (ready ? ' is-ready' : ''), ...(open && left ? { type: 'button', onclick: () => show('bag') } : {}) },
+      h('span', { class: 'tkd-opening__pic' }, bagIcon()),
+      h('span', { class: 'tkd-opening__text' }, h('b', null, t`开张礼：${OPENING.days} 天，每天 ${OPENING.bags} 个免费福袋`),
+        h('small', null, !open ? [glyph('lock'), t`第 ${levelNumber(data, at.stageId, at.index)} 关起开放`] : !left ? t('十四天都拿完了') : ready ? t`第 ${taken + 1} 天的还没抽` : t`拿了 ${taken} 天，明天再来`)),
+      open && left > 0 && h('span', { class: 'tkd-opening__go' }, ready ? t('去抽') : `${taken}/${OPENING.days}`, glyph('next')));
+  }
+
   // Before the level from which on there are tasks: what is coming, and when.
   function closedPart() {
     const at = stageOfLevel(data, rules.DAILY_FROM);
@@ -266,6 +313,16 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   }
 
   /* ------------------------------------------------------ the sheet */
+  function pages(open) {
+    const save = getSave(), now = on.now();
+    const chest = open && (rules.dailyState(save, data, now).chests.some(({ ready }) => ready) || rules.weekState(save, data, now).chests.some(({ ready }) => ready));
+    const one = (id, icon, name, news) => h('button', { class: 'tkd-tab tk-on' + (tab === id ? ' is-current' : ''), type: 'button', 'aria-pressed': String(tab === id), onclick: () => { if (tab !== id) { tab = id; drawDaily(); } } },
+      icon, h('span', null, name), news && h('i', { class: 'tk-btn__dot', role: 'img', 'aria-label': news }));
+    return h('nav', { class: 'tkd-tabs' },
+      one('tasks', homeIcon('daily'), t('任务'), chest && t('有宝箱可以开！')),
+      one('gift', boxIcon(), t('签到'), rules.giftState(save, now).ready && t('有礼物可以拿')));
+  }
+
   function drawDaily() {
     const save = getSave(), day = rules.dayOf(on.now());
     const open = rules.dailyOpen(save, data), state = rules.dailyState(save, data, on.now());
@@ -277,23 +334,23 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
       left.textContent = longTime(rules.secondsToMidnight(on.now()));
     };
     tick();
-    // the shell keeps the scroll of its own redraws; this one is ours
-    const top = dailyBody.querySelector('.tk-scroll')?.scrollTop ?? 0;
+    const reset = h('p', { class: 'tkd-reset' }, glyph('clock'), h('span', null, open && tab === 'tasks' ? t('任务和宝箱换新：') : t('下一份礼物：')), left);
     dailyBody.replaceChildren(
       sheetBar(t('天天有礼'), () => closeSheet(), h('button', { class: 'tkd-chip tk-on', type: 'button', 'aria-label': t('体力'), onclick: () => show('stamina') }, staminaIcon(), have)),
-      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col tkd-col' },
-        giftPart(),
-        open ? pointsPart(state) : closedPart(),
-        open && tasksPart(state.tasks),
-        h('p', { class: 'tkd-reset' }, glyph('clock'), h('span', null, open ? t('礼物、宝箱和任务换新：') : t('下一份礼物：')), left))));
-    if (top) dailyBody.querySelector('.tk-scroll').scrollTop = top;
+      pages(open),
+      h('div', { class: 'tk-scroll' }, h('div', { class: `tk-col tkd-col is-${tab}` },
+        tab === 'gift' ? [giftPart(), openingPart(), reset]
+          : open ? [pointsPart(state), tasksPart(state.tasks), reset] : closedPart())));
     everySecond(left, tick);
   }
 
   const daily = {
     el: dailyEl,
     render() {
-      if (dailyEl.hidden) { dailyReveal.drop(); stamped = null; shownPoints = 0; }        // opened afresh, not redrawn
+      if (dailyEl.hidden) {        // opened afresh, not redrawn: on the page where something waits
+        dailyReveal.drop(); stamped = null; shownPoints = 0;
+        tab = rules.giftState(getSave(), on.now()).ready || !rules.dailyOpen(getSave(), data) ? 'gift' : 'tasks';
+      }
       drawDaily();
     },
     closed() { dailyReveal.drop(); },
@@ -303,7 +360,7 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
   const panel = h('div', { class: 'tk-panel tkd-panel' });
   const staminaEl = h('section', { class: 'tk-overlay tkd-stamina', hidden: true }, panel);
   let shownStamina = null, needed = false;
-  const staminaReveal = createReveal(staminaEl, panel, data, sfx, () => drawStamina());
+  const staminaReveal = createReveal(staminaEl, panel, data, sfx, () => drawStamina(), holdTaps);
 
   const secondsUntil = ({ have, next, seconds }, count) => (next === null ? 0 : next + Math.max(0, count - have - 1) * seconds);
 
@@ -318,10 +375,10 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
       variant: 'yellow', cls: 'tk-btn--small tkd-way__buy' + (getSave().coins < price ? ' is-short' : ''),
       onclick: () => {
         const res = on.buySnack();
-        if (res.ok) { sfx('buy'); rise(`+${res.stamina}`); return; }
+        if (res.ok) { sfx('buy'); rise(`+${res.stamina}`); holdTaps(400); return; }
         sfx('error');
         shake(buy);
-        toast(res.reason === 'coins' ? t`还差 ${res.missing} 金币，开档赚一点再来` : t('今天吃饱了，明天再来'));
+        toast(res.reason === 'coins' ? t`还差 ${res.missing} 金币，开档赚一点再来` : res.reason === 'full' ? t('体力是满的，先去开档') : t('今天吃饱了，明天再来'));
       },
     });
     buy.prepend(h('i', { class: 'tk-coin' }));
@@ -403,5 +460,38 @@ export function createDaily({ data, on, plus, getSave, show, closeSheet, toast, 
     closed() { staminaReveal.drop(); },
   };
 
-  return { daily, stamina };
+  /* ============================================================ 钻石 */
+  const gemPanel = h('div', { class: 'tk-panel tkd-panel tkd-gempanel' });
+  const gemsEl = h('section', { class: 'tk-overlay tkd-gems', hidden: true }, gemPanel);
+
+  function goodRow({ id, name, gems, reward, open, short }) {
+    const [[icon, , amount]] = rewardParts(reward);
+    const buy = h('button', { class: 'tk-btn tk-btn--small tk-btn--yellow tkd-way__buy tk-on' + (short || !open ? ' is-short' : ''), type: 'button', 'aria-label': t`${name}，${gems} 钻石`,
+      onclick: () => {
+        const res = on.buyGood(id);
+        if (res.ok) { sfx('buy'); holdTaps(400); toast(res.got.map((gift) => giftParts(data, gift)[1]).join(t('、'))); return; }
+        sfx('error');
+        shake(buy);
+        toast(res.reason === 'gems' ? t`还差 ${res.missing} 颗钻石` : t('现在用不上，晚一点再来'));
+      } }, gemIcon(), h('span', null, String(gems)));
+    return way(icon, name, h('em', null, amount), buy, open ? '' : 'is-over');
+  }
+  const gems = {
+    el: gemsEl,
+    render() {
+      const save = getSave(), top = gemPanel.querySelector('.tkd-ways')?.scrollTop ?? 0;
+      gemPanel.replaceChildren(
+        h('h2', { class: 'tk-panel__title' }, t('钻石')),
+        h('p', { class: 'tkd-gemcount' }, gemIcon(), h('b', null, String(save.gems))),
+        h('p', { class: 'tkd-gemfrom' }, t('每周宝箱、签到第 7 天、新店开张都会送钻石。')),
+        h('ul', { class: 'tkd-ways' }, plus.gems.gemGoods(save, data).map(goodRow)),
+        h('div', { class: 'tkd-packs' }, h('h3', null, t('买钻石')),
+          h('ul', null, plus.gems.GEM_PACKS.map(({ gems: count }) => h('li', null, gemIcon(), h('b', null, `×${count}`)))),
+          h('p', null, t('还没开放，敬请期待。'))),
+        button(t('好了'), { variant: 'ghost', onclick: () => closeSheet() }));
+      if (top) gemPanel.querySelector('.tkd-ways').scrollTop = top;
+    },
+  };
+
+  return { daily, stamina, gems };
 }

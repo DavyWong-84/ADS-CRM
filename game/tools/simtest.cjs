@@ -28,6 +28,7 @@ let saves;
 let growth;
 let createTutorial;
 let powersOf, collection;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
+let gemsOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
 let heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
@@ -1155,6 +1156,7 @@ function hintTests() {
 const EMPTY_LIFE = {
   hero: { who: null, xp: 0, spent: {}, talent: 1 }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, bags: 0 },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 30,
+  gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' },
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], crates: 0, hires: 0 },
 };
 
@@ -1229,6 +1231,7 @@ function saveTests() {
       kit: { skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1 }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, bags: 0 },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
+      gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' },
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], crates: 2, hires: 0 },
     });
   });
@@ -1327,15 +1330,15 @@ function saveTests() {
 
   test('results: coins are the money rounded, stars and best only go up, replays pay again', () => {
     const save = saves.defaultSave();
-    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 41.5, stars: 2 }), { coins: 42, extra: 0, stars: 2, newBest: true, firstClear: true });
+    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 41.5, stars: 2 }), { coins: 42, extra: 0, stars: 2, newBest: true, hadBest: false, firstClear: true });
     assert.deepEqual([save.coins, save.stars['hawker-1'], save.best['hawker-1']], [42, 2, 41.5]);
-    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 30.4, stars: 1 }), { coins: 30, extra: 0, stars: 1, newBest: false, firstClear: false });
+    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 30.4, stars: 1 }), { coins: 30, extra: 0, stars: 1, newBest: false, hadBest: true, firstClear: false });
     assert.deepEqual([save.coins, save.stars['hawker-1'], save.best['hawker-1']], [72, 2, 41.5]);
-    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 50, stars: 3 }), { coins: 50, extra: 0, stars: 3, newBest: true, firstClear: false });
+    assert.deepEqual(saves.applyResult(save, 'hawker-1', { money: 50, stars: 3 }), { coins: 50, extra: 0, stars: 3, newBest: true, hadBest: true, firstClear: false });
     assert.deepEqual([save.coins, save.stars['hawker-1'], save.best['hawker-1']], [122, 3, 50]);
-    assert.deepEqual(saves.applyResult(save, 'hawker-2', { money: 12, stars: 0 }), { coins: 12, extra: 0, stars: 0, newBest: true, firstClear: false });
+    assert.deepEqual(saves.applyResult(save, 'hawker-2', { money: 12, stars: 0 }), { coins: 12, extra: 0, stars: 0, newBest: true, hadBest: false, firstClear: false });
     assert.equal(save.stars['hawker-2'], 0);
-    assert.deepEqual(saves.applyResult(save, 'hawker-2', { money: 40, stars: 1 }), { coins: 40, extra: 0, stars: 1, newBest: true, firstClear: true });
+    assert.deepEqual(saves.applyResult(save, 'hawker-2', { money: 40, stars: 1 }), { coins: 40, extra: 0, stars: 1, newBest: true, hadBest: true, firstClear: true });
   });
 
   test('unlocking: the first level is open, each next one needs a star on the one before', () => {
@@ -2088,10 +2091,82 @@ function dailyTests() {
     assert.deepEqual([dailyOf.dailyState(save, data, NOON + DAY).points, dailyOf.dailyState(save, data, NOON + DAY).chests.some(({ taken }) => taken)], [0, false]);
   });
 
+  test('the week: the points of its days add up; six ordinary days open all five chests', () => {
+    const save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(5);
+    const MONDAY = new Date(2026, 0, 5, 12).getTime();
+    const day = (i) => { for (const count of ['play', 'star3', 'serve', 'perfect', 'combo', 'packet', 'skill', 'spend']) dailyOf.note(save, data, MONDAY + i * DAY, { [count]: 999 }); };
+    day(0);
+    const first = dailyOf.weekState(save, data, MONDAY);
+    assert.deepEqual([first.points, first.top, first.chests.map(({ ready }) => ready)], [90, 600, [false, false, false, false, false]]);
+    assert.equal(dailyOf.openWeekChest(save, data, MONDAY, 0, random).reason, 'points');
+    day(1);
+    const gems = save.gems, got = dailyOf.openWeekChest(save, data, MONDAY + DAY, 0, random);
+    assert.deepEqual([got.ok, save.gems - gems, got.got.some(({ kind }) => kind === 'gems')], [true, 5, true]);
+    assert.equal(dailyOf.openWeekChest(save, data, MONDAY + DAY, 0, random).reason, 'taken');
+    for (let i = 2; i < 6; i++) day(i);
+    assert.ok(dailyOf.weekState(save, data, MONDAY + 5 * DAY).points < 600, 'nine tasks a day: not yet on the sixth');
+    dailyOf.takeGift(save, data, MONDAY + 5 * DAY, random);
+    for (let i = 0; i < 6; i++) dailyOf.note(save, data, MONDAY + 5 * DAY, { endless: 1, income: 1 });
+    const sixth = dailyOf.weekState(save, data, MONDAY + 5 * DAY);
+    assert.ok(sixth.points >= 500, `on the sixth day: ${sixth.points}`);
+    assert.deepEqual(dailyOf.weekState(save, data, MONDAY + 7 * DAY).points, 0, 'a new week begins empty');
+    assert.equal(dailyOf.weekState(save, data, MONDAY + 6 * DAY).points, 0, 'and the clock set back does not bring the old one');
+  });
+
+  test('ten tasks a day fill the week on its sixth day', () => {
+    const top = dailyOf.WEEK_CHESTS.at(-1).at;
+    assert.ok(6 * 10 * dailyOf.TASK_POINTS >= top && 5 * 12 * dailyOf.TASK_POINTS <= top, 'six days of ten tasks: yes; five days, even of all twelve: only just');
+  });
+
+  test('fourteen days of ten free bags, from the day the bags open; a missed day comes later', () => {
+    const fresh = saves.defaultSave(), random = seededRandom(5);
+    assert.deepEqual([dailyOf.openingState(fresh, data, NOON).open, dailyOf.takeOpening(fresh, data, NOON, random).reason], [false, 'closed']);
+    const save = finish(saves.defaultSave(), 'hawker'), coins = save.coins;
+    const first = dailyOf.takeOpening(save, data, NOON, random);
+    assert.deepEqual([first.ok, first.day, first.gifts.length, save.coins >= coins], [true, 1, 10, true]);
+    assert.equal(dailyOf.bagsLeft(save, NOON), dailyOf.bagsLeft(finish(saves.defaultSave(), 'hawker'), NOON), 'not among the bags of the day');
+    assert.equal(dailyOf.takeOpening(save, data, NOON + HOUR, random).reason, 'taken');
+    for (let i = 1; i < 14; i++) assert.equal(dailyOf.takeOpening(save, data, NOON + 3 * i * DAY, random).day, i + 1);
+    assert.deepEqual([dailyOf.takeOpening(save, data, NOON + 60 * DAY, random).reason, dailyOf.openingState(save, data, NOON + 60 * DAY).left], ['over', 0]);
+  });
+
+  test('钻石: given, never found; they buy stamina, coins and pieces, and no bag', () => {
+    const save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(5);
+    save.gems = 12;
+    const shelf = lifeOf.gems ?? null;
+    assert.equal(shelf, null, 'the rules of the shelf are in gems.js, not in life.js');
+    assert.ok(gemsOf.GEM_GOODS.every(({ reward }) => !reward.bag), 'no lucky bag for 钻石');
+    const have = dailyOf.staminaState(save, data, NOON).have, bought = gemsOf.buyGood(save, data, NOON, 'stamina', random);
+    assert.deepEqual([bought.ok, save.gems, dailyOf.staminaState(save, data, NOON).have - have], [true, 2, 60]);
+    assert.deepEqual([gemsOf.buyGood(save, data, NOON, 'coins', random).reason, gemsOf.buyGood(save, data, NOON, 'coins', random).missing], ['gems', 8]);
+    assert.equal(gemsOf.buyGood(save, data, NOON, 'nothing', random).reason, 'closed');
+    const items = new Map(), store = saves.createStore({ getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } });
+    store.save(save);
+    assert.equal(store.load().gems, 2, 'kept in the save');
+  });
+
+  test('what opens brings its present, once: shards with a skill, 钻石 with the tasks, a venue and a shop', () => {
+    const random = seededRandom(5), fresh = saves.defaultSave();
+    assert.deepEqual(unlocksOf.takePresents(fresh, data, NOON, random), [], 'nothing is open at the start');
+    const save = saves.defaultSave();
+    for (const level of stage.levels.slice(0, 6)) save.stars[level.id] = 2;        // the seventh level is reached
+    const got = unlocksOf.takePresents(save, data, NOON, random);
+    assert.ok(got.some(({ kind, count }) => kind === 'gems' && count === 10), JSON.stringify(got));
+    assert.ok(got.some(({ kind }) => kind === 'shards'), 'the first skill is open by then');
+    assert.deepEqual(unlocksOf.takePresents(save, data, NOON, random), [], 'once');
+    const gems = save.gems, later = finish(save, 'hawker');
+    unlocksOf.takePresents(later, data, NOON, random);
+    assert.ok(later.gems >= gems + 20 && later.stock.brick >= 3, 'the second venue: 钻石 and the first building materials');
+  });
+
   test('stamina for coins and lucky bags: only so many a day', () => {
     const save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(5);
     save.coins = 1e6;
-    for (let i = 0; i < STAMINA.snack.perDay; i++) assert.ok(dailyOf.buySnack(save, data, NOON).ok);
+    assert.equal(dailyOf.buySnack(save, data, NOON).reason, 'full', 'not on a full stomach');
+    for (let i = 0; i < STAMINA.snack.perDay; i++) {
+      dailyOf.spendStamina(save, data, NOON, dailyOf.staminaState(save, data, NOON).have);
+      assert.ok(dailyOf.buySnack(save, data, NOON).ok);
+    }
     assert.equal(dailyOf.buySnack(save, data, NOON).reason, 'limit');
     assert.ok(dailyOf.buyBags(save, 5, data, NOON, random).ok && dailyOf.buyBags(save, 1, data, NOON, random).ok);
     assert.deepEqual(dailyOf.buyBags(save, 5, data, NOON, random), { ok: false, reason: 'limit', left: 4 });
@@ -2394,7 +2469,8 @@ function tutorialTests() {
       assert.equal(new Set(script.steps.map((step) => step.id)).size, script.steps.length, `${name}: step ids are unique`);
       for (const step of script.steps) {
         const where = `${name}.${step.id}`;
-        assert.ok(typeof step.text === 'string' && step.text.length > 0, where);
+        // a step without words shows the hand alone: it has to point at something the player may tap, or wait
+        assert.ok(typeof step.text === 'string' ? step.text.length > 0 : step.text === undefined && step.target !== null && step.until !== 'tap', where);
         if (step.target !== null) {
           const ingredient = /^ingredient:(.+)$/.exec(step.target);
           assert.ok(ingredient ? data.INGREDIENTS[ingredient[1]] : anchors.some((shape) => shape.test(step.target)), `${where}: target ${step.target}`);
@@ -2449,14 +2525,9 @@ function tutorialTests() {
     assert.equal(sim.state.slots[0].state, 'empty');
 
     game.until(() => tutorial.current);
-    assert.equal(game.stepId(), 'hello');
+    assert.equal(game.stepId(), 'prawn');
     assert.equal(sim.state.flags.noActions, false, 'the kitchen opens with the first bubble');
     assert.equal(sim.state.customers[0].items[0].key, 'ckt');
-    const frozenAt = sim.state.time;
-    for (let i = 0; i < 40; i++) game.frame();
-    assert.equal(sim.state.time, frozenAt, 'the level stands still while a "tap anywhere" step is up');
-    assert.equal(game.tryAction('ingredient', 'prawn'), null);
-    tutorial.onTap();
 
     for (const id of CKT) {
       assert.equal(game.stepId(), id);
@@ -2488,20 +2559,15 @@ function tutorialTests() {
     assert.deepEqual(game.tryAction('slot', 'wok0'), { ok: true, action: 'serve', uid: 1 });
     game.until(() => game.stepId() !== 'serve');
 
-    assert.equal(game.stepId(), 'paid');
     assert.ok(sim.state.money >= data.RECIPES.ckt.price);
-    tutorial.onTap();
-    assert.equal(game.stepId(), 'go');
-    assert.equal(tutorial.done, false);
-    tutorial.onTap();
-    assert.equal(tutorial.current, null);
+    assert.equal(tutorial.current, null, 'no more words once the first dish is paid for');
     assert.equal(tutorial.done, true);
     assert.deepEqual(sim.state.flags, { noPatience: false, noBurn: false, noSpawn: false, noActions: false }, 'script.after is applied');
-    assert.equal(game.tryAction('ingredient', 'prawn'), null, 'the tap that closed the last bubble does not reach the game');
     game.frame();
     assert.ok(game.tryAction('ingredient', 'prawn').ok, 'from the next frame on everything is allowed');
     assert.ok(game.tryAction('dump', 'wok0'));
-    assert.deepEqual(script.steps.map((step) => step.id), ['hello', ...CKT, 'cook', 'wait', 'serve', 'paid', 'go']);
+    assert.deepEqual(script.steps.map((step) => step.id), [...CKT, 'cook', 'wait', 'serve']);
+    assert.deepEqual(script.steps.filter((step) => step.text).map((step) => step.id), ['prawn', 'cook', 'serve'], 'three bubbles; the hand alone shows the rest');
   });
 
   test('tutorial "basics": the level cannot be failed', () => {
@@ -2546,29 +2612,15 @@ function tutorialTests() {
     tutorial.onTap();
     game.frame();
     assert.equal(game.stepId(), null);
-    playUntil('heat');
-    assert.ok(sim.state.served >= 1, 'the 镬气 card comes after the first dish is served');
-    tutorial.onTap();
-    assert.equal(tutorial.done, true);
+    assert.equal(tutorial.done, true, 'one card, and the level is the player\'s');
     game.frame();
     assert.ok(sim.state.time > shownAt);
   });
 
-  test('tutorial "mods": one card when the first customer stands at the counter', () => {
-    const game = guided('hawker-4');
-    const { sim, tutorial } = game;
-    assert.equal(game.stepId(), null);
-    assert.equal(game.tryAction('ingredient', 'prawn'), null, 'the kitchen is closed until the card has been read');
-    game.until(() => game.stepId() === 'mod');
-    assert.ok(sim.state.customers.some((customer) => customer), 'a customer is there');
-    const shownAt = sim.state.time;
-    for (let i = 0; i < 20; i++) game.frame();
-    assert.equal(sim.state.time, shownAt);
-    tutorial.onTap();
-    assert.equal(tutorial.done, true);
-    game.frame();
-    assert.ok(sim.state.time > shownAt);
-    assert.ok(game.tryAction('ingredient', 'prawn').ok);
+  test('the level with the first extra has no guided step: its card says it', () => {
+    const level = stage.levels[3];
+    assert.deepEqual([level.tutorial, level.intro.mod], [undefined, 'ckt.egg']);
+    assert.equal(data.TUTORIALS.mods, undefined);
   });
 
   test('tutorial: allow rules, waitFor, flags and callers that never report frames', () => {
@@ -3075,6 +3127,8 @@ async function loadAll() {
   businessOf = await load('business.js');
   staffOf = await load('staff.js');
   lifeOf = await load('../life.js');
+  gemsOf = await load('gems.js');
+  unlocksOf = await load('unlocks.js');
   stage = data.STAGES.hawker;
 }
 
