@@ -57,7 +57,7 @@ export async function restaurant(have, man, breathe) {
   still.add(at(kumquat(3), X - 1.38, B.podium, Z + 1.15, 0, 1.05), at(kumquat(4), X + 1.38, B.podium, Z + 1.15, 0, 1.05));
   await breathe();
 
-  const fire = cooking(), chief = theBoss('fortune', { x: cx + 2.15, z: cz + 0.35, ry: 0.3 }, man), pet = at(cat(), cx + 1.3, 0, cz + 1.3, 0.4, 1.15);
+  const fire = cooking(), chief = theBoss('batik', { x: cx + 2.15, z: cz + 0.35, ry: 0.3 }, man), pet = at(cat(), cx + 1.3, 0, cz + 1.3, 0.4, 1.15);
   const count = (h) => ['restaurant-3', 'restaurant-6', 'restaurant-9'].filter((id) => id in h).length;
   const bursts = [[-0.72, 0.8, 2.1, 0xff6a86, 3], [-0.3, 0.9, 1.3, 0xffd060, 5], [0.86, 0.83, 1.6, 0x6fd8ff, 7]].map(([u, v, r, color, seed]) => ({ object: firework(r * 2.2, color, seed), u, v, d: 80 }));
 

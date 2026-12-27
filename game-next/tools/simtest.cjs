@@ -2080,6 +2080,11 @@ function powerTests() {
     assert.equal(heroOf.gear(save, data)[0].level, 20);
     save.kit.wear.wok = 'batik';
     assert.equal(collection.worn(save, 'wok'), 'gold', 'a value that makes no sense falls back to the best look');
+    // 财神装 is kept back: the clothes still grow to 传说, in the best look there is, and a save that wore it wears that
+    save.kit.gear.outfit = 19; save.kit.pieces.outfit = 9999; save.hero = { who: 'chen', xp: xpFor(100), spent: { charm: 90 } }; save.kit.wear.outfit = 'fortune';
+    assert.ok(!powersOf.LOOKS.fortune && collection.worn(save, 'outfit') === 'batik');
+    const { ok, level, look, newLook } = heroOf.raiseGear(save, 'outfit');
+    assert.deepEqual([ok, level, look, newLook, heroOf.gearState(save, 'outfit').rarity], [true, 20, 'batik', true, 3]);
   });
 }
 

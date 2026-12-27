@@ -150,7 +150,8 @@ export function retrain(save) {
 export const gearLevel = (save, slot) => Math.min(GEAR_MAX_LEVEL, save.kit.gear[slot] ?? 0);
 /** { rarity, step }: 稀有 3 级 is { rarity: 2, step: 3 }. */
 export const gearKind = (level) => (level === 0 ? { rarity: 0, step: 0 } : level < 10 ? { rarity: 1, step: level } : level < 20 ? { rarity: 2, step: level - 10 } : { rarity: 3, step: level - 20 });
-const lookOf = (slot, rarity) => Object.keys(LOOKS).find((id) => LOOKS[id].slot === slot && LOOKS[id].rarity === rarity);
+/** The best look there is for a slot up to a kind. */
+const lookOf = (slot, rarity) => Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot && LOOKS[id].rarity <= rarity).at(-1);
 
 /** What a slot's gear adds at a level: { points: { strength: 2 }, income: 0.04 } (only what it really adds). */
 export function gearGives(slot, level) {
