@@ -70,11 +70,11 @@ export function createLevelStart(ctx) {
   }
   /** Who comes at the end of it, what he is like and what he leaves. */
   function bossCard() {
-    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level), page = plus.grandma.leavesPage(getSave(), level) && !plus.grandma.hasAma(getSave(), data);
+    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level), page = plus.grandma.leavesPage(getSave(), level) && !plus.grandma.hasAma(getSave(), data), gems = plus.guestbook.gemsFor(getSave(), on.now(), level);
     return h('div', { class: 'nl-boss' }, bossPic(who, 'ok'), h('span', { class: 'nt-tag' }, t('大客人')), won && h('span', { class: 'nt-tag nl-left' }, left ? t`今天还来 ${left} 次` : t('明天再来')), h('div', null,
       h('p', null, h('b', null, name), rounds > 1 && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${rounds} 轮` }, Array.from({ length: rounds }, () => h('i')))),
       h('span', { class: 'nl-say' }, line),
-      h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page ? [h('i', null, clay('page')), h('small', null, t('古早菜谱'))] : h('small', null, t('食材卡')))));
+      h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page ? [h('i', null, clay('page')), h('small', null, t('古早菜谱'))] : h('small', null, t('食材卡')), gems > 0 && h('span', { class: 'nl-gems', 'aria-label': t`钻石 ${gems}` }, clay('gem'), `×${gems}`))));
   }
   /** 「加炉头」: one tap buys the second wok where it is needed. */
   function wokOffer(stageId) {

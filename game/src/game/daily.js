@@ -174,11 +174,11 @@ export const CHESTS = [
 ];
 // The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day.
 export const WEEK_CHESTS = [
-  { at: 100, stamina: 30, gems: 5 },
-  { at: 200, shards: 4, gems: 5 },
-  { at: 300, bag: 2, gems: 10 },
-  { at: 450, shards: 6, gems: 10 },
-  { at: 600, bag: 5, gems: 20, nest: 3 },
+  { at: 100, stamina: 30, gems: 10 },
+  { at: 200, shards: 4, gems: 15 },
+  { at: 300, bag: 2, gems: 25 },
+  { at: 450, shards: 6, gems: 40 },
+  { at: 600, bag: 5, gems: 60, nest: 3 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);

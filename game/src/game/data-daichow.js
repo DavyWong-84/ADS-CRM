@@ -166,7 +166,7 @@ export const STAGE = {
       stars: [34, 68, 136], intro: { dish: 'kangkung', tip: '今晚也卖蛋炒饭：鸡蛋、白饭依次下镬。有的客人会一次点两样，两样都上齐才收钱。' } },
     { id: 'daichow-2', name: '肉骨茶', recipes: ['friedrice', 'kangkung', 'bkt'], mods: [], modChance: 0, twoItems: doublesAt(3),
       customers: 13, arrive: [2.6, 3.9], maxWaiting: 3, patience: 44, types: EVENING,
-      stars: [60, 120, 240], tutorial: 'claypot', intro: { dish: 'bkt' } },
+      stars: [55, 110, 220], tutorial: 'claypot', intro: { dish: 'bkt' } },
     { id: 'daichow-3', name: '炒饭加虾', recipes: ['friedrice', 'kangkung', 'bkt'], mods: ['friedrice.prawn'], modChance: 0.5, twoItems: doublesAt(3),
       customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 42, types: EVENING,
       stars: [85, 170, 340], intro: { mod: 'friedrice.prawn' } },

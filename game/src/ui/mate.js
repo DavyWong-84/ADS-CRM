@@ -1,5 +1,5 @@
-// Who helps, at the end of the counter: 阿嬷 (game/grandma.js), who stays all evening, and Ah Boy.
-// Ah Boy (game/staff.js MATE) at the end of the counter: his face, and a dot for every portion he still does by
+// Who helps, at the end of the counter: 阿嬷 (game/grandma.js), who stays all evening, and 阿弟.
+// 阿弟 (game/staff.js MATE) at the end of the counter: his face, and a dot for every portion he still does by
 // himself in this level. Once he is through he goes; what he has put on the fire carries his face (hudparts.js ringNode).
 import { h, prefersLessMotion } from './dom.js';
 import { staffIcon, amaIcon } from './lifeicons.js';

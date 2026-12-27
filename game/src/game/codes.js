@@ -38,7 +38,7 @@ const CODES = [
   // and four shops to the level a 头家 of 60 can build
   {
     id: 'tester1', hash: '1j0g12u4rai',
-    reward: { gems: 5000, stamina: 500, bag: 50 },
+    reward: { gems: 30000, stamina: 500, bag: 50 },
     coins: 1000000,
     everySkill: 400,
     everyCard: 40,

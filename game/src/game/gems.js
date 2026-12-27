@@ -1,6 +1,7 @@
-// 钻石: the second money. It is given (the chests of the week, the seventh gift, what opens), never
-// found in a level and never inside a bag; it buys what saves time. PACKS are what real money will buy
-// one day: nothing is connected to a payment, and lucky bags stay for coins only.
+// 钻石: the second money. It is given (big guests who are won over, the chests of the week, the seventh gift, what opens),
+// never inside a bag; it buys what saves time, and the better one of the two ways to hire staff (staff.js HIRE). PACKS are
+// what real money will buy one day: nothing is connected to a payment. Before that is done: 钻石 that were bought must not
+// be drawn with, or the draw has to be cleared for it first (a game of chance for money, by law of many countries).
 import { giveReward, rewardOf, buySnack, snacksLeft, today, STAMINA } from './daily.js';
 import { openSkills, skillInfo } from './collection.js';
 import { gearState, heroLevel } from './hero.js';
@@ -10,15 +11,15 @@ import { swapWorth, cardExtras } from './cards.js';
 // sold here too: its price, its amount and its count for the day are those of the rule there.
 export const GEM_GOODS = [
   { id: 'stamina', name: '体力便当', gems: STAMINA.snack.gems, reward: { stamina: STAMINA.snack.gives }, snack: true },
-  { id: 'shards', name: '技能碎片', gems: 15, reward: { shards: 6 }, needs: 'skill' },
-  { id: 'wok', name: '镬碎片', gems: 15, reward: { pieces: ['wok', 6] }, needs: 'wok' },
-  { id: 'outfit', name: '时装碎片', gems: 15, reward: { pieces: ['outfit', 6] }, needs: 'outfit' },
+  { id: 'shards', name: '技能碎片', gems: 60, reward: { shards: 6 }, needs: 'skill' },
+  { id: 'wok', name: '镬碎片', gems: 60, reward: { pieces: ['wok', 6] }, needs: 'wok' },
+  { id: 'outfit', name: '时装碎片', gems: 60, reward: { pieces: ['outfit', 6] }, needs: 'outfit' },
 ];
 /**
  * 换金币: `free` times a day for nothing, then `more` times for 钻石. What it gives goes by the level of the
  * 头家: about what three levels pay a player who has come that far. With a 月卡 more times (cards.js).
  */
-export const SWAP = { free: 3, more: 10, gems: 5, coins: swapWorth };
+export const SWAP = { free: 3, more: 10, gems: 20, coins: swapWorth };
 /** { coins, free: how many are left for nothing today, more: how many for 钻石, gems: the price of the next (0: free), short } */
 export function swapState(save, now) {
   const used = today(save, now).swaps, most = SWAP.more + cardExtras(save, now).swaps;
@@ -34,6 +35,8 @@ export function swapCoins(save, now) {
   save.daily.swaps++;
   return { ok: true, gems, coins };
 }
+// Written down for that day (nothing of it is in the game yet): US$ 0.99 = 60, 4.99 = 300, 9.99 = 680, 19.99 = 1280,
+// 49.90 = 3280, 99.99 = 6480; the first time a pack is bought it brings three times as much.
 export const GEM_PACKS = [{ id: 'small', gems: 60 }, { id: 'middle', gems: 330 }, { id: 'large', gems: 980 }];
 
 const useful = (save, data, needs) => (!needs ? true

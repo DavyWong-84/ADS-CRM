@@ -4,7 +4,7 @@
 import * as hero from './game/hero.js';
 import * as daily from './game/daily.js';
 import { collect, improveShop, openShops, closeUnfinished, shopState } from './game/business.js';
-import { roundChest, shardGift, keepGift, drawPrice, bringSkill } from './game/collection.js';
+import { roundChest, shardGift, keepGift, drawPrice, bringSkill, sureLook } from './game/collection.js';
 import * as staff from './game/staff.js';
 import { countOver, takeMail } from './game/mail.js';
 import { remember } from './game/records.js';
@@ -89,7 +89,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
     // staff and building materials (game/staff.js)
     buyCrates: (count) => run((save) => staff.buyCrates(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
-    hireStaff: (count) => run((save) => staff.hire(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
+    hireStaff: (count, how = 'coins') => run((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'coins' ? { spend: price } : {})),
     mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
     arrangeStaff: (stageId) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.arrange(save, stageId, shop.level)) : { ok: false, reason: 'closed' }; }),
@@ -132,7 +132,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     },
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
     coins: (save) => { save.coins += 10000; },
-    gems: (save) => { save.gems += 100; },
+    gems: (save) => { save.gems += 3000; },
     stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, 20); },
     who: (save) => { save.hero.who = null; },
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },

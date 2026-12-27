@@ -189,7 +189,8 @@ export const BAG = {
   // What one bag costs, by the round of ten levels the player has come to. Nothing limits how many are
   // drawn but the coins, so the prices are set by a player who puts all he has into them (tools/simtest.cjs --life).
   prices: [200, 400, 800, 1000, 1500, 2000, 3000, 5000, 7000, 9000, 12000, 15000],
-  odds: { coins: 56, shards: 18, pieces: 24, look: 2 },   // percent; look: a whole one, always 普通
+  odds: { coins: 40, shards: 18, pieces: 24, staff: 8, stock: 8, look: 2 },   // percent; look: a whole one, always 普通; staff, stock: as the other two draws give them, once a venue trades (coins before)
+  mostCoins: 5,                                // of ten that are drawn together
   // the coins inside, as shares of the price: a little back most of the time, now and then the big one.
   // On average about two fifths of the price comes back, so bags never pay for themselves
   coinSizes: [{ name: '小包', weight: 70, share: [0.2, 0.6] }, { name: '中包', weight: 25, share: [0.88, 1.28] }, { name: '大奖', weight: 5, share: [3.88, 3.88] }],
