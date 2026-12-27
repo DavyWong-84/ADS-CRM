@@ -1,9 +1,10 @@
 // 外卖守店: the numbers in one place, a run with pretended hands, and the ordinary player's staff day by day
 const crew=require('./crew20.cjs');
 const rnd=(s)=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
-const TYPES={drink:['饮料','Raju','Ah Lian'],snack:['点心','Kak Ani','Uncle Lim'],noodle:['粉面饭','Ah Fatt','Mei Ling'],fry:['小炒','Ah Beng','Ah Keong'],sea:['海鲜','Abang Din','Aunty Jane'],roast:['烧腊炖品','Ah Boy','Xiao Mei']};
+// ten people cook for the delivery shop, two to a type
+const TYPES={drink:['饮料点心','Raju','Ah Lian'],noodle:['粉面饭','Ah Fatt','Mei Ling'],fry:['小炒','Ah Beng','Ah Keong'],sea:['海鲜','Uncle Lim','Aunty Jane'],roast:['烧腊炖品','Ah Boy','Xiao Mei']};
 // a dish: name, type, seconds for one portion, the venue that teaches it
-const DISH=[['咖啡','drink',5,2],['拉茶','drink',6,2],['鸳鸯','drink',7,2],['生熟蛋','snack',7,2],['咖椰吐司','snack',8,2],['寿桃包','snack',15,4],['炒粿条','noodle',10,1],['福建面','noodle',12,1],['云吞面','noodle',11,2],['咖喱面','noodle',13,2],['蛋炒饭','noodle',10,3],
+const DISH=[['咖啡','drink',5,2],['拉茶','drink',6,2],['鸳鸯','drink',7,2],['生熟蛋','drink',7,2],['咖椰吐司','drink',8,2],['寿桃包','drink',15,4],['炒粿条','noodle',10,1],['福建面','noodle',12,1],['云吞面','noodle',11,2],['咖喱面','noodle',13,2],['蛋炒饭','noodle',10,3],
  ['炒萝卜糕','fry',10,1],['蚝煎','fry',12,1],['马来风光','fry',9,3],['咕噜肉','fry',14,3],['参巴虾','sea',15,3],['清蒸鱼','sea',22,3],['奶油虾','sea',17,4],['捞生','sea',15,4],['甘香蟹','sea',25,4],['肉骨茶','roast',22,3],['叉烧','roast',18,4],['烧鸭','roast',23,4],['烧味双拼','roast',26,4]].map(([name,type,secs,venue])=>({name,type,secs,venue}));
 const GRADE='DCBAS',CAP=[20,35,50,70,100],BASE=[20,30,40,50,60],PER=4,GOOD=[.03,.05,.08,.12,.18];
 const EXP={post:10,run:(n)=>45+5*LAYERS(n),to:(L)=>240*Math.pow(L/4.72,1.55)},levelOf=(x,g)=>Math.min(CAP[g],Math.max(1,Math.floor(4.72*Math.pow(x/240,1/1.55)))),average=(g,L)=>Math.min(CAP[g],(BASE[g]+PER*L)/5);
@@ -33,7 +34,7 @@ const rate=(who,n,sum,need,hunger,N=50,o)=>{const s={ok:0,rep:0,fast:0,time:0,fe
 // ---- the ordinary player: three tickets a day (a few more from chests), all of them used; each shop trains one
 const dayOf=(n)=>90*Math.pow(n/100,1.45),SHOPS=[13,38,68,98],stageOn=(d)=>Math.max(1,Math.min(100,Math.floor(100*Math.pow(Math.max(0,d)/90,1/1.45))));
 function teamOn(d,n=stageOn(d)){let x=0,posts=[0,0,0,0];for(let k=0;k<d;k++){x+=3.3*EXP.run(stageOn(k));SHOPS.forEach((at,i)=>{if(k+10>=at)posts[i]+=EXP.post*16;});}posts.sort((a,b)=>b-a);const grades=crew[Math.min(150,Math.max(10,Math.round(10+d)))],p=PLACES(n);let sum=0,good=0,levels=[];
- for(let i=0;i<p;i++){const g=Math.max(0,Math.min(4,grades[i])),lo=Math.floor(g),f=g-lo,mine=x*(i<3?1:Math.max(.55,1-i*.022))+(posts[i]||0),L=(k)=>levelOf(mine,k),a=(1-f)*average(lo,L(lo))+f*average(Math.min(4,lo+1),L(Math.min(4,lo+1)));sum+=a;levels.push(L(Math.min(4,Math.round(g))));if(i<12)good+=GOOD[Math.round(g)]*.9/6;}
+ for(let i=0;i<p;i++){const g=Math.max(0,Math.min(4,grades[i])),lo=Math.floor(g),f=g-lo,mine=x*(i<3?1:Math.max(.55,1-i*.022))+(posts[i]||0),L=(k)=>levelOf(mine,k),a=(1-f)*average(lo,L(lo))+f*average(Math.min(4,lo+1),L(Math.min(4,lo+1)));sum+=a;levels.push(L(Math.min(4,Math.round(g))));if(i<10)good+=GOOD[Math.round(g)]*.9/5;}
  return{sum:Math.round(sum),good,levels,grades:grades.slice(0,p).map(g=>GRADE[Math.max(0,Math.min(4,Math.round(g)))]).join('')};}
 module.exports={rnd,TYPES,DISH,GRADE,CAP,BASE,PER,GOOD,EXP,levelOf,average,eff,BLOCK,LAYERS,DISHES,PLACES,WALK,ORDERS,venueAt,HANDS,menu,run,rate,dayOf,stageOn,teamOn};
 if(require.main===module){for(const n of process.argv[2].split(',').map(Number)){const t=teamOn(dayOf(n),n),need=Math.round(t.sum*.95),goal=n%10===0?.6:.95-.025*((n-1)%10);let lo=.6,hi=3;for(let i=0;i<7;i++){const o=(lo+hi)/2;rate('usual',n,t.sum,need,o,40,{good:t.good}).ok>goal?lo=o:hi=o;}const o=(lo+hi)/2,f=(w,s)=>{const r=rate(w,n,s,need,o,40,{good:t.good});return `${(r.ok*100).toFixed(0)}%/${r.rep.toFixed(0)}/${(r.fast*100).toFixed(0)}`;};const e=eff(t.sum);
