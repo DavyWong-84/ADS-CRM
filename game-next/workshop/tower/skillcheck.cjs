@@ -1,5 +1,0 @@
-// how much the 守店技能 and each single one are worth: node skillcheck.cjs <stage> <crowd>
-const m=require('./rules.cjs'),b=require('./boosts.cjs'),[n,c]=process.argv.slice(2).map(Number),t=m.teamOn(m.dayOf(n),n),need=Math.round(t.sum*.95),H=Math.min(1.9,1.1+n*.02),N=+(process.argv[4]||150);
-const go=(o,k=1)=>{const r=m.rate('usual',n,t.sum*k,need,H,N,{good:t.good,grades:t.grades,crowd:c,...o});return `${Math.round(r.ok*100)}/${Math.round(r.three*100)}/${Math.round(r.rep)}`;},len=m.PLACES(n),all=[...b.STAFF];
-const out=[`stage ${n} win/3 stars/信誉 left: ordinary ${go({})}`,`no skills ${go({skills:false})}`,`all D ${go({grades:'D'.repeat(len)})}`,`all B ${go({grades:'B'.repeat(len)})}`,`all S ${go({grades:'S'.repeat(len)})}`,`no cards ${go({helpers:false})}`,`team of half the strength ${go({},.5)}`];
-if(!process.argv[4])for(const s of all){b.STAFF.splice(0,b.STAFF.length,s);out.push(`only ${s.who} S ${go({grades:'S'.repeat(len)})}`);}b.STAFF.splice(0,b.STAFF.length,...all);console.log(out.join(' | '));
