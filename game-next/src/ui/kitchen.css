@@ -19,7 +19,7 @@
 .nk-frame { border: 2px solid var(--n-line); } .nk-frame.is-g1 { border-color: #8DBBEC; background: #F1F7FE; } .nk-frame.is-g2 { border-color: #F0BE4F; background: #FFF6DD; }
 .nk-grade.is-g1 { background: #DEEBFA; color: #2A6DB8; } .nk-grade.is-g2 { background: #FFEFCB; color: #A46400; }
 .nk-dearer { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; padding: 8px 4px; }
-.nk-dearer li { flex: 0 0 calc(33.3% - 4px); }
+.nk-dearer li { flex: 0 0 calc(33.3% - 4px); } .nk-dearer:not(:has(li:nth-child(3))) li { flex-basis: calc(48% - 4px); } .nk-dearer li > span { font-size: 11px; letter-spacing: -.2px; white-space: nowrap; }
 .nk-dearer li { display: flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 16px; min-width: 0; text-align: center; }
 .nk-dearer li > i { width: 44px; height: 42px; } .nk-dearer li > i > * { width: 44px; height: 42px; object-fit: contain; }
 .nk-dearer li > b { font-weight: 500; white-space: nowrap; }
@@ -60,3 +60,4 @@
 @media (max-height: 760px) { .nk-tools > li { min-height: 48px; padding-block: 3px; } .nt .nk-food { height: 78px; } }
 
 .nt .nk-recipes > button + button { border-top: 1px solid #F1EADD; }
+.nk-from li { min-height: 48px; } .nt .nk-from .nl-who { width: 42px; height: 42px; flex: none; } .nk-from b { font-size: 14px; } .nk-from small { flex: 1; font-size: 11px; color: var(--n-sub); } .nk-from .is-shut .nl-who { filter: grayscale(.7); opacity: .7; } .nk-shut { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--n-sub); }

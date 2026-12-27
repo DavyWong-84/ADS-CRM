@@ -91,7 +91,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     gift: () => take([() => on.claimGift()]), income: () => on.toHome(),
     spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && plus.collection.bagOpen(save, data)) turnTo('draw', { kind: 'bag' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
   };
-  const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.LEVELS_IN_ROUND);       // both are rules of the first venue
+  const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0]));       // both are rules of the first venue
   function task({ id, text, have, goal, done, open }) {
     if (!open) return h('div', { class: 'nt-card ny-task is-shut' }, h('b', null, text), h('small', null, glyph('lock'), t`第 ${opensAfter(id)} 关过了就开`));
     if (done) return h('div', { class: 'nt-card ny-task is-done' }, h('b', null, text), h('u', { role: 'img', 'aria-label': t('做好了') }, glyph('check')));

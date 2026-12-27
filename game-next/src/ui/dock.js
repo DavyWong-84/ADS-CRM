@@ -18,7 +18,7 @@ export function createDock({ data, plus, on, getSave, toast, sfx, turnTo }) {
   const begun = { open: (save) => Object.values(save.stars).some((count) => count > 0), when: () => t`第 ${numberOf(data.STAGES[first].levels[1].id)} 关开` };
   const PLACES = [
     { id: 'hero', icon: 'hat', name: t('头家'), ...from(HERO_FROM), dot: (save) => (hero.freePoints(save) > 0 ? t('有点数可以加') : (hero.gearReady(save) || kitReady(save)) && t('有东西可以升级')) },
-    { id: 'staff', icon: 'staff', name: t('员工'), open: (save) => Object.keys(save.shops).length > 0, when: () => t`${data.STAGES[first].name}${balance.LEVELS_IN_VENUE} 关都过了，就能请员工`, dot: (save) => (staff.staffWaiting(save, on.now()) ? t('有人回来了') : staff.mergeable(save).length > 0 && t('可以升级')) },
+    { id: 'staff', icon: 'staff', name: t('员工'), open: (save) => Object.keys(save.shops).length > 0, when: () => t`${data.STAGES[first].name}${balance.levelsIn(first)} 关都过了，就能请员工`, dot: (save) => (staff.staffWaiting(save, on.now()) ? t('有人回来了') : staff.mergeable(save).length > 0 && t('可以升级')) },
     { id: 'home', icon: 'home', name: t('主页'), open: () => true, dot: () => false },
     { id: 'kitchen', icon: 'kitchen', name: t('厨房'), ...begun, dot: (save) => (foodReady(save) || builtStageIds(data).some((id) => stageOpen(save, id, data) && canAffordUpgrade(data, save, id))) && t('有东西可以升级') },
     { id: 'road', icon: 'map', name: t('闯关'), ...begun, dot: () => false, go: (save) => on.toMap(homeStageId(data, save)) },

@@ -7,6 +7,7 @@ import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
 import { variantIngredients, modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
+import { BOSS, BOSSES } from '../game/boss.js';
 import { t, nameWidth } from '../lang/lang.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
@@ -25,6 +26,7 @@ const SLIP_GAP = 3;                           // px kept between neighbouring ch
 const SLIP_EDGE = 4;                          // and between a chit and the screen edge
 const SLIP_MIN_FIT = 0.8;                     // chits shrink at most this far when a full row cannot fit
 const SLIP_TAIL_INSET = 14;                   // the corner pointing at the customer stays this far inside the paper
+const BOSS_BANNER_MS = 1800, ROUND_BANNER_MS = 1100;
 const SLIP_CLEAR = 10;                        // px between the top bar and the top of a chit
 // The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
 const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
@@ -145,9 +147,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const bannerBox = h('div', { class: 'tk-banner-box' });
   // the ring of a long press: one for the whole HUD, moved to whatever the finger is on
   const press = { ...pressRing(), shown: false };
+  // how content the big guest is (sim.state.boss): his name, the rounds still to come, and what his leaving would cost once it gets close
+  const bossFill = h('i'), bossName = h('b'), bossRounds = h('em'), bossStake = h('small');
+  const bossBar = h('div', { class: 'tk-boss', hidden: true }, h('u', null, bossFill), bossStake, bossName, bossRounds);
+  let bossShown = '';
   const root = h('div', { class: 'tk-hud', hidden: true },
     // station pills over the name tags of kept dishes: the tag hangs into their band
-    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, extras && extras.layers, topbar, floatLayer, bannerBox);
+    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, extras && extras.layers, topbar, bossBar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let flat = false;              // the picture kitchen (stage/flatstage.js) is behind the overlay
@@ -335,7 +341,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   function showBanner(text, cls, lifeMs, style = null) {
-    const banner = h('div', { class: `tk-banner ${cls}`, style }, text);
+    const banner = h('div', { class: `tk-banner ${cls}`, style }, text), his = /--(boss|round|glad|gone)/.test(cls);
+    bannerBox.classList.toggle('is-high', his);      // what is said of the big guest stands over his head, not on his face
+    bannerBox.style.paddingTop = his && size ? `${size.top + 36}px` : '';
     bannerBox.replaceChildren(banner);          // one at a time: two on top of each other cannot be read
     if (lifeMs) setTimeout(() => banner.remove(), lifeMs);
   }
@@ -348,7 +356,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, flat ? customer.pos + 1 : 0);
     if (extras) extras.dressSlip(paper, customer);
     paper.classList.toggle('is-named', namesOn(customer));
-    const el = h('div', { class: 'tk-slip' }, paper);
+    const el = h('div', { class: 'tk-slip' + (customer.boss ? ' is-boss' : '') }, paper);
     slipLayer.append(el);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
   }
@@ -374,7 +382,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const progress = hints && plan !== tickedFor ? plan.have : null;
     if (progress) tickedFor = plan;
 
-    const row = [];                // the chits on screen this frame
+    const row = [], his = [];      // the chits on screen this frame; those of the big guest
     for (let pos = 0; pos < state.customers.length; pos++) {
       const customer = state.customers[pos];
       let slip = slips[pos];
@@ -403,6 +411,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         if (mood !== slip.mood) { slip.mood = mood; slip.paper.dataset.mood = mood; }
       }
 
+      if (customer.boss) { if (!slip.height) slip.height = slip.paper.offsetHeight; his[pos] = slip; continue; }
       const a = anchor('customer:' + pos);
       setShown(slip, a.visible);
       if (!a.visible) continue;
@@ -414,6 +423,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     // Each chit wants to hang right above its customer; where two would overlap (a
     // two-dish chit is wider than the gap between customers) they move apart, and each
     // keeps pointing at its own customer.
+    if (his.length) placeBossSlips(his, anchor);
+    else if (bossColumn) { bossColumn = 0; bossTops = []; }
     const fit = spreadRow(row, size.w);
     for (const { slip, a, s, x } of row) {
       const scale = Math.round(s * fit * 1000) / 1000;
@@ -423,6 +434,42 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       place(slip, tailX, y, scale);
       shiftPaper(slip, (x - tailX) / scale);
     }
+  }
+
+  // His three cards stand on both sides of him: 1 and 2 on the left, one under the other, 3 on the right.
+  const BOSS_BAR = 30, CARD_GAP = 9;        // px the bar takes under the top bar; between his cards
+  function placeBossSlips(his, anchor) {
+    const { visible, left, right, bottom } = anchor('boss:body');
+    if (!visible) return;
+    const wide = right - left, top = size.top + BOSS_BAR + 8, column = Math.max((his[0]?.height ?? 0) + (his[1]?.height ?? 0), bossColumn);
+    bossColumn = column;                     // a card that is done does not make the others jump
+    const width = his.find(Boolean).width, scale = Math.round(Math.min(1.25, Math.max(wide * 0.3, 106) / width, (bottom - top - CARD_GAP - 4) / column) * 1000) / 1000, half = width * scale / 2;
+    let y = top;
+    his.forEach((slip, pos) => {
+      if (pos === 2) y = top;
+      if (pos < 2 && his[pos].height) bossTops[pos] = slip.height * scale + CARD_GAP;
+      const from = pos === 1 ? top + (bossTops[0] ?? 0) : top;
+      setShown(slip, true);
+      place(slip, pos === 2 ? right - 8 - half : left + 8 + half, from + slip.height * scale, scale);
+    });
+  }
+  let bossColumn = 0, bossTops = [];
+
+  function frameBoss(state) {
+    const boss = state.boss, on = !!boss && (boss.phase === 'comes' || boss.phase === 'here');
+    if (bossBar.hidden === on) {
+      bossBar.hidden = !on;
+      if (on) { bossName.textContent = BOSSES[boss.who].name; bossBar.style.top = `${size.top + 5}px`; bossShown = ''; }
+    }
+    if (!on) return;
+    const full = Math.round((boss.phase === 'comes' ? BOSS.start : boss.left) * 200) / 200, mood = full > 0.5 ? 'ok' : full > 0.25 ? 'warn' : 'low', sig = `${full}|${boss.round}|${boss.stake}`;
+    if (sig === bossShown) return;
+    bossShown = sig;
+    bossFill.style.transform = `scaleX(${full})`;
+    bossBar.dataset.mood = mood;
+    bossStake.textContent = mood === 'low' ? t`跑了 −${rm(Math.min(state.money, boss.stake), 0)}` : '';
+    if (bossRounds.childElementCount !== (boss.rounds > 1 ? boss.rounds : 0)) bossRounds.replaceChildren(...Array.from({ length: boss.rounds > 1 ? boss.rounds : 0 }, () => h('i')));
+    [...bossRounds.children].forEach((pip, i) => pip.classList.toggle('is-done', i < boss.round));
   }
 
   function tickHints(rec, item, have) {
@@ -770,7 +817,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const slot = evt.kind === 'slot' ? lastState?.slots.find((candidate) => candidate.id === evt.id) : null;
     const dish = slot ? slot.dish ?? slot.match : lastState?.holds[evt.id];
     // its customer is still walking up to the counter
-    if (dish && planKitchen(lastState).wanted.has(dish.key)) return t('客人还没到 · 等一下');
+    if (dish && planKitchen(lastState).wanted.has(dish.key)) return lastState.boss?.phase === 'here' && BOSSES[lastState.boss.who].rules.steps ? t('他要照 1、2、3 上菜') : t('客人还没到 · 等一下');
+    if (evt.reason === 'not-fresh') return t('他只吃刚起镬的');
     if (evt.kind === 'hold') return t('还没人点 · 长按可倒掉');
     // nobody is waiting for it and it cannot be kept either
     return lastState?.holds.length ? t('保温架满了 · 长按倒掉') : t('没人点这个 · 长按倒掉');
@@ -783,7 +831,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (evt.reason === 'not-used') return t`${stage ? shiftWord(stage) : ''}用不到这个`;
       return null;
     }
-    if (evt.reason === 'no-taker') return noTakerText(evt);
+    if (evt.reason === 'no-taker' || evt.reason === 'not-fresh') return noTakerText(evt);
     if (evt.kind !== 'slot') return null;
     const station = data.STATIONS[stationTypeOf(String(evt.id))];
     switch (evt.reason) {
@@ -811,6 +859,24 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       }
       case 'itemServed':
         if (evt.perfect) praise(/^hold:/.test(evt.from ?? '') ? evt.from : 'slot:' + evt.from, anchor, lastState?.combo ?? 0);
+        break;
+      case 'bossCome': {
+        const { name, line } = BOSSES[evt.who];
+        showBanner([h('small', null, t('大客人来了')), h('b', null, name), h('span', null, line)], 'tk-banner--boss', BOSS_BANNER_MS);
+        break;
+      }
+      case 'bossRound':
+        showBanner(t`第 ${evt.round + 1} 轮`, 'tk-banner--round', ROUND_BANNER_MS);
+        break;
+      case 'bossGlad':
+        showBanner(t('吃得满意！'), 'tk-banner--glad', BOSS_BANNER_MS);
+        break;
+      case 'bossLeft':
+        showBanner([t('不等了！'), evt.taken > 0 && h('b', null, `−${rm(evt.taken, 0)}`)], 'tk-banner--gone', BOSS_BANNER_MS);
+        break;
+      case 'bossChange':          // the card is written again
+        if (slips[evt.pos]) slips[evt.pos].uid = null;
+        float('customer:0', anchor, 'tk-float--lost', t('改单！'));
         break;
       case 'customerLost':
         float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), t('不等了！'));
@@ -862,6 +928,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (guided.length) frameGuide(state, plan);
     frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
+    frameBoss(state);
     framePress(extra?.press ?? null, anchor);
     if (extras) extras.frame(state, anchor);
     if (state.phase === 'ended' && !ended) {

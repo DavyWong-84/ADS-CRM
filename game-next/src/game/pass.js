@@ -3,7 +3,8 @@
 // Pure rules, like the rest of game/: `now` in ms, `random` handed in.
 import { staminaState, spendStamina, STAMINA, clock } from './daily.js';
 import { canUse } from './cards.js';
-import { openSkills, craftOpen, shardGift, cardGift, keepGift } from './collection.js';
+import { openSkills, shardGift, keepGift } from './collection.js';
+import { sweepsLeft, wonOver, sweptLevel } from './guestbook.js';
 import { levelXp, addXp, incomeShare } from './hero.js';
 import { shopState, collect } from './business.js';
 import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
@@ -17,36 +18,37 @@ export const PASS_FROM = 'hawker-10';      // from here on the card is spoken of
 export const owned = (save, now = clock(save)) => canUse(save, 'life', now);
 export const offered = (save, data) => owned(save) || save.pass.trials > 0 || cameTo(save, PASS_FROM, data);
 
-/** What the buttons of a level say: { has, ready, times, cards }; times: how often there is stamina for it, 10 at most; cards: 扫荡卡, each good for one sweep without stamina. */
+/** What the buttons of a level say: { has, ready, left, times, cards }; left: how often it can still be swept today; times: how often there is stamina for it too; cards: 扫荡卡, each good for one sweep without stamina. */
 export function sweepState(save, data, now, level) {
-  const { have } = staminaState(save, data, now);
-  return { has: owned(save, now), cards: save.sweeps, ready: !level.endless && (save.stars[level.id] ?? 0) >= SWEEP.stars, times: Math.min(SWEEP.many, Math.floor(have / STAMINA.level)) };
+  const { have } = staminaState(save, data, now), left = sweepsLeft(save, now, level);
+  return { has: owned(save, now), cards: save.sweeps, ready: !level.endless && (save.stars[level.id] ?? 0) >= SWEEP.stars && (!level.boss || wonOver(save, level.id)), left, times: Math.min(left, Math.floor(have / STAMINA.level)) };
 }
 
 /**
  * Plays a level `times` over without the kitchen: the coins of its third star (whoever cooks himself can make
- * more), the experience of a level that was won before, and what red packets hold. `card`: once, for a 扫荡卡.
- * @returns {{ ok: true, times, coins, xp, gifts: object[], served: number } | { ok: false, reason: 'closed' | 'stars' | 'stamina' | 'cards' }}
+ * more), the experience of a level that was won before, what red packets hold and what a big guest leaves. `card`: once, for a 扫荡卡.
+ * @returns {{ ok: true, times, coins, xp, gifts: object[], served: number } | { ok: false, reason: 'closed' | 'stars' | 'day' | 'stamina' | 'cards' }}
  */
 export function sweep(save, data, now, random, level, times, card = false) {
   const state = sweepState(save, data, now, level);
   if (card ? !state.cards : !state.has) return { ok: false, reason: card ? 'cards' : 'closed' };
   if (!state.ready) return { ok: false, reason: 'stars' };
+  if (!state.left) return { ok: false, reason: 'day' };
   const count = card ? 1 : Math.min(times, SWEEP.many);
   if (!card && (!(count >= 1) || count > state.times)) return { ok: false, reason: 'stamina' };
   const base = level.stars[SWEEP.stars - 1], coins = (base + Math.round(base * incomeShare(save))) * count, found = new Map();
   const { inside, shards } = PACKET, all = Object.values(inside).reduce((sum, weight) => sum + weight, 0);
+  const note = (gift) => { const key = gift.kind + (gift.skill ?? gift.ingredient), same = found.get(key); if (same) same.count += gift.count; else found.set(key, { ...gift }); };
   for (let i = 0; i < count; i++) {
     if (card) save.sweeps--; else spendStamina(save, data, now);
     for (let p = 0; p < SWEEP.packets; p++) {
-      const at = random() * all, gift = at < inside.shards ? openSkills(save, data).length > 0 && shardGift(save, data, random, shards[Math.floor(random() * shards.length)])
-        : at < inside.shards + inside.card && craftOpen(save, data) && cardGift(save, data, random, 1);
-      if (!gift) continue;
+      if (random() * all >= inside.shards || !openSkills(save, data).length) continue;
+      const gift = shardGift(save, data, random, shards[Math.floor(random() * shards.length)]);
       keepGift(save, gift);
-      const key = gift.kind + (gift.skill ?? gift.ingredient), same = found.get(key);
-      if (same) same.count += gift.count; else found.set(key, { ...gift });
+      note(gift);
     }
   }
+  for (const gift of sweptLevel(save, data, now, random, level, count)) note(gift);
   save.coins += coins;
   const xp = levelXp(save, { stars: SWEEP.stars, first: false, endless: false, served: level.customers }) * count;
   addXp(save, xp);

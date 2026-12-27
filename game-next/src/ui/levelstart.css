@@ -27,3 +27,16 @@
 .nl-win > .nt-foot { flex-direction: column; gap: 9px; padding: 6px 14px 16px; } .nl-go { display: flex; justify-content: center; gap: 10px; width: 100%; } .nl-go .nt-main { flex: 0 1 200px; }
 .nl-dish, .nl-dish > * { width: 46px; height: 46px; flex: none; object-fit: contain; }
 .nl-dishes .nt-text b small { margin-left: 2px; }
+/* the big guest who comes at the end of the level */
+.nt .nl-boss > .nl-left { left: auto; right: 12px; background: #fff; color: #8A4A12; }
+.nl-who { display: block; background-size: 200% 200%; background-repeat: no-repeat; } .nl-who[data-mood="ok"] { background-position: 100% 0; } .nl-who[data-mood="wait"] { background-position: 0 100%; } .nl-who[data-mood="mad"] { background-position: 100% 100%; }
+.nl-boss { position: relative; min-height: 88px; margin-top: 18px; padding: 8px 10px 7px 112px; border-radius: 15px; background: linear-gradient(100deg, #FFEBB8, #FFD88B 60%, #FFC36B); box-shadow: inset 0 0 0 1.5px #FFF6DC, 0 0 0 1.5px #EDB04C; }
+.nt .nl-boss > .nl-who { position: absolute; left: -2px; bottom: 0; width: 112px; height: 112px; filter: drop-shadow(0 2px 3px rgba(120, 60, 10, .35)); }
+.nl-boss > .nt-tag { position: absolute; left: 112px; top: -9px; z-index: 1; background: var(--n-red); color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.nl-boss p { display: flex; align-items: center; gap: 7px; height: 22px; } .nl-boss b { font-size: 16px; line-height: 21px; font-weight: 700; color: #5E2A10; white-space: nowrap; } .nl-boss .nl-say { line-height: 15px; color: #7A4A1C; }
+.nl-rounds { display: flex; gap: 3px; } .nl-rounds i { width: 7px; height: 7px; border-radius: 50%; background: #D7372B; }
+.nl-drops { display: flex; align-items: center; gap: 5px; margin-top: 4px; } .nt .nl-drops i { width: 34px; height: 29px; border-radius: 9px; background: #FFFCF5; display: grid; place-items: center; box-shadow: 0 1px 2px rgba(120, 60, 10, .25); } .nl-drops i > * { width: 28px; height: 25px; object-fit: contain; } .nl-drops small { font-size: 11px; color: #7A4A1C; }
+@media (max-height: 700px) { .nl-win.has-boss .nl-story { display: none; } .nl-win.has-boss .nl-more { display: none; } .nl-win.has-boss .nl-goals > div { padding: 3px 0 4px; } .nl-win.has-boss .nl-wok { height: 40px; } }
+@media (max-height: 600px) { .nl-boss { min-height: 78px; padding-top: 6px; } .nt .nl-boss > .nl-who { width: 100px; height: 100px; } .nl-win.has-boss .nl-menu i, .nl-win.has-boss .nl-menu i > * { width: 38px; height: 38px; } .nl-win.has-boss .nl-menu em { top: 26px; } }
+.nl-new .tk-layoutpic g:first-child { fill: #CDA878; }
+@media (max-width: 340px) { .nl-go .nt-main { flex-basis: 168px; min-width: 0; } .nl-boss { padding-left: 100px; } .nl-boss > .nt-tag { left: 100px; padding: 0 5px; } .nt .nl-boss > .nl-left { right: 5px; } .nl-boss b { font-size: 14px; } .nl-boss p { gap: 5px; } }

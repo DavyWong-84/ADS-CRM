@@ -127,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery, plus.boss);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -137,7 +137,8 @@ async function start(kept) {
   if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
   addEndless();
-  if (keepOpened(G.save, data)) store.save(G.save);     // a save from before the shop grew, or from when a venue had ten levels
+  const road = G.save.road;
+  if (keepOpened(G.save, data)) { if (G.save.road !== road) { plus.hero.keepLevel(G.save); plus.collection.keepCards(G.save); } store.save(G.save); }     // a save from before the shop grew, or from when a venue had ten or thirty levels
   if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
@@ -441,6 +442,15 @@ function payStamina() {
   return false;
 }
 
+// A big guest who was won over comes three times a day at most (game/guestbook.js); before that, as often as it takes.
+function stillComes(levelId) {
+  const level = LEVELS.get(levelId)?.level;
+  if (!level?.boss || plus.guestbook.guestState(G.save, Date.now(), level).left > 0) return true;
+  audio.play('error');
+  ui.toast(t`${plus.boss.BOSSES[level.boss.who].name}今天不来了，明天再来`);
+  return false;
+}
+
 const callbacks = {
   ...life.callbacks,
   chooseWho: (who) => {
@@ -449,7 +459,7 @@ const callbacks = {
     return res;
   },
   play: (levelId, { arrange = false } = {}) => {
-    if (!payStamina()) return false;
+    if (!stillComes(levelId) || !payStamina()) return false;
     if (arrange) G.save.seen.trayTip = true;    // the player knows where it is
     startLevel(levelId);
     if (arrange) arrangeTrays('start');
@@ -490,7 +500,7 @@ const callbacks = {
     if (!G.entry) return;
     // begun again before its end: the stamina and the extra skill uses paid for it are still the player's
     const again = G.mode === 'play' && !G.ended;
-    if (again || payStamina()) startLevel(G.entry.level.id, again ? G.paidUses : {});
+    if (again || (stillComes(G.entry.level.id) && payStamina())) startLevel(G.entry.level.id, again ? G.paidUses : {});
   },
   // 不打烊, when the player has had enough: the bill as after three lost customers
   closeShop: () => {
@@ -653,8 +663,13 @@ function act(hit) {
   const sim = G.sim;
   if (hit.kind === 'ingredient') return sim.tapIngredient(hit.id);
   if (hit.kind === 'slot') return sim.tapSlot(hit.id);
-  if (hit.kind === 'customer') return sim.greet(hit.id);
+  if (hit.kind === 'customer') return sim.greet(hit.id === 'boss' ? bossSeat(sim) : hit.id);
   return sim.tapHold(hit.id);
+}
+
+// The big guest sits alone but his cards count as customers: any that still waits stands for him.
+function bossSeat(sim) {
+  return sim.state.customers.findIndex((customer) => customer?.boss && customer.state === 'waiting');
 }
 
 function bindInput() {
@@ -748,12 +763,13 @@ const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
   skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect',
+  bossCome: 'fever', bossRound: 'arrive', bossChange: 'arrive', bossGlad: 'win', bossLeft: 'angry',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;
 
 // A phone that can gives a short knock with what the fingers do: most of it so light that it is only just felt.
-const BUZZ = { add: 9, cookStart: 16, burn: [40, 50, 60], customerLost: 45, feverStart: [18, 40, 18, 40, 30] };
+const BUZZ = { add: 9, cookStart: 16, burn: [40, 50, 60], customerLost: 45, bossCome: [30, 60, 30], bossLeft: [60, 50, 90], feverStart: [18, 40, 18, 40, 30] };
 function buzz(evt) {
   if (!G.save.settings.buzz || !navigator.vibrate) return;
   const knock = evt.type === 'itemServed' ? (evt.perfect ? [14, 40, 22] : 14) : BUZZ[evt.type];

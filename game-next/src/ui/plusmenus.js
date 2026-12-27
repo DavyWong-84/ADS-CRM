@@ -9,7 +9,7 @@ import { cameTo } from '../game/save.js';
 import { t } from '../lang/lang.js';
 
 export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plus }) {
-  const { SKILLS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS } = plus.powers, { openSkills } = plus.collection, { LEVELS_IN_VENUE } = plus.balance;
+  const { SKILLS, PACKET, BAG, GRADES, GREET, REGULARS, ENDLESS } = plus.powers, { openSkills } = plus.collection;
   // where a player has to be for a step of the guide: the first level, the second venue (the first is done: it trades), 不打烊
   const FIRST_LEVEL = data.STAGES[data.STAGE_ORDER[0]].levels[0].id, SHOP_FROM = data.STAGES[data.STAGE_ORDER[1]].levels[0].id, ENDLESS_FROM = data.STAGES[data.STAGE_ORDER[0]].levels[ENDLESS.openAfter].id;
 
@@ -26,12 +26,12 @@ export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plu
     { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
     { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
     { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
-    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店 ${LEVELS_IN_VENUE} 关都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。点街上的店可以扩建，要金币和建材。员工看店会多赚，在主页的「员工」里派。` },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店的关卡都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。点街上的店可以扩建，要金币和建材。员工看店会多赚，在主页的「员工」里派。` },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
-    { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费、碎片、食材卡，运气好还有技能。') },
+    { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费和技能碎片，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和后厨'), text: t`金币可以抽福袋。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和后厨'), text: t`金币可以抽福袋。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；大客人留下食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
   /* ------------------------------------------------- 试玩版: things to try */

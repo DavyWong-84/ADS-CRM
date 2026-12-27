@@ -2,12 +2,12 @@
 // functions on the Save object; `now` is always handed in (milliseconds, see clock()).
 //
 //   save.stamina { have: 42, at: 1766700000000 }      `have` as it was at the time `at`
-//   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3 }
+//   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3, runs: {} }   runs: guestbook.js
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
 //   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp } from './hero.js';
-import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen, cardGift } from './collection.js';
+import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
 import { BAG, SKILL_ORDER } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
@@ -91,7 +91,7 @@ export function secondsToMidnight(now) {
 /** save.daily of today; a new day begins with an empty sheet. A clock that was set back does not begin one. */
 export function today(save, now) {
   const day = dayOf(now);
-  if (day > save.daily.day) save.daily = { day, done: {}, chests: [], gift: false, snacks: 0, swaps: 0 };
+  if (day > save.daily.day) save.daily = { day, done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} };
   return save.daily;
 }
 
@@ -127,7 +127,7 @@ export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag =
 
 /**
  * Gives a reward of a table and says what it was, as gifts (ui/lifeparts.js giftParts). Besides what rewardOf
- * names: skill [id, count] (shards of that skill), pieces [slot, count], cards (count, of one ingredient).
+ * names: skill [id, count] (shards of that skill), pieces [slot, count].
  */
 export function giveReward(save, data, now, random, reward) {
   const { stamina, coins, shards, bag, gems, nest } = rewardOf(save, data, reward), got = [];
@@ -142,7 +142,6 @@ export function giveReward(save, data, now, random, reward) {
   if (nest) keep({ kind: 'stock', id: 'nest', count: nest });
   if (reward.skill) keep({ kind: 'shards', skill: reward.skill[0], count: reward.skill[1] });
   if (reward.pieces) keep({ kind: 'pieces', slot: reward.pieces[0], count: reward.pieces[1] });
-  if (reward.cards) keep(cardGift(save, data, random, reward.cards));
   if (bag) got.push(...openBags(save, bag, data, random, { free: true }).gifts);
   return got;
 }

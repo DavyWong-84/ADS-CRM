@@ -8,7 +8,7 @@ import { h, glyph, prefersLessMotion, shake } from './dom.js';
 import { page, top, coinPill, gemPill, btn, pic, info, letter, sparks } from './neat.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shardIcon, bagPicture, coinIcon } from './skillicons.js';
-import { pieceIcon, staffIcon, stockIcon, cardIcon } from './lifeicons.js';
+import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
 import { big, clay } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
 import { stageOfLevel } from './venues.js';
@@ -29,7 +29,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const trades = () => Object.keys(getSave().shops).length > 0;
   const percent = (n) => `${n}%`, lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
   const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`第 ${levelNumber(data, at.stageId, at.index)} 关开`; };
-  const shopFrom = () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.LEVELS_IN_VENUE - 1)} 关开`);
+  const shopFrom = () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.levelsIn(data.STAGE_ORDER[0]) - 1)} 关开`);
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
   /* --------------------------------------------------------------- the kinds */
@@ -79,7 +79,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     const size = collection.bagSize(getSave(), data), { odds: parts, coinSizes } = BAG, sum = coinSizes.reduce((n, { weight }) => n + weight, 0);
     return [odds([
       ...coinSizes.map(({ name, weight }, i) => [coinIcon(), i ? t`金币${name}` : t('金币小包'), range(size.coins[i]), percent((parts.coins * weight) / sum)]),
-      [cardIcon(), t('食材卡'), `×${range(size.cards)}`, percent(parts.card)], [shardIcon('freeze'), t('技能碎片'), `×${range(size.shards)}`, percent(parts.shards)],
+      [shardIcon('freeze'), t('技能碎片'), `×${range(size.shards)}`, percent(parts.shards)],
       [pieceIcon('wok'), t('镬和时装的碎片'), `×${range(BAG.pieces)}`, percent(parts.pieces)], [lookPart('enamel'), t('整件镬或时装'), RARITY_NAMES[1], percent(parts.look)],
     ]), h('p', null, t`整件已经有了，就换成 ${WHOLE_PIECES} 片碎片。`), noMoney()];
   }

@@ -52,3 +52,20 @@
 /* the lesson's bubble */
 .tk-coach__bubble { padding: 11px 13px 10px; border: 0; border-radius: 14px; background: #fff; color: var(--n-ink); box-shadow: 0 6px 20px rgba(20, 10, 30, .4); font-family: var(--n-font); } .tk-coach__bubble::after { border: 0 !important; background: #fff; } .tk-coach__bubble[data-tail="up"]::after { top: -7px; } .tk-coach__bubble[data-tail="down"]::after { bottom: -7px; } .tk-coach__who { border: 0; background: var(--n-red); font: 700 11px/18px var(--n-font); } .tk-coach__text { font: 400 14px/1.5 var(--n-font); } .tk-coach__more { font-size: 11px; color: var(--n-sub); }
 :lang(th) .is-flat .tk-traytag .tk-tag.tk-tag, .is-flat:lang(th) .tk-traytag .tk-tag.tk-tag { font-size: 12px; }
+
+/* the big guest: his bar under the board, his cards without their own, what is called out over him */
+.is-flat .tk-boss { position: absolute; left: 10px; right: 10px; height: 22px; color: #fff; font: 700 14px/22px var(--n-font); text-align: center; text-shadow: 0 1px 2px #3A1B0E, 0 0 3px #3A1B0E; pointer-events: none; }
+.tk-boss[hidden] { display: none; }
+.is-flat .tk-boss u { position: absolute; inset: 1px 0; border-radius: 10px; background: #4A2513; box-shadow: 0 0 0 2px #FFE3A0, 0 2px 5px 1px rgba(40, 10, 10, .5); overflow: hidden; }
+.is-flat .tk-boss u i { display: block; height: 100%; border-radius: 10px; background: linear-gradient(90deg, #35B46A, #7BD98A); box-shadow: inset 0 5px 0 rgba(255, 255, 255, .28); transform-origin: 0 50%; }
+.is-flat .tk-boss[data-mood="warn"] u i { background: linear-gradient(90deg, #EE8E1C, #FFC24A); } .is-flat .tk-boss[data-mood="low"] u i { background: linear-gradient(90deg, #D7372B, #FF7A45); }
+.is-flat .tk-boss b { position: relative; font-weight: 700; } .is-flat .tk-boss small { position: absolute; left: 10px; font: 700 12px/22px var(--n-font); }
+.is-flat .tk-boss em { position: absolute; right: 9px; top: 6px; display: flex; gap: 5px; } .is-flat .tk-boss em i { width: 11px; height: 11px; border-radius: 50%; background: #FFC93C; box-shadow: 0 0 0 1.5px #4A2513; } .is-flat .tk-boss em i.is-done { background: #8C6B4F; }
+.is-flat .tk-boss[data-mood="low"] small { animation: tk-boss-low .8s ease-in-out infinite alternate; } @keyframes tk-boss-low { to { opacity: .55; } }
+.is-flat .tk-slip.is-boss .tk-patience { display: none; } .is-flat .tk-slip.is-boss .tk-slip__paper { padding-bottom: 4px; }
+.is-flat .tk-banner--boss { display: grid; justify-items: center; padding: 6px 26px 8px; background: linear-gradient(#FFF3D2, #FFD37C); color: #6B2A12; box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(40, 10, 10, .45); animation: tk-banner 1.8s both; }
+.tk-banner--boss small { padding: 0 9px; border-radius: 9px; background: #D7372B; color: #fff; font: 700 12px/18px var(--n-font); } .tk-banner--boss b { font: 700 25px/1.25 var(--n-font); } .tk-banner--boss span { font: 500 13px/18px var(--n-font); }
+.is-flat .tk-banner--round { padding: 3px 20px 5px; background: linear-gradient(#FFF3D2, #FFD37C); color: #6B2A12; font-size: 22px; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(40, 10, 10, .4); animation: tk-banner 1.1s both; }
+.is-flat .tk-banner--glad { background: linear-gradient(#5CCB7E, #1F9A55); color: #fff; box-shadow: 0 0 0 2px #fff, 0 0 26px 4px rgba(90, 220, 130, .5); animation: tk-banner 1.8s both; }
+.is-flat .tk-banner--gone { background: linear-gradient(#F0604A, #C22C1E); color: #fff; box-shadow: 0 0 0 2px #fff, 0 6px 16px rgba(40, 10, 10, .45); animation: tk-banner 1.8s both; } .tk-banner--gone b { margin-left: 10px; font-weight: 700; }
+.is-flat .tk-banner-box.is-high.is-high:not(:has(.tk-banner--end)) { inset: 0; place-items: start center; }

@@ -122,7 +122,7 @@ export function createHome(ctx) {
   function road(level) {
     const { stageId, stage, index } = stageOfLevel(data, level.id);
     if (level.endless) return h('button', { class: 'nh-road is-endless tk-on', type: 'button', onclick: () => on.toMap(stageId) }, pic('clock'), h('b', null, level.name));
-    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...[1, 2].flatMap((part) => chestSlots(data, stageId, part)).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
+    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
     return h('button', { class: 'nh-road tk-on', type: 'button', 'aria-label': t('闯关'), onclick: () => on.toMap(stageId) }, stage.levels.slice(first, first + STEPS).map((one, k) => {
       const i = first + k, done = starsOf(one) > 0, now = one === level, gift = !done && !now && ends.get(one);
       return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now && glyph('check')), h('small', null, levelNumber(data, stageId, i)))];

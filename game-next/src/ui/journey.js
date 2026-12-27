@@ -201,7 +201,7 @@ function wayThrough(venues) {
 }
 
 export function createJourney({ data, on, plus, getSave, accessOf }) {
-  const { ROUNDS, LEVELS_IN_ROUND } = plus.balance;
+  const { ROUNDS, roundEnds, roundStart } = plus.balance;
   const built = builtStageIds(data).map((id, i) => ({ id, n: i + 1, at: data.STAGES[id].at })), coming = plus.coming.comingVenues();
   const venues = [...built, ...coming], inTown = built.filter((venue) => !spotOf(venue));
   const { el, put } = page('nj');
@@ -211,7 +211,7 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
 
   const nameOf = (venue) => venue.name ?? data.STAGES[venue.id].name;
   const starsOf = (level) => getSave().stars[level.id] ?? 0;
-  const done = (id) => roundsDone(getSave(), id) >= ROUNDS;
+  const done = (id) => roundsDone(getSave(), id) >= ROUNDS || !!getSave().shops[id];
   // like on the home page: scaffolding until the venue trades, which it does from its last finished round on
   const pictureOf = (id) => TOWN.shops[id][done(id) ? 'open' : 'site'];
   const image = (src) => h('img', { src, alt: '', draggable: 'false', decoding: 'sync' });
@@ -244,8 +244,8 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
   }
 
   // One mark for each round: filled as far as it is played.
-  const rounds = (stage) => h('span', { class: 'nj-rounds' }, Array.from({ length: ROUNDS }, (_, i) => {
-    const levels = stage.levels.slice(i * LEVELS_IN_ROUND, (i + 1) * LEVELS_IN_ROUND);
+  const rounds = (id, stage) => h('span', { class: 'nj-rounds' }, Array.from({ length: ROUNDS }, (_, i) => {
+    const levels = stage.levels.slice(roundStart(id, i), roundEnds(id)[i]);
     return h('i', null, h('u', { style: { width: `${(levels.filter((level) => starsOf(level) > 0).length / levels.length) * 100}%` } }));
   }));
 
@@ -254,7 +254,7 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
     return h('button', { class: 'nj-tile tk-on' + (venue === now ? ' is-here' : '') + (plan ? ' is-coming' : open ? '' : ' is-shut'), type: 'button', onclick: () => enter(venue) },
       h('span', { class: 'nj-pic' }, plan ? emblem(id) : image(pictureOf(id)), venue === now && me(), !plan && !open && h('i', { class: 'nj-lock' }, glyph('lock'))),
       h('span', { class: 'nj-name' }, h('em', null, String(n)), h('b', null, nameOf(venue))),
-      open && rounds(data.STAGES[id]));
+      open && rounds(id, data.STAGES[id]));
   }
 
   const dishes = (names) => h('div', { class: 'nj-dishes' }, names.map((name) => h('span', null, name)));

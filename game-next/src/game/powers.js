@@ -127,19 +127,19 @@ export const PACKET = {
   perLevel: 3, seconds: 9,
   billShare: 0.4,         // a packet with money holds this share of the bill
   // what is inside, by weight; a kind that is not open yet is left out
-  inside: { use: 10, shards: 14, card: 18, money: 58 },
+  inside: { use: 10, shards: 14, money: 76 },
   shards: [1, 2],
 };
 
 /* ------------------------------------------------- better ingredients */
 
-export const CRAFT_FROM = 'hawker-10';
+export const CRAFT_FROM = 'hawker-6';         // the first big guest has been there (boss.js)
 // Three cards of an ingredient make it 上等, six more 极品. Every dish made with it then
 // costs that share more. The shares of a dish's ingredients add up: with three of them a third more at most.
 export const GRADES = [
   { name: '普通', need: 0, share: GRADE_SHARES[0] },
-  { name: '上等', need: 3, share: GRADE_SHARES[1] },
-  { name: '极品', need: 6, share: GRADE_SHARES[2] },
+  { name: '上等', need: 10, share: GRADE_SHARES[1] },
+  { name: '极品', need: 30, share: GRADE_SHARES[2] },
 ];
 
 /* ------------------------------------------------------------------ looks */
@@ -189,18 +189,17 @@ export const BAG = {
   // What one bag costs, by the round of ten levels the player has come to. Nothing limits how many are
   // drawn but the coins, so the prices are set by a player who puts all he has into them (tools/simtest.cjs --life).
   prices: [200, 400, 800, 1000, 1500, 2000, 3000, 5000, 7000, 9000, 12000, 15000],
-  odds: { coins: 50, shards: 14, card: 20, pieces: 14, look: 2 },   // percent; look: a whole one, always 普通
+  odds: { coins: 56, shards: 18, pieces: 24, look: 2 },   // percent; look: a whole one, always 普通
   // the coins inside, as shares of the price: a little back most of the time, now and then the big one.
   // On average about two fifths of the price comes back, so bags never pay for themselves
   coinSizes: [{ name: '小包', weight: 70, share: [0.2, 0.6] }, { name: '中包', weight: 25, share: [0.88, 1.28] }, { name: '大奖', weight: 5, share: [3.88, 3.88] }],
   sizes: {
-    hawker: { shards: [2, 4], cards: [1, 2] },
-    kopitiam: { shards: [2, 4], cards: [1, 2] },
-    daichow: { shards: [3, 5], cards: [1, 3] },
-    restaurant: { shards: [4, 7], cards: [2, 3] },
+    hawker: { shards: [2, 4] },
+    kopitiam: { shards: [2, 4] },
+    daichow: { shards: [3, 5] },
+    restaurant: { shards: [4, 7] },
   },
   pieces: [2, 5],                              // of a wok or of clothes, whatever the size of the shop
-  sameCard: 0.7,
 };
 
 /* ----------------------------------------------------------------- lesson */

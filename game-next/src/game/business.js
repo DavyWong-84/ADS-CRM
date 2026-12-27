@@ -1,4 +1,4 @@
-// A venue whose 30 levels are all done trades by itself: it is a building on the home map that earns coins by the
+// A venue whose levels are all done trades by itself: it is a building on the home map that earns coins by the
 // hour, also while the game is closed, until its till is full. A step up costs coins and building materials
 // and, from level 6 on, asks for staff who mind it (staff.js). Pure functions on save.shops
 // { hawker: { lv: 1, at: 1766700000000 } } (`at`: when the till was last emptied).
@@ -25,7 +25,7 @@ const HERO_STEP = 5;                                             // level n of a
  * Venues that trade: those whose levels are all done. Before that there is no shop to earn anything.
  * save.seen.allTrade: the testers' code (codes.js) opened every one of them, so that staff and materials can be tried.
  */
-export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.seen.allTrade === true || roundsDone(save, id) >= ROUNDS));
+export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.seen.allTrade === true || !!save.shops[id] || roundsDone(save, id) >= ROUNDS));
 
 /** Venues that began to trade since the last call; from now on they earn, and a first 学徒 minds each. */
 export function openShops(save, data, now) {
@@ -33,9 +33,10 @@ export function openShops(save, data, now) {
   for (const id of fresh) { save.shops[id] = { lv: 1, at: now }; welcome(save, id); }
   return fresh;
 }
-/** Saves from when a venue traded after its first ten levels: it closes again until all are done. True when one did. */
-export function closeUnfinished(save, data) {
-  const open = shopsOpen(save, data), early = Object.keys(save.shops).filter((id) => !open.includes(id));
+const ONCE_ENOUGH = 30;
+/** Saves from when a venue traded after its first ten levels: it closes again until all are done. Thirty were all of them later: those stay. True when one closed. */
+export function closeUnfinished(save) {
+  const early = Object.keys(save.shops).filter((id) => save.seen.allTrade !== true && roundsDone(save, id) < ROUNDS && !(save.stars[`${id}-${ONCE_ENOUGH}`] > 0));
   for (const id of early) { delete save.shops[id]; sendHome(save, id); }
   return early.length > 0;
 }

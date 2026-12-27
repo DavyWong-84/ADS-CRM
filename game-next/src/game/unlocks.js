@@ -1,7 +1,7 @@
 // What opens brings a present of its own kind, once. This table follows the tables that say when
 // things open (powers.js, daily.js, the order of the venues); nothing here opens anything.
 //   save.seen['gift:<id>']  the present was given
-import { SKILLS, SKILL_ORDER, CRAFT_FROM } from './powers.js';
+import { SKILLS, SKILL_ORDER } from './powers.js';
 import { DAILY_FROM, giveReward } from './daily.js';
 import { cameTo } from './save.js';
 import { addStock } from './staff.js';
@@ -18,7 +18,6 @@ export function presents(data) {
   return [
     ...SKILL_ORDER.map((id) => ({ id: 'skill:' + id, when: reached(SKILLS[id].from), reward: { skill: [id, SKILL_SHARDS] } })),
     { id: 'daily', when: reached(DAILY_FROM), reward: { stamina: 30, gems: 10 } },
-    { id: 'craft', when: reached(CRAFT_FROM), reward: { cards: 3 } },
     // a new venue: 钻石, and with the second one the first building materials (staff.js MATERIALS)
     ...venues.slice(1).map((id, i) => ({ id: 'venue:' + id, when: reached(data.STAGES[id].levels[0].id), reward: { gems: 20, ...(i === 0 ? { stock: [['brick', 3], ['wood', 3]] } : {}) } })),
     // a venue that begins to trade (its first 学徒 comes with it, business.js openShops)
