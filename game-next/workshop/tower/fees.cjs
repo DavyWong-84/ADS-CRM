@@ -1,6 +1,6 @@
 // all fees from the first day, each comes down by reaching a goal of its own. node fees.cjs
 const m=require('./rules.cjs');
-// goals: kept: stages 20 40 60 80 100 | deal: orders brought 1000 5000 15000 | ads: 神速 500 3000 10000 | rank: stages with three stars 10 25 45
+// goals: kept: stages 20 40 60 80 100 | deal: orders brought 2000 10000 30000 | ads: 神速 1000 6000 20000 | rank: stages with three stars 10 25 45
 //        ride: stages won without one late 5 20 40 | box: bosses fed 8 20 40 (one on a small stage, three on a big one) | the tax follows the 抽成. Weather and new orders still come step by step.
 // the start: what an ordinary shop pays today, every item on; `steps`: what is left after each goal
 const FEES={deal:{name:'优惠',steps:[.15,.12,.09,.06]},kept:{name:'平台抽成',steps:[.30,.29,.28,.27,.26,.25]},ads:{name:'广告',steps:[.05,.035,.02,.01]},rank:{name:'排名',steps:[.03,.02,.01,0]},ride:{name:'骑手补贴',steps:[1.5,1,.5,0]},box:{name:'包装盒',steps:[.5,.4,.3,.2]}},TAX=.08;
