@@ -1,28 +1,24 @@
-// 店里添了新东西: shown once to a player who already had stars before there were skills, bags and
-// the rest (game/collection.js catchUp). It explains what is open by now, with the steps of the 怎么玩
-// sheet, and says which skill shards were made up for.
+// 店里添了新东西: shown once to a player who already had stars before there were skills, bags and the rest
+// (game/collection.js catchUp). It shows what is open by now, with the tiles of the 怎么玩 page, and which skill
+// shards were made up for.
 import { h } from './dom.js';
-import { button, sheetBar, helpStep } from './parts.js';
-import { skillIcon } from './skillicons.js';
+import { page, win, btn } from './neat.js';
+import { helpTiles, helpWindow } from './help.js';
+import { tiles } from './got.js';
+import { shardIcon } from './skillicons.js';
 import { t } from '../lang/lang.js';
 
 /** @param {{ getSave: Function, closeSheet: Function, on: object, plus: object, steps: () => object[] }} ctx */
 export function createNews({ getSave, closeSheet, on, plus, steps }) {
-  const el = h('section', { class: 'tk-sheet tk-help', hidden: true });
-
+  const { el, put } = page('is-over');
+  let open = null;
   function render() {
     // newsHome: skills and bags were explained to this player before, only the home page is new
-    const { kit: { shards }, seen } = getSave(), onlyHome = seen.newsHome === true;
+    const { kit: { shards }, seen } = getSave(), onlyHome = seen.newsHome === true, again = (step) => { open = step; render(); };
     const given = plus.powers.SKILL_ORDER.filter((id) => !onlyHome && shards[id] > 0);
-    el.replaceChildren(
-      sheetBar(onlyHome ? t('现在有主页了') : t('店里添了新东西'), closeSheet),
-      h('div', { class: 'tk-scroll' }, h('div', { class: 'tk-col' },
-        given.length > 0 && h('div', { class: 'tk-note tks-newsgift' },
-          h('p', { class: 'tk-note__text' }, t('以前过的关，技能碎片都补给你了。到主页的「后厨」里升级：')),
-          h('ul', { class: 'tks-newsgift__row' }, given.map((id) => h('li', null, skillIcon(id), h('b', null, `×${shards[id]}`))))),
-        h('ol', { class: 'tk-helplist' }, steps().filter((step) => step.home || !onlyHome).map(helpStep)),
-        h('div', { class: 'tk-actions' }, button(t('明白了'), { variant: 'red', onclick: closeSheet })))));
+    put([], null, open ? helpWindow(open, () => again(null)) : win(onlyHome ? t('现在有主页了') : t('店里添了新东西'), closeSheet, [
+      given.length > 0 && tiles(given.map((id) => [shardIcon(id), `×${shards[id]}`, plus.powers.SKILLS[id].short])),
+      h('div', { class: 'no-news' }, helpTiles(steps().filter((step) => step.home || !onlyHome), again))], { wide: 356, foot: btn(t('明白了'), { kind: 'red', cls: 'is-big', go: closeSheet }) }));
   }
-
-  return { el, render, closed: () => on.newsRead() };
+  return { el, render, closed: () => { open = null; on.newsRead(); } };
 }

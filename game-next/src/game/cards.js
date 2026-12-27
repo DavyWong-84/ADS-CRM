@@ -1,7 +1,9 @@
 // The two cards of a member: 终身卡 (for good) and 月卡 (30 days). Each gives something at once, something
 // every day (a letter in the 邮箱, mail.js) and something of its own: the 终身卡 saves time (pass.js), the
 // 月卡 lets him buy more in a day. Neither can be bought yet; nothing here knows of a payment.
-//   save.pass = { life: false, month: '', sent: { life: '', month: '' } }
+// A VIP 8 小时卡 lets a player try what both can do, without their presents: it is kept until he turns it on.
+//   save.pass = { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }
+//     trials: VIP 8 小时卡 he has, trial: ms until which one of them runs (0: none)
 //     month: the last day it is good for ('': none), sent: the day of its last letter
 // Pure rules on the save. daily.js, gems.js and mail.js ask this file; it asks daily.js for the day and for
 // the stamina.
@@ -20,6 +22,20 @@ export const CARD_IDS = ['life', 'month'];
 export const swapWorth = (level) => Math.round((level * level * 1.2 + level * 20 + 100) / 10) * 10;
 
 export const cardOn = (save, id, now) => (id === 'life' ? save.pass.life === true : !!save.pass.month && save.pass.month >= dayOf(now));
+
+export const TRIAL_CARD = { hours: 8 };
+/** Seconds that a VIP 8 小时卡 still runs. */
+export const trialLeft = (save, now) => Math.max(0, Math.min(TRIAL_CARD.hours * 3600, Math.ceil((save.pass.trial - now) / 1000)));
+/** Can he do what this card can do? With the card itself or a VIP 8 小时卡. */
+export const canUse = (save, id, now) => cardOn(save, id, now) || trialLeft(save, now) > 0;
+/** Turns a VIP 8 小时卡 on. Not while one is running: its hours would be lost. */
+export function startTrial(save, now) {
+  if (!save.pass.trials) return { ok: false, reason: 'none' };
+  if (trialLeft(save, now) > 0) return { ok: false, reason: 'running' };
+  save.pass.trials--;
+  save.pass.trial = now + TRIAL_CARD.hours * 3600000;
+  return { ok: true };
+}
 const worth = (save, { gems, coins, stamina }) => ({ gems, coins: swapWorth(heroLevel(save).level) * coins, stamina });
 
 /** What the page shows: [{ id, on, left: days that are left (null: for good), now, daily: { gems, coins, stamina }, snacks, swaps, skills }] */
@@ -54,4 +70,4 @@ export function cardLetters(save, now) {
 }
 
 /** How much more may be bought today, and how many more skills come along into a level: { snacks, swaps, skills }. */
-export const cardExtras = (save, now) => { const { snacks, swaps, skills } = CARDS.month; return cardOn(save, 'month', now) ? { snacks, swaps, skills } : { snacks: 0, swaps: 0, skills: 0 }; };
+export const cardExtras = (save, now) => { const { snacks, swaps, skills } = CARDS.month; return canUse(save, 'month', now) ? { snacks, swaps, skills } : { snacks: 0, swaps: 0, skills: 0 }; };

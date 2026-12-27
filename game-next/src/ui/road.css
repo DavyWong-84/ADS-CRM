@@ -1,0 +1,40 @@
+/* The way of a venue: a street that is walked along (road.js). --w is the width of the street; everything on it is
+   placed by --p, the number of its stop (0 is the first), and --x. */
+.nw-road { overflow: hidden; container-type: size; --w: min(100cqw, 66cqh); --step: calc(var(--w) * 0.44444); --under: calc(var(--w) * 0.2 + 100px); }
+.nw-road .nt-in { z-index: 2; pointer-events: none; } .nw-road .nt-in > :not(.nt-gap), .nw-foot > * { pointer-events: auto; }
+.nw-road .nt-in > .nw-foot { pointer-events: none; position: relative; padding-bottom: calc(var(--tk-safe-b) + 18px); }
+.nw-scroll { position: absolute; z-index: 0; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; } .nw-scroll::-webkit-scrollbar { display: none; }
+.nw-street { position: relative; width: var(--w); min-height: 100%; height: calc(var(--under) + var(--stops) * var(--step)); margin: 0 auto; }
+.nw-street > .nw-pave { position: absolute; inset: 0 calc((100cqw - var(--w)) / -2); background: 50% calc(100% - var(--under) + var(--w) * 0.2222) / var(--w) auto repeat; }
+.nw-street > :not(.nw-pave) { position: absolute; left: var(--x); bottom: calc(var(--under) + var(--p) * var(--step)); translate: -50% 50%; }
+/* on a wide window the street stands in the middle, its own picture goes on dimly at the sides */
+@media (min-aspect-ratio: 66 / 100) { .nw-street::after { content: ''; position: absolute; left: calc((100cqw - var(--w)) / -2); right: calc((100cqw - var(--w)) / -2); top: 0; bottom: 0; translate: none; pointer-events: none; background: linear-gradient(90deg, rgba(245, 240, 230, .82), rgba(245, 240, 230, .6) calc((100cqw - var(--w)) / 2 - 1px), transparent calc((100cqw - var(--w)) / 2), transparent calc(100% - (100cqw - var(--w)) / 2), rgba(245, 240, 230, .6) calc(100% - (100cqw - var(--w)) / 2 + 1px), rgba(245, 240, 230, .82)); } }
+.nw-fog { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(rgba(245, 240, 230, .97) 0, rgba(245, 240, 230, .92) calc(var(--tk-safe-t) + 44px), rgba(245, 240, 230, 0) calc(var(--tk-safe-t) + 170px), rgba(245, 240, 230, 0) calc(100% - 130px), rgba(245, 240, 230, .95) calc(100% - 26px)); }
+.nw-road .nt-chips { padding: 0 12px; margin: 0; } .nw-road .nt-top { margin-bottom: 0; }
+
+.nw-stop { width: 64px; height: 52px; display: grid; place-items: center; }
+.nw-stop::before { content: ''; position: absolute; left: 50%; top: 50%; width: 52px; height: 30px; translate: -50% -50%; border-radius: 50%; background: linear-gradient(#fff, #EFE6D6); box-shadow: 0 4px 0 #C2B196, 0 8px 10px rgba(60, 40, 30, .3); }
+.nw-stop > b { position: relative; font-size: 13px; line-height: 16px; color: #8C7E6D; }
+.nw-stop.is-done > b { color: var(--n-green); } .nw-stop.is-open > b { color: var(--n-ink); }
+.nw-stop.is-now { width: 80px; height: 60px; } .nw-stop.is-now::before { width: 66px; height: 38px; background: linear-gradient(#FF8A62, var(--n-red)); box-shadow: 0 0 0 3px #fff, 0 6px 0 3px var(--n-red-d), 0 12px 14px rgba(60, 20, 10, .4); }
+.nt .nw-stop.is-now > b { color: #fff; font-size: 15px; }
+.nw-stars { position: absolute; left: 50%; top: calc(50% + 13px); translate: -50% 0; display: flex; gap: 1px; padding: 1px 5px; border-radius: 9px; background: #fff; box-shadow: 0 1px 3px rgba(60, 40, 20, .35); font-size: 11px; line-height: 13px; }
+.nw-stars i { display: grid; color: #E1D6C2; } .nw-stars i.is-on { color: #F5B21E; }
+.nw-stop > u { position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(60, 40, 20, .35); color: var(--n-red); font-size: 12px; display: grid; place-items: center; text-decoration: none; }
+.nw-gift { width: 44px; height: 44px; display: grid; place-items: center; filter: drop-shadow(0 3px 3px rgba(60, 40, 30, .35)); }
+.nw-gift > img { width: 38px; height: 38px; object-fit: contain; } .nw-gift.is-decor > img { width: 34px; height: 34px; border-radius: 10px; border: 2px solid #fff; object-fit: cover; }
+.nw-gift.is-decor:not(.is-got) > img { filter: saturate(.45); opacity: .85; }
+.nw-gift > u { position: absolute; right: -1px; bottom: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--n-green); color: #fff; font-size: 10px; display: grid; place-items: center; text-decoration: none; box-shadow: 0 0 0 1.5px #fff; }
+.nt .nw-chapter { height: 26px; padding: 0 12px; border-radius: 13px; background: #fff; box-shadow: 0 1px 4px rgba(60, 40, 20, .35); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.nt .nw-next { display: flex; align-items: center; gap: 8px; height: 62px; padding: 0 12px 0 6px; background: #fff; white-space: nowrap; font-size: 13px; } .nw-next img { width: 58px; height: 58px; object-fit: contain; }
+/* the 头家: his picture stands in the square of the stall he was drawn for, at 61 % / 90 % of it */
+.nw-you img { pointer-events: none; }
+.nw-street > .nw-you { translate: -50% 0; width: 96px; height: 112px; margin-bottom: 10px; pointer-events: auto; }
+.nw-you > span { position: absolute; inset: 0; transform: translate(-46px, calc(var(--hop, 0) * -16px)); } .nw-you img { position: absolute; width: 236px; max-width: none; left: -96px; bottom: -23px; filter: drop-shadow(0 3px 2px rgba(60, 20, 10, .3)); transform-origin: 61% 90%; animation: nw-cook .9s ease-in-out infinite alternate; }
+@keyframes nw-cook { from { transform: rotate(-1.4deg) scaleY(.988); } to { transform: rotate(1.2deg) scaleY(1.006); } }
+.is-walking .nw-stop.is-fresh .nw-stars i.is-on { animation: nw-star .5s cubic-bezier(.3, 1.8, .5, 1) both; }
+.is-walking .nw-stop.is-fresh .nw-stars i:nth-child(1) { animation-delay: .45s; } .is-walking .nw-stop.is-fresh .nw-stars i:nth-child(2) { animation-delay: .62s; } .is-walking .nw-stop.is-fresh .nw-stars i:nth-child(3) { animation-delay: .79s; }
+@keyframes nw-star { from { opacity: 0; transform: translateY(-26px) scale(2.2); } }
+.nw-road .nw-tools { top: auto; bottom: calc(var(--tk-safe-b) + 12px); gap: 8px; } .nw-road .nw-tools.is-left { left: 8px; right: auto; } .nw-road .nw-tools.is-right { right: 8px; left: auto; }
+.nw-shut { align-self: center; width: 280px; padding: 14px 18px 16px; display: grid; gap: 9px; justify-items: center; text-align: center; line-height: 1.45; } .nw-shut img { width: 180px; } .nw-shut .nt-bar { width: 100%; }
+@media (prefers-reduced-motion: reduce) { .nw-you img, .nw-stars i { animation: none !important; } }

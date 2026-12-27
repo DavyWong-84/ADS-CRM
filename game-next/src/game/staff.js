@@ -7,6 +7,7 @@
 //                  day: '', done: [taskId] }      (done: of that day)
 //                  sent: { day: '', week: '' } }      sent: the last letters of the 厨神 who send something (mail.js)
 // Nothing here costs real money; every price is in coins.
+import { meet } from './portrait.js';
 import { LEGEND } from './balance.js';
 import { t } from '../lang/lang.js';
 import { CREW_SHOWN } from '../upcoming.js';
@@ -175,6 +176,7 @@ export const freeStaff = (save) => save.staff.list.filter(({ id }) => !whereabou
 function addMember(save, grade, perk, face, attr = null) {
   const id = save.staff.next++, one = { id, grade, perk, face, attr: attr ?? STAFF_ATTRS[(id + face) % STAFF_ATTRS.length] };
   save.staff.list.push(one);
+  meet(save, one);
   return one;
 }
 /** One who comes as a gift (codes.js): { grade, perk, face }; null when the house is full. */
@@ -212,12 +214,13 @@ export function hire(save, bag, random, count = 1) {
   if (save.staff.list.length + count > HIRE.most) return { ok: false, reason: 'full' };
   if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
   save.coins -= price;
-  const list = Array.from({ length: count }, () => {
-    const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
-    return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
-  });
-  return { ok: true, price, list };
+  return { ok: true, price, list: draft(save, random, count) };
 }
+/** ... and the drawing itself, which some presents do for nothing (starter.js): as many as there is room for. */
+export const draft = (save, random, count) => Array.from({ length: Math.min(count, HIRE.most - save.staff.list.length) }, () => {
+  const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
+  return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
+});
 
 /**
  * The four steps from a grade to the next: [{ grade, have, need, same: { have, need } | null, nest: { have, need } | null,
@@ -254,12 +257,12 @@ export function party(save, grade, face, picked = [], card = false, lead = null)
   const any = [...wanted, ...rest].slice(0, others);
   return { alike, any, pool, joker, own: all, full: alike.length + (joker === 'same' ? 1 : 0) === MERGE.same[grade] && any.length === others };
 }
-/** Free ones of a grade become one of the next: he keeps the name, the perk and the attribute of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are, `card` that a 小丑卡 goes for one of them, `lead` which of him. */
+/** Free ones of a grade become one of the next: he keeps the name, the perk and the attribute of the first. `face` says who rises; for 名厨 and 厨神 `picked` who the others are, `card` that a 小丑卡 goes for one of them, `lead` which of him. */
 export function merge(save, grade, face, picked, card = false, lead = null) {
   const step = mergeState(save)[grade], help = card ? 1 : 0;
   if (card && !(step?.joker > 0)) return { ok: false, reason: 'joker' };
   if (!step || step.have + help < step.need) return { ok: false, reason: 'few' };
-  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card, lead) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need), full: true };
+  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card, lead) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).sort((a, b) => (b.face === face) - (a.face === face)).slice(0, step.need), full: true };
   const given = [...alike, ...any];
   if (!full) return { ok: false, reason: 'same' };
   if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };

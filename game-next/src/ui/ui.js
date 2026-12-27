@@ -9,21 +9,28 @@
 // Screen model
 //   base screens   title | who | home | map | intro | result | hud     exactly one is showing
 //   pause          an overlay on top of the hud
-//   sheets         shop | recipes | help | settings | bag | album | friends | news | venue | hero | daily |
-//                  stamina | gems | giftcode | staff | pack | tryout    open on top of whatever is showing,
+//   sheets         kitchen | help | settings | draw | news | venue | hero | daily |
+//                  stamina | gems | staff | card | mail | tryout    open on top of whatever is showing,
 //                  also on top of each other (settings -> help); closing one returns to
 //                  what is underneath
 import { h } from './dom.js';
 import { createHud, hudScale } from './hud.js';
 import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
+import { createDock } from './dock.js';
 import { stageOfLevel } from './venues.js';
 import { prefersLessMotion } from './dom.js';
 import { BRIGHT } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
-const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'intro', 'result', 'reward', 'hud'];
-const SHEETS = ['shop', 'recipes', 'help', 'settings', 'draw', 'album', 'friends', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'giftcode', 'staff', 'pack', 'mail', 'pass', 'court', 'delivery', 'tryout'];
+const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'result', 'reward', 'hud'];
+const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'pass', 'court', 'delivery', 'tryout'];
+// What used to be a page of its own and is now a part of another one.
+const MOVED = {
+  shop: (params) => ['kitchen', { ...params, tab: 'tools' }], recipes: (params) => ['kitchen', { ...params, tab: 'recipes' }], friends: () => ['kitchen', { tab: 'recipes' }],
+  pack: () => ['hero', { tab: 'bag' }],
+  album: ({ tab }) => (tab === 'materials' ? ['kitchen', { tab: 'food' }] : ['hero', {}]),
+};
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = [1500, 95, 3800];      // so long, and so long per character, but no longer than
 const DOUBLE_TAP_MS = 380, DOUBLE_TAP_PX = 24;
@@ -73,7 +80,7 @@ function loadStyles() {
  *   titleTop     bottom edge of the title signboard
  *   titleBottom  height of the tagline, the 开档 button and the 怎么玩 button at the bottom of the title
  */
-export const UI_INSETS = { hud: 66, slip: 146, slipTall: 170, titleTop: 216, titleBottom: 222 };
+export const UI_INSETS = { hud: 44, slip: 146, slipTall: 170, titleTop: 216, titleBottom: 222 };
 
 const BAR_TOP = 8;             // gap above the HUD's top bar; the bar below it grows with the screen
 // ui.css drops the title's tagline on screens this short, to leave the stall some room
@@ -98,7 +105,7 @@ const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sf
 /** No bars at the side: what can be scrolled further down is marked is-goes-on, and its lower edge fades (ui.css). */
 function markScrolls(root) {
   const mark = (el) => el.classList.toggle('is-goes-on', el.scrollHeight - el.scrollTop - el.clientHeight > 8);
-  const all = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen):not([hidden]) :is(.tk-scroll, .tkd-ways, .tkx-merge__in, .tk-settings .tk-panel)').forEach(mark);
+  const all = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen, .nt):not([hidden]) :is(.tk-scroll, .nt-body, .nt-in-win, .tkd-ways, .tkx-merge__in, .tk-settings .tk-panel)').forEach(mark);
   let due = false;
   const soon = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; all(); }); };
   root.addEventListener('scroll', (event) => { if (event.target instanceof Element) mark(event.target); }, { capture: true, passive: true });
@@ -166,12 +173,22 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (!save.hero) return;
     const before = heroSeen, { level } = plus.hero.heroLevel(save), xp = save.hero.xp;
     heroSeen = { level, xp };
-    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who' || sheets.some(({ name }) => name === 'giftcode')) return;
+    if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who' || sheets.some(({ name }) => name === 'settings')) return;
     xpChip(xp - before.xp);
     if (level > before.level) setTimeout(() => levelUp(level, (level - before.level) * plus.hero.POINTS_PER_LEVEL), 450);
   }
 
+  // One of the five places at the foot (dock.js): 'home' is the page itself, the others lie over it. No page in between is seen.
+  function turnTo(id, params = {}) {
+    if (base?.name !== 'home') on.toHome();
+    closeAllSheets();
+    if (id !== 'home') openSheet(id, params);
+    holdTaps();
+  }
+  const dock = createDock({ data, plus, on, getSave: () => save, toast: (text) => toast(text), sfx, turnTo });
+
   const menus = createMenus({
+    dock, turnTo,
     data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
     holdTaps: (ms) => holdTaps(ms),
     markTrays: (steps) => hud.markTrays(steps),
@@ -192,7 +209,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   // Sheets live in their own layer; the one opened last is moved to its end, so it is on top.
   const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
-  root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.intro.el, menus.result.el, menus.reward.el,
+  root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.result.el, menus.reward.el,
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
 
   // One place for the button click sound instead of a call in every handler.
@@ -203,7 +220,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   window.addEventListener('click', (e) => {
     const on = root.contains(e.target) ? e.target.closest('button') : null, now = performance.now(), near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
     const again = now - lastTap.at < DOUBLE_TAP_MS && near && e.detail > 0;
-    if (again && on && on !== lastTap.on && on.matches('.tk-btn, [data-once]')) { e.stopPropagation(); e.preventDefault(); return; }
+    if (again && on && on !== lastTap.on && on.matches('.tk-btn, .nt-btn, .nt-main, [data-once]')) { e.stopPropagation(); e.preventDefault(); return; }
     lastTap = { at: now, x: e.clientX, y: e.clientY, on };
   }, { capture: true });
 
@@ -283,6 +300,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
 
   function show(screen, params = {}) {
     if (performance.now() - toastAt > 400) toastBox.replaceChildren();       // what was said on the page before stays there
+    if (MOVED[screen]) { const [name, part] = MOVED[screen](params); show(name, { ...part, away: base?.name !== 'home' || sheets.length > 0 }); return; }
     if (SHEETS.includes(screen)) {
       openSheet(screen, params);
       return;
@@ -335,7 +353,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
     if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
     if (base?.name === 'home') return 62;     // under the top bar, clear of the big button
-    return base?.name === 'result' || base?.name === 'intro' ? TOAST_GAP : null;
+    return base?.name === 'result' ? TOAST_GAP : null;
   }
 
   function toast(text) {
@@ -361,7 +379,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     },
     show,
     /** The extra skill uses chosen on a level's card and their price, handed over when it starts. */
-    takeBought: (levelId) => menus.extra.takeBought(levelId),
+    takeBought: (levelId) => menus.takeBought(levelId),
     hud: { frame: hud.frame, event: hud.event },
     /** Something opaque lies over the screen: a sheet or the pause panel. */
     get covered() { return sheets.length > 0 || paused; },

@@ -41,60 +41,6 @@
 .fk-flyer { position: absolute; top: 0; left: 0; transform-origin: 50% 50%; will-change: transform; }
 
 /* ------------------------------------------------ the overlay over it */
-/* one dark bar right across the top, as on every page of the game */
-.is-flat .tk-topbar::before { content: ''; position: absolute; z-index: -1; inset: -60px -50vw -5px; background: linear-gradient(180deg, #241C3F, #30264F); box-shadow: 0 3px 8px rgba(20, 10, 30, 0.45); }
-.is-flat .tk-money, .is-flat .tk-served, .is-flat .tk-heat { background: rgba(255, 246, 226, 0.09); border-color: rgba(255, 246, 226, 0.2); }
-.is-flat .tk-money { border-color: rgba(255, 200, 50, 0.75); }
-/* order cards: cream boards that hang from the awning */
-.is-flat .tk-slip__paper { --tk-w: 118px; bottom: 0; padding: 9px 7px 8px; border-radius: 13px; background: #FFF6E2; box-shadow: 0 3px 0 #D9C197, 0 7px 13px rgba(30, 14, 30, 0.5); rotate: none; }
-.is-flat .tk-slip__paper::after { display: none; }
-.is-flat .tk-slip__paper.is-guided { box-shadow: 0 0 0 3px #1E78E6, 0 7px 13px rgba(30, 14, 30, 0.5); }
-.is-flat .tk-slip__clip { top: -12px; width: 15px; height: 21px; margin-left: -8px; border: 2px solid #3A3540; border-radius: 5px; background: linear-gradient(90deg, #6D6875, #B9B5C0 45%, #5A5562); }
-.is-flat .tk-item__head { flex-direction: column-reverse; gap: 0; --tk-icon: 96px; }
-.is-flat .tk-item__head .tk-icon { width: 96px; height: 72px; object-fit: cover; margin: -1px 0 -2px; }
-.is-flat .tk-item__name, .is-flat .tk-item__name.is-long { font-size: 17px; line-height: 1.2; white-space: nowrap; }
-.is-flat .tk-item__name.is-long { font-size: 14px; }
-.is-flat .tk-item__mods { position: absolute; top: 24px; right: -4px; flex-direction: column; align-items: flex-end; margin: 0; padding: 0; }
-.is-flat .tk-item__mods .tk-stamp { background: #FFF6E2; }
-.is-flat .tk-next { justify-content: center; gap: 3px; margin: 3px 0 0; padding: 2px 7px 2px 4px; border-radius: 99px; min-height: 30px; background: rgba(42, 26, 20, 0.08); }
-.is-flat .is-now .tk-next { background: #FFE08A; box-shadow: none; }
-.is-flat .tk-next__pic { width: 34px; height: 27px; --tk-icon: 34px; }
-.is-flat .tk-next__pic .tk-icon { height: 27px; border-radius: 0; object-fit: contain; }
-.is-flat .tk-next__side { flex: none; }
-.is-flat .tk-next .tk-dots { display: none; }
-.is-flat .tk-next .tk-tag, .is-flat .tk-next .tk-tag.is-long { padding: 0; border: 0; background: none; color: var(--tk-ink); font: 700 15px/1.5 var(--tk-font-body); }
-.is-flat .tk-next .tk-tag.is-long { font-size: 12px; }
-.is-flat .tk-next.is-all-in { background: #CDEFC0; }
-.is-flat .tk-next.is-all-in .tk-next__pic { width: 22px; font-size: 19px; color: #1C8A3C; }
-.is-flat .tk-next.is-all-in .tk-next__name { color: #14602A; font: 700 15px/1.5 var(--tk-font-body); }
-.is-flat .tk-patience { height: 10px; margin-top: 6px; border-radius: 6px; border-color: #57505E; background: #6B6573; }
-.is-flat .tk-patience__fill { background: linear-gradient(180deg, #7BDC5A, #3DAE33); }
-.is-flat [data-mood="warn"] .tk-patience__fill { background: linear-gradient(180deg, #FFD04A, #F39A1A); }
-.is-flat [data-mood="low"] .tk-patience__fill { background: linear-gradient(180deg, #FF7A62, #E0281F); }
-/* two dishes on one card: one under the other, picture beside the words, requests on a line below */
-.is-flat .tk-slip__paper--duo.tk-slip__paper--duo { --tk-w: 118px; padding: 8px 6px 7px; }
-.is-flat .tk-slip__paper--duo .tk-slip__items { display: block; }
-.is-flat .tk-slip__paper--duo .tk-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 2px; align-items: center; padding: 0; }
-.is-flat .tk-slip__paper--duo .tk-item + .tk-item { margin-top: 4px; padding-top: 4px; border-left: 0; border-top: 1.5px dashed rgba(42, 26, 20, 0.28); }
-.is-flat .tk-slip__paper--duo .tk-item__head { display: contents; }
-.is-flat .tk-slip__paper--duo .tk-item__head .tk-icon { grid-column: 1; grid-row: 1 / 3; width: 50px; height: 46px; margin: 0 0 0 -4px; object-fit: cover; }
-.is-flat .tk-slip__paper--duo .tk-item__name, .is-flat .tk-slip__paper--duo .tk-item__name.is-long { grid-column: 2; grid-row: 1; align-self: end; overflow: hidden; font-size: 14px; text-align: center; }
-.is-flat .tk-slip__paper--duo .tk-item__name.is-long { font-size: 12.5px; }
-.is-flat .tk-slip__paper--duo .tk-next { grid-column: 2; grid-row: 2; align-self: start; flex-direction: row; justify-content: center; gap: 1px; margin: 1px 0 0; padding: 0 2px; min-height: 24px; }
-.is-flat .tk-slip__paper--duo .tk-next__pic { width: 21px; height: 19px; --tk-icon: 21px; }
-.is-flat .tk-slip__paper--duo .tk-next__pic .tk-icon { height: 19px; }
-.is-flat .tk-slip__paper--duo .tk-next.is-all-in .tk-next__pic { width: 15px; font-size: 14px; }
-.is-flat .tk-slip__paper--duo .tk-next .tk-tag, .is-flat .tk-slip__paper--duo .tk-next.is-all-in .tk-next__name { font-size: 12px; line-height: 1.3; }
-.is-flat .tk-slip__paper--duo .tk-next .tk-tag.is-long { font-size: 10.5px; }
-.is-flat:lang(th) .tk-slip__paper--duo .tk-item { grid-template-columns: 40px minmax(0, 1fr); }
-.is-flat:lang(th) .tk-slip__paper--duo .tk-item__name.tk-item__name { grid-column: 1 / 3; grid-row: 1; font-size: 11.5px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
-.is-flat:lang(th) .tk-slip__paper--duo .tk-item__head .tk-icon { grid-row: 2; height: 36px; }
-.is-flat:lang(th) .tk-slip__paper--duo .tk-next { grid-row: 2; align-self: center; }
-.is-flat .tk-slip__paper--duo .tk-item__mods { position: static; grid-column: 1 / 3; grid-row: 3; flex-direction: row; flex-wrap: nowrap; justify-content: center; gap: 2px; margin: 1px 0 0; }
-.is-flat .tk-slip__paper--duo .tk-item__mods .tk-stamp { padding: 0 2px; font-size: 11px; line-height: 1.25; rotate: none; }
-.is-flat .tk-slip__paper--duo .tk-item__done { left: 0; top: 6px; margin-left: 4px; }
-.is-flat:lang(th) .tk-slip__paper--duo .tk-item__done { top: 22px; }
-
 /* the rim of the wok fills up while it cooks; what to tap next stands right under it */
 .is-flat .tk-ring__svg { scale: calc(var(--wok, 1) * 1.08) calc(var(--wok, 1) * 0.782); rotate: 0deg; }
 .is-flat .tk-ring__svg circle { transform: rotate(-90deg); transform-origin: 50px 50px; }

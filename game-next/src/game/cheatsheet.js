@@ -4,14 +4,14 @@
 // change it at any time; as long as he says nothing, those with the most steps.
 //   save.sheets   ids of the dishes he chose, the latest last
 import { GUIDE_SHOWN } from '../upcoming.js';
-import { CARD_IDS, cardOn } from './cards.js';
+import { CARD_IDS, canUse } from './cards.js';
 
 export const SHEET_FROM = 'hawker-2';     // passed: the first one is there
 
 /** How many dishes of a level have one, and how many could: { count, most }. */
 export function sheetCount(save, now) {
   const first = GUIDE_SHOWN && save.stars[SHEET_FROM] > 0;
-  return { count: first ? 1 + CARD_IDS.filter((id) => cardOn(save, id, now)).length : 0, most: 1 + CARD_IDS.length };
+  return { count: first ? 1 + CARD_IDS.filter((id) => canUse(save, id, now)).length : 0, most: 1 + CARD_IDS.length };
 }
 
 /** The dishes of a level that are shown in blue. */

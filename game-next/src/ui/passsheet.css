@@ -1,0 +1,16 @@
+/* 会员卡 (passsheet.js) */
+.nv-pass .nt-body { display: grid; align-content: start; gap: 12px; padding-top: 4px; }
+.nv-card { overflow: hidden; padding-bottom: 10px; --nv-disc: #4A3A2C; --nv-deep: #1F1711; }
+.nv-card > header { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 12px; color: #FFE3A0; background: linear-gradient(110deg, #3A2C20, #17110C 60%, #4B3820); }
+.nv-card.is-month { --nv-disc: #D7382C; --nv-deep: #8E1512; } .nv-card.is-month > header { background: linear-gradient(110deg, #D8402E, #9E1C16 60%, #D95A32); }
+.nv-emblem { width: 46px; height: 46px; flex: none; } .nv-emblem svg { width: 46px; height: 46px; display: block; }
+.nv-card h2 { flex: 1; font-size: 17px; line-height: 21px; } .nt .nv-card h2 small { display: block; line-height: 15px; color: #FFE9C0; opacity: .85; }
+.nv-soon, .nv-on { height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px !important; display: flex; align-items: center; gap: 4px; background: rgba(255, 227, 160, .16); box-shadow: inset 0 0 0 1px rgba(255, 227, 160, .45); }
+.nv-on { background: #FFE3A0; color: #5A3B0A; }
+.nv-gifts { display: grid; grid-template-columns: 62px repeat(3, 1fr); align-items: center; height: 36px; margin: 0 14px; border-bottom: 1px solid #F1EADD; }
+.nv-gifts > span { color: var(--n-sub); font-size: 12px; } .nv-gifts > b { display: flex; align-items: center; gap: 5px; font-size: 14px; } .nv-gifts i { width: 20px; height: 20px; }
+.nv-card > ul { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 11px 8px 0; }
+.nv-card li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; line-height: 15px; text-align: center; }
+.nv-card li > i { position: relative; width: 38px; height: 38px; border-radius: 12px; background: var(--n-bg); display: grid; place-items: center; } .nv-card li > i > :first-child { width: 28px; height: 28px; }
+.nv-card li em { position: absolute; right: -9px; top: -5px; padding: 0 5px; border-radius: 8px; background: var(--n-green); color: #fff; font: 700 11px/16px var(--n-font); box-shadow: 0 0 0 1.5px #fff; }
+.nv-sweeps { display: flex; gap: 8px; } .nv-lock { font-size: 11px; opacity: .6; }

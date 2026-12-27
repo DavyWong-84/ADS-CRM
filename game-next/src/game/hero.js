@@ -113,6 +113,15 @@ export function train(save, data, id, count = 1) {
   save.hero.spent[id] = spentOn(save, id) + give;
   return { ok: true, given: give };
 }
+/** 自动加点: every point that is left goes to whichever attribute is lowest just then. { ok, given: { id: points } } */
+export function trainAll(save, data) {
+  const given = {}, full = new Set();
+  while (freePoints(save) > 0 && full.size < ATTR_ORDER.length) {
+    const id = ATTR_ORDER.filter((one) => !full.has(one)).reduce((low, one) => (ownPoints(save, one) < ownPoints(save, low) ? one : low));
+    if (train(save, data, id).ok) given[id] = (given[id] ?? 0) + 1; else full.add(id);
+  }
+  return { ok: Object.keys(given).length > 0, given };
+}
 
 const RESET_PRICE = 20;       // coins per point that was given
 export const resetPrice = (save) => ATTR_ORDER.reduce((sum, id) => sum + spentOn(save, id), 0) * RESET_PRICE;

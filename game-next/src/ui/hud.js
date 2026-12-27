@@ -104,7 +104,7 @@ function spreadRow(row, width) {
 
 const COINS_FLY_MS = 560, COINS_LEAD_MS = 45, ROLL = 9;      // coins on their way to the board; how fast its number runs after them (1/s)
 
-const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1 });
+const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1, heat: -1 });
 
 /**
  * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean, extras?: object|null }} ctx
@@ -118,8 +118,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const flame = flameMeter('hud');
   const heatLabel = h('span', { class: 'tk-heat__label' }, t('镬气'));
   const comboBox = h('span', { class: 'tk-heat__combo', hidden: true });
+  const heatFill = h('i');
   const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': t('镬气') },
-    flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox));
+    flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox, h('span', { class: 'tk-heat__bar' }, heatFill)));
 
   const moneyValue = h('span', { class: 'tk-money__val' }, '0.00');
   const goalFill = h('i', { class: 'tk-goal__fill' });
@@ -251,7 +252,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     showMoney(state, rolled);
     if (level.endless) { extras.frameLives(state, servedValue, level.endless.strikes); return; }
     const served = `${state.served}/${state.customersTotal}`;
-    if (served !== shown.served) { shown.served = served; servedValue.textContent = served; }
+    if (served !== shown.served) { shown.served = served; servedValue.replaceChildren(String(state.served), h('em', null, `/${state.customersTotal}`)); }
   }
 
   // Everything on the board that follows the money: the number, the bar and its stars.
@@ -322,6 +323,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = t`全开 ${secs}`; }
     }
     flame.fillTo(fill);
+    const full = Math.round(clamp(fill, 0, 1) * 50) / 50;
+    if (full !== shown.heat) { shown.heat = full; heatFill.style.transform = `scaleX(${full})`; }
 
     const combo = state.combo >= 2 ? state.combo : 0;
     if (combo !== shown.combo) {
@@ -338,9 +341,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   /* ------------------------------------------------------------ order chits */
+  // The dish's name stands on the card in the first levels of a stall; later its picture is known. Special wishes take that line.
+  const NAMED_LEVELS = 5;
+  const namesOn = (customer) => Number(level?.id?.match(/-(\d+)$/)?.[1] ?? 99) <= NAMED_LEVELS && customer.items.every((item) => !modLabels(data, item).length);
   function buildSlip(customer) {
     const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, flat ? customer.pos + 1 : 0);
     if (extras) extras.dressSlip(paper, customer);
+    paper.classList.toggle('is-named', namesOn(customer));
     const el = h('div', { class: 'tk-slip' }, paper);
     slipLayer.append(el);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
@@ -412,7 +419,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const scale = Math.round(s * fit * 1000) / 1000;
       const reach = (slip.width / 2 - SLIP_TAIL_INSET) * scale;
       const tailX = clamp(a.x, x - reach, x + reach);
-      const y = Math.max(a.y, size.top + SLIP_CLEAR + slip.height * scale);  // never slide under the top bar
+      const under = size.top + SLIP_CLEAR + slip.height * scale, y = flat ? under : Math.max(a.y, under);   // hung side by side under the top bar
       place(slip, tailX, y, scale);
       shiftPaper(slip, (x - tailX) / scale);
     }

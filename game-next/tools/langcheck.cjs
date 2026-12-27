@@ -71,7 +71,7 @@ if (listAt > 0) {
   for (const name of ['th']) {
     const { default: table } = await import(pathToFileURL(path.join(ROOT, 'src/lang', name + '.js')));
     const values = (text) => (text.match(/\{\d\}/g) ?? []).sort().join();
-    const say = (what, text) => { bad++; if (bad <= 200) console.log(`${name}: ${what}: ${text}`); };
+    const say = (what, text) => { bad++; if (bad <= 2000) console.log(`${name}: ${what}: ${text}`); };
     for (const one of found.values()) {
       const own = table[one.text];
       if (own === undefined) say('no entry', `${one.text}   (${one.at[0]})`);

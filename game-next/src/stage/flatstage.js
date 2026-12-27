@@ -376,9 +376,9 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     const [kind, id, part] = key.split(':'), at = (x, y, s = plan.s, more = null) => ({ x, y, s, visible: true, ...more });
     if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1); }
     if (kind === 'packet') { const p = plan.people[Number(id)]; return p ? at(p.x + plan.head, plan.counterY) : HIDDEN; }
-    if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.8, 1.5), { k: s.u / 38.4 / clamp(s.u / 62, 0.8, 1.5) }) : HIDDEN; }
+    if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.85, 1.15), { k: s.u / 38.4 / clamp(s.u / 62, 0.85, 1.15) }) : HIDDEN; }
     if (kind === 'hold') { const hold = b.holds[Number(id)]; return hold ? at(hold.x, hold.y) : HIDDEN; }
-    if (kind === 'ingredient') { const t = b.trays.get(id); return t ? at(t.x + (t.dx || 0), t.y + (t.dy || 0) + (part === 'tag' ? t.ph * 0.36 : 0), clamp(t.pw / 92, 0.82, 1.5)) : HIDDEN; }
+    if (kind === 'ingredient') { const t = b.trays.get(id); return t ? at(t.x + (t.dx || 0), t.y + (t.dy || 0) + (part === 'tag' ? t.ph * 0.36 : 0), clamp(t.pw / 92, 0.9, 1.15)) : HIDDEN; }
     return HIDDEN;
   }
 

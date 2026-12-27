@@ -2,7 +2,7 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
+import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
 import { shownDecor, hangDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
@@ -535,6 +535,14 @@ const callbacks = {
     // the new burner / shelf appears right away, in the shop it was bought for
     if (G.looking && G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
   },
+  // 一键升级: the cheapest step first, as long as there are coins. How many steps it was.
+  buyAll: (stageId) => {
+    const steps = cheapestSteps(G.save, stageId, data);
+    for (const { id, cost } of steps) { buyUpgrade(G.save, stageId, id, data); life.spent(cost); }
+    audio.play(steps.length ? 'buy' : 'error');
+    if (steps.length) keep(null);
+    return steps.length;
+  },
   // The shop page (whereAt gives the rectangle of its window), or null when it closes.
   look: (stageId, whereAt = null) => {
     if (G.mode === 'play' && !G.billShown) return;     // never while a level is being played
@@ -597,6 +605,7 @@ const callbacks = {
     if (res.ok) { keep('buy'); if (G.looking) showStall(); }
     return res;
   },
+  portrait: (face) => { const res = plus.portrait.choosePortrait(G.save, face); if (res.ok) keep(null); return res; },
   newsRead: () => {
     if (!G.save.seen.newsDue) return;
     delete G.save.seen.newsDue;

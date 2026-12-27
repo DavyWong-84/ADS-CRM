@@ -2,6 +2,7 @@
 // Contract: ./types.js ("save.js"). Pure functions on a plain Save object; storage is
 // touched only through the injected { getItem, setItem }.
 
+import { cleanFace, cleanMet } from './portrait.js';
 import { stageOpen } from './growth.js';
 import { incomeShare, CHARACTER_ORDER } from './hero.js';
 import { STAFF_ATTRS } from './staff.js';
@@ -33,11 +34,13 @@ export function defaultSave() {
     road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
     // skills, cards, looks and records (collection.js)
     kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
-    hero: { who: null, xp: 0, spent: {}, talent: 1 },                              // hero.js; who: null until one of the four is chosen
+    hero: { who: null, xp: 0, spent: {}, talent: 1, face: null },                  // hero.js; who: null until one of the four is chosen
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 },
     gifts: 0,
-    pass: { life: false, month: '', sent: { life: '', month: '' } },     // 终身卡, 月卡 (cards.js)
+    pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 },     // 终身卡, 月卡, VIP 8 小时卡 (cards.js)
+    sweeps: 0,                                                          // 扫荡卡 (pass.js)
+    starter: { taken: 0, since: 0 },                                    // 新手礼 (starter.js)
     mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
     week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
     opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
@@ -47,7 +50,7 @@ export function defaultSave() {
     delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
-    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },      // staff.js
+    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [] },      // staff.js, portrait.js
     ever: { counts: {}, dishes: {} },                                   // records.js
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
@@ -104,7 +107,7 @@ function readSave(text) {
     if (Array.isArray(raw.kit.bring)) save.kit.bring = raw.kit.bring.filter((id) => word(id) !== undefined).slice(-5);
   }
   if (isRecord(raw.hero)) {
-    save.hero = { who: CHARACTER_ORDER.includes(raw.hero.who) ? raw.hero.who : null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)) };
+    save.hero = { who: CHARACTER_ORDER.includes(raw.hero.who) ? raw.hero.who : null, xp: count(raw.hero.xp) ?? 0, spent: cleanMap(raw.hero.spent, count), talent: Math.min(5, Math.max(1, count(raw.hero.talent) ?? 1)), face: cleanFace(raw.hero.face) };
   }
   if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
   if (isRecord(raw.daily)) {
@@ -120,7 +123,7 @@ function readSave(text) {
   if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
   if (isRecord(raw.pass)) {
     const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
-    save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') } };
+    save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') }, trials: amount(raw.pass.trials) ?? 0, trial: amount(raw.pass.trial) ?? 0 };
   }
   if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
   if (Array.isArray(raw.sheets)) save.sheets = [...new Set(raw.sheets.filter((id) => word(id) !== undefined))].slice(0, 3);
@@ -144,11 +147,13 @@ function readSave(text) {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
       jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
-      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') },
+      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') }, met: cleanMet(raw.staff.met),
     };
   }
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
   save.skip = amount(raw.skip) ?? 0;
+  save.sweeps = amount(raw.sweeps) ?? 0;
+  if (isRecord(raw.starter)) save.starter = { taken: Math.floor(amount(raw.starter.taken) ?? 0), since: amount(raw.starter.since) ?? 0 };
   return save;
 }
 
@@ -244,6 +249,18 @@ export function upgradeState(save, stageId, upgradeId, data) {
   const level = boughtLevels(save, stageId, upgrade);
   const nextCost = level < upgrade.levels.length ? upgrade.levels[level].cost : null;
   return { level, max: upgrade.levels.length, nextCost, affordable: nextCost !== null && save.coins >= nextCost };
+}
+
+/** What 一键升级 buys in a venue with the coins there are, the cheapest step first: [{ id, cost }]. */
+export function cheapestSteps(save, stageId, data) {
+  const at = {}, steps = [];
+  for (let left = save.coins; ;) {
+    const next = upgradesOn(save, stageId, data).map((upgrade) => ({ id: upgrade.id, cost: upgrade.levels[boughtLevels(save, stageId, upgrade) + (at[upgrade.id] ?? 0)]?.cost ?? Infinity })).sort((a, b) => a.cost - b.cost)[0];
+    if (!next || next.cost > left) return steps;
+    left -= next.cost;
+    at[next.id] = (at[next.id] ?? 0) + 1;
+    steps.push(next);
+  }
 }
 
 export function buyUpgrade(save, stageId, upgradeId, data) {

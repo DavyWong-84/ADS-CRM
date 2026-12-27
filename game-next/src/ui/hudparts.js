@@ -15,7 +15,11 @@ const SLIP_WIDTH = { single: 96, duo: 136 };
 // The same with one big "next ingredient" instead of the row of small pictures.
 const GUIDE_WIDTH = { single: 112, duo: 150 };
 // In the picture kitchen every order is one board of the same width (flat.css).
-const BOARD_WIDTH = { single: 118, duo: 118 };
+const BOARD_WIDTH = { single: 124, duo: 124 };
+
+// several wishes share one narrow line: +蛋 +辣 and a cross before what is left out
+const ADD = /^(?:加|เพิ่ม)/, LEAVE = /^(?:不要|ไม่ใส่)/;
+const shortWish = (label) => (LEAVE.test(label) ? [h('i', { class: 'tk-stamp__no' }, glyph('cross')), label.replace(LEAVE, '')] : [label.replace(ADD, '+')]);
 
 /**
  * The paper of an order chit.
@@ -41,7 +45,7 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no =
       h('div', { class: 'tk-item__head' },
         dishIcon(data, icons, item),
         h('div', { class: 'tk-item__name' + (isLongName(name) ? ' is-long' : '') }, name)),
-      stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, label))),
+      stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') + (stamps.length > 2 ? ' is-three' : ''), 'aria-label': stamps.join('，') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, ...(stamps.length > 1 ? shortWish(label) : [label])))),
       !guide && h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
       h('i', { class: 'tk-item__done' }, glyph('check')));
     let showNext = () => {};

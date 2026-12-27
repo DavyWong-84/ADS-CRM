@@ -18,6 +18,12 @@ const FACETS = {
   double: ['#FF9A8E', '#A31D18'], helper: ['#C9ABFF', '#5C33A3'],
 };
 
+/** A little clay thing (assets/ui). */
+export function clayPicture(name) {
+  const img = document.createElement('img');
+  Object.assign(img, { className: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: false });
+  return img;
+}
 export function picture(cls, body) {
   const svg = svgEl('svg', { viewBox: '0 0 48 48', class: `tk-icon ${cls}`, 'aria-hidden': 'true', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
   svg.innerHTML = body;
@@ -189,40 +195,13 @@ export const packetIcon = () => picture('tkx-svg',
   + shape('M24 24.5L32 32.5L24 40.5L16 32.5Z', GOLD, 1.8) + flat('M24 28.5L28 32.5L24 36.5L20 32.5Z', RED));
 
 /** A lucky bag: red cloth, gathered at the neck with a gold string. */
-export const bagIcon = () => picture('tkx-svg',
-  shape('M15.5 15C11 8.5 12.5 3 17 2.5L20.5 5L24 2L27.5 5L31 2.5C35.5 3 37 8.5 32.5 15Z', '#F2554A', 2.4)
-  + shape('M18 15.5H30C38.5 20 44.5 28 44.5 35C44.5 42.5 36 46.2 24 46.2S3.5 42.5 3.5 35C3.5 28 9.5 20 18 15.5Z', RED, 2.4)
-  + line('M9 33C9.5 28.5 12 25 15 22.5', '#FF8A7E', 2.6)
-  + cord('M31 17L37.5 24M31 17L41 19', GOLD, 2.4) + cord('M15 15.5H33', GOLD, 3)
-  + shape('M24 22.5L33 32L24 41.5L15 32Z', GOLD, 2) + flat('M24 27L28.7 32L24 37L19.3 32Z', RED));
+export const bagIcon = () => clayPicture('fubag');
 
 /** A game coin, the same gold as the coin counter's. */
-export const coinIcon = () => picture('tkx-svg',
-  disc(24, 24, 20.5, GOLD, 2.6) + `<circle cx="24" cy="24" r="15.5" fill="#FFDD73" stroke="${GOLD_DARK}" stroke-width="2.2"/>` + flat(STAR(24, 24.5, 9.5), GOLD_DARK)
-  + line('M9.5 19C11 13.5 14 10.8 17.5 9.2', '#FFF6D0', 2.6));
+export const coinIcon = () => clayPicture('coin');
 
 /** A drawn stand-in for a look (powers.js LOOKS) while its 3D picture is not there. */
 export const lookIcon = (id) => picture('tkx-svg', (LOOK_ART[id] ?? LOOK_ART.iron)());
 
 /** The large lucky bag of the 福袋 sheet (200 x 210), drawn with more care than bagIcon(). */
-export function bagPicture() {
-  const svg = svgEl('svg', { viewBox: '0 0 200 210', class: 'tkx-bagpic', 'aria-hidden': 'true', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
-  svg.innerHTML =
-    // the ruffle over the string, open at the top
-    shape('M70 64C50 44 46 22 60 12C68 22 78 22 84 10C92 20 108 20 116 10C122 22 132 22 140 12C154 22 150 44 130 64Z', '#F2554A', 5)
-    + line('M82 58C76 46 74 38 76 28M100 58V26M118 58C124 46 126 38 124 28', RED_DARK, 4)
-    // the belly
-    + shape('M76 66H124C166 82 190 118 190 150C190 188 156 204 100 204S10 188 10 150C10 118 34 82 76 66Z', RED, 5)
-    + flat('M16 158C22 184 54 198 100 198S178 184 184 158C188 190 152 201.5 100 201.5S12 190 16 158Z', RED_DARK)
-    + line('M27 148C27 122 42 100 62 88', '#FF8A7E', 7) + line('M31 164L32 166', '#FF8A7E', 7)
-    + line('M84 78C76 86 70 94 67 102M116 78C124 86 130 94 133 102', RED_DARK, 4)
-    // the string: a band, two loops, two tassels
-    + cord('M118 66C138 78 150 96 152 112', GOLD, 5) + cord('M122 64C146 70 164 84 172 96', GOLD, 5)
-    + shape('M146 110H159L163 130H143Z', GOLD, 3.4) + shape('M167 94L178 90L187 108L170 115Z', GOLD, 3.4)
-    + shape('M64 57H136C142 57 142 72 136 72H64C58 72 58 57 64 57Z', GOLD, 4.4) + line('M68 61.5H128', '#FFE99A', 3)
-    + shape('M118 64C126 44 150 44 146 58C144 66 130 68 118 64ZM118 64C108 46 86 46 90 58C92 66 106 68 118 64Z', '#FFD75E', 4) + disc(118, 64, 7, GOLD, 4)
-    // the gold plate with its character
-    + disc(98, 144, 40, GOLD, 4.4) + `<circle cx="98" cy="144" r="33" fill="#FFF0BD" stroke="${GOLD_DARK}" stroke-width="2.4"/>`
-    + `<text x="98" y="162" text-anchor="middle" font-size="50" fill="${RED}" style="font-family: var(--tk-font-sign)">福</text>`;
-  return svg;
-}
+export const bagPicture = bagIcon;

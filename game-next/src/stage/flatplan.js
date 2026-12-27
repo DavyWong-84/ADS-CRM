@@ -8,7 +8,7 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 export const TRAY_RATIO = 1.26;      // width : height of a tray's picture
 export const WOK = { w: 3.173, h: 2.72, cx: 0.5, cy: 0.419, rx: 1.03, ry: 0.745 };   // the stove's picture, in radii of the wok: its size, where the rim's middle is, the rim
-export const CARD = { w: 118, h: 172 };                                                // an order card at scale 1
+export const CARD = { w: 124, h: 92 };                                                 // an order card (two dishes) at scale 1
 const EDGE = 5, GAP = 5;             // px at scale 1: beside the outer trays, between two of them
 const WOK_ROOM = 2.02;               // height a stove needs (its front panel may go under the trays)
 const WOK_WIDE = 2.62;               // and its width with both ears
@@ -29,7 +29,7 @@ export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, ho
   const U = h - top - bottom, s = clamp(Math.min(w / 390, U / 760), 0.72, 1.7);
   const W = Math.min(w, U * 0.86), x0 = (w - W) / 2, edge = EDGE * s, gap = GAP * s, inner = W - 2 * edge;
   const shelf = holds ? 50 * Math.max(s, 0.92) : 0;
-  const tall = (cell) => Math.min(cell / TRAY_RATIO, 118 * s) + gap;               // height of a row of trays this wide
+  const tall = (cell) => Math.min(cell / TRAY_RATIO, 96 * s) + gap;               // height of a row of trays this wide
 
   // what the lower half would like to have
   const cols = layout === 'sides', ring = layout === 'around' && n > 2;
@@ -69,26 +69,26 @@ export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, ho
   const line1 = stacked ? Math.min(middle / 2.5, area / woks / 1.86) : Math.min(W / woks / WOK_WIDE, area / 1.86), broad = stacked ? middle : W;
   const square = woks > 3 ? Math.min(broad / 2 / (stacked ? 2.45 : WOK_WIDE), area / 2 / 1.7) : 0;
   if (square > line1) {
-    const u = Math.min(square, 92 * s), wide = Math.min(broad / 2, u * 3.3), pitch = Math.min(area / 2, u * 2.7), y0 = from + (area - pitch * 2) / 2;
+    const u = Math.min(square, 84 * s), wide = Math.min(broad / 2, u * 3.3), pitch = Math.min(area / 2, u * 2.7), y0 = from + (area - pitch * 2) / 2;
     for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i % 2 - 0.5) * wide, y: y0 + pitch * (i >> 1) + Math.max(pitch * 0.47, u * 0.78), u });
   } else if (stacked) {
-    const u = Math.min(middle / 2.5, area / woks / 1.86, 92 * s), pitch = Math.min(area / woks, u * 2.3), y0 = from + (area - pitch * woks) / 2;
+    const u = Math.min(middle / 2.5, area / woks / 1.86, 84 * s), pitch = Math.min(area / woks, u * 2.3), y0 = from + (area - pitch * woks) / 2;
     for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2, y: y0 + pitch * i + pitch * 0.47, u });
   } else {
-    const u = Math.min(W / woks / WOK_WIDE, area / 1.86, 92 * s), pitch = Math.min(W / woks, u * 3.1);
+    const u = Math.min(W / woks / WOK_WIDE, area / 1.86, 84 * s), pitch = Math.min(W / woks, u * 3.1);
     for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i - (woks - 1) / 2) * pitch, y: from + Math.max(area * 0.47, u * 0.88), u });
   }
 
   // the upper half: a strip of awning, the cards hanging from it, the customers behind the counter
   const up = counterY - top, stand = Math.min(W / people, 205 * s);
-  const head = Math.min(stand / 2.72, up * 0.185, 66 * s);                          // px of one unit of a customer's picture (a head is two wide)
-  const card = Math.min((W - (people + 1) * 4) / people / CARD.w, (up - head * 1.92) / CARD.h, 1.32 * s);
+  const card = Math.min((W - (people + 1) * 5) / people / CARD.w, up * 0.42 / CARD.h, 1.02 * s);
+  const head = Math.min(stand / 2.72, (up - card * CARD.h - 10 * s) / 1.9, 56 * s);                          // px of one unit of a customer's picture (a head is two wide)
   const awning = Math.min(up * 0.17, 62 * s), xs = Array.from({ length: people }, (_, i) => x0 + W / 2 + (i - (people - 1) / 2) * stand);
   return {
     s, x0, W, counterY, floor, awning, head, card,
     trays: places.map((p) => { const wide = Math.min(p.w - gap, (p.h - gap) * TRAY_RATIO); return { ...p, pw: wide, ph: wide / TRAY_RATIO }; }),
     stoves,
-    people: xs.map((x) => ({ x, y: counterY + head * 0.34, card: Math.max(top + 9 * s + CARD.h * card, counterY - head * 2.0) })),    // y: where the counter hides them; card: lower edge of the order card
+    people: xs.map((x) => ({ x, y: counterY + head * 0.34, card: top + 10 * s + CARD.h * card })),    // y: where the counter hides them; card: lower edge of the order card
     holds: Array.from({ length: holds }, (_, i) => ({ x: x0 + W / 2 + (i - (holds - 1) / 2) * Math.min(W / 3.2, 110 * s), y: counterY + shelf * 0.5, r: shelf * 0.62 })),
   };
 }

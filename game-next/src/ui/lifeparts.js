@@ -9,7 +9,6 @@ import { nameTag } from './dishes.js';
 import { t, language } from '../lang/lang.js';
 
 /** The same people as clay figures: standing on their platform, and head and shoulders. */
-export const standPicture = (who) => `assets/who/${who}.webp`;
 export const facePicture = (who) => `assets/who/${who}-face.webp`;
 /** A little clay thing for a button (assets/ui). */
 export const clay = (name) => h('img', { class: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: 'false' });
@@ -65,9 +64,3 @@ export function giftParts(data, gift) {
     default: return [];
   }
 }
-/** A row of what was got: [{ kind, ... }]. */
-export const giftRow = (data, gifts) => h('ul', { class: 'tkl-gifts' }, gifts.map((gift) => { const [icon, text] = giftParts(data, gift); return h('li', { class: 'tkl-gift' }, icon, h('span', null, text)); }));
-
-/** A bar that fills: part of whole, with an optional text on it. */
-export const bar = (part, whole, cls = '', text = null) => h('div', { class: 'tkl-bar ' + cls },
-  h('i', { style: { width: `${Math.min(100, Math.max(0, (part / whole) * 100))}%` } }), text !== null && h('span', null, text));

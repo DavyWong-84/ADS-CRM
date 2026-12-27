@@ -1160,10 +1160,10 @@ function hintTests() {
 // the part of a fresh save that belongs to the 头家, the day and the shops
 const EMPTY_LIFE = {
   decor: {},
-  hero: { who: null, xp: 0, spent: {}, talent: 1 }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 }, mail: { day: '', at: 0, over: 0, box: [] },
+  hero: { who: null, xp: 0, spent: {}, talent: 1, face: null }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 }, mail: { day: '', at: 0, over: 0, box: [] },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 30,
-  since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
-  stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' } },
+  since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+  stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [] },
 };
 
 function saveTests() {
@@ -1235,10 +1235,10 @@ function saveTests() {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
       settings: { sfx: true, music: false, buzz: true, hints: true, unlockAll: false, skipDraw: false, lang: '' }, decor: {}, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
       kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {} },
-      hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1 }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0 }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
+      hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1, face: null }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0 }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
-      since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' } },
-      stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' } },
+      since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+      stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' }, met: [] },
     });
   });
 
@@ -2446,7 +2446,7 @@ function dailyTests() {
     save.stars[level.id] = 2;
     assert.equal(passOf.sweep(save, data, NOON, random, level, 1).reason, 'stars');
     save.stars[level.id] = 3;
-    assert.deepEqual(passOf.sweepState(save, data, NOON, level), { has: true, ready: true, times: 10 });
+    assert.deepEqual(passOf.sweepState(save, data, NOON, level), { has: true, cards: 0, ready: true, times: 10 });
     const before = { coins: save.coins, xp: save.hero.xp }, res = passOf.sweep(save, data, NOON, random, level, 25);
     assert.deepEqual([res.ok, res.times, save.stamina.have], [true, 10, 12], 'ten times for 50 stamina');
     assert.deepEqual([save.coins - before.coins, save.hero.xp - before.xp], [res.coins, res.xp]);
@@ -2593,7 +2593,7 @@ function codeTests() {
     const save = saves.defaultSave();
     for (const level of stage.levels.slice(0, 16)) save.stars[level.id] = 2;
     Object.assign(save, { coins: 3860, gems: 15, stamina: { have: 23, at: NOON }, stock: { brick: 2 } });
-    save.hero = { who: 'mei', xp: xpFor(20) + 60, spent: { strength: 8, agility: 6, charm: 4 }, talent: 1 };
+    save.hero = { who: 'mei', xp: xpFor(20) + 60, spent: { strength: 8, agility: 6, charm: 4 }, talent: 1, face: null };
     Object.assign(save.kit, { skillLv: { freeze: 2 }, shards: { freeze: 8, boost: 3 }, gear: { wok: 3 }, pieces: { wok: 15, outfit: 7 }, cards: { prawn: 3 } });
     save.seen.hero = true;
     return save;
@@ -2672,6 +2672,65 @@ function codeTests() {
     const taken = JSON.stringify(save);
     for (const typed of [CODE, ' vip-888 888 ']) assert.deepEqual(codesOf.redeem(save, data, NOON + DAY, seededRandom(6), typed), { ok: false, reason: 'used' });
     assert.equal(JSON.stringify(save), taken, 'the second time gives nothing');
+  });
+
+  test('新手礼: eighteen presents, each counted down from the one before, better and better, over after the last', () => {
+    const { PARTS, PRESENTS, beginStarter, starterState, takeStarter } = starterOf, save = saves.defaultSave(), random = seededRandom(9), minute = 60000;
+    assert.deepEqual(PARTS.map(({ after, gifts }) => [after, gifts.length]), [[15, 4], [30, 6], [60, 8]]);
+    assert.equal(beginStarter(save, NOON), false, 'nobody chosen yet');
+    assert.deepEqual([starterState(save, NOON).open, takeStarter(save, data, NOON, random).reason], [false, 'over']);
+    heroOf.choose(save, 'mei');
+    assert.deepEqual([beginStarter(save, NOON), beginStarter(save, NOON + 5)], [true, false], 'begins once');
+    let now = NOON; const got = [];
+    for (const [i, { after }] of PRESENTS.entries()) {
+      assert.deepEqual([starterState(save, now).left, takeStarter(save, data, now + after * minute - 1000, random).reason], [after * 60, 'early'], `present ${i + 1}`);
+      now += after * minute;
+      const res = takeStarter(save, data, now, random);
+      assert.deepEqual([res.ok, res.taken, save.starter], [true, i, { taken: i + 1, since: now }]);
+      assert.ok(res.got.length > 0 && res.got.every(({ count, amount }) => (count ?? amount) > 0), `present ${i + 1} holds something`);
+      got.push(res.got);
+    }
+    assert.deepEqual([starterState(save, now + DAY).open, takeStarter(save, data, now + DAY, random).reason], [false, 'over']);
+    assert.deepEqual([save.sweeps, save.pass.trials], [11, 1]);
+    assert.equal(got[10][0].kind, 'trial', 'the first of the hourly ones is the VIP card');
+    assert.ok(got[17].some(({ kind, grade }) => kind === 'staff' && grade === 3) && got[17].length > 1, 'the last one: grade A and a chest');
+    assert.equal(save.staff.list.filter(({ grade }) => grade === 3).length >= 1, true);
+  });
+
+  test('新手礼: a clock put back never makes the countdown longer, a full house gives 钻石 instead', () => {
+    const { starterState, takeStarter } = starterOf, save = finish(saves.defaultSave(), 'hawker'), random = seededRandom(4);
+    save.starter = { taken: 17, since: NOON + 9 * DAY };
+    assert.equal(starterState(save, NOON).left, 3600);
+    save.starter.since = NOON - DAY;
+    while (staffOf.recruit(save, { grade: 0, perk: 'keeper', face: 0 }));
+    const count = save.staff.list.length, gems = save.gems, res = takeStarter(save, data, NOON, random);
+    assert.deepEqual([res.ok, save.staff.list.length], [true, count]);
+    assert.ok(save.gems - gems >= 300);
+  });
+
+  test('VIP 8 小时卡: works like both cards for eight hours, one at a time; no letters come with it', () => {
+    const { startTrial, canUse, cardOn, trialLeft, TRIAL_CARD } = cardsOf, save = saves.defaultSave(), hours = 3600000;
+    assert.equal(startTrial(save, NOON).reason, 'none');
+    save.pass.trials = 2;
+    assert.ok(startTrial(save, NOON).ok);
+    assert.deepEqual([TRIAL_CARD.hours, save.pass.trials, startTrial(save, NOON + 1000).reason, save.pass.trials], [8, 1, 'running', 1]);
+    for (const id of ['life', 'month']) assert.deepEqual([canUse(save, id, NOON), cardOn(save, id, NOON), canUse(save, id, NOON + 8 * hours - 1000), canUse(save, id, NOON + 8 * hours)], [true, false, true, false], id);
+    assert.deepEqual([trialLeft(save, NOON), trialLeft(save, NOON + 9 * hours)], [8 * 3600, 0]);
+    assert.deepEqual([passOf.owned(save, NOON), passOf.owned(save, NOON + 9 * hours)], [true, false]);
+    assert.ok(startTrial(save, NOON + 9 * hours).ok, 'the second one after the first is over');
+  });
+
+  test('扫荡卡: one level with three stars, once, without stamina and without the member card', () => {
+    const save = finish(saves.defaultSave(), 'hawker'), level = data.STAGES.hawker.levels[11], random = seededRandom(3);
+    dailyOf.staminaState(save, data, NOON);
+    save.stamina = { have: 0, at: NOON };
+    save.stars[level.id] = 3;
+    assert.equal(passOf.sweep(save, data, NOON, random, level, 1, true).ok, false, 'no card');
+    save.sweeps = 2;
+    const coins = save.coins, res = passOf.sweep(save, data, NOON, random, level, 1, true);
+    assert.deepEqual([res.ok, res.times, save.sweeps, save.stamina.have, save.coins - coins], [true, 1, 1, 0, res.coins]);
+    save.stars[level.id] = 2;
+    assert.deepEqual([passOf.sweep(save, data, NOON, random, level, 1, true).ok, save.sweeps], [false, 1]);
   });
 
   test('礼包码: what it gave and that it was taken are kept in the save', () => {
@@ -4270,6 +4329,7 @@ async function loadAll() {
   sheetOf = await load('cheatsheet.js');
   unlocksOf = await load('unlocks.js');
   codesOf = await load('codes.js');
+  starterOf = await load('starter.js');
   courtOf = await load('foodcourt.js');
   deliveryOf = await load('delivery.js');
   layouts = await load('layouts.js');
