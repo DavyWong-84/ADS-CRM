@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>外卖守店 · 玩法样板</title>
+<meta name="claude:search" content="A playable phone game sample in Chinese: a takeaway shop on a round altar in another world, surrounded by order monsters. Dishes cook and fly out by themselves; the player taps where they should go, picks one of three upgrade cards at each level and interrupts the boss. 2.5D clay look, a survivors-like tower defence with cooking.">
+<link rel="stylesheet" href="demo.css"></head><body>
+<div id="g"><canvas id="c"></canvas>
+ <div id="tint"></div>
+ <header><button class="pause" aria-label="暂停"><i></i><i></i></button>
+  <div class="rep"><b>信誉</b><span><i id="rep"></i></span><em id="repn">160</em></div>
+  <div class="wave"><b id="wave">第 1 轮</b><span><i id="wt"></i></span></div></header>
+ <div class="purse"><img src="a/coin.webp" alt=""><b id="money">0</b></div>
+ <div id="combo"><b>0</b><span>连击</span><i></i></div>
+ <div id="boss"><div><b>三层饭盒王</b><em id="bosst">8:20</em></div><span><u id="bossd"></u><i id="bossh"></i></span></div>
+ <div id="shout"></div>
+ <div id="crew"></div>
+ <div id="ult"><img src="a/boss.webp" alt=""><b>扇风起火</b><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/></svg></div>
+ <footer id="dishes"></footer>
+ <div id="cut"></div>
+ <div id="pick"></div><button id="start"><b>外卖守店</b><i></i><span>点哪里，菜就飞去哪里</span><em>开始</em></button></div>
+<script type="module" src="demo.js"></script></body></html>

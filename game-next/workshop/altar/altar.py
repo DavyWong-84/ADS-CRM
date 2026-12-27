@@ -212,14 +212,14 @@ def shop():
         for a,b in zip(L,L[1:]): bm.faces.new((a[0],a[1],b[1],b[0]))
         low=[bm.verts.new((x-w/2*cos(pi*k/8),-.52,2.82-.13*sin(pi*k/8))) for k in range(9)]; bm.faces.new([L[-1][0]]+low+[L[-1][1]]); o=put(mesh_of(bm),m,e,True); md=o.modifiers.new('s','SOLIDIFY'); md.thickness=.05
     # the sign on the roof
-    g=empty((0,.35,4.1),(-26,0,0),1,e); box((3.3,.2,1.12),(0,0,0),gold,g,.12); box((3.1,.24,.94),(0,-.02,0),red,g,.1); letter('waimai',.74,Matrix.Translation((0,-.17,0))@Euler((rad(90),0,0)).to_matrix().to_4x4(),glowing('#FFF3C4',1.7),.03,.012,.012,g)
+    g=empty((0,.35,4.1),(-26,0,0),1,e); box((3.3,.2,1.12),(0,0,0),gold,g,.12); box((3.1,.24,.94),(0,-.02,0),red,g,.1); picture(S0+'altar/sign-waimai.png',(1.75,.878),(0,-.152,0),g,(90,0,0),.5,.75,True)
     for i in range(9):
         for zz in (-.5,.5): put(ball((-1.5+i*.375,-.13,zz),.05),glowing('#FFE08A',3.2 if (i+fr)%2 else 1.2),g)
     for s in (-1,1): put(tube([V((s*1.2,.2,-.5)),V((s*1.2,.3,-.85))],.05,4),st,g)
     # the counter: front and both sides
     box((4.9,.72,CT-.1),(0,-1.42,(CT-.1)/2+.02),red,e,.07); box((5.1,.9,.1),(0,-1.42,CT),st,e,.04)
     for s in (-1,1): box((.62,1.6,CT-.1),(s*2.15,-.35,(CT-.1)/2+.02),red,e,.06); box((.76,1.75,.1),(s*2.15,-.32,CT),st,e,.04)
-    box((4.6,.06,.62),(0,-1.8,.5),cream,e,.04); letter('yiguo',.42,Matrix.Translation((0,-1.85,.5))@Euler((rad(90),0,0)).to_matrix().to_4x4(),clay('#D6281F',.4),.015,.008,.01,e)
+    box((4.6,.06,.62),(0,-1.8,.5),cream,e,.04); picture(S0+'altar/sign-yiguo.png',(1.5,.495),(0,-1.835,.5),e,(90,0,0),.6,0,True)
     for s in (-1,1): put(ball((s*1.75,-1.84,.5),(.17,.04,.17)),gold,e)
     # lanterns at the corners
     for s in (-1,1):

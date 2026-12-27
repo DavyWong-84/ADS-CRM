@@ -1,0 +1,8 @@
+// node shot.cjs <out prefix> <WxH> <second> [second …] : pictures of the scene at those seconds (each in its own page)
+const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');const D=path.join(__dirname,'demo');
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.json':'application/json'};
+(async()=>{const [out,size,...at]=process.argv.slice(2),[w,h]=size.split('x').map(Number);const s=http.createServer((q,r)=>{const f=path.join(D,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));if(!fs.existsSync(f)){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f));});await new Promise(k=>s.listen(0,'127.0.0.1',k));
+ const b=await chromium.launch(),p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:2});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('con',m.text()));
+ await p.goto(`http://127.0.0.1:${s.address().port}/?still=1&dpr=2${process.env.Q||''}`);await p.waitForFunction(()=>document.body.dataset.ready==='1',null,{timeout:20000});
+ for(const t of at){const n=await p.evaluate(t=>{demo.skip(+t);return {n:demo.mons.length,rep:Math.round(demo.st.rep),combo:demo.st.combo,crazy:+demo.st.crazy.toFixed(1),king:demo.king&&[+demo.king.hp.toFixed(2),+demo.king.count.toFixed(2),+demo.king.fall.toFixed(2)]}},t);await p.waitForTimeout(350);await p.screenshot({path:`${out}-${t}.png`});console.log(t,JSON.stringify(n));}
+ console.log('ms a picture',await p.evaluate(()=>+demo.ms(30).toFixed(1)));await b.close();s.close();})();
