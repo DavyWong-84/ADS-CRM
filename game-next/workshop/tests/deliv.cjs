@@ -1,0 +1,6 @@
+// node deliv.cjs <out dir>: map.png and riders.png of dev/delivery
+const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');const ROOT=path.resolve('game'),out=process.argv[2];fs.mkdirSync(out,{recursive:true});
+const MIME={'.html':'text/html','.js':'text/javascript','.webp':'image/webp'};
+const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+srv.listen(0,async()=>{const b=await chromium.launch();await Promise.all((process.argv[3]||'map,riders').split(',').map(async(n)=>{const p=await b.newPage({viewport:{width:820,height:980}});p.on('console',m=>m.type()==='error'&&console.log(n,m.text().slice(0,600)));p.on('pageerror',e=>console.log(n,e.stack));
+ await p.goto(`http://127.0.0.1:${srv.address().port}/dev/delivery/map.html${n==='riders'?'?riders':''}`);await p.waitForFunction('window.__ready===true',null,{timeout:80000});const d=await p.evaluate(()=>window.shot?.());if(d)fs.writeFileSync(`${out}/${n}.png`,Buffer.from(d.split(',')[1],'base64'));console.log(n,!!d);}));await b.close();srv.close();});

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=412"><title>shop</title><link rel="stylesheet" href="a.css"><style>
+.sky{position:absolute;inset:0 0 260px;background:radial-gradient(60% 38% at 50% 58%,#fff 0,rgba(255,255,255,0) 100%),linear-gradient(#BFE0DA,#E3F0E8 62%,#E9F2ED)}
+
+.gnd{position:absolute;left:26px;top:262px;width:360px;height:144px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,.75) 70%,rgba(255,255,255,0))}
+.me{position:relative;width:34px;height:34px;margin-right:4px}.me img{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);background:#FFE7C7}
+.me span{position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);background:var(--jade);color:#fff;font:700 11px/14px 'Noto Sans SC';padding:0 5px;border-radius:7px}
+.col{position:absolute;top:58px;display:flex;flex-direction:column;gap:10px;z-index:4}.l{left:8px}.r{right:8px}
+.si{width:48px;display:flex;flex-direction:column;align-items:center;position:relative;font-size:11px;line-height:14px;font-weight:500}
+.si img{width:36px;height:36px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(30,60,50,.25))}
+.si.d::after{content:'';position:absolute;right:5px;top:0;width:9px;height:9px;border-radius:50%;background:var(--red);border:1.5px solid #fff}
+.now{position:absolute;top:60px;left:0;right:0;display:flex;justify-content:center;gap:8px;align-items:center;z-index:3}
+.now b{font-size:17px}.now span{font-size:12px;font-weight:700;color:var(--gold-ink);background:var(--gold-t);border-radius:10px;padding:1px 8px}
+.dio{position:absolute;left:50px;top:86px;z-index:1}
+.boss{position:absolute;left:268px;top:276px;width:87px;z-index:2;filter:drop-shadow(0 3px 2px rgba(40,60,50,.25))}
+.road{position:absolute;left:60px;right:60px;top:416px;display:flex;align-items:flex-start;justify-content:center;z-index:3}
+.nd{width:40px;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--sub);line-height:14px}
+.nd i{font-style:normal;width:18px;height:18px;margin:4px 0 3px;border-radius:50%;background:#fff;border:2px solid #B9CCC2;font-size:0}
+.nd.ok i{background:var(--jade);border-color:var(--jade)}
+.nd.cur{color:var(--red);font-weight:700;font-size:13px}.nd.cur i{width:24px;height:24px;margin:1px 0;background:var(--red);border:3px solid #fff;box-shadow:0 0 0 2px var(--red)}
+.road u{flex:1;height:3px;background:#C4D6CC;margin:12px -11px 0;border-radius:2px}.road u.ok{background:var(--jade)}
+.nd.ch img{width:28px;margin:0 0 1px}
+.go{position:absolute;left:0;right:0;top:472px;text-align:center;z-index:3}
+.biz{position:absolute;left:0;right:0;bottom:60px;height:264px;background:#F7FBF8;border-radius:22px 22px 0 0;box-shadow:0 -6px 20px rgba(40,80,70,.1),inset 0 1.5px 0 #fff}
+.lots{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 10px 0;gap:4px}
+.lot{height:130px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.lot>b{font-size:12px;height:20px;line-height:20px;padding:0 10px;background:var(--tile);border-radius:10px;box-shadow:0 0 0 1px var(--line);margin-top:-6px;position:relative;z-index:2;display:flex;align-items:center;gap:3px}
+.lot>b svg{width:12px;height:12px}
+.lot.lk>div{opacity:.55;filter:saturate(.35)!important}.lot.lk>b{color:var(--sub)}
+.bub{position:absolute;top:2px;right:8px;height:22px;padding:0 7px 0 3px;border-radius:11px;background:#fff;box-shadow:0 0 0 1.5px var(--gold),0 3px 6px rgba(90,60,0,.18);display:flex;align-items:center;gap:2px;font-weight:700;font-size:12px;color:var(--gold-ink);z-index:3}.bub img{width:17px;height:17px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 12px 0}
+.mode{height:62px;border-radius:14px;background:var(--tile);box-shadow:0 0 0 1px var(--line),0 2px 0 var(--line);display:flex;align-items:center;gap:9px;padding:6px}
+.mode .pic{width:58px;height:52px;object-fit:cover;border-radius:10px;object-position:50% 40%}
+.mode .pic.d{object-position:60% 40%}
+.mode b{font-size:13px;display:block}.mode span{font-size:11px;color:var(--sub)}
+.btn.rd{color:#fff;background:linear-gradient(var(--red-t),var(--red));box-shadow:0 2px 0 var(--red-d)}.lvl{background:var(--jade);color:#fff;font-weight:700;font-size:12px;border-radius:8px;padding:1px 7px}
+.lk4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.lk4 a{height:58px;background:var(--tile);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 0 var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;gap:2px}.lk4 img{width:28px;height:28px}.lk4 b{font-weight:500}</style></head>
+<body>
+
+<div class="sky"></div>
+<div class="gnd"></div>
+<div class="top"><div class="me"><img src="../../game/assets/who/lin-face.webp" alt="" ><span>27</span></div><div class="pill num"><img src="../../game/assets/ui/bolt.webp" alt="" >152</div><div class="sp"></div><div class="pill num"><img src="../../game/assets/ui/gem.webp" alt="" >277<i>+</i></div><div class="pill num"><img src="../../game/assets/ui/coin.webp" alt="" >43,210</div><div class="ib"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M5.600 18.400l2.200-2.200M16.200 7.800l2.200-2.200"/></svg></div></div>
+<div class="col l"><a class="si d"><img src="../../game/assets/ui/daily.webp" alt="" ><span>每日</span></a><a class="si d"><img src="../../game/assets/ui/gift.webp" alt="" ><span>开张礼</span></a><a class="si "><img src="../../game/assets/ui/mail.webp" alt="" ><span>邮箱</span></a></div>
+<div class="col r"><a class="si "><img src="../../game/assets/ui/friends.webp" alt="" ><span>熟客</span></a><a class="si "><img src="../../game/assets/ui/pass.webp" alt="" ><span>会员卡</span></a><a class="si "><img src="../../game/assets/ui/e_delivery.webp" alt="" ><span>背包</span></a></div>
+<div class="now"><b>大炒</b><span>★ 34</span></div>
+<div class="dio"><div style="width:292px;height:296px;filter:drop-shadow(0 5.84px 4.866666666666666px rgba(40,60,50,.28));"><img src="../../game/assets/town/daichow-open.webp" alt="" style="width:100%;height:100%;clip-path:polygon(6.9% 64.5%,10.2% 57.9%,10.0% 42.1%,35.1% 34.2%,34.4% 19.3%,66.7% 10.5%,76.2% 13.2%,82.0% 30.3%,81.1% 43.4%,85.1% 52.2%,85.6% 56.6%,94.2% 68.2%,35.6% 94.1%,28.0% 90.8%)"></div></div>
+<img class="boss" src="../../game/assets/hero/lin/figure-singlet.webp" alt="">
+<div class="road"><div class="nd ok"><i>★★★</i><span>3-16</span></div><u class="ok"></u><div class="nd ok"><i>★★</i><span>3-17</span></div><u class="ok"></u><div class="nd cur"><i></i><span>3-18</span></div><u></u><div class="nd "><i></i><span>3-19</span></div><u></u><div class="nd ch"><img src="../../game/assets/court/chest.webp" alt="" ><span>宝箱</span></div></div>
+<div class="go"><button class="btn main" style="width:212px">开档<img src="../../game/assets/ui/bolt.webp" alt="" style="width:18px;height:18px;margin-left:4px"><span class="num" style="margin-left:-3px">5</span></button></div>
+<div class="biz">
+ <div class="hd" style="margin:10px 14px 0"><b>我的生意</b><span class="s">每小时 +203</span><div class="sp"></div><button class="btn gold"><img src="../../game/assets/ui/coin.webp" alt="" >全部收 1,149</button></div>
+ <div class="lots">
+  <a class="lot"><div style="width:112px;height:99px;filter:drop-shadow(0 2.24px 2px rgba(40,60,50,.28));"><img src="../../game/assets/town/hawker-open.webp" alt="" style="width:100%;height:100%;clip-path:polygon(6.7% 56.1%,9.0% 48.0%,18.4% 47.5%,17.9% 29.8%,52.7% 17.7%,61.0% 26.8%,61.7% 37.9%,75.1% 39.9%,83.0% 41.7%,87.0% 48.0%,87.4% 60.6%,92.4% 72.0%,32.5% 93.9%)"></div><span class="bub"><img src="../../game/assets/ui/coin.webp" alt="" >459</span><b>路边炒档</b></a>
+  <a class="lot"><div style="width:98px;height:105px;filter:drop-shadow(0 2px 2px rgba(40,60,50,.28));margin-top:-8px"><img src="../../game/assets/town/kopitiam-open.webp" alt="" style="width:100%;height:100%;clip-path:polygon(6.7% 72.6%,10.5% 61.9%,16.7% 49.2%,16.7% 28.2%,32.4% 13.0%,36.8% 7.5%,42.9% 7.5%,48.0% 15.7%,73.2% 24.7%,71.4% 41.8%,77.2% 49.8%,77.2% 54.8%,90.6% 59.2%,91.3% 64.0%,68.1% 94.6%)"></div><span class="bub"><img src="../../game/assets/ui/coin.webp" alt="" >690</span><b>茶室</b></a>
+  <a class="lot lk"><div style="width:96px;height:104px;filter:drop-shadow(0 2px 2px rgba(40,60,50,.28));margin-top:-10px"><img src="../../game/assets/town/restaurant-site.webp" alt="" style="width:100%;height:100%;clip-path:polygon(5.4% 77.6%,13.0% 66.5%,13.0% 28.2%,32.6% 8.1%,34.8% 3.6%,92.4% 19.8%,96.1% 21.2%,95.2% 26.2%,90.9% 30.2%,91.3% 65.5%,37.0% 98.4%)"></div><b><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ><rect x="5.500" y="11" width="13" height="9" rx="2.200" fill="currentColor" stroke="none"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>酒楼</b></a>
+ </div>
+ <div class="modes">
+  <a class="mode"><img src="../../game/assets/court/hall.webp" alt="" class="pic"><div><b>美食中心</b><span>最高 12 层</span></div></a>
+  <a class="mode"><img src="../../game/assets/delivery/shift.webp" alt="" class="pic d"><div><b>外卖中心</b><span>今天还有 3 趟</span></div></a>
+ </div>
+</div>
+<div class="nav"><a class="dot"><img src="../../game/assets/ui/hat.webp" alt="" >头家</a><a class=""><img src="../../game/assets/ui/staff.webp" alt="" >员工</a><a class="on"><img src="../../game/assets/ui/shop.webp" alt="" >开店</a><a class="dot"><img src="../../game/assets/ui/kitchen.webp" alt="" >厨房</a><a class="dot"><img src="../../game/assets/ui/cards.webp" alt="" >抽卡</a></div><div class="dim"></div>
+<div class="win sheet" style="height:372px;padding:14px"><div class="x"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+ <div style="display:flex;gap:12px;align-items:center;height:92px"><div style="width:112px;height:99px;filter:drop-shadow(0 2.24px 2px rgba(40,60,50,.28));flex:none"><img src="../../game/assets/town/hawker-open.webp" alt="" style="width:100%;height:100%;clip-path:polygon(6.7% 56.1%,9.0% 48.0%,18.4% 47.5%,17.9% 29.8%,52.7% 17.7%,61.0% 26.8%,61.7% 37.9%,75.1% 39.9%,83.0% 41.7%,87.0% 48.0%,87.4% 60.6%,92.4% 72.0%,32.5% 93.9%)"></div><div><div style="display:flex;align-items:center;gap:7px"><b style="font-size:17px">路边炒档</b><span class="lvl">7 级</span></div><div class="s" style="font-size:13px;margin-top:3px;display:flex;align-items:center;gap:3px">每小时 <img src="../../game/assets/ui/coin.webp" alt="" style="width:16px"><b style="color:var(--ink)">128</b></div></div></div>
+ <div class="card" style="margin-top:8px">
+  <div class="row"><div class="th"><img src="../../game/assets/ui/cash.webp" alt="" ></div><div class="t"><b>钱箱 <span class="num" style="display:inline;font-size:13px;color:var(--ink)">459</span><span style="display:inline"> / 1,408</span></b><div class="bar" style="margin:5px 6px 0 0"><i style="width:33%;background:var(--gold-d)"></i></div></div><button class="btn rd" style="width:84px">收钱</button></div>
+  <div class="row"><div class="th"><img src="../../game/assets/ui/staff.webp" alt="" ></div><div class="t"><b>看店</b><span>收入 <b class="up" style="display:inline;font-size:11px">+4%</b></span></div><div class="fc gB face" style=""><span class="g">B</span><img src="../../game/assets/staff/8-2.webp" alt="" ></div><div class="plus" style="width:40px;height:40px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ><path d="M12 5v14M5 12h14"/></svg></div></div>
+  <div class="row"><div class="th"><img src="../../game/assets/ui/e_roof.webp" alt="" ></div><div class="t"><b>扩建到 8 级</b><span>每小时 128 <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ><path d="M9 5l7 7-7 7"/></svg> <b class="up" style="display:inline;font-size:11px">141</b>　<img src="../../game/assets/ui/m_brick.webp" alt="" >5/5　<img src="../../game/assets/ui/m_wood.webp" alt="" >2/2</span></div><button class="btn gold num" style="width:84px"><img src="../../game/assets/ui/coin.webp" alt="" >1,480</button></div>
+ </div>
+ <div class="lk4"><a><img src="../../game/assets/ui/map.webp" alt="" ><b>闯关</b></a><a><img src="../../game/assets/ui/kitchen.webp" alt="" ><b>厨具</b></a><a><img src="../../game/assets/ui/e_learn.webp" alt="" ><b>菜谱</b></a><a><img src="../../game/assets/ui/e_bazaar.webp" alt="" ><b>装饰</b></a></div>
+</div>
+</body></html>

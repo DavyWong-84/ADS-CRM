@@ -1,0 +1,9 @@
+// node dbg2.cjs <root>: the trial save, straight to the card of the first kopitiam level, 开档 with a real tap
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const ROOT=process.argv[2];
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.mp3':'audio/mpeg'};
+const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+srv.listen(0,async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844},locale:'zh-CN'});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>['error','warning'].includes(m.type())&&console.log(m.type(),m.text().slice(0,200)));
+await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&seed=7`);await p.waitForFunction('window.__ready===true',null,{timeout:60000});
+for(const [stam,lv] of [[60,0],[2,0],[60,5]]){await p.evaluate(([stam,lv])=>{const {G,ui,data}=window.__tk;G.save.hero.who='mei';G.save.settings.unlockAll=true;G.save.stamina={have:stam,at:Date.now()+G.save.skip};G.save.pass.month='2027-12-30';ui.setSave(G.save);ui.show('home');ui.show('intro',{level:data.STAGES.kopitiam.levels[lv]});},[stam,lv]);await p.waitForTimeout(500);
+await p.click('.tk-intro .tk-btn--big');for(const w of [300,2000,6000]){await p.waitForTimeout(w);console.log(stam,lv,w,await p.evaluate(()=>JSON.stringify({mode:window.__tk.G.mode,entry:window.__tk.G.entry?.level?.id,stam:window.__tk.G.save.stamina.have,open:[...document.querySelectorAll('.tk-screen:not([hidden]),.tk-sheet:not([hidden]),.tk-overlay:not([hidden])')].map(e=>e.className.slice(0,40))})));}
+}await b.close();srv.close();});

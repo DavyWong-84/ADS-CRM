@@ -1,0 +1,5 @@
+// the choice of the 头家: node who.cjs <root> <size> <lang> <tag> [show]
+const lib=require('./lib.cjs'),[,,root,size='390x844',lang='zh',tag='',show='bright,guide']=process.argv;
+(async()=>{const g=await lib(root,{lang,size,trial:false,out:'shots/who',query:'debug=1&seed=7&show='+show,save:{v:1,coins:800,upgrades:{hawker:{}},seen:{trial:true,home:true}}});
+ await g.ev(()=>window.__tk.ui.show('who'));await g.wait(1200);const sc=()=>g.ev(()=>{const e=document.querySelector('.tkw-who'),s=e.querySelector('.tkw-scene'),c=e.querySelector('.tkw-sheet');return c?{page:e.scrollHeight-e.clientHeight,sheet:c.scrollHeight-c.clientHeight,room:s.clientHeight-c.offsetHeight}:{page:e.scrollHeight-e.clientHeight};});
+ for(let i=0;i<4;i++){if(i){await g.ev((i)=>document.querySelectorAll('.tkw-one,.tkw-pick')[i].click(),i);await g.wait(700);}await g.shot(`${tag}${i}-${size}-${lang}`);console.log(i,JSON.stringify(await sc()),(await g.over()).join(' | '));}await g.end();})().catch(e=>{console.error(e);process.exit(1);});

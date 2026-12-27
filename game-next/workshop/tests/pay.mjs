@@ -1,0 +1,2 @@
+import * as data from './game/src/game/data.js'; import * as saves from './game/src/game/save.js';
+for (const id of data.STAGE_ORDER) { const L=data.STAGES[id].levels; console.log(id, [0,6,10,20,29].map(i=>{ const s=saves.defaultSave(); s.stars[L[i].id]=3; const c=s.coins; saves.applyResult(s,L[i].id,{money:L[i].stars[2],stars:3}); return `${i+1}: ${L[i].stars.join('/')} -> ${s.coins-c}`; }).join('  |  ')); }

@@ -1,0 +1,1 @@
+P=../clay/venv/bin/python; cd /tmp/claude-0/s/131350770848/scratchpad/key; while ! grep -q FINISHED dl1.log; do sleep 2; done; $P shift.py fin/dl/shift.png 1.1 56 > dl2.log 2>&1; $P rider.py fin/dl 1 48 icon >> dl2.log 2>&1; $P dicons.py fin/dl 1 48 bag ticket helmet sun drizzle storm ads rank ride deal >> dl2.log 2>&1; echo FINISHED >> dl2.log

@@ -1,0 +1,14 @@
+// in the real game: 凤凰 in the house, a dish left on the fire comes back once, then burns
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const root=process.argv[2], out=process.argv[3]; const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.svg':'image/svg+xml','.woff2':'font/woff2'};
+(async()=>{ const s=http.createServer((r,o)=>{const f=path.join(root,decodeURIComponent(r.url.split('?')[0]));fs.readFile(f,(e,d)=>{o.writeHead(e?404:200,{'content-type':types[path.extname(f)]||'application/octet-stream'});o.end(d)})}).listen(0); const p=s.address().port;
+const b=await chromium.launch(), g=await (await b.newContext({viewport:{width:390,height:844}})).newPage(); g.on('pageerror',e=>console.log('ERR',(e.stack||e).slice(0,500)));
+await g.goto(`http://localhost:${p}/assets/decor/hawker-3-0.webp`);
+await g.evaluate(async()=>{const m=await import('/src/game/save.js'),v=m.defaultSave();v.hero.who='chen';for(let i=1;i<=9;i++)v.stars['hawker-'+i]=3;v.settings.music=v.settings.sfx=false;v.staff={...v.staff,next:13,list:Array.from({length:12},(_,face)=>({id:face+1,grade:4,perk:'keeper',face,attr:'charm'}))};localStorage.setItem('towkay.save.v1',JSON.stringify(v));});
+await g.goto(`http://localhost:${p}/index.html?debug=1&seed=7`);await g.waitForFunction(()=>window.__ready===true,null,{timeout:60000});
+await g.evaluate(()=>window.__tk.startLevel('hawker-5'));await g.waitForFunction(()=>window.__tk.G.mode==='play'&&window.__tk.G.sim,null,{timeout:40000});
+const r=await g.evaluate(async()=>{const {G}=window.__tk,sim=G.sim,l=G.sim.state;G.tutorial=null;Object.assign(l.flags,{noActions:false,noPatience:true,noBurn:false});for(let i=0;i<900&&!l.slots.some(x=>['cooking','done'].includes(x.state));i++){sim.update(.05);const h=sim.hint();if(!h)continue;if(h.kind==='ingredient')sim.tapIngredient(h.id);else if(h.kind==='slot')sim.tapSlot(h.id);}
+ return {perfectMul:l.perfectMul,rescues:l.rescues,slots:l.slots.map(s=>s.state)};});console.log(JSON.stringify(r));
+let seen=false;for(let i=0;i<150;i++){const st=await g.evaluate(()=>{const {G}=window.__tk;for(let k=0;k<4;k++)G.sim.update(.05);return {r:G.sim.state.rescues,s:G.sim.state.slots.map(x=>x.state).join()}});if(st.r===0&&!seen){seen=true;for(let n=0;n<20;n++){const x=await g.evaluate(()=>document.body.innerText.includes('救回来了'));if(x){console.log('float shown');break;}await g.waitForTimeout(100);}await g.screenshot({path:out+'/rescue.png'});console.log('rescued',JSON.stringify(st),await g.evaluate(()=>document.body.innerText.includes('救回来了')));}
+ if(st.s.includes('burn')){console.log('then burnt',JSON.stringify(st));break;}}
+await b.close(); s.close(); })().catch(e=>{console.log('FAILED',e.message.slice(0,400));process.exit(1)});
