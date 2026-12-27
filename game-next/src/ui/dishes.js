@@ -74,9 +74,15 @@ export function recipesTaking(data, level, id) {
  * the recipe's order, extras anywhere after the first of them.
  * @param {string[]} contents     ingredient ids in the order they went in
  * @param {{id: string, extra: boolean}[]} ingredients  variantIngredients() of the dish
+ * @param {boolean} [anyOrder]   阿嬷 is at the stove: any order will do
  * @returns {string[]|null}  ids still to go in, base steps before extras ([] = complete)
  */
-export function stillNeeded(contents, ingredients) {
+export function stillNeeded(contents, ingredients, anyOrder = false) {
+  if (anyOrder) {
+    const left = ingredients.map((ing) => ing.id);
+    for (const id of contents) { const at = left.indexOf(id); if (at < 0) return null; left.splice(at, 1); }
+    return left;
+  }
   const base = ingredients.filter((ing) => !ing.extra).map((ing) => ing.id);
   const extras = ingredients.filter((ing) => ing.extra).map((ing) => ing.id);
   let baseIn = 0;
@@ -149,7 +155,7 @@ export function kitchenPlan(data, state) {
       for (const slot of state.slots) {
         if (slot.state !== 'building' || slot.dish || usedSlots.has(slot.id)) continue;
         const queued = slot.contents.concat(slot.pending);   // what it holds once queued taps have landed
-        const missing = stillNeeded(queued, ingredients);
+        const missing = stillNeeded(queued, ingredients, state.anyOrder);
         if (missing && (!best || queued.length > best.length)) best = { slot, missing, length: queued.length };
       }
       if (!best) {
@@ -196,7 +202,7 @@ export function missingForSlot(data, state, slot) {
     if (!customer || customer.state === 'leaving') continue;
     for (const item of customer.items) {
       if (item.served) continue;
-      const left = stillNeeded(slot.contents, variantIngredients(data, item));
+      const left = stillNeeded(slot.contents, variantIngredients(data, item), state.anyOrder);
       if (left && (!best || left.length < best.length)) best = left;
     }
   }

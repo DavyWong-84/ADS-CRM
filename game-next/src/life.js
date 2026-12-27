@@ -12,6 +12,7 @@ import { buyGood, swapCoins } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
 import { redeem } from './game/codes.js';
 import { guestDone } from './game/guestbook.js';
+import { AMA, leavesPage, pagesOf } from './game/grandma.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
@@ -137,6 +138,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
     month: (save) => buyCard(save, 'month'),
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
+    ama: (save) => { if (save.seen.amaCome) { delete save.seen.amaCome; delete save.seen.ama; } else save.seen.amaCome = true; },
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
     delivery: (save) => { save.delivery.done = centreOf(save).next?.from ?? save.delivery.done; save.delivery.tickets += 5; },
   };
@@ -173,10 +175,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
    * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, guest: object|null, presents: object[] }}  for the bill: levels
-   *   before and after, venues that trade from now on, collection.js roundChest, guestbook.js guestDone, what came with something that opened (unlocks.js)
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, guest: object|null, page: object|null, presents: object[] }}  for the bill: levels
+   *   before and after, venues that trade from now on, collection.js roundChest, guestbook.js guestDone, the page 阿嬷 (grandma.js) gets: { have, need, came }, what came with something that opened (unlocks.js)
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
+    const before = pagesOf(getSave(), data), leaves = leavesPage(getSave(), level);
     const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
@@ -184,8 +187,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
     const to = hero.heroLevel(save).level;
-    const opened = openShops(save, data, now());
-    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, presents: takePresents(save, data, now(), random) };
+    const opened = openShops(save, data, now()), have = pagesOf(save, data), page = leaves && have > before ? { have, need: AMA.pages, came: have === AMA.pages } : null;
+    return { page, xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, presents: takePresents(save, data, now(), random) };
   }
 
   return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

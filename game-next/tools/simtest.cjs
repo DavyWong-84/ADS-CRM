@@ -34,7 +34,7 @@ let codesOf;                  // 礼包码 (codes.js)
 let courtOf;                  // 美食中心 (foodcourt.js)
 let deliveryOf;               // 外卖中心 (delivery.js)
 let layouts, dims;            // how the counter is set out (layouts.js), its measures (art/dims.js)
-let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
+let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf, grandmaOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let dishesOf;                      // which order the screen speaks of (ui/dishes.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
@@ -1776,6 +1776,60 @@ function powerTests() {
     assert.equal(run.untilEvent('helped', 3).mate, false, 'then the skill');
     const { face, grade } = staffOf.welcome(save, 'hawker');
     assert.deepEqual([face, grade, staffOf.staffName({ face, grade })], [MATE.face, 1, 'Ah Boy']);
+  });
+
+  test('阿嬷: a page from every big guest who ends a round, the first time only; with ten pages she comes, and only when taken along', () => {
+    const { AMA, pagesOf, hasAma, amaIn, takeAma, leavesPage } = grandmaOf, save = saves.defaultSave(), ends = allLevels().map(({ level }) => level).filter((level) => level.boss?.big);
+    assert.ok(ends.length >= AMA.pages, `${ends.length} pages in the game`);
+    assert.equal(ends.filter((level) => leavesPage(save, level)).length, ends.length);
+    allLevels().filter(({ level }) => level.boss && !level.boss.big).forEach(({ level }) => { save.kit.guests[level.id] = 90; });
+    assert.equal(pagesOf(save, data), 0, 'the ones in the middle of a round have none');
+    ends.slice(0, AMA.pages - 1).forEach((level) => { save.kit.guests[level.id] = 1; });
+    assert.deepEqual([pagesOf(save, data), hasAma(save, data), takeAma(save, data, true).ok, leavesPage(save, ends[0])], [AMA.pages - 1, false, false, false]);
+    save.kit.guests[ends[AMA.pages - 1].id] = 50;
+    const later = ends[0], powers = () => collection.levelPowers(save, later, data)?.ama ?? null;
+    assert.deepEqual([hasAma(save, data), powers()], [true, null], 'she stays at home until she is asked');
+    assert.equal(takeAma(save, data, true).ok, true);
+    assert.deepEqual(powers(), { earn: AMA.earn });
+    assert.deepEqual(collection.levelPowers(save, data.STAGES.hawker.levels[0], data).ama, { earn: AMA.earn }, 'in the first levels as well');
+    assert.equal(amaIn(save, { ...later, like: later.id }, data), false, 'not in the food court');
+  });
+
+  test('阿嬷 at the stove: every order of the ingredients makes the dish, nothing else goes in, and it brings in a fifth less', () => {
+    const orders = (ids) => (ids.length < 2 ? [ids] : ids.flatMap((id, i) => orders([...ids.slice(0, i), ...ids.slice(i + 1)]).map((rest) => [id, ...rest])));
+    const paid = (powers, ids) => {
+      const run = start({ customers: 1, recipes: ['ckt'] }, { powers });
+      run.untilEvent('customerArrive', 1);
+      ids.forEach((id) => { const res = run.sim.tapIngredient(id); assert.ok(res.ok, `${ids.join(' ')}: ${id} ${res.reason ?? ''}`); });
+      run.wait(2);
+      const [slot] = run.state.slots;
+      assert.equal(slot.match?.recipe, 'ckt', ids.join(' '));
+      return run;
+    };
+    const steps = data.RECIPES.ckt.steps, along = { ...skillPack({}), ama: { earn: 0.8 } }, all = orders(steps);
+    all.slice(0, 120).forEach((ids) => paid(along, ids));
+    assert.equal(start({ customers: 1, recipes: ['ckt'] }).sim.tapIngredient(steps.at(-1)).ok, false, 'without her the order counts');
+    const income = (powers) => { const run = start({ customers: 1, recipes: ['ckt'] }, { powers }); return run.serveOne().amount; }, plain = income(skillPack({})), less = income(along);
+    assert.ok(Math.abs(less - plain * 0.8) < 0.11, `${less} of ${plain}`);
+  });
+
+  test('阿嬷: every level of the game can be cooked with her, in any order', () => {
+    for (const { level, stage } of allLevels()) {
+      const sim = createSim({ level, stage, data, loadout: baseLoadout(), seed: 5, powers: { ...skillPack({}), ama: { earn: 0.8 } } });
+      for (let i = 0; i < 4000 && sim.state.phase !== 'ended' && sim.state.served < 6; i++) {
+        if (i % 4 === 0) {
+          const hint = sim.hint();
+          if (hint?.kind === 'ingredient') {
+            // the furthest ingredient of the dish first, not the next one
+            const order = sim.state.customers.flatMap((c) => (c && c.state !== 'leaving' ? c.items.filter((item) => !item.served) : [])), slot = sim.state.slots.find((s) => s.state === 'building' && !s.dish);
+            const wish = order.map((item) => [...data.RECIPES[item.recipe].steps].reverse()).flat().find((id) => slot?.next.includes(id));
+            if (!(wish && sim.tapIngredient(wish).ok)) assert.ok(sim.tapIngredient(hint.id).ok, `${level.id}: ${hint.id}`);
+          } else if (hint?.kind === 'slot') sim.tapSlot(hint.id); else if (hint?.kind === 'hold') sim.tapHold(hint.id);
+        }
+        sim.update(0.05);
+      }
+      assert.ok(sim.state.served >= Math.min(6, level.customers) || sim.state.phase === 'ended', `${level.id}: ${sim.state.served} served`);
+    }
   });
 
   test('temper 赶时间: waits shorter and tips three times when served in time', () => {
@@ -4579,6 +4633,7 @@ async function loadAll() {
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');
   staffOf = await load('staff.js');
+  grandmaOf = await load('grandma.js');
   lifeOf = await load('../life.js');
   gemsOf = await load('gems.js');
   mailOf = await load('mail.js');

@@ -325,6 +325,7 @@ function startLevel(levelId, paidUses = {}) {
   G.paidUses = paidUses;
   G.lesson = lessonOf(level);
   const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true, now: life.callbacks.now() });
+  if (powers && G.lesson) powers.ama = null;            // the lesson shows the order
   if (powers && !court && !G.lesson) powers.happening = params.get('happen') && !level.boss ? plus.happenings.happeningIn(params.get('happen'), level, data) : plus.happenings.whatHappens(G.save, level, data, Math.random);
   if (level.endless) level.record = court ? 0 : kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
@@ -602,6 +603,7 @@ const callbacks = {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
     store.save(G.save);
   },
+  takeAma: (along) => { const res = plus.grandma.takeAma(G.save, data, along); if (res.ok) keep(null); return res; },
   takeSheet: (recipe, level) => { const res = plus.cheatsheet.takeSheet(G.save, recipe, level, life.now(), data); if (res.ok) { audio.play('perfect'); keep(null); } return res; },
   // Skills and packets during a level, bags and the collection between levels.
   useSkill: (id) => extraAct({ kind: 'skill', id }, () => G.sim.useSkill(id)),

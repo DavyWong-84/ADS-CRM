@@ -110,6 +110,13 @@ export function staffIcon({ grade, face }) {
   return pic;
 }
 
+/** 阿嬷 (game/grandma.js), who has no grade. */
+export function amaIcon() {
+  const pic = document.createElement('img');
+  Object.assign(pic, { className: 'tk-icon tkl-staff', src: 'assets/staff/ama.webp', alt: '', draggable: false });
+  return pic;
+}
+
 const STOCK_ART = {
   // 砖头: three courses of red brick
   brick: () => shape('M5 12H43V38H5Z', '#D2603A', 2.4) + line('M5 20.7H43M5 29.300H43M17 12V20.7M31 12V20.7M11 20.7V29.300M24 20.7V29.300M37 20.7V29.300M17 29.300V38M31 29.300V38', INK, 1.8),

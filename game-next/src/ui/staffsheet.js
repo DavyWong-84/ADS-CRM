@@ -3,7 +3,7 @@
 // somebody shows what he is good for and where he can go. One tap sends him, both ways round.
 import { h, glyph } from './dom.js';
 import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain } from './neat.js';
-import { staffIcon, stockIcon, attrIcon } from './lifeicons.js';
+import { staffIcon, stockIcon, attrIcon, amaIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { builtStageIds } from './venues.js';
 import { shopPicture } from './townplan.js';
@@ -13,7 +13,7 @@ const percent = (share) => `${Math.round(share * 1000) / 10}%`;
 const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'bolt' };
 
 export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
-  const rules = plus.staff, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
+  const grandma = plus.grandma, rules = plus.staff, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
   const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => data.STAGES[id].name;
   const bag = () => plus.collection.drawPrice(getSave(), data);
@@ -22,7 +22,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   const free = () => rules.freeStaff(getSave()), whereOf = (one) => rules.whereabouts(getSave(), one.id);
   const { el, put } = page('ns-staff');
 
-  // the window: { post, seat? } or { errand }: who goes there | { look: id } | { rise: grade, face, picked, card, lead } | { born: one }
+  // the window: { ama: true } | { post, seat? } or { errand }: who goes there | { look: id } | { rise: grade, face, picked, card, lead } | { born: one }
   let over = null, clocks = [], asked = null;
   const open = (next) => { over = next; sfx('tap'); render(); }, close = () => { over = null; render(); };
 
@@ -101,6 +101,22 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   const place = (at) => at && clay(at.post ? 'shop' : 'e_market');
   const cell = ({ one, at, ones }, under, go, cls = '') => h('button', { class: 'ns-cell tk-on ' + cls, type: 'button', 'aria-label': `${gradeName(one.grade)} ${nameOf(one)}` + (ones.length > 1 ? ` ×${ones.length}` : ''), onclick: go }, face(one, { count: ones.length, at: place(at), cls: at ? 'is-away' : '' }), under);
 
+  /** 阿嬷 (game/grandma.js) before all others; as long as pages are missing only her shadow, and nothing at all before the first. */
+  function amaCell() {
+    const save = getSave(), has = grandma.hasAma(save, data), pages = grandma.pagesOf(save, data), need = grandma.AMA.pages;
+    return (has || pages > 0) && h('button', { class: 'ns-cell ns-ama tk-on' + (has ? '' : ' is-shadow'), type: 'button', 'aria-label': has ? t('阿嬷') : t`古早菜谱 ${pages}/${need}`, onclick: () => open({ ama: true }) },
+      h('span', { class: 'nt-face nt-ama' }, h('i', null, amaIcon()), has && h('em', null, glyph('star')), !has && h('u', null, `${pages}/${need}`)), h('small', null, has ? t('阿嬷') : '？？？'));
+  }
+  function amaWindow() {
+    const save = getSave(), { AMA } = grandma, has = grandma.hasAma(save, data), pages = grandma.pagesOf(save, data), along = save.seen.ama === true, tile = (icon, value, words, cls = 'nt-up') => h('div', { class: 'nt-card ns-good' }, pic(icon, null), h('b', { class: cls }, value), h('small', null, words));
+    return win(null, close, [
+      h('div', { class: 'ns-one' }, h('span', { class: 'ns-one__face nt-ama' + (has ? '' : ' is-shadow') }, amaIcon()), h('div', null, h('h2', null, has ? t('阿嬷') : '？？？'), h('p', { class: 'ns-one__title' }, t('掌握古早味的人')), has && h('span', { class: 'nt-tag ' + (along ? 'is-green' : '') }, along ? t('跟着开档') : t('在家休息')))),
+      h('div', { class: 'ns-goods' }, tile('kitchen', t('随便放'), t('下料不用照顺序')), tile('coin', `−${percent(1 - AMA.earn)}`, t('那一关的收入'), 'nt-down')),
+      !has && h('div', { class: 'nt-card ns-step ns-pages' }, clay('page'), h('div', null, progress(pages, AMA.pages, 'is-green is-thin'), h('small', null, t`古早菜谱 ${pages}/${AMA.pages}，大客人留下的`))),
+      has && h('div', { class: 'ns-acts' }, btn(along ? t('让她休息') : t('带她开档'), { kind: along ? '' : 'red', cls: 'is-big', go: () => { if (on.takeAma(!along).ok) { sfx(along ? 'tap' : 'serve'); render(); } } })),
+    ], { wide: 300 });
+  }
+
   // What can be made of what is there: every step that is ready; without one, the step that is nearest.
   function risingLines() {
     const steps = rules.mergeState(getSave()), ready = steps.filter((one) => one.ready), shown = ready.length ? ready : [best(steps.filter(({ have }) => have > 0), ({ have, need }) => Math.min(1, have / need))].filter(Boolean);
@@ -110,7 +126,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
 
   function render(params) {
     // what the page was opened with counts once: after every change it is drawn again with the same `params`
-    if (params && params !== asked) { over = params.post ? { post: params.post } : null; asked = params; }
+    if (params && params !== asked) { over = params.post ? { post: params.post } : params.ama ? { ama: true } : null; asked = params; }
     const save = getSave(), all = save.staff.list, trading = venues(), shut = builtStageIds(data).filter((id) => !shopOf(id)), today = rules.errandsToday(save, on.now(), bag());
     clocks = [];
     put([
@@ -122,7 +138,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
         h('div', { class: 'ns-errands' }, errandCards()),
         h('div', { class: 'nt-hd' }, h('h2', null, t('我的员工')), h('span', null, t`${all.length} 人`)),
         h('div', { class: 'nt-card ns-people' },
-          h('div', { class: 'ns-cells' }, piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id }))),
+          h('div', { class: 'ns-cells' }, amaCell(), piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id }))),
             h('button', { class: 'ns-cell is-hire tk-on', type: 'button', onclick: () => turnTo('draw', { kind: 'staff' }) }, h('i', null, clay('cards')), h('small', null, t('招人')))),
           risingLines())),
       h('div', { class: 'nt-foot' }, all.length ? main(t('自动排班'), everybody) : main(t('招人'), () => turnTo('draw', { kind: 'staff' }))),
@@ -132,6 +148,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   /* ------------------------------------------------------------------ windows */
   function windowNow() {
     if (!over) return null;
+    if (over.ama) return amaWindow();
     if (over.born) return bornWindow(over.born);
     if (over.rise !== undefined) return riseWindow();
     if (over.look) { const one = getSave().staff.list.find(({ id }) => id === over.look); return one ? lookWindow(one) : null; }

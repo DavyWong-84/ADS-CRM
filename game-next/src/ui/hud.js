@@ -154,7 +154,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let happens = null;                             // its rule (powers.happening)
   const root = h('div', { class: 'tk-hud', hidden: true },
     // station pills over the name tags of kept dishes: the tag hangs into their band
-    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), happenClock.el, mate.el, slipLayer, extras && extras.layers, topbar, bossBar, floatLayer, bannerBox);
+    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), happenClock.el, mate.els, slipLayer, extras && extras.layers, topbar, bossBar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let flat = false;              // the picture kitchen (stage/flatstage.js) is behind the overlay
@@ -218,7 +218,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     for (const rec of trayTags) {
       const at = steps ? steps.findIndex(({ id }) => id === rec.id) : -1;
       rec.el.classList.toggle('is-guide', blue && at >= 0);
-      rec.el.classList.toggle('is-next', blue && at === 0);
+      rec.el.classList.toggle('is-next', blue && at === 0 && steps[0].mark !== '');      // with 阿嬷 at the stove none comes first
       const step = steps?.find(({ id }) => id === rec.id);
       rec.el.classList.toggle('is-marked', !!step);
       rec.el.classList.toggle('is-other', !!steps && !step);
@@ -240,7 +240,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (sheet) variantIngredients(data, focus.item).forEach(({ id }, i, all) => {
       // the same thing twice in one dish: the later step is the one still open
       const at = rest.indexOf(id), later = all.slice(i + 1).filter((one) => one.id === id).length;
-      if (at >= 0 && rest.filter((one) => one === id).length > later) { rest.splice(at, 1); steps.push({ id, mark: String(i + 1) }); }
+      if (at >= 0 && rest.filter((one) => one === id).length > later) { rest.splice(at, 1); steps.push({ id, mark: state.anyOrder ? '' : String(i + 1) }); }
     });
     if (steps.length) markTrays(steps, true); else if (numbered) markTrays(null);
     numbered = steps.length > 0;
@@ -360,7 +360,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   function fitNames(paper) {
     for (const name of paper.querySelectorAll('.tk-item__name')) {
       const text = name.textContent;
-      if (!nameSizes.has(text)) nameSizes.set(text, name.scrollWidth > name.clientWidth + 1 ? Math.max(8.5, Math.floor(24 * name.clientWidth / name.scrollWidth) / 2) : 0);
+      if (!nameSizes.has(text)) nameSizes.set(text, name.scrollWidth > name.clientWidth ? Math.max(8.5, Math.floor(24 * name.clientWidth / name.scrollWidth) / 2) : 0);
       if (nameSizes.get(text)) name.style.setProperty('font-size', nameSizes.get(text) + 'px', 'important');
     }
   }

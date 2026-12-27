@@ -483,7 +483,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function anchor(key) {
     if (!b || !plan) return HIDDEN;
     const [kind, id, part] = key.split(':'), at = (x, y, s = plan.s, more = null) => ({ x, y, s, visible: true, ...more });
-    if (kind === 'edge') return at(0, b.holds.length ? b.holds[0].y : plan.counterY);
+    if (kind === 'edge') return at(0, plan.counterY - (b.holds.length ? 18 : 0));      // clear of the kept plates, which reach from side to side on a narrow phone
     if (kind === 'boss') return big ? at(plan.boss.x, plan.boss.y - plan.boss.w * 0.86, plan.s, plan.boss) : HIDDEN;
     if (kind === 'customer' && big) return part === 'body' ? at(plan.boss.x, plan.counterY + 6) : at(plan.boss.x, plan.boss.y - plan.boss.w * 0.5);
     if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1); }

@@ -116,6 +116,29 @@ function buildTries(stage, variants) {
   return roots;
 }
 
+// The same with 阿嬷 (grandma.js) at the stove: any order will do, so what counts is only what is in already. Nodes are
+// shared by everything that holds the same ingredients.
+function buildHeaps(stage, variants) {
+  const heaps = Object.fromEntries(stage.stations.map(({ type }) => [type, new Map()]));
+  const nodeFor = (type, ids) => {
+    const key = [...ids].sort().join(' ');
+    if (!heaps[type].has(key)) heaps[type].set(key, { children: new Map(), leadsTo: new Set(), dish: null });
+    return heaps[type].get(key);
+  };
+  for (const { type } of stage.stations) nodeFor(type, []);
+  for (const variant of variants) {
+    if (!heaps[variant.station]) continue;
+    const ids = [...variant.base, ...variant.extras], full = (1 << ids.length) - 1;
+    for (let mask = 0; mask <= full; mask++) {
+      const held = ids.filter((_, i) => mask >> i & 1), node = nodeFor(variant.station, held);
+      if (mask) node.leadsTo.add(variant.key);
+      ids.forEach((id, i) => { if (!(mask >> i & 1)) node.children.set(id, nodeFor(variant.station, [...held, id])); });
+      if (mask === full) node.dish ??= makeDish(variant.recipe, variant.mods);
+    }
+  }
+  return Object.fromEntries(Object.entries(heaps).map(([type, nodes]) => [type, nodes.get('')]));
+}
+
 /* -------------------------------------------------------------- utilities */
 
 // Small seeded generator (mulberry32): the only source of randomness in a level.
@@ -277,7 +300,7 @@ function planGuests(level, data, { guests, type }, random) {
 export function createSim({ level, stage, data, loadout, seed, powers = null }) {
   const variants = levelVariants(level, data);
   const variantByKey = new Map(variants.map((variant) => [variant.key, variant]));
-  const roots = buildTries(stage, variants);
+  const anyOrder = !!powers?.ama, roots = (anyOrder ? buildHeaps : buildTries)(stage, variants);
   const usedIngredients = new Set(variants.filter((v) => roots[v.station]).flatMap((v) => [...v.base, ...v.extras]));
   const arrivals = planCustomers(level, data, seededRandom(seed));
   const moods = seededRandom(seed * 31 + 9);          // whose temper it is, and how much longer or shorter each one waits
@@ -321,6 +344,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     // round: 0 .. rounds - 1; stake: RM his leaving would cost now; taken: RM it did cost
     boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, stake: 0, taken: 0, greeted: false } : null,
     happening: null,       // what comes by (happenings.js) while it lasts: { id, left, total }
+    anyOrder,
     mate: powers?.mate ? { left: powers.mate.portions } : null,      // the portions Ah Boy (staff.js MATE) still does by himself
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
@@ -599,7 +623,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   function dishPrice(dish) {
     const recipe = data.RECIPES[dish.recipe];
     const modsPrice = dish.mods.reduce((sum, mod) => sum + (recipe.mods[mod].price || 0), 0);
-    return roundMoney((recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice) * (loadout.priceMul ?? 1) * (dish.recipe === dearest ? loadout.bestMul : 1));
+    return roundMoney((recipe.price + (loadout.priceAdd[dish.recipe] || 0) + modsPrice) * (loadout.priceMul ?? 1) * (powers?.ama?.earn ?? 1) * (dish.recipe === dearest ? loadout.bestMul : 1));
   }
 
   function serve({ customer, index }, dish, perfect, from) {
@@ -1047,7 +1071,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const { targets, uncovered } = planKitchen();
     const startsOrder = (stationType) => [...uncovered].some((item) => {
       const variant = variantByKey.get(item.key);
-      return variant.station === stationType && variant.base[0] === ingredient;
+      return variant.station === stationType && (anyOrder ? variant.base.includes(ingredient) || variant.extras.includes(ingredient) : variant.base[0] === ingredient);
     });
     let best = null;
     let bestRank = 0;
@@ -1057,6 +1081,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       const node = nodeOf(slot).children.get(ingredient);
       if (!node) continue;
       const target = targets.get(slot);
+      if (anyOrder && target && !node.leadsTo.has(target.key)) continue;      // 阿嬷 keeps out what the order does not ask for
       const rank = slot.state === 'building'
         ? (target && node.leadsTo.has(target.key) ? 4 : 2)
         : (startsOrder(slot.station) ? 3 : 1);
@@ -1086,11 +1111,12 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const target = planKitchen().targets.get(slot);
     if (target) return stepsToward(slot, target.key);
     let frontier = [{ node: nodeOf(slot), steps: [] }];
+    const seen = new Set();
     while (frontier.length) {
       const deeper = [];
       for (const { node, steps } of frontier) {
         if (node.dish) return steps;
-        for (const [ingredient, child] of node.children) deeper.push({ node: child, steps: [...steps, ingredient] });
+        for (const [ingredient, child] of node.children) if (!seen.has(child)) { seen.add(child); deeper.push({ node: child, steps: [...steps, ingredient] }); }
       }
       frontier = deeper;
     }

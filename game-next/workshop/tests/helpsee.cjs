@@ -1,0 +1,6 @@
+// every page of the help sheet for a far player: helpsee.cjs <root> <WxH> <zh|th> <outdir>
+(async()=>{const [root,size,lang,out]=process.argv.slice(2);const save={v:1,coins:2223,gems:10,stars:{},seen:{home:true,news:true},hero:{who:'hui',xp:20000,spent:{},talent:1},settings:{sfx:false,music:false,hints:true}};
+for(const [v,n] of [['hawker',40],['kopitiam',75],['daichow',90],['restaurant',60]])for(let i=1;i<=n;i++)save.stars[`${v}-${i}`]=2;
+const g=await require('./lib.cjs')(root,{size,lang,save,trial:false,out,query:'debug=1'});await g.ev(()=>window.__tk.ui.show('home',{}));await g.wait(400);await g.ev(()=>window.__tk.ui.show('help',{}));await g.wait(700);
+await g.shot('0');const n=await g.ev(()=>{const b=[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+30&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.getBoundingClientRect().height>200);window.__sc=b.at(-1);return window.__sc?Math.ceil(window.__sc.scrollHeight/window.__sc.clientHeight):1;});console.log('pages',n);
+for(let i=1;i<n;i++){await g.ev((i)=>{window.__sc.scrollTop=i*(window.__sc.clientHeight-30);},i);await g.wait(300);await g.shot(String(i));}await g.end();process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});

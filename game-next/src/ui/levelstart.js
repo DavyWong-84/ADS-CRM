@@ -3,7 +3,7 @@
 import { h, glyph, rm } from './dom.js';
 import { page, win, btn, main, cost, heading, pic } from './neat.js';
 import { skillIcon, temperIcon } from './skillicons.js';
-import { sheetIcon, staffIcon } from './lifeicons.js';
+import { sheetIcon, staffIcon, amaIcon } from './lifeicons.js';
 import { clay } from './lifeparts.js';
 import { stageOfLevel, priceBonus } from './venues.js';
 import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish, nameTag } from './dishes.js';
@@ -70,11 +70,11 @@ export function createLevelStart(ctx) {
   }
   /** Who comes at the end of it, what he is like and what he leaves. */
   function bossCard() {
-    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level);
+    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level), page = plus.grandma.leavesPage(getSave(), level) && !plus.grandma.hasAma(getSave(), data);
     return h('div', { class: 'nl-boss' }, bossPic(who, 'ok'), h('span', { class: 'nt-tag' }, t('大客人')), won && h('span', { class: 'nt-tag nl-left' }, left ? t`今天还来 ${left} 次` : t('明天再来')), h('div', null,
       h('p', null, h('b', null, name), rounds > 1 && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${rounds} 轮` }, Array.from({ length: rounds }, () => h('i')))),
       h('span', { class: 'nl-say' }, line),
-      h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), h('small', null, t('食材卡')))));
+      h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page ? [h('i', null, clay('page')), h('small', null, t('古早菜谱'))] : h('small', null, t('食材卡')))));
   }
   /** 「加炉头」: one tap buys the second wok where it is needed. */
   function wokOffer(stageId) {
@@ -87,6 +87,17 @@ export function createLevelStart(ctx) {
     };
     return h('div', { class: 'nl-wok' + (ready ? ' is-ready' : '') }, h('i', null, h('img', { src: 'assets/kitchen/wok-iron.webp', alt: '' })), h('b', null, ready ? (woks > 2 ? t('三镬已就绪') : t('双镬已就绪')) : t`${upgrade.name} +1`),
       ready ? h('u', null, glyph('check')) : btn(String(next.cost), { kind: 'gold', icon: 'coin', off: save.coins < next.cost && 'soft', name: t`买${upgrade.name}，${next.cost} 金币`, go: buy }));
+  }
+
+  /** 阿嬷 comes along, or stays at home: a switch beside the 小抄. */
+  function amaSwitch() {
+    const save = getSave(), { hasAma, AMA } = plus.grandma, along = save.seen.ama === true;
+    return hasAma(save, data) && h('button', { class: 'nl-ama tk-on' + (along ? ' is-on' : ''), type: 'button', role: 'switch', 'aria-checked': String(along), onclick: () => {
+      if (!on.takeAma(!along).ok) return;
+      sfx(along ? 'tap' : 'serve');
+      toast(along ? t('阿嬷在家休息') : t`阿嬷来了：下料不用照顺序，这关收入 −${Math.round((1 - AMA.earn) * 100)}%`);
+      render();
+    } }, h('i', null, amaIcon()), h('b', null, t('阿嬷')), h('u'));
   }
 
   /* ------------------------------------------------------- what comes along */
@@ -143,7 +154,7 @@ export function createLevelStart(ctx) {
       level.endless ? h('div', { class: 'nt-card nl-record' }, h('small', null, t('最高纪录')), h('b', null, record.money > 0 ? rm(record.money, 0) : '—'), record.money > 0 && h('small', null, t`${record.served} 位客人`))
         : h('div', { class: 'nt-card nl-goals' }, level.stars.map((goal, i) => h('div', { class: starsOf(level.id) > i ? 'is-got' : '' }, h('span', null, [0, 1, 2].map((k) => h('i', { class: k <= i ? 'is-on' : '' }, glyph('star')))), h('b', null, rm(goal, 0))))),
       level.boss && bossCard(), fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
-      heading(t('今晚的菜'), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
+      heading(t('今晚的菜'), amaSwitch(), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
       h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
       kit && [heading(t('带技能')), kit],
     ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));

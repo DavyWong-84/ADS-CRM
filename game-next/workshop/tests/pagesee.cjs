@@ -1,0 +1,10 @@
+// the tenth page of 阿嬷's book: pagesee.cjs <root> <WxH> <zh|th> <outdir>: wins 4-30 quickly, the bill, and the way to her
+(async()=>{const [root,size,lang,out]=process.argv.slice(2);
+const save={v:1,coins:22230,gems:10,stars:{},seen:{home:true,news:true},hero:{who:'hui',xp:20000,spent:{},talent:1},settings:{sfx:false,music:false,hints:true},kit:{guests:Object.fromEntries(['hawker-10','hawker-25','hawker-40','kopitiam-20','kopitiam-45','kopitiam-75','daichow-30','daichow-60','daichow-90'].map(l=>[l,60]))}};
+for(const [v,n] of [['hawker',40],['kopitiam',75],['daichow',90],['restaurant',29]])for(let i=1;i<=n;i++)save.stars[`${v}-${i}`]=2;
+const g=await require('./lib.cjs')(root,{size,lang,save,trial:false,out,query:'debug=1&seed=5'});
+await g.ev(()=>{const {G,data}=window.__tk,s=G.save;for(const v of data.STAGE_ORDER)for(const d of data.STAGES[v]?.recipes??[])s.seen['dish:'+d]=true;for(const v of data.STAGE_ORDER)for(const l of data.STAGES[v]?.levels??[])s.seen['tut:'+l.id]=true;Object.assign(s.seen,{'tut:skills':true,trayTip:true,holdTip:true});for(const v of data.STAGE_ORDER)for(const u of data.STAGES[v]?.upgrades??[])(s.upgrades[v]??={})[u.id]=u.levels.length;});
+await g.ev(()=>window.__tk.ui.show('home',{}));await g.ev(()=>window.__tk.startLevel('restaurant-30'));await g.p.waitForFunction(()=>window.__tk.G.mode==='play'&&window.__tk.G.sim,null,{timeout:30000});await g.wait(600);
+console.log(await g.ev(()=>{const sim=window.__tk.G.sim,s=sim.state;for(let i=0;i<20000&&s.phase!=='ended';i++){if(i%3===0){const e=sim.hint?.();if(e){if(e.kind==='ingredient')sim.tapIngredient(e.id);else if(e.kind==='slot')sim.tapSlot(e.id);else sim.tapHold(e.id);}}sim.update(1/20);}return JSON.stringify([s.phase,s.boss?.phase,Math.round(s.money)]);}));
+await g.p.waitForFunction(()=>document.querySelector('.nx-bill:not([hidden])'),null,{timeout:30000});await g.wait(3600);await g.shot('bill');console.log(JSON.stringify(await g.over()));
+await g.p.click('.nx-bill .nt-main');await g.wait(1200);await g.shot('to-her');console.log(JSON.stringify(await g.showing?.()));await g.end();process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});
