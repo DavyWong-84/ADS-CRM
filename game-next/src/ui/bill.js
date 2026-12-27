@@ -67,10 +67,10 @@ export function createBill(ctx, of) {
     }, XP_AT_MS);
     return out;
   }
-  /** The red packets, the chest of three levels, what came with a thing that opened. */
+  /** The red packets, the chest of three levels, the 钻石 of a big guest, what came with a thing that opened. */
   function giftTiles(gifts, gained) {
     const tips = (gifts ?? []).filter(({ kind }) => kind === 'money').reduce((sum, { amount }) => sum + amount, 0);
-    const things = [...(gifts ?? []).filter(({ kind }) => !['money', 'use'].includes(kind)), ...(gained?.chest?.gifts ?? []), ...(gained?.presents ?? [])];
+    const things = [...(gifts ?? []).filter(({ kind }) => !['money', 'use'].includes(kind)), ...(gained?.guest?.gems ? [{ kind: 'gems', count: gained.guest.gems }] : []), ...(gained?.chest?.gifts ?? []), ...(gained?.presents ?? [])];
     return [tips > 0 && tile([packetIcon(), rm(tips, 0), t('红包')]), ...mergeGifts(things).map((gift) => tile(giftTile(data, icons, gift)))];
   }
   /** The big guest: content, with the cards he leaves; or gone, with what that took off the takings. */

@@ -17,7 +17,7 @@ import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
 import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
-import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
+import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, draft, anyMaterial, STAFF_NAMES, PERKS, MATE } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 import { AMA, amaIn } from './grandma.js';
@@ -222,12 +222,16 @@ export const bagCost = (save, count, data) => dealOf(bagSize(save, data).price, 
 // Pieces a slot can still use, after those the player has.
 const piecesMissing = (save, slot) => GEAR_PIECES.slice(gearLevel(save, slot)).reduce((sum, n) => sum + n, 0) - (save.kit.pieces[slot] ?? 0);
 
-function openBag(save, data, random) {
-  const bag = bagSize(save, data), growing = Object.keys(LOOK_SLOTS).filter((slot) => piecesMissing(save, slot) > 0);
-  let kind = pickWeighted(BAG.odds, random);
-  // what nobody needs any more becomes something else
-  if ((kind === 'pieces' || kind === 'look') && !growing.length) kind = 'shards';
-  if (kind === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null)) kind = 'coins';
+// One thing out of a bag. What the player has no use for any more becomes something he always has: one of the staff or
+// materials, as their own draws give them. `coins`: false when there were enough of them among the ten.
+function openBag(save, data, random, coins = true) {
+  const bag = bagSize(save, data), growing = Object.keys(LOOK_SLOTS).filter((slot) => piecesMissing(save, slot) > 0), learning = neededSkills(save, data).some((id) => skillInfo(save, id).need !== null), trading = Object.keys(save.shops).length > 0;
+  let kind = pickWeighted(coins ? BAG.odds : { ...BAG.odds, coins: 0 }, random);
+  if (kind === 'pieces' || kind === 'look') kind = growing.length ? kind : trading ? 'staff' : 'shards';
+  if (kind === 'shards' && !learning) kind = trading ? 'stock' : 'coins';
+  if ((kind === 'staff' || kind === 'stock') && !trading) kind = coins ? 'coins' : growing.length ? 'pieces' : 'shards';
+  if (kind === 'staff') { const [one] = draft(save, random, 1); if (one) return { kind, grade: one.grade, face: one.face, count: 1, booked: true }; kind = 'stock'; }     // the house is full
+  if (kind === 'stock') { return { kind, ...anyMaterial(random) }; }
 
   if (kind === 'coins') {
     const size = Number(pickWeighted(Object.fromEntries(BAG.coinSizes.map(({ weight }, i) => [i, weight])), random));
@@ -239,6 +243,13 @@ function openBag(save, data, random) {
   // a whole one is always 普通; whoever has it gets its pieces
   const look = Object.keys(LOOKS).find((id) => LOOKS[id].slot === slot && LOOKS[id].rarity === 1);
   return gearLevel(save, slot) > 0 ? { kind: 'pieces', slot, count: WHOLE_PIECES, whole: look } : { kind, look };
+}
+
+/** The clothes of the hundredth draw for 钻石 (staff.js HIRE.sure): the first ones, to be raised from there; whoever has them gets pieces to raise them. */
+const SURE_PIECES = 100;
+export function sureLook(save) {
+  const look = Object.keys(LOOKS).find((id) => LOOKS[id].slot === 'outfit' && LOOKS[id].rarity === 1);
+  return gearLevel(save, 'outfit') === 0 ? { kind: 'look', look } : piecesMissing(save, 'outfit') > 0 ? { kind: 'pieces', slot: 'outfit', count: SURE_PIECES, whole: look } : { kind: 'stock', id: 'nest', count: 10 };
 }
 
 /** Books a gift that lasts beyond the level. */
@@ -258,9 +269,9 @@ export function openBags(save, count, data, random, { free = false } = {}) {
   const cost = free ? 0 : bagCost(save, count, data);
   if (save.coins < cost) return { ok: false, reason: 'coins', missing: cost - save.coins };
   save.coins -= cost;
-  const gifts = [];
+  const gifts = [], enough = Math.ceil((count * BAG.mostCoins) / 10);
   for (let i = 0; i < count; i++) {
-    const gift = openBag(save, data, random);
+    const gift = openBag(save, data, random, count < 5 || gifts.filter(({ kind }) => kind === 'coins').length < enough);
     keepGift(save, gift);
     gifts.push(gift);
   }

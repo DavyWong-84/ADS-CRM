@@ -3,8 +3,9 @@
 // of one grade become one of the next (the two highest steps also ask for 燕窝). Materials and staff begin with the first venue that
 // trades, that is after the 30 levels of the first venue: nothing of this shows before. Pure functions on
 //   save.stock = { brick: 0, wood: 0, tile: 0, neon: 0 }
-//   save.staff = { next: 1, list: [{ id, grade, perk, face, attr }], posts: { hawker: [id] }, jobs: [{ task, who, until }],
+//   save.staff = { next: 1, list: [{ id, grade, perk, face, attr, gx?, gp? (guard.js) }], posts: { hawker: [id] }, jobs: [{ task, who, until }],
 //                  day: '', done: [taskId] }      (done: of that day)
+//                  drawn: { star: 0, look: 0 }         draws for 钻石 since the last 名厨, the last clothes (HIRE.sure)
 //                  sent: { day: '', week: '' } }      sent: the last letters of the 厨神 who send something (mail.js)
 // Nothing here costs real money; every price is in coins.
 import { meet } from './portrait.js';
@@ -66,7 +67,7 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
 /* ------------------------------------------------------------------ staff */
 
 /**
- * The five grades, white to gold. `odds`: percent when hiring.
+ * The five grades, white to gold.
  * Every one who minds a venue adds `income` (a share) to what it earns in an hour, about twice as much with every
  * grade: 1, 2, 4, 10, 24 percent. From 师傅 on he also
  * adds `points` to one attribute of the 头家 (never 敏捷; they count as gear, inside its limit of +20).
@@ -74,11 +75,11 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
  * from an errand, `crate` chance of one thing more in a 建材包.
  */
 export const GRADES = [
-  { id: 'trainee', letter: 'D', name: '学徒', odds: 62, income: 0.01, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
-  { id: 'helper', letter: 'C', name: '帮厨', odds: 26, income: 0.02, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
-  { id: 'master', letter: 'B', name: '师傅', odds: 9, income: 0.04, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
-  { id: 'star', letter: 'A', name: '名厨', odds: 2.5, income: 0.10, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
-  { id: 'legend', letter: 'S', name: '厨神', odds: 0.5, income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
+  { id: 'trainee', letter: 'D', name: '学徒', income: 0.01, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
+  { id: 'helper', letter: 'C', name: '帮厨', income: 0.02, points: 0, hours: 2, errand: 0.2, crate: 0.1 },
+  { id: 'master', letter: 'B', name: '师傅', income: 0.04, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
+  { id: 'star', letter: 'A', name: '名厨', income: 0.10, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
+  { id: 'legend', letter: 'S', name: '厨神', income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
 ];
 /** The one more thing a member of staff is good at; each as likely as the others. */
 export const PERKS = {
@@ -88,21 +89,21 @@ export const PERKS = {
 };
 /** Attributes of the 头家 that staff can add to. Speed comes from his own points and the stoves alone. */
 export const STAFF_ATTRS = ['strength', 'craft', 'energy', 'charm'];
-export const STAFF_NAMES = ['阿明', '小芬', '阿强', '丽丽', '福伯', '珍姐', '阿龙', '梁太', '阿杰', '美凤', '钟叔', '苏姨'];
-/** The same twelve under the names they get next (upcoming.js): what the street calls them, and the title of a 师傅 or 名厨. */
+export const STAFF_NAMES = ['阿明', '阿莲', '阿强', '安妮姐', '福伯', '珍姨', '阿弟', '美玲', '拉朱', '小美', '阿丁哥', '阿发'];
+/** The same twelve as they are shown: and the title of a 师傅 or 名厨. */
 export const CREW = [
-  { name: () => t('Ah Beng'), street: '火候之王' },
-  { name: () => t('Ah Lian'), street: '招客女王' },
-  { name: () => t('Ah Keong'), street: '双镬高手' },
-  { name: () => t('Kak Ani'), street: '甜嘴女王' },
-  { name: () => t('Uncle Lim'), street: '不老厨神' },
-  { name: () => t('Aunty Jane'), street: '生意女王' },
-  { name: () => t('Ah Boy'), street: '大炒天王' },
-  { name: () => t('Mei Ling'), street: '算盘皇后' },
-  { name: () => t('Raju'), street: '夜市之王' },
-  { name: () => t('Xiao Mei'), street: '救火天后' },
-  { name: () => t('Abang Din'), street: '沙爹大师' },
-  { name: () => t('Ah Fatt'), street: '大胃王' },
+  { name: () => t('阿明'), street: '火候之王' },
+  { name: () => t('阿莲'), street: '招客女王' },
+  { name: () => t('阿强'), street: '双镬高手' },
+  { name: () => t('安妮姐'), street: '甜嘴女王' },
+  { name: () => t('福伯'), street: '不老厨神' },
+  { name: () => t('珍姨'), street: '生意女王' },
+  { name: () => t('阿弟'), street: '大炒天王' },
+  { name: () => t('美玲'), street: '算盘皇后' },
+  { name: () => t('拉朱'), street: '夜市之王' },
+  { name: () => t('小美'), street: '救火天后' },
+  { name: () => t('阿丁哥'), street: '沙爹大师' },
+  { name: () => t('阿发'), street: '大胃王' },
 ];
 const STREET_FROM = 2;
 /** What everybody calls him, whatever his grade. */
@@ -143,8 +144,15 @@ export function legendPowers(save) {
   return all;
 }
 
-/** `price`: in lucky bags, like that of a 建材包: all three draws cost the same; `most`: room in the house. */
-export const HIRE = { price: 1, most: 99 };
+/**
+ * Two ways to hire. For coins: `price` in lucky bags, like that of a 建材包; nobody above a 师傅. For 钻石: `gems` each; nobody
+ * above a 名厨. `odds`: percent by grade, D to S: a 厨神 is never drawn, only made (MERGE). `sure`: at the latest the so many-th
+ * draw since the last one is a 名厨 (star), or clothes (look) in the place of a person. `most`: room in the house.
+ */
+export const HIRE = { most: 99, coins: { price: 1, odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, odds: [0, 56, 40, 4, 0], sure: { star: 30, look: 100 } } };
+const STAR = 3;
+/** How many draws for 钻石 are left until then: { star, look }. */
+export const sureIn = (save) => Object.fromEntries(Object.entries(HIRE.gems.sure).map(([what, most]) => [what, most - save.staff.drawn[what]]));
 /**
  * By the grade that is given: so many of it, all free, become one of the next; `same`: how many of them must be the
  * same person, the one who rises among them (0: anybody will do); `nest`: the 燕窝 that step asks for besides; `joker`: the
@@ -208,17 +216,27 @@ export function staffPoints(save) {
 /** Chance of one thing more in a 建材包: what the 采购 who mind a venue add up to. */
 export const crateLuck = (save) => Math.min(1, posted(save).reduce((sum, one) => sum + (worth(one).crate ?? 0), 0));
 
-/** Draws `count` of them for coins (`bag`: the price of a lucky bag now): mostly 学徒, a 厨神 once in two hundred. @returns {{ ok, price?, list? }} */
-export function hire(save, bag, random, count = 1) {
-  const price = dealOf(HIRE.price * bag, count);
+/** What `count` of them cost, `how`: 'coins' or 'gems' (`bag`: the price of a lucky bag now). */
+export const hireCost = (bag, count, how = 'coins') => dealOf(how === 'gems' ? HIRE.gems.gems : HIRE.coins.price * bag, count);
+/** Draws `count` of them. @returns {{ ok, price?, list?, reason?: 'full' | 'coins' | 'gems', missing? }}  list: members, { look: true } where clothes come (life.js books them) */
+export function hire(save, bag, random, count = 1, how = 'coins') {
+  const price = hireCost(bag, count, how);
   if (save.staff.list.length + count > HIRE.most) return { ok: false, reason: 'full' };
-  if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
-  save.coins -= price;
-  return { ok: true, price, list: draft(save, random, count) };
+  if (save[how] < price) return { ok: false, reason: how, missing: price - save[how] };
+  save[how] -= price;
+  if (how === 'coins') return { ok: true, price, list: draft(save, random, count) };
+  const { drawn } = save.staff, { sure } = HIRE.gems;
+  return { ok: true, price, list: Array.from({ length: count }, () => {
+    drawn.star++; drawn.look++;
+    if (drawn.look >= sure.look) { drawn.look = 0; return { look: true }; }
+    const [one] = draft(save, random, 1, how, drawn.star >= sure.star ? STAR : null);
+    if (one.grade === STAR) drawn.star = 0;
+    return one;
+  }) };
 }
-/** ... and the drawing itself, which some presents do for nothing (starter.js): as many as there is room for. */
-export const draft = (save, random, count) => Array.from({ length: Math.min(count, HIRE.most - save.staff.list.length) }, () => {
-  const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
+/** ... and the drawing itself, which some presents and the lucky bags do for nothing: as many as there is room for. */
+export const draft = (save, random, count, how = 'coins', sure = null) => Array.from({ length: Math.min(count, HIRE.most - save.staff.list.length) }, () => {
+  const grade = sure ?? byWeight(HIRE[how].odds.map((odds, i) => [i, odds]).filter(([, odds]) => odds > 0), random), perk = pick(Object.keys(PERKS), random);
   return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
 });
 
@@ -269,7 +287,11 @@ export function merge(save, grade, face, picked, card = false, lead = null) {
   save.staff.list = save.staff.list.filter((one) => !given.includes(one));
   if (step.nest) addStock(save, 'nest', -step.nest.need);
   if (card) addStock(save, MERGE.joker[grade], -1);
-  return { ok: true, one: addMember(save, grade + 1, given[0].perk, given[0].face, step.same ? given[0].attr : null) };
+  const one = addMember(save, grade + 1, given[0].perk, given[0].face, step.same ? given[0].attr : null), most = Math.max(...given.map(({ gx = 0 }) => gx));
+  // what he has learned for 外卖守店 (guard.js) stays, and what the best of them had learned is never lost
+  if (most > 0) one.gx = most;
+  if (given[0].gp) one.gp = given[0].gp;
+  return { ok: true, one };
 }
 
 /** Is the same person minding that venue already, whatever the grade? One venue never has anybody twice; `but`: the id of one who leaves it. */
@@ -313,13 +335,13 @@ export function partTwins(save, stageId) {
 }
 
 /**
- * The first one who works with the player, long before there is staff: Ah Boy helps after school. From `from` on he
+ * The first one who works with the player, long before there is staff: 阿弟 helps after school. From `from` on he
  * does so many portions of a level of his venue by himself (sim.js: puts on the fire what nobody has begun for `wait`
  * seconds, `every` so often), and when that venue begins to trade he is the 帮厨 who stands in it.
  */
 export const MATE = { face: 6, grade: 1, stage: 'hawker', from: 'hawker-10', portions: 2, wait: 3, every: 8, line: '放学来帮忙：没人顾的单，他先下锅。' };
 
-/** A venue begins to trade: its first 学徒 stands in it, in the first one Ah Boy. (Materials are not given: they come from crates, errands and chests.) */
+/** A venue begins to trade: its first 学徒 stands in it, in the first one 阿弟. (Materials are not given: they come from crates, errands and chests.) */
 export function welcome(save, stageId) {
   const { grade, face } = stageId === MATE.stage ? MATE : { grade: 0, face: save.staff.list.length % STAFF_NAMES.length }, one = addMember(save, grade, 'keeper', face);
   save.staff.posts[stageId] = [...(save.staff.posts[stageId] ?? []), one.id];
@@ -337,6 +359,8 @@ export function buyCrates(save, bag, random, count = 1) {
   save.coins -= price;
   return { ok: true, price, gifts: Array.from({ length: count }, () => openCrate(save, bag, random)) };
 }
+/** Materials as a 建材包 holds them, for a lucky bag: { id, count }. */
+export const anyMaterial = (random) => byWeight(CRATE.odds.filter(([{ id }]) => id), random);
 function openCrate(save, bag, random) {
   const inside = byWeight(CRATE.odds, random);
   if (inside.coins) {

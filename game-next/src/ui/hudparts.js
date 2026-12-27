@@ -100,7 +100,7 @@ export function ringNode(station) {
   const prompt = h('div', { class: 'tk-ring__prompt' });
   const no = h('i', { class: 'tk-ring__no' });                               // whose order this is (picture kitchen)
   const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
-  const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'), mateFace());        // 帮手 or Ah Boy has done this one
+  const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'), mateFace());        // 帮手 or 阿弟 has done this one
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
     svg, hat, h('div', { class: 'tk-ring__build' }, pips), dump, prompt, no, h('i', { class: 'tk-ring__spin' }));
   return {

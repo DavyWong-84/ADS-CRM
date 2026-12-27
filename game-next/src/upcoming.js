@@ -11,5 +11,5 @@ export const GUIDE_SHOWN = shown('guide', true);     // 小抄: the blue numbers
 export const DELIVERY_SHOWN = shown('delivery', true);     // 外卖中心: its button on the home page
 /** The kitchen in the light of the evening sun, with a big wok on a wooden counter (stage.js, art/). */
 export const BRIGHT = shown('bright', true);
-/** The staff under their new names (Ah Beng …), with titles from the street, new colours for the grades and new faces. */
+/** The staff under their names (阿明 …), with titles from the street, new colours for the grades and new faces. */
 export const CREW_SHOWN = shown('crew', true);

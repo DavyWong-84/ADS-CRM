@@ -1,0 +1,5 @@
+// the layout drawing for the picture maker, upright 4:5 (the square one with more town above and below): node mapguide2.cjs <out.png>
+const {chromium}=require('playwright');const [out]=process.argv.slice(2);
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1280" viewBox="0 -128 1024 1280"><rect y="-128" width="1024" height="1280" fill="#B9D3A6"/><g stroke="#8F93A3" stroke-width="150"><path d="M-80 60 1104 964M1104 60 -80 964"/></g><ellipse cx="512" cy="520" rx="225" ry="160" fill="#8F93A3"/><ellipse cx="512" cy="512" rx="150" ry="100" fill="#EFD9B8"/>
+${[[512,-30,560,130],[512,130,300,130],[512,265,150,60],[80,512,150,190],[944,512,150,190],[512,905,320,130],[512,780,160,70],[512,1060,560,130],[90,-40,170,120],[934,-40,170,120],[90,1070,170,120],[934,1070,170,120]].map(([x,y,w,h])=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="16" fill="#D9B79A"/>`).join('')}</svg>`;
+(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1024,height:1280},deviceScaleFactor:1.5});await p.setContent(`<style>*{margin:0}svg{display:block}</style>${svg}`);await p.screenshot({path:out});await b.close();})();

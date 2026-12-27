@@ -1,0 +1,222 @@
+// 外卖守店 and the save: which stages are open, who is on duty with what he has learned, the three 守店技能 that go along,
+// the fees and their goals, and what a run leaves behind. Pure functions on the Save object. The run itself is guard-run.js,
+// every number guard-data.js; tickets, the day it opens and the prices of the dishes are those of delivery.js.
+//   save.guard { stage: the highest one won, stars: { 5: 3 }, fed, fast, clean, bosses: what the fees go by, take: [face]
+//                the skills the player chose, team: [id] whom he put on duty (0: whoever is best), posts: { hawker: { id, at } } }
+//   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
+// What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
+import { ATTR_ORDER, incomeShare } from './hero.js';
+import { whereabouts, draft } from './staff.js';
+import { homeOf, learnedDishes } from './foodcourt.js';
+import { dishesFor } from './delivery.js';
+import {
+  GUARD, RANK, PER_LEVEL, LEVEL, EXP, TALENT, TYPES, SKILLS, COOKING, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, placesAt, stageAt, bossOf, venueAt,
+} from './guard-data.js';
+import { menuFor } from './guard-run.js';
+
+const HOUR = 3600000;
+
+/* ----------------------------------------------------------------- staff */
+
+export const canGuard = ({ face }) => !!TALENT[face];
+const expFor = (level) => LEVEL.exp * (level / LEVEL.at) ** LEVEL.power;
+/** { level, cap, exp, into, need }: into of need on the way to the next level; need 0 at the top of his grade. */
+export function levelOf({ grade, gx = 0 }) {
+  const cap = RANK.cap[grade], level = Math.min(cap, Math.max(1, Math.floor(LEVEL.at * (gx / LEVEL.exp) ** (1 / LEVEL.power) + 1e-9))), from = level === 1 ? 0 : expFor(level);
+  return { level, cap, exp: gx, into: level === cap ? 0 : Math.floor(gx - from), need: level === cap ? 0 : Math.ceil(expFor(level + 1) - from) };
+}
+/** What he was born with, by his grade: { strength: 12, … }. */
+function bornWith({ face, grade }) {
+  const tenths = TALENT[face] ?? [2, 2, 2, 2, 2];
+  return Object.fromEntries(ATTR_ORDER.map((id, i) => [id, (RANK.base[grade] * tenths[i]) / 10]));
+}
+export const attrsOf = (one) => { const born = bornWith(one); return Object.fromEntries(ATTR_ORDER.map((id, i) => [id, Math.min(RANK.cap[one.grade], born[id] + (one.gp?.[i] ?? 0))])); };
+export const powerOf = (one) => Math.round(ATTR_ORDER.reduce((sum, id) => sum + attrsOf(one)[id], 0));
+export const freePoints = (one) => Math.max(0, (levelOf(one).level - 1) * PER_LEVEL - (one.gp ?? []).reduce((sum, n) => sum + n, 0));
+const member = (save, id) => save.staff.list.find((one) => one.id === id) ?? null;
+function give(one, i, count) {
+  const room = RANK.cap[one.grade] - attrsOf(one)[ATTR_ORDER[i]], by = Math.min(count, Math.floor(room), freePoints(one));
+  if (by < 1) return 0;
+  one.gp ??= [0, 0, 0, 0, 0];
+  one.gp[i] += by;
+  return by;
+}
+export function trainStaff(save, id, attr, count = 1) {
+  const one = member(save, id), i = ATTR_ORDER.indexOf(attr);
+  if (!one || i < 0) return { ok: false, reason: 'unknown' };
+  if (freePoints(one) < 1) return { ok: false, reason: 'points' };
+  const by = give(one, i, count);
+  return by ? { ok: true, by } : { ok: false, reason: 'full' };
+}
+/** 一键加点: every free point of these to the lowest attribute, one by one. */
+function spendAll(one) {
+  let spent = 0;
+  while (freePoints(one) > 0) {
+    const now = attrsOf(one), i = ATTR_ORDER.map((id, at) => at).filter((at) => now[ATTR_ORDER[at]] + 1 <= RANK.cap[one.grade]).sort((a, b) => now[ATTR_ORDER[a]] - now[ATTR_ORDER[b]] || a - b)[0];
+    if (i === undefined || !give(one, i, 1)) break;
+    spent++;
+  }
+  return spent;
+}
+export function trainTeam(save, ids = teamOf(save).list.map((one) => one?.id)) {
+  const spent = ids.map((id) => member(save, id)).filter(Boolean).reduce((sum, one) => sum + spendAll(one), 0);
+  return spent ? { ok: true, spent } : { ok: false, reason: 'points' };
+}
+/** Takes the points back, for nothing: he may be tried out in another way. */
+export function untrain(save, id) {
+  const one = member(save, id);
+  if (!one?.gp?.some((n) => n > 0)) return { ok: false, reason: 'none' };
+  delete one.gp;
+  return { ok: true };
+}
+
+/** One from every shop learns while he minds it: the first of its team. Books the hours since the last look. True when somebody learned. */
+export function settlePosts(save, now) {
+  const own = save.guard, before = own.posts;
+  let learned = false;
+  own.posts = {};
+  for (const [shop, ids] of Object.entries(save.staff.posts)) {
+    const one = ids.map((id) => member(save, id)).find((who) => who && canGuard(who));
+    if (!one) continue;
+    const last = before[shop], hours = last?.id === one.id ? Math.min(EXP.hours, Math.max(0, now - last.at) / HOUR) : 0, exp = Math.floor(hours * EXP.post);
+    if (exp > 0) { one.gx = (one.gx ?? 0) + exp; learned = true; }
+    own.posts[shop] = { id: one.id, at: exp > 0 || last?.id !== one.id ? now : Math.min(last.at, now) };
+  }
+  return learned;
+}
+
+/* ------------------------------------------------------------------ team */
+
+export const passed = (save) => save.guard.stage;
+export const nextStage = (save) => Math.min(GUARD.stages, save.guard.stage + 1);
+export const stageOpen = (save, n) => n >= 1 && n <= nextStage(save);
+export const starsAt = (save, n) => save.guard.stars[n] ?? 0;
+export const threeStars = (save) => Object.values(save.guard.stars).filter((stars) => stars === 3).length;
+
+const TEMPS = [6, 8].map((face, i) => ({ id: -1 - i, temp: true, grade: 0, perk: null, face }));
+/** Whoever minds a venue may help here as well: it takes nothing from the venue. Who is on an errand is away. */
+export const guards = (save) => save.staff.list.filter((one) => canGuard(one) && whereabouts(save, one.id)?.job === undefined).sort((a, b) => powerOf(b) - powerOf(a) || b.grade - a.grade || a.id - b.id);
+
+/**
+ * Who is on duty: { places, list: [one | null], sums, power, good: { drink: 0.12 }, rep }. The places the player filled stay as
+ * he left them, the others go to the best there are; nobody comes more than twice; the first two are never empty.
+ */
+export function teamOf(save) {
+  const places = placesAt(passed(save)), free = guards(save), list = Array(places).fill(null), taken = new Set(), faces = {};
+  const fits = (one) => !taken.has(one.id) && (faces[one.face] ?? 0) < GUARD.twins, seat = (i, one) => { list[i] = one; taken.add(one.id); faces[one.face] = (faces[one.face] ?? 0) + 1; };
+  for (let i = 0; i < places; i++) { const one = free.find(({ id }) => id === save.guard.team[i]); if (one && fits(one)) seat(i, one); }
+  for (let i = 0; i < places; i++) { const one = list[i] ? null : free.find(fits); if (one) seat(i, one); }
+  for (let i = 0, spare = 0; i < 2; i++) if (!list[i]) list[i] = TEMPS[spare++];
+  const here = list.filter(Boolean), sums = Object.fromEntries(ATTR_ORDER.map((id) => [id, here.reduce((sum, one) => sum + attrsOf(one)[id], 0)]));
+  const good = Object.fromEntries(Object.entries(TYPES).map(([type, { good: faces_ }]) => [type, here.filter((one) => !one.temp && faces_.includes(one.face)).map(({ grade }) => RANK.good[grade]).sort((a, b) => b - a).slice(0, 2).reduce((sum, by) => sum + by, 0)]));
+  return { places, list, sums, power: Math.round(ATTR_ORDER.reduce((sum, id) => sum + sums[id], 0)), good, rep: repOf(save, sums.energy) };
+}
+/** 信誉 at the start of a run, always as things are now. */
+export const repOf = (save, energy) => Math.round(REP.base + energy * REP.energy + REP.shop * Object.values(save.shops).reduce((sum, { lv }) => sum + lv, 0));
+/** Puts somebody on a place (null: whoever is best). Who stands on another place changes with the one who was here. */
+export function placeGuard(save, index, id) {
+  const { list, places } = teamOf(save), own = save.guard, ids = list.map((one) => (one && !one.temp ? one.id : 0));
+  if (index < 0 || index >= places) return { ok: false, reason: 'place' };
+  if (id === null) { own.team[index] = 0; return { ok: true }; }
+  const one = guards(save).find((who) => who.id === id);
+  if (!one) return { ok: false, reason: 'busy' };
+  const from = ids.indexOf(id), before = ids[index];
+  if (from < 0 && list.filter((who, i) => i !== index && who && !who.temp && who.face === one.face).length >= GUARD.twins) return { ok: false, reason: 'twins' };
+  own.team = ids;
+  own.team[index] = id;
+  if (from >= 0 && from !== index) own.team[from] = before;
+  return { ok: true };
+}
+export function placeBest(save) { save.guard.team = []; return { ok: true }; }
+
+/* ---------------------------------------------------------------- skills */
+
+/** The skills of those on duty, by face, each as good as the best one who has it: [{ id, grade, one }]. */
+export function skillsOf(save) {
+  const best = new Map();
+  for (const one of teamOf(save).list) if (one && !one.temp && SKILLS[one.face] && !(best.get(one.face)?.grade >= one.grade)) best.set(one.face, { id: one.face, grade: one.grade, one });
+  return [...best.values()];
+}
+/** What is good for a stage: a skill for a dish that is on its menu; those against bosses when one comes. */
+export function skillFits(id, menu, stage) {
+  const { type, kind } = SKILLS[id];
+  return (!type || menu.some((dish) => COOKING[dish][0] === type)) && (kind !== 'boss' || !!bossOf(stage));
+}
+/** The three that go along: those the player chose, as long as they are on duty; the best for the stage for the rest. */
+export function takenSkills(save, data, stage = nextStage(save)) {
+  const all = skillsOf(save), menu = menuOf(save, data, stage), own = save.guard.take.map((id) => all.find((one) => one.id === id)).filter(Boolean).slice(0, GUARD.take);
+  const worth = ({ id, grade }) => SKILLS[id].good + grade * 0.6 + (skillFits(id, menu, stage) ? 0 : -20) + (SKILLS[id].kind === 'boss' ? 1.5 : 0);
+  return [...own, ...all.filter((one) => !own.includes(one)).sort((a, b) => worth(b) - worth(a))].slice(0, GUARD.take);
+}
+/** Takes a skill along or leaves it at home; with three chosen the first one makes room. */
+export function chooseSkill(save, data, id, stage) {
+  if (!skillsOf(save).some((one) => one.id === id)) return { ok: false, reason: 'away' };
+  const now = takenSkills(save, data, stage).map((one) => one.id);
+  save.guard.take = now.includes(id) ? now.filter((one) => one !== id) : [...now, id].slice(-GUARD.take);
+  return { ok: true, taken: !now.includes(id) };
+}
+
+/* -------------------------------------------------------------- a run */
+
+/** The dishes of a stage out of what the player has learned. */
+export function menuOf(save, data, stage) {
+  const venues = venueAt(stage), known = learnedDishes(save, data);
+  return menuFor(stage, known.filter((id) => data.STAGE_ORDER.indexOf(homeOf(id, data)) < venues));
+}
+/** Everything createGuard (guard-run.js) wants to know. */
+export function setUp(save, data, stage, seed) {
+  const team = teamOf(save), prices = new Map(dishesFor(save, data).map(({ id, price }) => [id, price]));
+  return { stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? data.RECIPES[id].price })), team: { sums: team.sums, good: team.good }, rep: team.rep, skills: takenSkills(save, data, stage).map(({ id, grade }) => ({ id, grade })) };
+}
+
+/* ------------------------------------------------------------------ fees */
+
+const cent = (rm) => Math.round(rm * 100 + 1e-7) / 100;
+const counters = (save) => ({ ...save.guard, three: threeStars(save) });
+/** How far every fee has come down: { deal: 0, … }. */
+export const feeSteps = (save) => { const have = counters(save); return Object.fromEntries(FEE_ORDER.map((id) => [id, FEES[id].goals.filter((goal) => have[FEES[id].by] >= goal).length])); };
+/** For the page: [{ id, name, now, rm, next: { value, goal, have, text } | null }] */
+export function feesState(save) {
+  const steps = feeSteps(save), have = counters(save);
+  return FEE_ORDER.map((id) => { const { name, steps: values, goals, by, goal, rm = false } = FEES[id], at = steps[id]; return { id, name, rm, now: values[at], next: at < goals.length ? { value: values[at + 1], goal: goals[at], have: Math.min(have[by], goals[at]), text: goal(goals[at]) } : null }; });
+}
+export const COSTS = ['deal', 'kept', 'tax', 'ads', 'rank', 'ride', 'boxes'];
+/**
+ * The bill of what was sold: { plain: { counter, boxes, orders }, short: the same when riders were rare }.
+ * @returns {{ counter, food, deal, kept, tax, ads, rank, ride, boxes, tips, net, orders }}  RM; net is what stays with the shop
+ */
+export function billOf(sold, tips, steps, shortRide = 0) {
+  const at = (id) => FEES[id].steps[steps[id]], bill = { counter: 0, food: 0, deal: 0, kept: 0, tax: 0, ads: 0, rank: 0, ride: 0, boxes: 0, orders: 0 };
+  for (const [kind, { counter, boxes, orders }] of Object.entries(sold)) {
+    const food = cent(counter * MARKUP), deal = cent(food * at('deal')), kept = cent((food - deal) * at('kept'));
+    const line = { counter: cent(counter), food, deal, kept, tax: cent(kept * TAX), ads: cent(food * at('ads')), rank: cent(food * at('rank')), ride: cent(orders * (at('ride') + (kind === 'short' ? shortRide : 0))), boxes: cent(boxes * at('box')), orders };
+    for (const key of Object.keys(line)) bill[key] = cent(bill[key] + line[key]);
+  }
+  const extra = cent(tips * MARKUP);
+  return { ...bill, tips: extra, net: Math.max(0, cent(bill.food - COSTS.reduce((sum, id) => sum + bill[id], 0) + extra)) };
+}
+
+/* --------------------------------------------------------------- booking */
+
+/**
+ * Books a run that is over.
+ * @returns {{ bill, coins, extra, stars, starsBefore, best, first: boolean, gifts: [{ what, count, list? }], staff: [{ one, exp, from, to }], places: { from, to }, fees: [id] }}
+ *   first: won for the first time; fees: what has come down by a step
+ */
+export function applyGuard(save, random, result, shortRide) {
+  const own = save.guard, { stage } = result, before = starsAt(save, stage), steps = feeSteps(save), places = placesAt(own.stage), first = result.won && stage > own.stage, team = teamOf(save).list.filter((one) => one && !one.temp);
+  const bill = billOf(result.sold, result.tips, steps, shortRide), base = Math.round(bill.net * stageAt(stage).rate), more = first ? Math.round(base * FIRST.coins) : 0, extra = Math.round((base + more) * incomeShare(save)), gifts = [];
+  save.coins += base + more + extra;
+  own.fed += result.fed; own.fast += result.fast; own.bosses += result.bosses;
+  if (result.won && result.late === 0) own.clean++;
+  if (result.won) own.stage = Math.max(own.stage, stage);
+  if (result.stars > before) own.stars[stage] = result.stars;
+  // what everybody on duty has learned: less when the shop had to close early
+  const share = result.layers / result.of, exp = Math.round(EXP.run(stage) * (result.won ? 1 : share * 0.8));
+  const staff = team.map((one) => { const from = levelOf(one).level; one.gx = (one.gx ?? 0) + exp; return { one, exp, from, to: levelOf(one).level }; });
+  const boss = bossOf(stage), gems = (first && boss ? FIRST[boss.size === 2 ? 'big' : 'small'].gems : 0) + (result.stars === 3 && before < 3 ? FIRST.three.gems : 0);
+  if (gems) { save.gems += gems; gifts.push({ what: 'gems', count: gems }); }
+  if (first && boss) { const list = draft(save, random, FIRST[boss.size === 2 ? 'big' : 'small'].staff); if (list.length) gifts.push({ what: 'staff', count: list.length, list }); }
+  const now = feeSteps(save);
+  return { bill, coins: base + more + extra, bonus: more, extra, stars: result.stars, starsBefore: before, first, gifts, staff, exp, places: { from: places, to: placesAt(own.stage) }, fees: FEE_ORDER.filter((id) => now[id] > steps[id]) };
+}

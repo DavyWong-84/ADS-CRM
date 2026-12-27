@@ -17,6 +17,8 @@ export const BOSS = {
 };
 /** How often a level can be taken in one day: a big guest, his own fights and sweeps together; any other one, sweeps only. */
 export const A_DAY = { boss: 3, sweeps: 10 };
+/** 钻石 he leaves: the first time ever, in the middle of a round and at the end of it; after that so many once a day, from the first few of them. */
+export const GEMS = { first: [150, 300], day: 5, guests: 3 };
 
 // line: what he is like, said on the level's card and when he comes. rules: what is different with him.
 //   double: so many of his cards hold two dishes    tip, perfect, plain: instead of BOSS'

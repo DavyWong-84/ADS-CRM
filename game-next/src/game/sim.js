@@ -345,7 +345,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, stake: 0, taken: 0, greeted: false } : null,
     happening: null,       // what comes by (happenings.js) while it lasts: { id, left, total }
     anyOrder,
-    mate: powers?.mate ? { left: powers.mate.portions } : null,      // the portions Ah Boy (staff.js MATE) still does by himself
+    mate: powers?.mate ? { left: powers.mate.portions } : null,      // the portions 阿弟 (staff.js MATE) still does by himself
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
@@ -780,7 +780,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     helperRest = every;
   }
 
-  // 帮手 (or Ah Boy: `mate`), by himself: takes an empty station and puts an order on the fire that nobody has begun for a while,
+  // 帮手 (or 阿弟: `mate`), by himself: takes an empty station and puts an order on the fire that nobody has begun for a while,
   // the most urgent one there is a station for. What the player has begun is left alone. False when he did nothing.
   function helpOnce(dt, wait, mate) {
     const { items, uncovered } = planKitchen();

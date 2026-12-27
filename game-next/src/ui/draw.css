@@ -1,11 +1,13 @@
 /* 抽卡 (drawsheet.js) */
-.nd-rows { display: grid; gap: 12px; padding-top: 4px; }
-.nd-row { display: grid; grid-template-columns: 60px 1fr; gap: 10px 12px; padding: 10px 12px 13px; }
+.nd-rows { display: grid; gap: 9px; padding-top: 2px; }
+.nd-row { display: grid; grid-template-columns: 60px 1fr; gap: 7px 12px; padding: 8px 12px 10px; }
 .nd-row__pic { width: 60px; height: 60px; border-radius: 14px; background: radial-gradient(circle at 50% 40%, #FFF6DC, #FBE0A0); display: grid; place-items: center; overflow: hidden; }
 .nd-row__pic > * { width: 52px !important; height: 52px !important; object-fit: contain; }
-.nd-row.is-staff .nd-row__pic > * { width: 62px !important; height: auto !important; align-self: end; }
+.nd-row:is(.is-staff, .is-fine) .nd-row__pic > * { width: 62px !important; height: auto !important; align-self: end; }
 .nd-row h2 { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 4px; height: 20px; }
 .nd-row h2 .nt-info { width: 18px; height: 18px; font-size: 11px !important; }
+.nd-most { display: inline-flex; align-items: center; gap: 3px; margin-left: 3px; font-size: 11px; font-weight: 500; color: var(--n-sub); }
+.nd-most .nt-letter { position: static; width: 17px; height: 17px; min-width: 0; font-size: 11px; line-height: 17px; }
 .nd-inside { display: flex; gap: 6px; margin-top: 5px; }
 .nd-inside > i { position: relative; width: 36px; height: 36px; border-radius: 10px; background: var(--n-bg); box-shadow: inset 0 0 0 1px var(--n-line); display: grid; place-items: center; }
 .nd-inside > i > * { width: 28px; height: 28px; object-fit: contain; }
@@ -14,6 +16,9 @@
 .nd-one em { position: absolute; left: 0; top: 0; min-width: 13px; padding: 0 2px; border-radius: 0 0 6px 0; background: var(--g); color: #fff; font: 700 10.9px/13px var(--n-font); text-align: center; }
 .nd-row__go { grid-column: 1 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .nt .nd-row__go .nt-btn { height: 34px; border-radius: 11px; font-size: 14px; }
+.nd-sure { grid-column: 1 / 3; display: flex; justify-content: center; gap: 16px; font-size: 11px; color: var(--n-sub); }
+.nd-sure span { display: inline-flex; align-items: center; gap: 4px; }
+.nd-sure .nt-letter { width: 17px; height: 17px; min-width: 0; font-size: 11px; line-height: 17px; }
 .nd-free { background: #fff; color: var(--n-red); font-size: 12px; padding: 1px 8px; border-radius: 8px; }
 .nd-when { grid-column: 1 / 3; height: 34px; border-radius: 11px; background: #EAE1D0; color: #857868; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; }
 .nd-row.is-closed .nd-row__pic, .nd-row.is-closed .nd-inside { filter: grayscale(.8); opacity: .6; }
@@ -21,7 +26,8 @@
 .nd-skip i { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid #CDBFA9; display: grid; place-items: center; color: transparent; font-size: 11px; }
 .nd-skip[aria-checked='true'] i { background: var(--n-green); border-color: var(--n-green); color: #fff; }
 .nd-odds { gap: 0 !important; }
-.nd-odds li { min-height: 36px; border-bottom: 1px solid #EDE4D4; }
+.nd-odds li .nt-i { position: relative; overflow: hidden; } .nd-odds li .nt-i img { width: 24px; height: 24px; object-fit: contain; }
+.nd-odds li { min-height: 31px; border-bottom: 1px solid #EDE4D4; }
 .nd-odds li span { flex: 1; text-align: right; }
 .nd-odds li em { width: 46px; text-align: right; font-style: normal; font-weight: 700; }
 
@@ -83,4 +89,5 @@
 .nd-show.is-still .nd-idle { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .nd-show * { animation: none !important; transition: none !important; } .nd-idle { opacity: 0; } }
 @media (max-height: 700px) { .nd-card { height: 96px; } .nd-after { bottom: 18px; } }
+@media (max-height: 690px) { .nd-rows { gap: 6px; padding-top: 0; } .nd-row { grid-template-columns: 50px 1fr; gap: 4px 10px; padding: 6px 10px 7px; } .nd-row__pic { width: 50px; height: 50px; } .nd-row__pic > * { width: 44px !important; height: 44px !important; } .nd-row:is(.is-staff, .is-fine) .nd-row__pic > * { width: 52px !important; } .nd-row .nd-inside { margin-top: 3px; } .nd-row .nd-inside > * { width: 31px; height: 31px; } .nd-row .nd-inside .nd-one { width: 31px !important; height: 31px !important; } .nd-inside .nd-one > :first-child { width: 29px !important; } .nd-sure { margin-top: 1px; } .nt .nd-row__go .nt-btn { height: 31px; } }
 .nt .nd-skip { position: relative; } .nd-skip::after { content: ''; position: absolute; inset: -6px; }

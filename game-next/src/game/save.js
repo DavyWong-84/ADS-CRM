@@ -7,6 +7,7 @@ import { stageOpen } from './growth.js';
 import { incomeShare, CHARACTER_ORDER } from './hero.js';
 import { STAFF_ATTRS } from './staff.js';
 import { levelsIn } from './balance.js';
+import { freshGuard, readGuard, readLearned } from './guard-data.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
@@ -48,9 +49,10 @@ export function defaultSave() {
     court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
     since: '',                                                          // the day the player began (life.js begin)
     delivery: { tickets: 0, day: '', done: 0, best: 0, pace: 2, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
+    guard: freshGuard(),                                                // 外卖守店 (guard.js)
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
-    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [] },      // staff.js, portrait.js
+    staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },      // staff.js, portrait.js
     ever: { counts: {}, dishes: {} },                                   // records.js
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
@@ -137,17 +139,19 @@ function readSave(text) {
     save.delivery = { tickets: count(tickets) ?? 0, day: word(day) ?? '', done: (count(done) ?? 0) * (pace === 2 ? 1 : 2), best: count(best) ?? 0, pace: 2, cooks: ids(cooks), riders: ids(riders),
       promo: Object.fromEntries(['ads', 'rank', 'ride', 'deal'].filter((id) => [0, 1, 2, 3].includes(steps[id])).map((id) => [id, steps[id]])), rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, rating)) : 4.5 };
   }
+  save.guard = readGuard(raw.guard);
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
-    const { next, list, posts, jobs, day, done, sent } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
+    const { next, list, posts, jobs, day, done, sent, drawn } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
     const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
-      .map(({ id, grade, perk, face, attr }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft' }));
+      .map(({ id, grade, perk, face, attr, ...rest }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft', ...readLearned(rest) }));
     save.staff = {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
       jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
       day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') }, met: cleanMet(raw.staff.met),
+      drawn: { star: count(drawn?.star) ?? 0, look: count(drawn?.look) ?? 0 },
     };
   }
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
