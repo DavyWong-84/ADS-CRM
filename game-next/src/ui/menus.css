@@ -1,6 +1,8 @@
 /* the first page, 怎么玩, 装饰, the renovation, 试玩工具 (menus.js, help.js, myshop.js, plusmenus.js) */
 .nt.tk-title.is-bright { justify-content: flex-end; } .nt-title__top { position: absolute; left: 0; right: 0; top: 0; }
-.nt.tk-title .tkt-sign { width: min(250px, 62cqw); top: calc(var(--tk-safe-t) + 34px); }
+.nt.tk-title .tkt-sign { width: min(92cqw, .52 * var(--art) + 180px, 430px); top: calc(var(--tk-safe-t) + 50px); }
+/* the one button of the first page: it breathes, and a light runs over it */
+.nt.tk-title .nt-main { height: 56px; min-width: 236px; border-radius: 28px; font-size: 22px; letter-spacing: .06em; border: 3px solid #FFE3A0; overflow: hidden; animation: tkt-call 2.4s ease-in-out infinite; } .nt.tk-title .nt-main::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: -40%; width: 26%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); transform: skewX(-20deg); animation: tkt-shine 3.6s ease-in-out infinite; }
 .nt-title__go { position: relative; z-index: 2; text-align: center; padding: 0 20px calc(var(--tk-safe-b) + 30px); color: #FFF1DA; } .nt-title__go p { margin-top: 11px; font-size: 13px; } .nt-title__warn { display: inline-block; padding: 4px 12px; border-radius: 9px; background: rgba(0, 0, 0, .45); }
 
 .no-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 7px; } .nt .no-tile { height: 106px; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; background: #fff; text-align: center; font-size: 12px; line-height: 15px; } .no-tile > b { min-height: 30px; display: grid; place-items: center; text-wrap: balance; }

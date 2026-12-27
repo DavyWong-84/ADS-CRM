@@ -1,2 +1,0 @@
-(async()=>{const [root,size='390x844']=process.argv.slice(2);const g=await require('./lib.cjs')(root,{size,lang:'zh',trial:true,save:{v:1,coins:100,stars:{'hawker-1':3},settings:{},hero:{who:'chen',xp:0,spent:{}}},out:'shots/sheets',query:'debug=1'});
-console.log('vibrate', await g.ev(()=>'vibrate' in navigator)); await g.show('settings',undefined,700); await g.shot('settings-fix'); console.log(await g.showing()); await g.end();})();

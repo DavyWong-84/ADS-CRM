@@ -109,7 +109,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
       h('div', { class: 'nt-body' }, days(), opening(), heading(t('任务'), open && left),
         open ? [points(state), h('div', { class: 'ny-tasks' }, state.tasks.map(task))] : h('p', { class: 'nt-card nt-none' }, glyph('lock'), ' ', t`第 ${levelNumber(data, from.stageId, from.index)} 关开始有任务`)),
       waiting > 0 && h('div', { class: 'nt-foot' }, main(t('全部领取'), takeAll)),
-    ], dock('home'), got && gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }));
+    ], dock(null), got && gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }));
     everySecond(left, tick);
     icons.release?.();
   }

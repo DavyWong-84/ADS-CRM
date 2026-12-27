@@ -1,5 +1,0 @@
-cd /tmp/claude-0/s/131350770848/scratchpad/key; P=../clay/venv/bin/python
-while pgrep -f "food2.py fin" >/dev/null; do sleep 3; done
-(nice $P kitchen2.py fin 1 34 st-pot st-claypot st-steamer st-grill st-roaster st-bar st-platter in-bread in-kaya in-butter in-egg in-noodle in-wonton in-charsiu in-curry in-taupok in-kopi in-teh in-milk in-rice in-kangkung in-pork in-pineapple in-sweetsour in-ribs in-herbs in-fish in-ginger in-curryleaf in-crab in-kamheong in-duck in-porkstrip in-glaze in-buns in-veg in-salmon in-crackers > fin3a.log 2>&1 &
-nice $P kitchen2.py fin 1 34 on-toast on-toast:butter on-eggs on-wantan on-currymee on-currymee:charsiu on-kopi on-kopi:o on-teh on-cham on-friedrice on-friedrice:prawn on-kangkung on-gulurou on-sambalprawn on-bkt on-steamfish on-butterprawn on-butterprawn:noleaf on-kamheongcrab on-roastduck on-bbqpork on-roastcombo on-peachbuns on-yeesang on-yeesang:nosalmon room-kopitiam room-daichow room-restaurant room-court awning-kopitiam awning-daichow awning-restaurant awning-court counter-kopitiam counter-restaurant counter-court > fin3b.log 2>&1; wait)
-nice $P food2.py fin 448 36 i_crab > fin2c.log 2>&1; echo FINISHED

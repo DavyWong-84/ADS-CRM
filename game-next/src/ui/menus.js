@@ -5,7 +5,7 @@
 // The game has several venues (stages). The road remembers which one it is showing; the kitchen page and the
 // guide open on that venue unless they are given another.
 import { h } from './dom.js';
-import { btn, main, round } from './neat.js';
+import { btn, main } from './neat.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, canAffordUpgrade, homeStageId } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { createMyShop } from './myshop.js';
@@ -16,6 +16,7 @@ import { createLevelStart } from './levelstart.js';
 import { createPauseMenu } from './pausemenu.js';
 import { createBill } from './bill.js';
 import { titleScene, titleSign } from './titlescene.js';
+import { clay } from './lifeparts.js';
 import { TRIAL } from '../flags.js';
 import { t, LANGUAGES, otherLanguages } from '../lang/lang.js';
 
@@ -58,8 +59,8 @@ export function createMenus(ctx) {
     el: h('section', { class: 'nt tk-title is-bright', hidden: true }),
     render() {
       const save = getSave(), next = more.home.next(), { stageId, stage, index } = stageOfLevel(data, next.id), begun = Object.values(save.stars).some((count) => count > 0);
-      this.el.replaceChildren(...[titleScene(plus.hero.figureOf(save)), titleSign(t('头家来一碟'), t('夜市现炒 · 镬气十足')),
-        h('div', { class: 'nt-top nt-title__top' }, h('i', { class: 'nt-gap' }), !begun && otherLanguages().map((id) => h('button', { class: 'nt-btn tk-on', type: 'button', lang: id, onclick: () => on.language(id) }, LANGUAGES[id])), round('gear', t('设置'), () => ctx.show('settings'))),
+      this.el.replaceChildren(...[titleScene(plus.hero.figureOf(save), stageId), titleSign(t('头家来一碟')),
+        h('div', { class: 'nt-top nt-title__top' }, h('i', { class: 'nt-gap' }), !begun && otherLanguages().map((id) => h('button', { class: 'nt-btn tk-on', type: 'button', lang: id, onclick: () => on.language(id) }, LANGUAGES[id])), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => ctx.show('settings') }, clay('gear'))),
         h('div', { class: 'nt-title__go' }, main(begun ? t('继续开档') : t('开档'), () => on.toHome()),
           h('p', null, TRIAL ? t('试玩版') + ' · ' : '', begun ? stage.name + (next.endless ? '' : ` ${levelNumber(data, stageId, index)}`) : t('从路边炒档到酒楼')),
           ctx.keepsProgress === false && h('p', { class: 'nt-title__warn' }, t('这个浏览器存不了进度，关掉页面就要从头玩')))].filter(Boolean));

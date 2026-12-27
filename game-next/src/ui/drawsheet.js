@@ -22,7 +22,7 @@ const GUARD_MS = 350;            // the tap that skips the show must not close i
 const HURRY_MS = 700;            // taps that follow a skip or a close this quickly are the same impatience: they pay for nothing
 const ROWS_OF_TEN = [3, 4, 3];
 
-export function createDraw({ data, icons, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
+export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo }) {
   const { collection, daily, staff } = plus, { BAG, SKILLS, LOOKS, LOOK_SLOTS, RARITY_NAMES, WHOLE_PIECES } = plus.powers;
   const { GRADES, MATERIALS, CRATE, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
@@ -192,7 +192,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, toast, sfx, d
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }
     const save = getSave();
-    put([top(t('抽卡'), { right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)), skipBox())], dock('draw'));
+    put([top(t('抽卡'), { back: closeSheet, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)), skipBox())], dock(null));
     if (params?.kind) el.querySelector(`[data-kind="${params.kind}"]`)?.scrollIntoView?.({ block: 'nearest' });
     icons.release?.();
   }

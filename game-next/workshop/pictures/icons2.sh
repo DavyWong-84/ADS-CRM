@@ -1,1 +1,0 @@
-cd /tmp/claude-0/s/131350770848/scratchpad/key; ../clay/venv/bin/python icons3.py fin/icons 224 44 m_brick m_wood m_tile m_neon e_nest e_market e_yard e_flyers e_roof e_learn e_delivery e_bazaar shard clock baskets podium

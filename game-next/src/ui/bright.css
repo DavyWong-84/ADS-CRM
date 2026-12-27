@@ -4,30 +4,48 @@
 .tk-title.is-bright { justify-content: flex-end; padding: 0; background: #3A2550; overflow: hidden; container-type: size; --art: max(47cqh, min(100cqw, 57cqh)); }
 .tkt-scene { position: absolute; inset: 0; overflow: hidden; background: #6F4BAA url("../../assets/title/far.webp") center 30% / cover; }
 /* 900 x 1950, over the whole page; on a wide page as large as its height allows */
-.tkt-art { position: absolute; left: 50%; bottom: 7cqh; width: var(--art); aspect-ratio: 900 / 1950; translate: -50% 0; }
+.tkt-art { position: absolute; left: 50%; bottom: calc(124px - .347 * var(--art)); width: var(--art); aspect-ratio: 900 / 1950; translate: -50% 0; }
+.tkt-back { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tkt-layer { position: absolute; }
 .tkt-layer.is-hero { transform-origin: 50% 100%; animation: tkt-cook 1.1s ease-in-out infinite; }
-.tkt-layer.is-wok { transform-origin: 15% 60%; animation: tkt-toss 1.1s cubic-bezier(0.4, 0, 0.4, 1) infinite; }
-.tkt-layer.is-fly { animation: tkt-hop 1.1s cubic-bezier(0.3, 0, 0.5, 1) infinite; }
-.tkt-layer.is-fire { transform-origin: 50% 85%; animation: tkt-fire 0.42s steps(3, end) infinite alternate; }
-.tkt-foot { position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(180deg, rgba(42, 24, 60, 0), rgba(42, 24, 60, 0.92) 62%, #2A183C); }
+.tkt-layer.is-wok { transform-origin: 12% 62%; animation: tkt-toss 1.1s cubic-bezier(.4, 0, .4, 1) infinite; }
+.tkt-layer.is-fly { animation: tkt-hop 1.1s cubic-bezier(.3, 0, .5, 1) infinite; }
+.tkt-layer.is-fire { transform-origin: 50% 85%; animation: tkt-fire .42s steps(3, end) infinite alternate; }
+.tkt-layer.is-guest1 { transform-origin: 50% 100%; animation: tkt-eat 3.4s ease-in-out infinite; }
+.tkt-layer.is-guest2 { transform-origin: 50% 100%; animation: tkt-laugh 2.7s ease-in-out -.8s infinite; }
+.tkt-layer.is-cat { transform-origin: 60% 100%; animation: tkt-breath 3.2s ease-in-out infinite; }
+.tkt-layer.is-tail { transform-origin: 8% 90%; animation: tkt-tail 3.6s ease-in-out infinite; }
+.tkt-layer.is-blossom { transform-origin: 0 20%; animation: tkt-wind 6s ease-in-out infinite; }
+.tkt-ride { position: absolute; left: 0; top: 52.6%; width: 17%; transform: translateX(-120%); animation: tkt-ride 14s linear 3s infinite; }
+.tkt-bulb { position: absolute; width: 5.4%; aspect-ratio: 1; margin: -2.7% 0 0 -2.7%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 246, 200, .95) 12%, rgba(255, 214, 110, .5) 32%, rgba(255, 190, 80, 0) 68%); animation: tkt-bulb calc(1.5s + mod(var(--i) * .37s, 1.7s)) ease-in-out calc(var(--i) * -.61s) infinite alternate; }
+.tkt-sleep { position: absolute; left: 63%; top: 77.6%; font: 700 14px/1 inherit; color: #FFF3D6; text-shadow: 0 1px 3px rgba(40, 20, 60, .8); animation: tkt-sleep 3.2s ease-out infinite; } .tkt-sleep b { position: absolute; left: 9px; top: -10px; font-size: 18px; }
+.tkt-foot { position: absolute; inset: auto 0 0; height: 24%; background: linear-gradient(180deg, rgba(42, 24, 60, 0), rgba(42, 24, 60, .8) 70%, #2A183C); }
 @container (min-aspect-ratio: 58 / 100) { .tkt-art { mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); } }
-.tkt-steam { position: absolute; left: 64%; top: 63%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 226, 0.5), rgba(255, 244, 226, 0) 68%); animation: tkt-steam 3s ease-out infinite; }
-.tkt-steam:nth-of-type(2) { left: 57%; animation-delay: -1s; }
-.tkt-steam:nth-of-type(3) { left: 70%; animation-delay: -2s; }
-.tkt-spark { position: absolute; left: calc(50% + var(--i) * 3.1%); top: 72%; width: 5px; height: 5px; border-radius: 50%; background: #FFD25A; box-shadow: 0 0 6px 1px #FF8A1E; opacity: 0; animation: tkt-spark 1.5s ease-out calc(var(--i) * -0.37s) infinite; }
+.tkt-steam { position: absolute; left: calc(62% + var(--i) * 6%); top: 60%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 226, .5), rgba(255, 244, 226, 0) 68%); animation: tkt-steam 3s ease-out calc(var(--i) * -1s) infinite; }
+.tkt-spark { position: absolute; left: calc(58% + var(--i) * 2.6%); top: 69%; width: 5px; height: 5px; border-radius: 50%; background: #FFD25A; box-shadow: 0 0 6px 1px #FF8A1E; opacity: 0; animation: tkt-spark 1.5s ease-out calc(var(--i) * -.37s) infinite; }
 
-.tkt-sign { position: absolute; z-index: 1; top: calc(var(--tk-safe-t) + 4px); left: 50%; width: min(97cqw, (93cqh - var(--tk-safe-t) - 1.1 * var(--art)) / 0.68);      /* never over the 头家's face */ margin: 0; translate: -50% 0; transform-origin: 50% -10%; animation: tkt-drop 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) both, tkt-swing 5s ease-in-out 0.8s infinite; }
-.tkt-sign img { display: block; width: 100%; filter: drop-shadow(0 10px 8px rgba(30, 14, 50, 0.45)); }
+/* the name of the game, over the roofs */
+.tkt-sign { position: absolute; z-index: 1; left: 50%; margin: 0; translate: -50% 0; transform-origin: 50% -10%; animation: tkt-drop .8s cubic-bezier(.3, 1.5, .5, 1) both, tkt-swing 5s ease-in-out .8s infinite; }
+.tkt-sign__name { position: relative; display: block; width: 100%; filter: drop-shadow(0 6px 6px rgba(30, 14, 50, .5)); }
+.tkt-sign__fire { position: absolute; transform-origin: 50% 92%; filter: drop-shadow(0 0 12px rgba(255, 150, 30, .8)); animation: tkt-fire .5s steps(4, end) infinite alternate; }
 /* the one big red button of a page */
 
 @keyframes tkt-cook { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(-1.3deg) scaleY(0.988); } 60% { transform: rotate(0.9deg) scaleY(1.008); } }
 @keyframes tkt-toss { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(3deg) translateY(1.5%); } 60% { transform: rotate(-4deg) translateY(-2.5%); } }
 @keyframes tkt-hop { 0%, 40%, 100% { transform: translateY(16%) scale(0.92); } 72% { transform: translateY(-12%) scale(1.03); } }
 @keyframes tkt-fire { 0% { transform: scale(1, 1); } 50% { transform: scale(1.02, 1.12) skewX(-2deg); } 100% { transform: scale(0.99, 0.94) skewX(2deg); } }
+@keyframes tkt-eat { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(1.6deg) translateY(.5%); } 42% { transform: rotate(1.1deg); } 54% { transform: rotate(1.6deg) translateY(.5%); } 78% { transform: rotate(-.8deg); } }
+@keyframes tkt-laugh { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.4deg) scaleY(1.008); } 50% { transform: rotate(.5deg) scaleY(.99); } 65% { transform: rotate(-.6deg) scaleY(1.008); } 80% { transform: rotate(.3deg) scaleY(.994); } }
+@keyframes tkt-breath { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.045); } }
+@keyframes tkt-tail { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-9deg); } 55% { transform: rotate(3deg); } 70% { transform: rotate(-4deg); } }
+@keyframes tkt-wind { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(1.6deg) translateY(.4%); } }
+@keyframes tkt-ride { 0% { transform: translateX(-120%); } 9% { transform: translate(150%, 1%); } 18%, 100% { transform: translateX(620%); } }
+@keyframes tkt-bulb { from { opacity: .12; } to { opacity: 1; } }
+@keyframes tkt-sleep { 0% { opacity: 0; transform: translate(0, 6px) scale(.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -20px) scale(1.15); } }
 @keyframes tkt-steam { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(20%, -230%) scale(2.2); } }
 @keyframes tkt-spark { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(calc((var(--i) - 4) * 5px), -90px) scale(0.4); } }
 @keyframes tkt-drop { from { transform: translateY(-110%) rotate(5deg); } }
 @keyframes tkt-swing { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.9deg); } }
-@keyframes tkt-call { 0%, 70%, 100% { scale: 1; } 80% { scale: 1.035; } 90% { scale: 0.995; } }
-@media (prefers-reduced-motion: reduce) { .tkt-layer, .tkt-sign, .tkt-spark, .tkt-steam { animation: none !important; } }
+@keyframes tkt-call { 0%, 100% { scale: 1; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 3px 0 #B93516, 0 0 10px 2px rgba(255, 190, 70, .35); } 50% { scale: 1.04; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 3px 0 #B93516, 0 0 26px 8px rgba(255, 200, 80, .75); } }
+@keyframes tkt-shine { 0%, 55% { left: -40%; } 90%, 100% { left: 120%; } }
+@media (prefers-reduced-motion: reduce) { .tkt-layer, .tkt-sign, .tkt-spark, .tkt-steam, .tkt-ride, .tkt-bulb, .tkt-sleep { animation: none !important; } }
