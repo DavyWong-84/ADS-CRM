@@ -5,7 +5,7 @@
 import { h, glyph, svgEl } from './dom.js';
 import { page, top, heading, win, progress, main } from './neat.js';
 import { builtStageIds } from './venues.js';
-import { personPicture } from './lifeparts.js';
+import { facePicture } from './lifeparts.js';
 import { roundsDone } from '../game/growth.js';
 import { picture, shape, flat, line, disc, dot, INK, CREAM, GOLD, RED } from './skillicons.js';
 import { TOWN } from './townplan.js';
@@ -215,7 +215,7 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
   // like on the home page: scaffolding until the venue trades, which it does from its last finished round on
   const pictureOf = (id) => TOWN.shops[id][done(id) ? 'open' : 'site'];
   const image = (src) => h('img', { src, alt: '', draggable: 'false', decoding: 'sync' });
-  const me = () => h('span', { class: 'nj-me' }, image(personPicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0])));
+  const me = () => h('span', { class: 'nj-me' }, image(facePicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0])));
   const emblem = (id) => picture('nj-emblem', EMBLEMS[id]?.() ?? '');
 
   /** The venue the player is at: the first open one with a level still to win, or the last open one. */

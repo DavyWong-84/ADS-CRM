@@ -2,7 +2,7 @@
 // he wears, what he was born with, and the other pictures he can choose. What is raised is raised on the page 头家.
 import { h, glyph } from './dom.js';
 import { page, win, progress, face as faceOf } from './neat.js';
-import { facePicture, personPicture } from './lifeparts.js';
+import { facePicture } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
 import { t } from '../lang/lang.js';
 
@@ -10,7 +10,7 @@ import { t } from '../lang/lang.js';
 export function portrait(plus, save, size) {
   const chosen = save.hero.face, { hero } = plus, who = hero.figureOf(save);
   if (chosen) return faceOf(chosen, { size, cls: 'nr-face' });
-  return h('span', { class: 'nr-me', style: { '--w': size + 'px' } }, h('img', who ? { src: personPicture(who, hero.wornLook(save, 'outfit')), alt: '', draggable: 'false' } : { class: 'is-face', src: facePicture('chen'), alt: '', draggable: 'false' }));
+  return h('span', { class: 'nr-me', style: { '--w': size + 'px' } }, h('img', { src: facePicture(who ?? 'chen'), alt: '', draggable: 'false' }));
 }
 
 /** @param {object} ctx  see createMenus (menus.js); of `on`: portrait(face) */
@@ -41,7 +41,7 @@ export function createNameCard({ data, plus, on, getSave, closeSheet, sfx }) {
         h('div', null, h('h2', null, hero.character(save)?.name ?? t('头家'), h('b', null, t`${level} 级`)), progress(need === null ? 1 : into, need ?? 1, 'is-blue'),
           h('p', null, need === null ? t('满级') : [t`还差 ${left} 经验`, h('span', null, t`大约再打 ${more} 关`)]))),
       h('ul', { class: 'nt-card nt-rows nr-facts' },
-        ['wok', 'outfit'].map((slot) => fact(h('img', { src: lookPicture(hero.wornLook(save, slot)), alt: '', draggable: 'false' }), LOOKS[hero.wornLook(save, slot)].name, kind(gear(slot)))),
+        ['wok', 'outfit'].map((slot) => fact(h('img', { src: lookPicture(hero.wornLook(save, slot), hero.figureOf(save)), alt: '', draggable: 'false' }), LOOKS[hero.wornLook(save, slot)].name, kind(gear(slot)))),
         talent && fact(glyph('star'), talent.name, t`天赋 ${talent.level} 级`),
         fact(h('img', { src: 'assets/ui/coin.webp', alt: '', draggable: 'false' }), t('每道菜多赚'), `+${Math.round(earns * 1000) / 10}%`, 'nt-up')),
     ], { wide: 310, cls: 'nr-win' }));

@@ -12,7 +12,7 @@ import { t, language } from '../lang/lang.js';
 export const facePicture = (who) => `assets/who/${who}-face.webp`;
 /** A little clay thing for a button (assets/ui). */
 export const clay = (name) => h('img', { class: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: 'false' });
-/** One of the four (game/hero.js CHARACTERS), full length in an outfit, on a transparent ground (420 x 560). Made by tools/heroshots.cjs. */
+/** One of the four (game/hero.js CHARACTERS), full length in an outfit, on a transparent ground, 59 wide to 68 high. Made by workshop/clay/heroes.py. */
 export const personPicture = (who, outfit = 'singlet') => `assets/hero/${who}/figure-${outfit}.webp`;
 
 /** A large number in few characters: 9800, 12.5万, 1.2百万 → 120万 (in Thai 125K, 1.2M). */

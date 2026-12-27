@@ -1,6 +1,6 @@
 /* the picture of the player and his card (namecard.js) */
 .nr-me { position: relative; display: block; width: var(--w); height: var(--w); flex: none; border-radius: 50%; overflow: hidden; background: #FFE7C7; border: 2px solid #fff; box-shadow: 0 0 0 1px #D9CBB2; }
-.nr-me > img { position: absolute; left: 50%; top: -6%; width: 178%; max-width: none; transform: translateX(-50%); } .nr-me > img.is-face { width: 100%; top: 0; }
+.nr-me > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nr-face > em { display: none; }
 .nr-win { padding-top: 14px !important; }
 .nr-top { display: flex; align-items: center; gap: 14px; padding: 0 30px 12px 2px; } .nr-top > div { flex: 1; min-width: 0; }

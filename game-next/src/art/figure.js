@@ -223,7 +223,7 @@ export function buildSkull(p, rows) {
 
 /* ------------------------------------------------------------------ body */
 
-// Torso radius at height y of the body the shared clothes are cut for (陈叔's: broad shoulders over a
+// Torso radius at height y of the body the shared clothes are cut for (光头叔's: broad shoulders over a
 // comfortable belly); body.fit() says how much wider or slimmer somebody else is.
 const TORSO = [[0.33, 0.205], [0.4, 0.246], [0.5, 0.272], [0.6, 0.27], [0.7, 0.252], [0.8, 0.224], [0.88, 0.192], [0.94, 0.148], [0.98, 0.1], [1.0, 0.075]];
 function radius(rows, y) {
@@ -246,7 +246,7 @@ export const turnedAt = (rect) => (n) => (s, j) => [rect.x + s * rect.w, rect.y 
 /**
  * A body: torso = [[y, radius], ...] with the neck at y = 1, deep = its depth as a share of its width,
  * shoulder and hip = how far out the arms and legs are, arm / hand / leg / foot = how thick or big they
- * are next to 陈叔's.
+ * are next to 光头叔's.
  */
 export function bodyOf({ torso = TORSO, deep = 0.84, shoulder = 0.25, hip = 0.118, arm = 1, hand = 1, leg = 1, foot = 1 } = {}) {
   const R = (y) => radius(torso, y);

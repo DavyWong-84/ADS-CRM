@@ -22,12 +22,12 @@ const serve = () => new Promise((resolve) => {
   await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&q=high&seed=7`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 120000 });
   await page.waitForTimeout(900);
-  await page.getByRole('button', { name: '开档' }).first().click(); await page.waitForTimeout(800);
-  if (await page.locator('.tkw-who:not([hidden])').count()) { await page.click('.tkw-foot .tk-btn, .tkw-end .tkb-red'); await page.waitForTimeout(900); }
+  await page.getByRole('button', { name: '开档' }).first().click({ force: true }); await page.waitForTimeout(800);   // it breathes, so it never stands still
+  if (await page.locator('.ng-page:not([hidden])').count()) { await page.click('.ng-panel .nt-main'); await page.waitForTimeout(900); }
   const stamina = () => page.evaluate(() => window.__tk.G.save.stamina.have);
   const screen = () => page.evaluate(() => document.getElementById('app')?.dataset.screen || document.querySelector('[data-screen]')?.dataset.screen);
   const before = await stamina();
-  const start = async () => { await page.evaluate(() => window.__tk.ui.show('intro', { level: window.__tk.data.STAGES.hawker.levels[0] })); await page.waitForTimeout(600); await page.getByRole('button', { name: /开档/ }).first().click(); await page.waitForTimeout(2500); };
+  const start = async () => { await page.evaluate(() => window.__tk.ui.show('intro', { level: window.__tk.data.STAGES.hawker.levels[0] })); await page.waitForTimeout(600); await page.locator('.nt:not([hidden]) .nt-main:visible').last().click({ force: true }); await page.waitForTimeout(2500); };
   const leave = async () => { await page.locator("button[aria-label=\"暂停\"]").first().click(); await page.waitForTimeout(700); await page.getByRole('button', { name: '回主页' }).first().click(); await page.waitForTimeout(1200); };
   await start();
   const paid = await stamina();

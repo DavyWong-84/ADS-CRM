@@ -13,8 +13,8 @@ import { stageOfLevel } from './venues.js';
 import { TALENT_STEPS } from '../game/balance.js';
 import { t } from '../lang/lang.js';
 
-/** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. */
-export const lookPicture = (id) => `assets/hero/${id}.webp`;
+/** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. The clothes everybody has of his own: `who` in them. */
+export const lookPicture = (id, who = null) => (id === 'singlet' && who ? personPicture(who) : `assets/hero/${id}.webp`);
 const percent = (part) => `${Math.round(part * 1000) / 10}%`;
 
 export function createHeroPanel(ctx) {
@@ -23,7 +23,7 @@ export function createHeroPanel(ctx) {
   const { LOOKS, LOOK_SLOTS, RARITY_NAMES, SKILLS, SKILL_ORDER, GEAR_NEEDS, BAG } = plus.powers;
   const SLOTS = Object.keys(LOOK_SLOTS);
   const { el, put } = page('np-hero');
-  const look = (id, cls = null) => h('img', { class: cls, src: lookPicture(id), alt: '', draggable: 'false', decoding: 'sync' });
+  const look = (id, cls = null) => h('img', { class: cls, src: lookPicture(id, hero.figureOf(getSave())), alt: '', draggable: 'false', decoding: 'sync' });
   const numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
 
   // the window: { gear: slot } | { skill: id } | { thing: id } | { reset: true } | { born: slot, before }

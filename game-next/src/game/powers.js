@@ -154,7 +154,7 @@ export const LOOKS = {
   enamel: { slot: 'wok', name: '红珐琅镬', rarity: 1 },
   porcelain: { slot: 'wok', name: '青花镬', rarity: 2 },
   gold: { slot: 'wok', name: '黄金镬', rarity: 3 },
-  singlet: { slot: 'outfit', name: '白背心', rarity: 0, line: '头家的老行头，凉快。' },
+  singlet: { slot: 'outfit', name: '家常便服', rarity: 0, line: '自己的衣服，最自在。' },
   apron: { slot: 'outfit', name: '红围裙', rarity: 1 },
   batik: { slot: 'outfit', name: '峇迪衫', rarity: 2 },
   fortune: { slot: 'outfit', name: '财神装', rarity: 3 },
