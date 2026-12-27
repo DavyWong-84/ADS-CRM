@@ -8,6 +8,8 @@ export * as business from './game/business.js';
 export * as coming from './game/coming.js';
 export * as rounds from './game/rounds.js';
 export * as balance from './game/balance.js';
+export * as boss from './game/boss.js';
+export * as guestbook from './game/guestbook.js';
 export * as staff from './game/staff.js';
 export * as gems from './game/gems.js';
 export * as mail from './game/mail.js';
@@ -45,7 +47,6 @@ export { dressUpgrades } from './art/upgrades.js';
 
 import { XP_NEXT } from './game/hero.js';
 import { LOOK_SLOTS } from './game/powers.js';
-import { LEVELS_IN_ROUND } from './game/balance.js';
 
 export const STYLES = ['./ui/skillbar.css', './ui/bright.css', './ui/flat.css', './ui/life.css', './ui/neat.css', './ui/menus.css', './ui/road.css', './ui/levelstart.css', './ui/bill.css', './ui/pausemenu.css', './ui/cooking.css', './ui/home.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/passsheet.css', './ui/court.css', './ui/staff.css', './ui/kitchen.css', './ui/settings.css',  './ui/draw.css', './ui/bag.css', './ui/namecard.css', './ui/starter.css', './ui/delivery.css'].map((file) => new URL(file, import.meta.url).href);
 

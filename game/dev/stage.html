@@ -26,13 +26,16 @@ import * as data from '../src/game/data.js';
 import { createStage } from '../src/stage/stage.js';
 import { dressUpgrades } from '../src/art/upgrades.js';
 import { fontsReady } from '../src/art/kit.js';
+import { courtLevel } from '../src/game/foodcourt.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
 try {
   await fontsReady(Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join(''));
-  const stageId = q.get('stage') || 'hawker', stageDef = data.STAGES[stageId];
-  const level = stageDef.levels.find((l) => l.id === q.get('level')) || stageDef.levels[stageDef.levels.length - 2];
+  const stageId = q.get('stage') || 'hawker';
+  const court = stageId === 'foodcourt' ? courtLevel((q.get('menu') || 'ckt,kopi,bkt,roastduck').split(','), data) : null;     // 美食中心 with these dishes
+  const stageDef = court ? court.stageDef : data.STAGES[stageId];
+  const level = court ? court.level : stageDef.levels.find((l) => l.id === q.get('level')) || stageDef.levels[stageDef.levels.length - 2];
   const slots = Object.fromEntries(stageDef.stations.map((st) => [st.type, st.max]));
   if (q.has('woks')) slots.wok = num('woks', 3);
   for (const pair of (q.get('slots') || '').split(',').filter(Boolean)) { const [type, n] = pair.split(':'); slots[type] = Number(n); }
@@ -67,8 +70,12 @@ try {
       burnt: { wok0: ['burnt', ['crab', 'kamheong']], roaster0: ['burnt', ['porkstrip', 'glaze']], steamer0: ['cooking', ['buns'], { cookT: 0.4 }], platter0: ['building', ['veg']] },
       order: dish('butterprawn'), served: dish('roastduck'), held: dish('yeesang'),
     },
+    foodcourt: {
+      busy: { wok0: ['cooking', ['prawn', 'kwayteow', 'sprout', 'egg'], { cookT: 0.6 }], bar0: ['building', ['kopi']], claypot0: ['cooking', ['ribs', 'herbs'], { cookT: 0.5 }], roaster0: ['done', ['duck', 'glaze'], { doneT: 0.2 }], pot0: ['cooking', ['noodle', 'wonton', 'charsiu'], { cookT: 0.5 }] },
+      order: dish('ckt'), served: dish('kopi'), held: dish('bkt'),
+    },
   };
-  const scene = SCENES[stageDef.set || stageId];
+  const scene = SCENES[court ? stageId : stageDef.set || stageId];
   const fill = (q.get('scene') || 'busy') === 'empty' ? {} : scene[q.get('scene') || 'busy'];
   const slotStates = [];
   for (const st of stageDef.stations) {

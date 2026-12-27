@@ -8,6 +8,8 @@ import { clay, big } from './lifeparts.js';
 import { builtStageIds, stageAccess, stageOfLevel, levelOpen, priceBonus } from './venues.js';
 import { upgradesOn, cheapestSteps } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
+import { BOSSES, sourcesOf } from '../game/boss.js';
+import { bossPic } from './bosspic.js';
 import { t } from '../lang/lang.js';
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`, whole = (share) => `${Math.round(share * 100)}%`;
@@ -82,12 +84,22 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     return [
       h('div', { class: 'nk-foods' }, ids.map((id) => foodTile(save, id))),
       many > 1 && main(t('一键合成'), () => { const done = on.craftAll(); if (!done?.length) { sfx('error'); return; } over = { many: done }; sfx('perfect'); render(); }),
-      () => { const [, fine, best] = GRADES; return [h('p', null, t`集够食材卡就能升级：同一种 ${fine.need} 张变${fine.name}，用它做的菜卖贵 ${percent(fine.share)}；再集 ${best.need} 张变${best.name}，卖贵 ${percent(best.share)}。`), !crafting(getSave()) && h('p', null, t`第 ${numberOf(CRAFT_FROM)} 关开始可以合成。`)]; },
+      () => { const [, fine, best] = GRADES; return [h('p', null, t`食材卡只有大客人会留下，他在每段路的中间和最后。集够就能升级：同一种 ${fine.need} 张变${fine.name}，用它做的菜卖贵 ${percent(fine.share)}；再集 ${best.need} 张变${best.name}，卖贵 ${percent(best.share)}。`)]; },
     ];
   }
   // Only dishes of venues the player can enter are shown.
   const known = (id) => stageIds.some((stage) => access(stage).open && data.STAGES[stage].recipes.includes(id));
   const dearer = (gain) => h('ul', { class: 'nt-card nk-dearer' }, gain.filter(({ recipe }) => known(recipe)).slice(0, 6).map(({ recipe, from, to }) => h('li', null, h('i', null, dish(recipe)), h('b', null, dishName(recipe)), h('span', null, then(rm(from), rm(to))))));
+  /** The big guests who leave its cards: the furthest ones the player can reach first, then the next one along the road. */
+  function sources(id) {
+    const all = sourcesOf(id, data).map((level) => { const { stage, stageId, index } = stageOfLevel(data, level.id); return { level, number: numberOf(level.id), open: access(stageId).open && levelOpen(getSave(), !!getSettings().unlockAll, stage, index) }; });
+    const reached = all.filter(({ open }) => open), next = all.filter(({ open }) => !open);
+    const rows = [...reached.slice(-2).reverse(), ...next].slice(0, 2);
+    return h('ul', { class: 'nt-card nt-rows nk-from' }, rows.map(({ level, number, open }) => {
+      const { left, most } = plus.guestbook.guestState(getSave(), on.now(), level), { name } = BOSSES[level.boss.who];
+      return h('li', { class: open ? '' : 'is-shut' }, bossPic(level.boss.who, 'ok'), h('b', null, name), h('small', null, open && left <= most ? t`今天还来 ${left} 次` : ''), open ? btn(number, { kind: 'red', name: t`去第 ${number} 关`, go: () => show('intro', { level }) }) : h('span', { class: 'nk-shut' }, glyph('lock'), number));
+    }));
+  }
   function foodWindow(id) {
     const save = getSave(), info = collection.materialInfo(save, id), gain = collection.craftGain(save, id, data), can = info.ready && crafting(save);
     const raise = () => {
@@ -101,6 +113,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     return win(null, close, [
       h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame is-g' + info.grade }, food(id)), h('div', null, h('h2', null, ingredientName(data, id)), h('span', { class: 'nt-tag nk-grade is-g' + info.grade }, GRADES[info.grade].name))),
       info.need !== null && [h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, food(id)), h('div', null, progress(info.cards, info.need, 'is-thin ' + (info.ready ? 'is-green' : '')), h('small', null, t`食材卡 ${info.cards}/${info.need}`)), h('span', { class: 'nt-tag nk-grade is-g' + (info.grade + 1) }, GRADES[info.grade + 1].name)),
+        h('h3', { class: 'ns-where' }, t('谁会留下')), sources(id),
         gain.some(({ recipe }) => known(recipe)) && [h('h3', { class: 'ns-where' }, t('这些菜会卖贵')), dearer(gain)]],
     ], { foot: info.need !== null && btn(t('升级'), { kind: 'red', cls: 'is-big np-wide', go: raise, off: !can && 'soft' }) });
   }

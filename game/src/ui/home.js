@@ -1,12 +1,14 @@
-// The home page: the shop that is worked on in the middle, with the way to the next level under it and one button;
-// below it the shops that earn by themselves, and the side games. And the window of one shop (钱箱, 看店, 扩建).
+// The home page: the shop that is worked on in the middle of its street, presents and letters to its left, 抽卡 and what
+// is bought for the shop to its right, the way to the next level under it and one button; below it the shops that earn
+// by themselves, and the side games. And the window of one shop (钱箱, 看店, 扩建).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion, clamp } from './dom.js';
-import { page, top, pill, round, btn, main, cost, win, heading, progress, pic, face, plus as plusSeat, then, price } from './neat.js';
+import { page, top, pill, btn, main, cost, win, heading, progress, pic, face, plus as plusSeat, then, price } from './neat.js';
 import { personPicture, facePicture, clay, big, longTime, clockText, everySecond } from './lifeparts.js';
 import { stockIcon } from './lifeicons.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
+import { BAG } from '../game/powers.js';
 import { COURT_SHOWN, DELIVERY_SHOWN } from '../upcoming.js';
 import { TOWN, GRAND_FROM, shopPicture } from './townplan.js';
 import { TRIAL } from '../flags.js';
@@ -120,10 +122,10 @@ export function createHome(ctx) {
   function road(level) {
     const { stageId, stage, index } = stageOfLevel(data, level.id);
     if (level.endless) return h('button', { class: 'nh-road is-endless tk-on', type: 'button', onclick: () => on.toMap(stageId) }, pic('clock'), h('b', null, level.name));
-    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...[1, 2].flatMap((part) => chestSlots(data, stageId, part)).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
+    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
     return h('button', { class: 'nh-road tk-on', type: 'button', 'aria-label': t('闯关'), onclick: () => on.toMap(stageId) }, stage.levels.slice(first, first + STEPS).map((one, k) => {
       const i = first + k, done = starsOf(one) > 0, now = one === level, gift = !done && !now && ends.get(one);
-      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' : done ? 'is-done' : '' }, gift ? h('img', { src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now && glyph('check')), h('small', null, levelNumber(data, stageId, i)))];
+      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now && glyph('check')), h('small', null, levelNumber(data, stageId, i)))];
     }));
   }
 
@@ -148,6 +150,14 @@ export function createHome(ctx) {
     return one;
   }
 
+  // 抽卡, with a lock until the first bag; the dot: the free ones of the day are still there
+  function draws(save, free) {
+    if (collection.bagOpen(save, data)) return side('cards', t('抽卡'), () => show('draw'), free && t('今天的免费福袋还没抽'));
+    const { stageId, index } = stageOfLevel(data, BAG.from), one = side('cards', t('抽卡'), () => { sfx('error'); toast(t`「${t('抽卡')}」` + t`第 ${levelNumber(data, stageId, index)} 关开`); });
+    one.classList.add('is-shut');
+    return one;
+  }
+
   function lot(stageId) {
     const stage = data.STAGES[stageId], shop = shopOf(stageId), { open, need } = access(stageId);
     const closed = () => { sfx('tap'); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`); };
@@ -156,12 +166,11 @@ export function createHome(ctx) {
         h('img', { src: shopPicture(stageId, shop), alt: '', draggable: 'false' }), h('b', null, !open && !shop && glyph('lock'), stage.name)),
       shop && bubble(stageId));
   }
-  const game = (picture, name, note, go) => h('button', { class: 'nt-card nh-game tk-on', type: 'button', onclick: go }, h('img', { src: picture, alt: '', draggable: 'false' }), h('span', null, h('b', null, name), h('small', null, note)));
 
-  function stage(level) {
+  function stage(level, low) {
     const save = getSave(), { stageId, stage: here } = stageOfLevel(data, level.id), shop = shopOf(stageId), who = heroRules.figureOf(save) ?? 'chen', stars = starsIn(save, here);
-    return h('div', { class: 'nh-stage' },
-      h('div', { class: 'nh-now' }, h('b', null, here.name), stars > 0 && h('span', { class: 'nt-tag is-star', role: 'img', 'aria-label': t`${stars} 颗星` }, glyph('star'), String(stars))),
+    return h('div', { class: 'nh-stage' + (low ? ' is-low' : '') }, h('i', { class: 'nh-street' }),
+      h('div', { class: 'nh-now' }, h('b', null, here.name), stars > 0 && h('span', { role: 'img', 'aria-label': t`${stars} 颗星` }, glyph('star'), String(stars))),
       h('button', { class: 'nh-shop tk-on', type: 'button', 'aria-label': here.name, 'data-shop': stageId, onclick: () => (shop ? show('venue', { stageId }) : on.toMap(stageId)) },
         h('img', { class: 'nh-shop__pic', src: shopPicture(stageId, shop, true), alt: '', draggable: 'false' }), h('img', { class: 'nh-shop__hero', src: personPicture(who, heroRules.wornLook(save, 'outfit')), alt: '', draggable: 'false' })),
       shop && bubble(stageId));
@@ -180,27 +189,24 @@ export function createHome(ctx) {
       const save = getSave(), level = nextLevel(), current = stageOfLevel(data, level.id).stageId, begun = Object.values(save.stars).some((count) => count > 0), who = heroRules.figureOf(save) ?? 'chen', mine = heroRules.heroLevel(save);
       const opened = daily.openingState(save, data, on.now()), dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
       const others = stageIds.filter((id) => id !== current), trading = stageIds.filter((id) => shopOf(id)), offered = plus.pass.offered(save, data);
-      const games = [
-        COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && game('assets/court/hall.webp', plus.foodcourt.COURT.name, save.court?.best ? t`最高 ${save.court.best} 层` : t('混着卖四样菜'), () => show('court')),
-        DELIVERY_SHOWN && plus.delivery.deliveryOpen(save, data, on.now()) && game('assets/delivery/shift.webp', plus.delivery.DELIVERY.name, t`今天还有 ${plus.delivery.ticketState(save, on.now()).have} 趟`, () => show('delivery')),
-      ].filter(Boolean);
+      const court = COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && side('court', plus.foodcourt.COURT.name, () => show('court'));
+      const delivery = DELIVERY_SHOWN && plus.delivery.deliveryOpen(save, data, on.now()) && side('delivery', plus.delivery.DELIVERY.name, () => show('delivery'));
       ticks = []; tills = [];
       day = daily.dayOf(on.now());
       purse.render(); tickStamina();
-      const inBiz = trading.length > 0 || games.length > 0;
+      const inBiz = trading.length > 0;
       put([
         top(null, { left: [
           h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
           pill('bolt', staminaText, { go: () => show('stamina'), label: t('体力') })],
-        right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), purse.el, round('gear', t('设置'), () => show('settings'))] }),
-        h('div', { class: 'nh-side is-left' }, begun && starter(), begun && (dailyOpen || opened.open) && side('gift', t('领奖'), () => show('daily'), (opened.ready || (dailyOpen && daily.dailyWaiting(save, data, on.now()))) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信'))),
-        h('div', { class: 'nh-side is-right' }, begun && offered && member(), TRIAL && side('shard', t('试玩'), () => show('tryout'))),
-        stage(level),
+        right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), purse.el, h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
+        h('div', { class: 'nh-side is-left' }, begun && starter(), begun && (dailyOpen || opened.open) && side('gift', t('领奖'), () => show('daily'), (opened.ready || (dailyOpen && daily.dailyWaiting(save, data, on.now()))) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), delivery),
+        h('div', { class: 'nh-side is-right' }, begun && draws(save, opened.ready), begun && offered && member(), begun && side('shop', t('装饰'), () => show('myshop', { stageId: current })), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),
+        stage(level, inBiz),
         h('div', { class: 'nh-go' }, begun && road(level), main(t('开档'), () => show('intro', { level }), { cost: playCost }), !begun && h('i', { class: 'nh-hand' }, glyph('hand'))),
         inBiz && h('div', { class: 'nh-biz' },
-          trading.length > 0 && heading(t('我的生意'), h('span', null, t('每小时 '), h('b', null, '+' + big(trading.reduce((sum, id) => sum + shopOf(id).hour, 0)))), offered && btn([!plus.pass.owned(save) && glyph('lock'), t('全部收')], { kind: 'gold', go: collectEvery })),
-          trading.length > 0 && h('div', { class: 'nh-lots' }, others.map(lot)),
-          games.length > 0 && h('div', { class: 'nh-games' }, games)),
+          heading(t('我的生意'), h('span', null, t('每小时 '), h('b', null, '+' + big(trading.reduce((sum, id) => sum + shopOf(id).hour, 0)))), offered && btn([!plus.pass.owned(save) && glyph('lock'), t('全部收')], { kind: 'gold', go: collectEvery })),
+          h('div', { class: 'nh-lots' }, others.map(lot))),
       ], dock('home'));
     },
     next: nextLevel,

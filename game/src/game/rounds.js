@@ -1,9 +1,9 @@
-// The second and third round of a venue: twenty levels made from its tenth. Every one has a theme (who
-// comes, how they order), its own dishes and a name; how hard it is follows from its place (balance.js
-// laterRound). The stars are measured by the robot players and written into the venue's tables.
-import { laterRound, LEVELS_IN_ROUND, SECRET } from './balance.js';
+// The levels of a venue after its tenth, all made from that one. Every one has a theme (who comes, how they
+// order) and its own dishes; how hard it is follows from its place (balance.js laterLevel). Its name and what
+// happens in it: story.js. The stars are measured by the robot players and written into the venue's tables.
+import { laterLevel, CHAPTER, SECRET } from './balance.js';
 
-// What a theme changes: shares of the numbers laterRound gives, and who comes.
+// What a theme changes: shares of the numbers laterLevel gives, and who comes.
 export const THEMES = {
   calm: { name: '街坊日', tip: '今天人不多，客人也有耐心。', customers: 0.9, patience: 1.08, types: ['uncle', 'auntie', 'grandma', 'student'] },
   school: { name: '学生潮', tip: '学生和小朋友多，一来就是一群。', arrive: 0.9, types: ['student', 'kid', 'student', 'auntie', 'kid'] },
@@ -19,16 +19,16 @@ const share = (value) => Math.round(value * 100) / 100, tenth = (value) => Math.
 
 /**
  * @param {string} stageId
- * @param {object[]} first  the ten levels of the first round
- * @param {[string, string, string[], number[]][]} rows  name, theme, dishes (balance.js DISHES_AT_ONCE), stars
+ * @param {object[]} first  the ten levels before them
+ * @param {[string, string[], number[]][]} rows  theme, dishes (balance.js DISHES_AT_ONCE), stars
  */
 export function laterLevels(stageId, first, rows) {
-  const base = first[LEVELS_IN_ROUND - 1];
+  const base = first[CHAPTER - 1];
   const mods = [...new Set(first.flatMap((level) => level.mods))];
-  return rows.map(([name, theme, recipes, stars], i) => {
-    const step = laterRound(i), { tip, types = base.types, ...times } = THEMES[theme];
+  return rows.map(([theme, recipes, stars], i) => {
+    const step = laterLevel(stageId, CHAPTER + i), { tip, types = base.types, ...times } = THEMES[theme];
     return {
-      id: `${stageId}-${LEVELS_IN_ROUND + 1 + i}`, name, theme, recipes, mods: mods.filter((mod) => recipes.includes(mod.split('.')[0])), types, stars,
+      id: `${stageId}-${CHAPTER + 1 + i}`, theme, recipes, mods: mods.filter((mod) => recipes.includes(mod.split('.')[0])), types, stars,
       customers: Math.round(base.customers * step.customers * (times.customers ?? 1)),
       arrive: base.arrive.map((gap) => tenth(gap * step.arrive * (times.arrive ?? 1))),
       maxWaiting: base.maxWaiting,
@@ -40,14 +40,11 @@ export function laterLevels(stageId, first, rows) {
   });
 }
 
-/** 祖传秘方 of a venue (balance.js SECRET), on sale from its second round on. */
+/** 祖传秘方 of a venue (balance.js SECRET), on sale once its tenth level is passed. */
 export function houseSecret(stageId, levels) {
-  const first = SECRET.first[stageId] ?? levels[LEVELS_IN_ROUND - 1].stars[2] * SECRET.cost;
+  const first = SECRET.first[stageId] ?? levels[CHAPTER - 1].stars[2] * SECRET.cost;
   return {
-    id: 'secret', name: '祖传秘方', desc: '全部菜都更好吃，也卖得更贵', from: levels[LEVELS_IN_ROUND].id,
+    id: 'secret', name: '祖传秘方', desc: '全部菜都更好吃，也卖得更贵', from: levels[CHAPTER].id,
     levels: Array.from({ length: SECRET.steps }, (_, i) => ({ cost: Math.round((first * (1 + SECRET.more * i)) / 10) * 10, effect: { priceMul: SECRET.share } })),
   };
 }
-
-/** Which round a level belongs to, by its index in the venue: 0, 1, 2. */
-export const roundOf = (index) => Math.floor(index / LEVELS_IN_ROUND);

@@ -6,6 +6,8 @@ import { giftTile } from './got.js';
 import { mergeGifts } from '../game/codes.js';
 import { stageOfLevel } from './venues.js';
 import { packetIcon } from './skillicons.js';
+import { BOSSES } from '../game/boss.js';
+import { bossPic } from './bosspic.js';
 import { levelNumber } from '../game/growth.js';
 import { upgradesOn } from '../game/save.js';
 import { DECOR_NAMES } from '../art/front/names.js';
@@ -70,6 +72,13 @@ export function createBill(ctx, of) {
     const things = [...(gifts ?? []).filter(({ kind }) => !['money', 'use'].includes(kind)), ...(gained?.chest?.gifts ?? []), ...(gained?.presents ?? [])];
     return [tips > 0 && tile([packetIcon(), rm(tips, 0), t('红包')]), ...mergeGifts(things).map((gift) => tile(giftTile(data, icons, gift)))];
   }
+  /** The big guest: content, with the cards he leaves; or gone, with what that took off the takings. */
+  function bossRow(guest) {
+    if (!guest) return null;
+    const { who, won, left, taken, gift } = guest, card = gift && giftTile(data, icons, gift);
+    return h('div', { class: 'nx-boss' + (won ? '' : ' is-gone') }, bossPic(who, won ? 'joy' : 'mad'), h('div', null, h('b', null, BOSSES[who].name), h('span', null, won ? t`吃得满意 ${Math.round(left * 100)}%` : t('等不及，走了'))),
+      won ? card && h('p', null, h('i', null, card[0]), h('b', null, card[1]), h('small', null, gift.kind === 'card' ? t`${card[2]}卡` : t`${card[2]}碎片`)) : taken > 0 && h('em', null, `−${rm(taken, 0)}`));
+  }
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
   const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`))];
 
@@ -81,7 +90,7 @@ export function createBill(ctx, of) {
   }
 
   /* ----------------------------------------------------------- the window */
-  function sheet({ stars = null, name, amount, unit = null, best = false, bar = null, near = null, facts, got, notes: lines = [], tip: helps = null, foot, happy }) {
+  function sheet({ stars = null, name, amount, unit = null, best = false, bar = null, near = null, facts, boss = null, got, notes: lines = [], tip: helps = null, foot, happy }) {
     const stamps = stars === null ? null : [0, 1, 2].map((i) => h('i', { class: 'nx-star' }, glyph('star')));
     stamps?.slice(0, stars).forEach((stamp, i) => later(() => { stamp.classList.add('is-on'); sfx('star'); }, STAR_FIRST_MS + i * STAR_EVERY_MS));
     const sum = h('b', null, typeof amount === 'number' ? rm(0, 0) : amount), told = lines.filter(Boolean), helpEl = helps && tipRow(helps);
@@ -95,7 +104,7 @@ export function createBill(ctx, of) {
         h('p', { class: 'nx-name' }, name), h('p', { class: 'nx-sum' }, sum, unit, best && h('span', { class: 'nt-tag is-red' }, t('新纪录'))),
         bar && progress(bar[0], bar[1]), near && h('p', { class: 'nx-near' }, near),
         h('div', { class: 'nt-card nx-facts' }, facts.map(([value, label, bad]) => h('div', { class: bad ? 'is-bad' : '' }, h('b', null, String(value)), h('span', null, label)))),
-        h('ul', { class: 'nx-got' }, got.flat().filter(Boolean)),
+        boss, h('ul', { class: 'nx-got' }, got.flat().filter(Boolean)),
         told.length > 0 && h('div', { class: 'nx-notes' }, told),
         helpEl, h('div', { class: 'nl-go' }, foot)))));
   }
@@ -111,7 +120,7 @@ export function createBill(ctx, of) {
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,
       bar: goal !== undefined && [run.money, goal], near: goal !== undefined && [t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就一颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就两颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就三颗星`][run.stars],
       facts: [[run.served, t('上菜')], [run.lost, t('跑掉'), run.lost > 0], [run.burnt, t('烧焦'), run.burnt > 0]],
-      got: [coinTile(reward.coins), xpTile(gained), decorTile(news?.decor), giftTiles(gifts, gained)], notes: notes(gained),
+      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), decorTile(news?.decor), giftTiles(gifts, gained)], notes: notes(gained),
       tip: goal === undefined ? null : { stageId }, foot: [(canGoOn || moveOn) && again(), main(onward.label, go)] });
   }
   function ofEndless({ level, result: run, reward, gifts, gained }) {

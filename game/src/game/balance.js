@@ -10,33 +10,48 @@
 //   - Three stars ask twice what two ask, two twice what one asks. What they ask depends on the number
 //     of the level in the whole game (its place on the road), never on how many levels there are: new
 //     venues change nothing about the old ones.
-//   - Fifteen venues of three rounds of ten levels, one venue after the other: 450 levels, three new ones a
-//     day, five months to level 100. A new venue starts from venuePlan(n); then the robot players try it
-//     and say what its stars must be: `node tools/simtest.cjs --suggest`.
+//   - Fifteen venues of three rounds, one venue after the other: 40 levels, then 75, then 90 in each: 1285 levels,
+//     three new ones a day. Level 100 with the tenth venue, level 150 with the last. A new venue starts from
+//     venuePlan(n); then the robot players try it and say what its stars must be: `node tools/simtest.cjs --suggest`.
 
 /* -------------------------------------------------------------- the road */
 
-export const MAX_LEVEL = 100;
-export const VENUES = 15, ROUNDS = 3, LEVELS_IN_ROUND = 10, LEVELS_IN_VENUE = ROUNDS * LEVELS_IN_ROUND;
+export const MAX_LEVEL = 150;
+export const VENUES = 15, ROUNDS = 3;
+export const CHAPTER = 10;                                       // levels that belong together: every third one of them brings something (growth.js)
+const ROUND_ENDS = [[10, 25, 40], [20, 45, 75], [30, 60, 90]];   // the last level of each round: first venue, second, all others
+const PLACE = { hawker: 1, kopitiam: 2 };
+const endsOf = (n) => ROUND_ENDS[Math.min(n, ROUND_ENDS.length) - 1];
+/** The last level (its number in the venue) of each of a venue's three rounds. */
+export const roundEnds = (stageId) => endsOf(PLACE[stageId] ?? ROUND_ENDS.length);
+export const levelsIn = (stageId) => roundEnds(stageId).at(-1);
+/** Which round a level belongs to, by its index in the venue: 0, 1, 2; and the index a round begins with. */
+export const roundOf = (stageId, index) => roundEnds(stageId).findIndex((end) => index < end);
+export const roundStart = (stageId, round) => (round ? roundEnds(stageId)[round - 1] : 0);
+/** Levels of the whole game before venue `n` (1 to 15) begins. */
+export const levelsBefore = (n) => Array.from({ length: n - 1 }, (_, i) => endsOf(i + 1).at(-1)).reduce((sum, count) => sum + count, 0);
+/** The levels in which a big guest comes: in the middle and at the end of every round. [number in the venue, big = the end of a round] */
+export const bossLevels = (stageId) => roundEnds(stageId).flatMap((end, round, ends) => { const from = round ? ends[round - 1] : 0; return [[from + Math.ceil((end - from) / 2), false], [end, true]]; });
 // So many dishes come up in one level at the most, by the place of the venue on the road: one more with each venue, four for good.
 export const DISHES_AT_ONCE = [2, 3, 4];
 export const dishesAtOnce = (venue) => DISHES_AT_ONCE[Math.min(venue, DISHES_AT_ONCE.length - 1)];
-export const NEW_LEVELS_A_DAY = 3;                               // a venue in ten days: 90 levels and level 50 in the first month
-/** The day (0 = the first) on which the ordinary player comes to level `n` of the game, 1 to 450. */
+export const NEW_LEVELS_A_DAY = 3;                               // the first venue in 13 days, the second in 25, the others in 30 each
+/** The day (0 = the first) on which the ordinary player comes to level `n` of the game, counted from the very first. */
 export const dayOf = (n) => (n - 1) / NEW_LEVELS_A_DAY;
 export const DAILY_XP = 660;                                     // of an ordinary player: about 32 levels and all daily tasks, an hour
-const DAYS_AT_50 = 30;                                           // the wish: 50 after a month, 70 after two, 80 after three, 100 after five
-/** Days it takes from one level to the next: quicker than quick at first, then ever slower and never a sudden wall. */
+const CAP_FIRST = 100, CAP_STEP = 10, CAP_FROM = 10;              // up to 100 for all; every venue finished from the tenth on opens ten more
+const DAYS_TO_CAP = levelsBefore(CAP_FROM + 1) / NEW_LEVELS_A_DAY;  // the tenth venue finished: nine months
+/** The highest level the 头家 can have with so many venues finished. */
+export const levelCap = (venuesDone) => Math.min(MAX_LEVEL, CAP_FIRST + CAP_STEP * Math.max(0, venuesDone - CAP_FROM + 1));
+/** Days it takes from one level to the next: quicker than quick at first, then ever slower and never a sudden wall. From 100 on ten to a venue. */
 export function daysFor(level) {
-  if (level < 50) return DAYS_AT_50 * ((level / 49) ** 2 - ((level - 1) / 49) ** 2);
-  if (level < 70) return 1.22 + (level - 50) * 0.034;
-  if (level < 80) return 2.1 + (level - 70) * 0.12;
-  return 3.25 - (level < 90 ? 0.15 : 0);
+  if (level >= CAP_FIRST) return endsOf(CAP_FROM).at(-1) / NEW_LEVELS_A_DAY / CAP_STEP;
+  return DAYS_TO_CAP * ((level / (CAP_FIRST - 1)) ** 2 - ((level - 1) / (CAP_FIRST - 1)) ** 2);
 }
 /** What a finished level brings: more for more stars, a little even when it failed, extra the first time. */
 export const PLAY_XP = { base: 8, star: 4, first: 20, endlessMax: 12 };
 
-/** What the ordinary player has become when he comes to level `n` of the game (1 to 450) for the first time. */
+/** What the ordinary player has become when he comes to level `n` of the game for the first time. */
 export function expectedAt(n) {
   const day = dayOf(n);
   let level = 1, gone = 0;
@@ -115,7 +130,7 @@ export const askOf = () => ASK;
  * whoever buys what the shop sells and makes no mistake has three stars there without a point spent, a skill or gear.
  * Half of it from the second venue on.
  */
-export const growthAsked = (n) => (n <= LEVELS_IN_VENUE ? 0 : 0.5);
+export const growthAsked = (n) => (n <= levelsBefore(2) ? 0 : 0.5);
 /** [1 star, 2 stars, 3 stars] for a wanted third star: 50, 100, 200. Rounded down to numbers that read well, halves and quarters too. */
 export function starsFor(wanted) {
   const step = wanted < 80 ? 4 : wanted < 200 ? 8 : wanted < 800 ? 20 : wanted < 2000 ? 40 : 100, three = Math.floor(wanted / step) * step;
@@ -124,16 +139,19 @@ export function starsFor(wanted) {
 
 /* ------------------------------------------------------------ new levels */
 
+const LONG = 40, HARDER = 0.12;
 /**
- * The second and third round of a venue, level `i` (0 to 19) of the twenty, as shares of the venue's tenth level
- * (rounds.js puts them on it): it starts a little easier than that one and ends harder.
+ * Every level of a venue after its tenth, by its index there, as shares of the tenth (rounds.js puts them on it): the way starts a
+ * little easier than that one and ends harder, a bit more so in the longer venues, whose players have grown more by then.
+ * Inside every ten levels it swells: after a hard end the next ten begin with a breath.
  */
-export function laterRound(i) {
-  const way = i / (LEVELS_IN_ROUND * (ROUNDS - 1) - 1);
+export function laterLevel(stageId, index) {
+  const count = levelsIn(stageId), top = 1 + HARDER * Math.min(1, (count - LONG) / (levelsIn() - LONG));
+  const swell = ((index % CHAPTER) / (CHAPTER - 1) - 0.5) * 0.16, way = Math.max(0, ((index - CHAPTER) / (count - 1 - CHAPTER)) * top + swell * (index === count - 1 ? 0 : 1));
   return { customers: 0.72 + 0.28 * way, arrive: 1.05 - 0.25 * way, patience: 1.06 - 0.16 * way, twoItems: 0.8 + 0.5 * way, mods: 0.8 + 0.4 * way };
 }
 /**
- * 祖传秘方, the upgrade that carries a venue through its later rounds: every step makes all its dishes a little dearer.
+ * 祖传秘方, the upgrade that carries a venue on after its tenth level: every step makes all its dishes a little dearer.
  * first: what the first step costs in the venues there are; each further one `more` of that on top.
  * cost: for a venue not in that list, the first step as a share of what three stars ask in its tenth level.
  */
@@ -148,7 +166,7 @@ const VENUE_STEP = 1.15;
  * numbers that keep the game's pace. The robot players then say what the stars of each level must be.
  */
 export function venuePlan(n) {
-  const more = VENUE_STEP ** (n - LAST_BUILT.n), first = (n - 1) * LEVELS_IN_VENUE + 1, last = n * LEVELS_IN_VENUE, from = expectedAt(first), to = expectedAt(last);
+  const more = VENUE_STEP ** (n - LAST_BUILT.n), first = levelsBefore(n) + 1, last = levelsBefore(n + 1), from = expectedAt(first), to = expectedAt(last);
   const nice = (value) => { const step = 10 ** Math.floor(Math.log10(value) - 1); return Math.round(value / step) * step; };
   const three = (share, level) => starsFor(LAST_BUILT.tenth * more * share * askOf(level))[2];
   return {

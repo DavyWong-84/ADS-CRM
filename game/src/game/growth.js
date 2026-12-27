@@ -3,12 +3,12 @@
 // from save.stars, so a replay with more stars changes the shop at once. Only which of the earned
 // versions hangs there is the player's choice (save.decor).
 //
-//   - a venue has three rounds of ten levels (balance.js). Every third level of a round brings something,
-//     how much of it depends on the stars of those three levels together (VERSION_STARS): in the first
-//     round a decoration for the shop, in the two after it a chest (collection.js roundChest).
-//   - the first round done, the venue begins to trade (business.js), each further one makes it earn more.
+//   - a venue's three rounds are 40 to 90 levels long (balance.js roundEnds). In every ten of them the third, sixth and
+//     ninth bring something, how much of it depends on the stars of those three levels together (VERSION_STARS): in the
+//     first ten a decoration for the shop, in all others a chest (collection.js roundChest).
+//   - all three rounds done, the venue begins to trade (business.js).
 //   - the venue's last level is followed by the big renovation: the shop becomes the next venue.
-import { LEVELS_IN_ROUND, LEVELS_IN_VENUE } from './balance.js';
+import { CHAPTER, roundEnds, levelsIn } from './balance.js';
 
 const LEVELS_PER_DECOR = 3;
 /** Stars of the three levels together that bring the ordinary, the better and the best version. */
@@ -22,12 +22,12 @@ const starsOf = (save, level) => save.stars[level.id] ?? 0;
  * @returns {{id: string, stageId: string, at: number, levels: object[]}[]}  at = index of the level that brings it
  */
 export const decorSlots = (data, stageId) => partsOf(data, stageId, 0);
-/** The chests of its second and third round, in the same shape. */
-export const chestSlots = (data, stageId, round) => partsOf(data, stageId, round);
+/** The chests of all its other levels, in the same shape. */
+export const chestSlots = (data, stageId) => Array.from({ length: Math.ceil(data.STAGES[stageId].levels.length / CHAPTER) - 1 }, (_, i) => partsOf(data, stageId, i + 1)).flat();
 
-function partsOf(data, stageId, round) {
-  const from = round * LEVELS_IN_ROUND, levels = data.STAGES[stageId].levels.slice(from, from + LEVELS_IN_ROUND), slots = [];
-  for (let end = LEVELS_PER_DECOR; end < levels.length; end += LEVELS_PER_DECOR) {
+function partsOf(data, stageId, chapter) {
+  const from = chapter * CHAPTER, levels = data.STAGES[stageId].levels.slice(from, from + CHAPTER), slots = [];
+  for (let end = LEVELS_PER_DECOR; end < CHAPTER && end <= levels.length; end += LEVELS_PER_DECOR) {
     slots.push({ id: `${stageId}-${from + end}`, stageId, at: from + end - 1, levels: levels.slice(end - LEVELS_PER_DECOR, end) });
   }
   return slots;
@@ -96,20 +96,22 @@ export function stageOpen(save, stageId, data) {
 }
 
 const STARS_ONCE_ASKED = 10;
+const ROAD_NOW = levelsIn();
 /**
  * For saves from before: the venues that were open by the rule of that time stay open. In the first
- * version ten stars in the venue before opened one, later its tenth level, when it had no more than ten.
+ * version ten stars in the venue before opened one, later its tenth level, when it had no more than ten, then its thirtieth.
  * True when the save was changed.
  */
 export function keepOpened(save, data) {
-  if (save.opened && save.road >= LEVELS_IN_VENUE) return false;
+  if (save.opened && save.road >= ROAD_NOW) return false;
+  const last = save.opened ? save.road : CHAPTER;       // levels a venue had then
   const open = data.STAGE_ORDER.filter((id) => {
-    const { unlock } = data.STAGES[id] ?? {}, from = unlock && data.STAGES[unlock.stage]?.levels.slice(0, LEVELS_IN_ROUND);
+    const { unlock } = data.STAGES[id] ?? {}, from = unlock && data.STAGES[unlock.stage]?.levels.slice(0, last);
     if (!from) return false;
     return (!save.opened && from.reduce((sum, level) => sum + starsOf(save, level), 0) >= STARS_ONCE_ASKED) || starsOf(save, from.at(-1)) > 0;
   });
   save.opened = [...new Set([...(save.opened ?? []), ...open])];
-  save.road = LEVELS_IN_VENUE;
+  save.road = ROAD_NOW;
   return true;
 }
 
@@ -117,11 +119,9 @@ export function keepOpened(save, data) {
  * How many rounds of a venue are done (their last level has a star): 0 to 3. Levels are named by the venue
  * and their number in it.
  */
-export function roundsDone(save, stageId) {
-  let done = 0;
-  while (save.stars[`${stageId}-${(done + 1) * LEVELS_IN_ROUND}`] > 0) done++;
-  return done;
-}
+export const roundsDone = (save, stageId) => { const open = roundEnds(stageId).findIndex((end) => !(save.stars[`${stageId}-${end}`] > 0)); return open < 0 ? roundEnds(stageId).length : open; };
+/** Venues finished, whatever their names. */
+export const venuesDone = (save) => Object.keys(save.stars).filter((id) => { const [, stageId, number] = /^(.+)-(\d+)$/.exec(id) ?? []; return save.stars[id] > 0 && Number(number) === levelsIn(stageId); }).length;
 
 /**
  * What a chest holds by now: { stars, got }, got = how many of its three parts (VERSION_STARS), and next, the stars the next one asks for.

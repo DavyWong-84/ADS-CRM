@@ -23,7 +23,7 @@ const EMBLEMS = {
 const emblem = (id) => { const box = h('span', { class: 'nv-emblem', 'aria-hidden': 'true' }); box.innerHTML = `<svg viewBox="0 0 96 94">${EMBLEMS[id]}</svg>`; return box; };
 
 /** @param {object} ctx  see createMenus (menus.js) */
-export function createPass({ data, icons, plus, on, getSave, closeSheet, show, sfx }) {
+export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx }) {
   const rules = plus.pass, { STAMINA } = plus.daily, { SWAP } = plus.gems;
   const sheet = () => (GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []);
   // what only this card can do: [icon, words, how much more]
@@ -61,30 +61,31 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, s
 
   /* ------------------------------------------------- on the card of a level */
   // 「扫 1 次」 and 「扫 10 次」, or as often as the stamina lasts. null: not for this level. `host()`: the page (.nt) it stands on.
-  function sweepRow(level, host) {
+  function sweepRow(level, host, redraw = null) {
     const save = getSave();
     if (!rules.offered(save, data) && !save.sweeps) return null;
-    const { has, ready, times, cards } = rules.sweepState(save, data, on.now(), level);
+    const { has, ready, left, times, cards } = rules.sweepState(save, data, on.now(), level);
     if (!ready) return null;
-    const many = has && times > 1 ? times : rules.SWEEP.many;
-    const one = (count) => btn([!has && h('span', { class: 'nv-lock' }, glyph('lock')), t`扫 ${count} 次`, pic('bolt', null), h('small', null, String(STAMINA.level * count))], { off: has && count > times && 'soft', name: has ? null : t`扫 ${count} 次` + t('，') + t('终身卡'), go: () => go(level, count, host) });
-    const withCard = () => btn([t`扫 ${1} 次`, pic(sweepIcon(), null), h('small', null, `×${cards}`)], { name: t('用一张扫荡卡'), go: () => go(level, 1, host, true) });
-    return h('div', { class: 'nv-sweeps' }, cards > 0 ? withCard() : one(1), one(many));
+    if (!left) return level.boss ? null : h('div', { class: 'nv-sweeps' }, h('span', { class: 'nv-spent' }, t('今天扫完了，明天再来')));
+    const many = has && times > 1 ? times : Math.max(1, Math.min(left, rules.SWEEP.many));
+    const one = (count) => btn([!has && h('span', { class: 'nv-lock' }, glyph('lock')), t`扫 ${count} 次`, pic('bolt', null), h('small', null, String(STAMINA.level * count))], { off: has && count > times && 'soft', name: has ? null : t`扫 ${count} 次` + t('，') + t('终身卡'), go: () => go(level, count, host, false, redraw) });
+    const withCard = () => btn([t`扫 ${1} 次`, pic(sweepIcon(), null), h('small', null, `×${cards}`)], { name: t('用一张扫荡卡'), go: () => go(level, 1, host, true, redraw) });
+    return h('div', { class: 'nv-sweeps' }, cards > 0 ? withCard() : one(1), many > 1 && one(many));
   }
   // how often there is stamina for it changes with every sweep
-  const refresh = (level, host) => host().querySelector('.nv-sweeps')?.replaceWith(sweepRow(level, host));
-  function go(level, count, host, card = false) {
+  const refresh = (level, host, redraw) => { if (redraw) redraw(); else host().querySelector('.nv-sweeps')?.replaceWith(sweepRow(level, host) ?? ''); };
+  function go(level, count, host, card = false, redraw = null) {
     const { has, times } = rules.sweepState(getSave(), data, on.now(), level);
     if (!has && !card) { sfx('tap'); show('pass'); return; }
     if (!card && count > times) { sfx('error'); show('stamina', { need: true }); return; }
     const res = on.sweep(level.id, count, card);
     if (!res.ok) { sfx('error'); return; }
     sfx('win');
-    refresh(level, host);
+    refresh(level, host, redraw);
     const place = host(), after = rules.sweepState(getSave(), data, on.now(), level), again = card ? Math.min(1, after.cards) : Math.min(count, after.times), close = () => box.remove();
     place.querySelector(':scope > .nt-dim.is-sweep')?.remove();
     const box = gotWindow({ data, icons, title: t`扫了 ${res.times} 次`, close, more: [[clay('coin'), `+${big(res.coins)}`, t('金币')], [clay('hat'), `+${res.xp}`, t('经验')]], gifts: res.gifts,
-      foot: [btn(t('收下'), { kind: again ? '' : 'red', cls: 'is-big', go: close }), again > 0 && btn(t`再扫 ${again} 次`, { kind: 'red', cls: 'is-big', go: () => go(level, again, host, card) })] });
+      foot: [btn(t('收下'), { kind: again ? '' : 'red', cls: 'is-big', go: close }), again > 0 && btn(t`再扫 ${again} 次`, { kind: 'red', cls: 'is-big', go: () => go(level, again, host, card, redraw) })] });
     box.classList.add('is-sweep', 'nt-explain');
     place.append(box);
     cheerFor(place);

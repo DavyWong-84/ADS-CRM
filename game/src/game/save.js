@@ -6,7 +6,7 @@ import { cleanFace, cleanMet } from './portrait.js';
 import { stageOpen } from './growth.js';
 import { incomeShare, CHARACTER_ORDER } from './hero.js';
 import { STAFF_ATTRS } from './staff.js';
-import { LEVELS_IN_VENUE } from './balance.js';
+import { levelsIn } from './balance.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
@@ -31,12 +31,12 @@ export function defaultSave() {
     decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
     layouts: {},     // per venue, how the counter is set out (layouts.js)
     opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
-    road: LEVELS_IN_VENUE,     // levels a venue had when the save was last brought up to date (growth.js keepOpened)
+    road: levelsIn(),     // levels the longest venues had when the save was last brought up to date (growth.js keepOpened)
     // skills, cards, looks and records (collection.js)
-    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {} },
+    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
     hero: { who: null, xp: 0, spent: {}, talent: 1, face: null },                  // hero.js; who: null until one of the four is chosen
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
-    daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0 },
+    daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} },
     gifts: 0,
     pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 },     // 终身卡, 月卡, VIP 8 小时卡 (cards.js)
     sweeps: 0,                                                          // 扫荡卡 (pass.js)
@@ -100,7 +100,7 @@ function readSave(text) {
   save.road = count(raw.road) ?? 10;
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
-    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed']) save.kit[key] = cleanMap(raw.kit[key], count);
+    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed', 'guests']) save.kit[key] = cleanMap(raw.kit[key], count);
     // looks used to be found whole, each by itself
     for (const [look, [slot, level]] of Object.entries(FOUND_LOOKS)) if (isRecord(raw.kit.looks) && raw.kit.looks[look] === true) save.kit.gear[slot] = Math.max(save.kit.gear[slot] ?? 0, level);
     save.kit.wear = cleanMap(raw.kit.wear, word);
@@ -111,8 +111,8 @@ function readSave(text) {
   }
   if (isRecord(raw.stamina)) save.stamina = { have: count(raw.stamina.have) ?? null, at: amount(raw.stamina.at) ?? 0 };
   if (isRecord(raw.daily)) {
-    const { day, done, chests, gift, snacks, swaps } = raw.daily;
-    save.daily = { day: word(day) ?? '', done: cleanMap(done, amount), chests: Array.isArray(chests) ? chests.map((taken) => taken === true) : [], gift: gift === true, snacks: count(snacks) ?? 0, swaps: count(swaps) ?? 0 };
+    const { day, done, chests, gift, snacks, swaps, runs } = raw.daily;
+    save.daily = { day: word(day) ?? '', done: cleanMap(done, amount), chests: Array.isArray(chests) ? chests.map((taken) => taken === true) : [], gift: gift === true, snacks: count(snacks) ?? 0, swaps: count(swaps) ?? 0, runs: cleanMap(runs, count) };
   }
   save.gifts = count(raw.gifts) ?? 0;
   if (isRecord(raw.mail)) {

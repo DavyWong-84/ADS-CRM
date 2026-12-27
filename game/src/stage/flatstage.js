@@ -2,6 +2,7 @@
 // (assets/kitchen) instead of 3D. It offers what stage.js offers while a level is played, so the game
 // and its overlay do not know the difference; createKitchen() below hands every call to the right one.
 //   where everything stands: flatplan.js     what it looks like: flat.css     steam, sparks, drops: flatfx.js
+import { bossSheet } from '../ui/bosspic.js';
 import { flatPlan, WOK, TRAY_RATIO } from './flatplan.js';
 import { createFx } from './flatfx.js';
 import { customerSpots } from './people2d.js';
@@ -46,6 +47,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   const fx = createFx(fxCanvas);
   const view = { w: 1, h: 1, top: 0, bottom: 0 };
   let b = null, plan = null, time = 0, hinted = null;
+  let big = null;      // the big guest: { who, el, face, mood, greet, leaving, sway }
 
   /* ---------------------------------------------------------------- building */
 
@@ -71,6 +73,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     }
     const kept = clamp(loadout.holds || 0, 0, 3);
     for (let i = 0; i < kept; i++) { const el = div('fk-hold', pic(DIR + 'shelf.webp', 'fk-hold__stand')); shelf.append(el); b.holds.push({ el, plate: null }); }
+    if (level.boss) { const one = new Image(); one.src = bossSheet(level.boss.who); b.soon.push(one); }
     // everything this level can show is fetched now, so that nothing appears late in the pan
     for (const id of level.recipes) {
       const { station, steps, mods = {} } = data.RECIPES[id], looks = new Set([id, ...Object.keys(mods).map((mod) => lookOf(id, [mod]))]), raw = [...steps, ...Object.entries(mods).filter(([mod, { add }]) => add && level.mods.includes(`${id}.${mod}`)).map(([, { add }]) => add)];
@@ -94,7 +97,8 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function clear() {
     for (const layer of [people, shelf, stoves, trayBox, flying]) layer.replaceChildren();
     fx.clear();
-    b = null; plan = null; hinted = null;
+    b = null; plan = null; hinted = null; big = null;
+    root.classList.remove('is-boss');
   }
 
   // Puts everything where the plan says; again whenever the screen or the layout changes.
@@ -121,6 +125,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     });
     b.holds.forEach((hold, i) => { Object.assign(hold, plan.holds[i]); box(hold.el, hold.x, hold.y, hold.r * 2, hold.r * 1.44); });
     for (const guest of b.guests.values()) stand(guest);
+    standBig();
   }
 
   function resize(w, h, safe = {}) {
@@ -175,6 +180,42 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     guest.el.animate(steps, { duration: happy ? 980 : 860, easing: 'ease-in', fill: 'forwards' }).onfinish = gone;
   }
 
+  /* ------------------------------------------------------- the big guest */
+  // He stands alone in the middle; his orders are customers of the engine without a body of their own.
+
+  function standBig() { if (big) { const { x, y, w } = plan.boss; box(big.el, x, y - w / 2, w, w); } }
+  function bigMood(mood) { if (big && big.mood !== mood) { big.mood = mood; big.el.dataset.mood = mood; } }
+  const mouth = () => ({ x: plan.boss.x, y: plan.boss.y - plan.boss.w * 0.4 });
+
+  function bigComes(who) {
+    const face = div('fk-boss__pic'), el = div('fk-boss', face);
+    face.style.backgroundImage = `url('${bossSheet(who)}')`;
+    people.append(el);
+    big = { who, el, face, mood: '', greet: 2.6, leaving: false, sway: 0 };
+    root.classList.add('is-boss');
+    bigMood('ok');
+    standBig();
+    if (calm()) return;
+    face.animate([
+      { transform: 'translate(120%, 6%) rotate(5deg)' }, { transform: 'translate(78%, -5%) rotate(-4deg)', offset: 0.2 }, { transform: 'translate(44%, 4%) rotate(4deg)', offset: 0.4 },
+      { transform: 'translate(12%, -7%) rotate(-3deg)', offset: 0.62 }, { transform: 'translate(0, 0) scale(1.1, 0.9)', offset: 0.78 }, { transform: 'scale(0.96, 1.05)', offset: 0.9 }, { transform: 'none' },
+    ], { duration: 1150, easing: 'ease-out' });
+    setTimeout(() => { if (b && big?.el === el) { counter.animate([0, 5, -3, 2, 0].map((y) => ({ transform: `translateY(${y}px)` })), { duration: 260 }); fx.burst('star', plan.boss.x, plan.boss.y - plan.boss.w * 0.5, 18, plan.boss.w * 0.3); } }, 900);
+  }
+
+  function bigLeaves(happy) {
+    if (!big || big.leaving) return;
+    big.leaving = true;
+    bigMood(happy ? 'joy' : 'mad');
+    root.classList.remove('is-boss');
+    if (happy) fx.burst('star', plan.boss.x, plan.boss.y - plan.boss.w * 0.6, 26, plan.boss.w * 0.32);
+    if (calm()) return;
+    big.face.animate(happy
+      ? [{ transform: 'none' }, { transform: 'translateY(-9%) rotate(-3deg)', offset: 0.16 }, { transform: 'none', offset: 0.32 }, { transform: 'translateY(-9%) rotate(3deg)', offset: 0.48 }, { transform: 'none', offset: 0.64 }, { transform: 'translate(-130%, 8%) rotate(-4deg)' }]
+      : [{ transform: 'none' }, { transform: 'translateX(-4%) rotate(-2deg)', offset: 0.1 }, { transform: 'translateX(4%) rotate(2deg)', offset: 0.2 }, { transform: 'translateX(-4%) rotate(-2deg)', offset: 0.3 }, { transform: 'none', offset: 0.42 }, { transform: 'translate(130%, 10%) rotate(5deg)' }],
+    { duration: happy ? 1500 : 1300, easing: 'ease-in', fill: 'forwards' });
+  }
+
   /* ----------------------------------------------------------------- flights */
 
   // A picture on its way: from and to are { x, y, w }, up = how high above the straight line it goes.
@@ -201,8 +242,12 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     if (!b) return;
     const slot = b.slotById.get(evt.slotId ?? evt.from), guest = evt.uid != null ? b.guests.get(evt.uid) : null;
     switch (evt.type) {
-      case 'customerArrive': arrive(evt.customer); break;
-      case 'greet': if (guest) { guest.greet = 1.4; press(guest.face, 0.9); } break;
+      case 'customerArrive': if (evt.customer.boss) big && (big.greet = 1); else arrive(evt.customer); break;
+      case 'bossCome': bigComes(evt.who); break;
+      case 'bossRound': if (big) { big.greet = 1.6; press(big.face, 0.94); } break;
+      case 'bossGlad': bigLeaves(true); break;
+      case 'bossLeft': bigLeaves(false); break;
+      case 'greet': if (evt.boss) { if (big) { big.greet = 1.6; press(big.face, 0.94); } } else if (guest) { guest.greet = 1.4; press(guest.face, 0.9); } break;
       case 'customerPaid': if (guest) leave(guest, true); break;
       case 'customerLost': if (guest) leave(guest, false); break;
       case 'customerGone': if (guest && !guest.leaving) { guest.el.remove(); b.guests.delete(evt.uid); if (b.atPos[guest.pos] === guest) b.atPos[guest.pos] = null; } break;
@@ -243,6 +288,13 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
       case 'itemServed': {
         const kept = /^hold:/.test(evt.from ?? '') ? b.holds[Number(evt.from.slice(5))] : null, from = kept ? { x: kept.x, y: kept.y, w: kept.r * 1.7 } : slot ? plateIn(slot) : null;
         if (kept) { kept.plate?.remove(); kept.plate = null; }
+        if (!guest && big && from) {      // straight into his mouth
+          fly(plateOf(evt.dish), 1, from, { ...mouth(), w: plan.boss.w * 0.3 }, { dur: 460, up: 60 * plan.s, swell: 0.5, turn: 360, done: () => {
+            if (!b || !big) return;
+            if (!big.leaving) { big.greet = evt.perfect ? 1.9 : 1.1; press(big.face, 0.93); }
+            fx.burst(evt.perfect ? 'star' : 'steam', mouth().x, mouth().y, evt.perfect ? 16 : 4, plan.head * 1.2);
+          } });
+        }
         if (!guest || !from) break;
         const w = plan.head * 1.75, to = { x: guest.x, y: plan.counterY - plan.head * 0.5, w };
         fly(plateOf(evt.dish), 1, from, to, {
@@ -351,6 +403,14 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
         if (!frozen && !calm()) { const k = Math.sin(time * (guest.mood === 'mad' ? 9 : 2.1) + guest.sway); guest.el.style.transform = `translateY(${(k * 1.6).toFixed(1)}px) rotate(${(Math.sin(time * 1.3 + guest.sway) * (guest.mood === 'mad' ? 2.2 : 1.2)).toFixed(2)}deg)`; }
       }
     }
+    if (big && state?.boss) {
+      big.greet -= dt;
+      if (!big.leaving) {
+        const { phase, left } = state.boss;
+        bigMood(big.greet > 0 ? (phase === 'comes' ? 'ok' : 'joy') : left > 0.5 ? 'ok' : left > 0.22 ? 'wait' : 'mad');
+        if (!(state.skills && state.skills.on.freeze > 0) && !calm()) { const mad = big.mood === 'mad', k = Math.sin(time * (mad ? 10 : 2)); big.el.style.transform = `translateY(${(k * 2).toFixed(1)}px) rotate(${(Math.sin(time * 1.2) * (mad ? 1.6 : 0.7)).toFixed(2)}deg)`; }
+      }
+    }
     fx.frame(dt);
   }
 
@@ -367,6 +427,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     b.holds.forEach((hold, i) => consider('hold', i, Math.hypot((x - hold.x) / (hold.r * 1.1), (y - hold.y) / (hold.r * 0.95))));
     for (const t of b.trays.values()) consider('ingredient', t.id, Math.max(Math.abs(x - t.x) / (t.w / 2), Math.abs(y - t.y) / (t.h / 2)));
     if (best || !b.greets || y > plan.counterY) return best;
+    if (big) return !big.leaving && Math.abs(x - plan.boss.x) < plan.boss.w * 0.4 && y > plan.boss.y - plan.boss.w ? { kind: 'customer', id: 'boss' } : null;
     for (const guest of b.atPos) if (guest && !guest.leaving && Math.abs(x - guest.x) < plan.head * 1.4 && y > view.top) return { kind: 'customer', id: guest.pos };
     return null;
   }
@@ -374,6 +435,8 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function anchor(key) {
     if (!b || !plan) return HIDDEN;
     const [kind, id, part] = key.split(':'), at = (x, y, s = plan.s, more = null) => ({ x, y, s, visible: true, ...more });
+    if (kind === 'boss') return big ? at(plan.boss.x, plan.boss.y - plan.boss.w * 0.86, plan.s, plan.boss) : HIDDEN;
+    if (kind === 'customer' && big) return part === 'body' ? at(plan.boss.x, plan.counterY + 6) : at(plan.boss.x, plan.boss.y - plan.boss.w * 0.5);
     if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1); }
     if (kind === 'packet') { const p = plan.people[Number(id)]; return p ? at(p.x + plan.head, plan.counterY) : HIDDEN; }
     if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.85, 1.15), { k: s.u / 38.4 / clamp(s.u / 62, 0.85, 1.15) }) : HIDDEN; }

@@ -15,7 +15,7 @@ import { giveReward, staminaState } from './daily.js';
 import { keepGift, openIngredients } from './collection.js';
 import { openShops } from './business.js';
 import { recruit, STAFF_NAMES } from './staff.js';
-import { heroLevel, addXp, XP_NEXT, MAX_LEVEL } from './hero.js';
+import { heroLevel, addXp, xpFor, topLevel } from './hero.js';
 import { SKILL_ORDER } from './powers.js';
 import { CARD_IDS, turnOn } from './cards.js';
 
@@ -41,7 +41,7 @@ const CODES = [
     reward: { gems: 5000, stamina: 500, bag: 50 },
     coins: 1000000,
     everySkill: 400,
-    everyCard: 9,
+    everyCard: 40,
     pieces: { wok: 800, outfit: 800 },
     stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3 },
     staff: [
@@ -75,7 +75,6 @@ function cyrb53(text, seed = 0) {
 /** What CODES holds in place of a code: of the normalized code, with the name of the game before it. */
 export const hashOf = (code) => cyrb53('towkay:' + code, 2026).toString(36);
 
-const xpFor = (level) => XP_NEXT.slice(1, level).reduce((sum, xp) => sum + xp, 0);
 
 /**
  * Takes the pack of a code, once per save.
@@ -101,7 +100,7 @@ export function redeem(save, data, now, random, text) {
     const shops = openShops(save, data, now);
     if (shops.length) result.shops = shops;
   }
-  const target = Math.min(MAX_LEVEL, code.heroLevel ?? 0);
+  const target = Math.min(topLevel(save), code.heroLevel ?? 0);
   if (heroLevel(save).level < target) {
     const { from, to } = addXp(save, xpFor(target) - save.hero.xp);
     result.level = { from, to };
@@ -123,7 +122,7 @@ export function redeem(save, data, now, random, text) {
   return result;
 }
 
-const SHOWN_IN = ['gems', 'coins', 'stamina', 'staff', 'shards', 'pieces', 'stock', 'card', 'cards', 'look'];
+const SHOWN_IN = ['gems', 'coins', 'stamina', 'staff', 'shards', 'pieces', 'stock', 'card', 'cards', 'ticket', 'look'];
 const CARDS_SHOWN = 6;           // cards of more ingredients than this are one line together
 const itemOf = (gift) => gift.skill ?? gift.slot ?? gift.id ?? gift.ingredient ?? gift.look ?? gift.grade ?? '';
 

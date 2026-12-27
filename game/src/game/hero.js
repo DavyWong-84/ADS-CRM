@@ -4,10 +4,10 @@
 //   save.hero { who: 'mei', xp: 1250, spent: { strength: 6 } }
 //
 // The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
-import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor } from './balance.js';
+import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor, levelCap } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { staffPoints, legendPowers } from './staff.js';
-import { ownedDecor } from './growth.js';
+import { ownedDecor, venuesDone } from './growth.js';
 import { t } from '../lang/lang.js';
 
 export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM } from './balance.js';
@@ -69,18 +69,27 @@ export function playXp({ stars = 0, first = false, endless = false, served = 0 }
 /** The same as a player gets it: more with 鹤仙 in the house (staff.js LEGENDS). */
 export const levelXp = (save, run) => Math.round(playXp(run) * (1 + legendPowers(save).xp));
 
+/** Experience it takes from nothing to a level. */
+export const xpFor = (level) => XP_NEXT.slice(1, level).reduce((sum, xp) => sum + xp, 0);
+const FIRST_CAP = levelCap(0);
+/** The highest level for this player: a hundred, and ten more with every venue finished from the tenth on. */
+export const topLevel = (save) => levelCap(venuesDone(save));
 /** { level, into, need }: how far into the level; need is null at the top. */
 export function heroLevel(save) {
   let into = save.hero.xp, level = 1;
-  while (level < MAX_LEVEL && into >= XP_NEXT[level]) into -= XP_NEXT[level++];
-  return level === MAX_LEVEL ? { level, into: 0, need: null } : { level, into, need: XP_NEXT[level] };
+  while (level < FIRST_CAP && into >= XP_NEXT[level]) into -= XP_NEXT[level++];
+  if (level < FIRST_CAP) return { level, into, need: XP_NEXT[level] };
+  const top = topLevel(save);
+  while (level < top && into >= XP_NEXT[level]) into -= XP_NEXT[level++];
+  return level === top ? { level, into: 0, need: null } : { level, into, need: XP_NEXT[level] };
 }
 
 /** Books experience. @returns {{ xp: number, from: number, to: number, points: number }} levels before and after, new points */
 export function addXp(save, xp) {
   const from = heroLevel(save).level;
   save.hero.xp += Math.round(xp);
-  const to = heroLevel(save).level;
+  const { level: to, need } = heroLevel(save);
+  if (need === null) save.hero.xp = xpFor(to);          // at the top nothing piles up for later
   return { xp: Math.round(xp), from, to, points: (to - from) * POINTS_PER_LEVEL };
 }
 
@@ -264,6 +273,17 @@ export function addHero(loadout, save, data) {
   loadout.bestMul = 1 + best;
   loadout.rescue = rescue;
   return loadout;
+}
+
+// Days from one level to the next as they were while a venue had thirty levels and a hundred was the end of everything.
+const daysOnce = (level) => (level < 50 ? 30 * ((level / 49) ** 2 - ((level - 1) / 49) ** 2) : level < 70 ? 1.22 + (level - 50) * 0.034 : level < 80 ? 2.1 + (level - 70) * 0.12 : level < 90 ? 3.1 : 3.25);
+/** For saves from then: the level stays what it was, and so does the way already gone in it. True when the save was changed. */
+export function keepLevel(save) {
+  let into = save.hero.xp, level = 1;
+  for (let need; level < FIRST_CAP && into >= (need = roundXp(daysOnce(level) * DAILY_XP)); level++) into -= need;
+  if (!(save.hero.xp > 0)) return false;
+  save.hero.xp = xpFor(level) + (level < FIRST_CAP ? Math.floor((into / roundXp(daysOnce(level) * DAILY_XP)) * XP_NEXT[level]) : 0);
+  return true;
 }
 
 /** For a save from before there were levels: the experience of the levels played so far. Once; true when the save was changed. */

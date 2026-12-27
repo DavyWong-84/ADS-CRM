@@ -6,7 +6,7 @@ import { h, glyph, prefersLessMotion } from './dom.js';
 import { round, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
-import { LEVELS_IN_ROUND } from '../game/balance.js';
+import { roundStart, bossLevels } from '../game/balance.js';
 import { shopPicture } from './townplan.js';
 import { t } from '../lang/lang.js';
 
@@ -26,7 +26,8 @@ export function createRoad(ctx, of) {
   const scroller = h('div', { class: 'nw-scroll' }), column = h('div', { class: 'nt-in' }), el = h('section', { class: 'nt nw-road', hidden: true }, scroller, h('i', { class: 'nw-fog' }), column);
   let frame = 0, timer = 0, stop = null, view = null;       // the walk that is going on; what the page shows
 
-  const rowOf = (stageId) => [...decorSlots(data, stageId).map((slot) => ({ slot, decor: true })), ...chestSlots(data, stageId, 1).map((slot) => ({ slot })), ...chestSlots(data, stageId, 2).map((slot) => ({ slot }))];
+  const rowOf = (stageId) => [...decorSlots(data, stageId).map((slot) => ({ slot, decor: true })), ...chestSlots(data, stageId).map((slot) => ({ slot }))];
+  const bossAt = (stageId) => new Set(bossLevels(stageId).map(([number]) => number));
   const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(400 - Math.round(p * 10) + z); return node; };
   const start = (level) => { if (walking()) return; clearTimeout(timer); show('intro', { level }); };
 
@@ -36,7 +37,7 @@ export function createRoad(ctx, of) {
     return place(h('button', { class: `nw-stop tk-on ${now ? 'is-now' : done ? 'is-done' : open ? 'is-open' : 'is-ahead'}`, type: 'button', 'data-i': i, 'aria-label': t`第 ${number} 关 ${level.name}` + (open ? '' : t('（未解锁）')),
       onclick: () => { if (walking()) return; if (open) start(level); else { sfx('tap'); toast(t('先在上一关拿到一颗星')); } } },
       h('b', null, String(number)), done && !now && h('span', { class: 'nw-stars' }, [0, 1, 2].map((k) => h('i', { class: k < stars ? 'is-on' : '' }, glyph('star')))),
-      (i + 1) % LEVELS_IN_ROUND === 0 && !done && !now && h('u', null, glyph('flame'))), i);
+      bossAt(stageId).has(i + 1) && !done && !now && h('u', null, glyph('flame'))), i);
   }
 
   /** What three levels bring together: a decoration for the shop, later a chest. */
@@ -49,10 +50,10 @@ export function createRoad(ctx, of) {
     } else { const card = of.chestOf(slot); got = card.got > 0; label = t('宝箱'); picture = img(`assets/ui/${got ? 'chest-open' : 'chest'}.webp`); go = card.go; }
     return place(h('button', { class: `nw-gift tk-on${got ? ' is-got' : ''}${decor ? ' is-decor' : ''}`, type: 'button', 'aria-label': label, onclick: () => { if (!walking()) go(); } }, picture, got && h('u', null, glyph('check'))), last + 0.5, 1, (last % 2 ? 1 : -1) * 0.07);
   }
-  /** Between two rounds of ten: the name of the part of the story that begins there. */
+  /** Between two rounds: the name of the part of the story that begins there. */
   const chapter = (stageId, turn) => {
     const part = data.STORY[stageId]?.rounds[turn];
-    return part && place(h('button', { class: 'nw-chapter tk-on', type: 'button', onclick: () => { sfx('tap'); toast(part.start); } }, part.title), turn * LEVELS_IN_ROUND - 0.5, 2);
+    return part && place(h('button', { class: 'nw-chapter tk-on', type: 'button', onclick: () => { sfx('tap'); toast(part.start); } }, part.title), roundStart(stageId, turn) - 0.5, 2);
   };
   /** Behind the last stop: the shop this one grows into. */
   function grown(stageId, at) {
@@ -105,7 +106,7 @@ export function createRoad(ctx, of) {
       const stops = [], stars = stage.levels.reduce((sum, one) => sum + of.starsOf(one.id), 0);
       for (let i = last; i >= 0; i--) stops.push(plate(id, stage, i, access.open && i === next));
       const gifts = !access.open ? [] : rowOf(id).map((one) => ({ one, end: stage.levels.indexOf(one.slot.levels.at(-1)) })).filter(({ end }) => end <= last).map(({ one, end }) => gift(one, id, end));
-      const chapters = [1, 2].filter((turn) => turn * LEVELS_IN_ROUND - 1 <= last).map((turn) => chapter(id, turn));
+      const chapters = [1, 2].filter((turn) => roundStart(id, turn) - 1 <= last).map((turn) => chapter(id, turn));
       const at = next < 0 ? count : now, end = at >= count - 1 ? grown(id, count + 1.1) : null;       // everything passed: he stands behind the last stop
       const you = access.open ? person(level) : null, road = h('div', { class: 'nw-street', style: { '--stops': Math.max(last, at) + (end ? 2.45 : 1.25) } }, h('i', { class: 'nw-pave', style: { 'background-image': `url("${PIC}${id}.webp")` } }), chapters, gifts, stops, end, you);
       const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), price = cost('bolt', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
@@ -114,7 +115,7 @@ export function createRoad(ctx, of) {
       scroller.replaceChildren(road);
       column.replaceChildren(...[
         h('header', { class: 'nt-top' }, round('back', t('回主页'), () => on.toHome()), h('h1', null, stage.name),
-          access.open && h('button', { class: 'nt-tag is-star tk-on', type: 'button', 'aria-label': t`${stars} 颗星`, onclick: () => { sfx('tap'); toast(stars === count * 3 ? t('90 颗星拿满，A 级小丑卡已经拿到') : t('90 颗星拿满，送 1 张 A 级小丑卡')); } }, glyph('star'), String(stars)),
+          access.open && h('button', { class: 'nt-tag is-star tk-on', type: 'button', 'aria-label': t`${stars} 颗星`, onclick: () => { sfx('tap'); toast(stars === count * 3 ? t('星星全部拿满，A 级小丑卡已经拿到') : t('星星全部拿满，送 1 张 A 级小丑卡')); } }, glyph('star'), String(stars)),
           h('i', { class: 'nt-gap' }), pill('bolt', String(have), { go: () => show('stamina'), label: t('体力') }), coinPill(save)),
         shops.filter(({ shut }) => !shut).length > 1 && chips(shops, id, (one) => show('map', { stageId: one })),
         h('i', { class: 'nt-gap' }),

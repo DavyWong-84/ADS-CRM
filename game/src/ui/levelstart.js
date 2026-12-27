@@ -10,7 +10,8 @@ import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish
 import { layoutPicture } from './layouts.js';
 import { LAYOUTS, layoutFrom } from '../game/layouts.js';
 import { levelNumber } from '../game/growth.js';
-import { LEVELS_IN_ROUND } from '../game/balance.js';
+import { BOSSES, BOSS, dropsOf } from '../game/boss.js';
+import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
 import { t } from '../lang/lang.js';
@@ -61,9 +62,17 @@ export function createLevelStart(ctx) {
     if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t`在「抽卡」里，${bagSize(getSave(), data).price} 金币抽一包`));
     if (fresh.greet) return news(t('新玩意'), h('b', { class: 'nl-shout' }, t('来！')), GREET.name, say(GREET.line));
     if (fresh.regulars) return news(t('新客人'), clay('friends'), REGULARS.name, say(REGULARS.line));
-    if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。`));
+    if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`大客人留下的食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。`));
     if (layout) return news(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, say(t('点「摆食材」就能换')));
     return null;
+  }
+  /** Who comes at the end of it, what he is like and what he leaves. */
+  function bossCard() {
+    const { who, big } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level);
+    return h('div', { class: 'nl-boss' }, bossPic(who, 'ok'), h('span', { class: 'nt-tag' }, t('大客人')), won && h('span', { class: 'nt-tag nl-left' }, left ? t`今天还来 ${left} 次` : t('明天再来')), h('div', null,
+      h('p', null, h('b', null, name), big && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${BOSS.rounds.big} 轮` }, Array.from({ length: BOSS.rounds.big }, () => h('i')))),
+      h('span', { class: 'nl-say' }, line),
+      h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), h('small', null, t('食材卡')))));
   }
   /** 「加炉头」: one tap buys the second wok where it is needed. */
   function wokOffer(stageId) {
@@ -125,17 +134,17 @@ export function createLevelStart(ctx) {
     const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('bolt', STAMINA.level);
     price.classList.toggle('is-short', staminaState(save, data, on.now()).have < STAMINA.level);
     const has = plus.cheatsheet.sheetCount(save, on.now()).count ? plus.cheatsheet.sheetsFor(save, level, on.now(), data) : [], fresh = first && !level.endless ? [newDish(stageId), newThing()].filter(Boolean) : [];
-    const offer = fresh.length && level.id !== WOK_FROM ? null : wokOffer(stageId), tip = first && !fresh.length && !offer && level.intro?.tip, kit = shelf(level, () => render()), record = level.endless && endlessRecord(save, level.id.replace(/-endless$/, ''));
-    const tag = level.theme ? THEMES[level.theme].name : (index + 1) % LEVELS_IN_ROUND === 0 && !level.endless ? t('挑战关') : null, number = level.endless ? stage.name : levelNumber(data, stageId, index);
+    const offer = fresh.length && level.id !== WOK_FROM ? null : wokOffer(stageId), tip = first && !fresh.length && !offer && !level.boss && level.intro?.tip, kit = shelf(level, () => render()), record = level.endless && endlessRecord(save, level.id.replace(/-endless$/, ''));
+    const spent = !!level.boss && plus.guestbook.guestState(save, on.now(), level).left === 0, tag = level.theme ? THEMES[level.theme].name : null, number = level.endless ? stage.name : levelNumber(data, stageId, index);
     put([], null, over === 'dishes' ? dishesWindow(stageId) : win(null, closeSheet, [
       h('div', { class: 'nl-head' }, h('h2', null, `${number} ${level.name}`), h('p', null, level.endless ? ENDLESS.line : [t`${level.customers} 位客人`, tag && h('span', { class: 'nt-tag is-red' }, tag)]), !level.endless && level.story && h('p', { class: 'nl-story' }, level.story)),
       level.endless ? h('div', { class: 'nt-card nl-record' }, h('small', null, t('最高纪录')), h('b', null, record.money > 0 ? rm(record.money, 0) : '—'), record.money > 0 && h('small', null, t`${record.served} 位客人`))
         : h('div', { class: 'nt-card nl-goals' }, level.stars.map((goal, i) => h('div', { class: starsOf(level.id) > i ? 'is-got' : '' }, h('span', null, [0, 1, 2].map((k) => h('i', { class: k <= i ? 'is-on' : '' }, glyph('star')))), h('b', null, rm(goal, 0))))),
-      fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
+      level.boss && bossCard(), fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
       heading(t('今晚的菜'), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
       h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
       kit && [heading(t('带技能')), kit],
-    ], { wide: 348, cls: 'nl-win', foot: [ctx.sweepRow(level, () => el), h('div', { class: 'nl-go' }, played && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : t('开档'), () => begin(), { cost: price }))] }));
+    ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
     icons.release?.();
   }
   /** The extra uses chosen for this level, and their price; asked for once, when the level starts. */

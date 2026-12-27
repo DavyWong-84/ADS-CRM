@@ -11,6 +11,7 @@ import { remember } from './game/records.js';
 import { buyGood, swapCoins } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
 import { redeem } from './game/codes.js';
+import { guestDone } from './game/guestbook.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
@@ -126,8 +127,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     hour: (save) => { save.skip += HOUR; },
     day: (save) => { save.skip += 24 * HOUR; },
     levels: (save) => {
-      const target = Math.min(hero.MAX_LEVEL, hero.heroLevel(save).level + 10);
-      save.hero.xp = hero.XP_NEXT.slice(1, target).reduce((sum, xp) => sum + xp, 0);
+      save.hero.xp = hero.xpFor(Math.min(hero.topLevel(save), hero.heroLevel(save).level + 10));
     },
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
     coins: (save) => { save.coins += 10000; },
@@ -148,7 +148,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // the day the player began; for those who have played before it was written down: three levels were a day
     const dated = !save.since;
     if (dated) save.since = daily.dayOf(now() - 24 * HOUR * Math.min(30, Math.floor(Object.values(save.stars).filter((stars) => stars > 0).length / 3)));
-    const caught = hero.heroCatchUp(save), closed = closeUnfinished(save, data);
+    const caught = hero.heroCatchUp(save), closed = closeUnfinished(save);
     // whoever has played before there was a home page is told once what is new (ui/news.js)
     const told = save.seen.home === true;
     if (!told) {
@@ -172,11 +172,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
    * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, presents: object[] }}  for the bill: levels
-   *   before and after, venues that trade from now on, collection.js roundChest, what came with something that opened (unlocks.js)
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, guest: object|null, presents: object[] }}  for the bill: levels
+   *   before and after, venues that trade from now on, collection.js roundChest, guestbook.js guestDone, what came with something that opened (unlocks.js)
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
-    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), from = hero.heroLevel(save).level;
+    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
@@ -184,7 +184,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     }, result.dishes);
     const to = hero.heroLevel(save).level;
     const opened = openShops(save, data, now());
-    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, opened, presents: takePresents(save, data, now(), random) };
+    return { xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, presents: takePresents(save, data, now(), random) };
   }
 
   return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

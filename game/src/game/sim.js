@@ -2,6 +2,7 @@
 // Contract: ./types.js ("sim.js"). PURE LOGIC: no DOM, no three.js, no timers, no
 // Math.random, no Date. The same seed with the same sequence of update(dt) and actions
 // always gives the same run.
+import { BOSS, BOSSES } from './boss.js';
 
 /* ----------------------------------------------------------- rule numbers */
 
@@ -243,7 +244,27 @@ function seatRegulars(arrivals, { people, perLevel, among = Infinity }, variantB
   }
 }
 
+// The orders of a big guest (boss.js): rounds of cards of dishes. Dealt like those of the others, so that every
+// run of a level asks for the same.
+function planBoss(level, data, random) {
+  const { double = 0, same = false, wishes = false } = BOSSES[level.boss.who].rules, rounds = level.boss.big ? BOSS.rounds.big : BOSS.rounds.small, a = BOSS.cards + Math.min(double, BOSS.cards);
+  const pile = dealDishes({ ...level, modChance: wishes ? 0 : level.modChance }, data, same ? rounds : a * rounds, random);
+  if (wishes) pile.forEach((dish, i) => { const mods = modsAllowed(level, dish.recipe, data); if (mods.length) pile[i] = makeDish(dish.recipe, [mods[Math.floor(random() * mods.length)]]); });
+  return Array.from({ length: rounds }, (_, round) => {
+    if (same) return Array.from({ length: BOSS.cards }, () => [copyDish(pile[round])]);
+    const dishes = pile.slice(round * a, (round + 1) * a);
+    return Array.from({ length: BOSS.cards }, (_, card) => {
+      const first = dishes.shift();
+      if (card >= double) return [first];
+      const other = dishes.findIndex((dish) => dish.key !== first.key);      // two different ones on a card, if there are
+      return [first, ...dishes.splice(Math.max(0, other), 1)];
+    });
+  });
+}
+
 /* -------------------------------------------------------------------- sim */
+
+const BOSS_COMES = 1.7, BOSS_AGAIN = 0.7, BOSS_GOES = 1.4;       // seconds: walking in, between two rounds, walking out
 
 const CLOSING_SECONDS = 1.2;
 
@@ -258,6 +279,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   for (const plan of arrivals) { plan.temperRoll = moods(); plan.nerve = moods() * 2 - 1; }
   if (powers?.regulars) seatRegulars(arrivals, powers.regulars, variantByKey, seededRandom(seed * 17 + 5));
   let closing = 0;                  // seconds since 不打烊 was lost
+  const boss = level.boss ? { ...BOSS, ...BOSSES[level.boss.who].rules, orders: planBoss(level, data, seededRandom(seed * 53 + 17)), timer: 0, eaten: 0, changed: false, since: 0 } : null;
+  if (boss) boss.seconds = level.boss.seconds * loadout.patienceMul;
   const seatsInUse = Math.min(level.maxWaiting, stage.counterSlots);
 
   const state = {
@@ -265,7 +288,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     time: 0,
     money: 0,
     goal: [...level.stars],
-    customersTotal: level.customers,
+    customersTotal: level.customers + (level.boss ? 1 : 0),
     customersDone: 0,
     served: 0,
     lost: 0,
@@ -286,6 +309,9 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       uses: Object.fromEntries(Object.entries(powers.skills).map(([id, skill]) => [id, skill.passive ? skill.uses * skill.value : skill.uses])),
       on: { freeze: 0, boost: 0, double: 0 },
     } : null,
+    // the big guest: phase null until the others are gone, then 'comes', 'here' and at the end 'glad' or 'gone'; left: how content he is;
+    // round: 0 .. rounds - 1; stake: RM his leaving would cost now; taken: RM it did cost
+    boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, rounds: boss.orders.length, stake: 0, taken: 0, greeted: false } : null,
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
@@ -390,6 +416,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   }
 
   function losePatience(customer, seat, seconds) {
+    if (customer.boss) return;                 // he has a bar of his own
     if (state.flags.noPatience || isOn('freeze')) return;
     customer.patience -= seconds / seat.patienceMax;
     if (customer.secret && customer.patience < powers.regulars.tellAt) reveal(customer);
@@ -431,6 +458,102 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     }
   }
 
+  /* ------------------------------------------------------- the big guest */
+
+  const guestIn = () => state.boss?.phase === 'here';
+  const hisCards = () => state.customers.filter((customer) => customer?.boss && customer.state !== 'leaving');
+
+  // What his order of this round is worth: that is what his leaving costs.
+  function weigh() { state.boss.stake = roundMoney(boss.orders[state.boss.round].flat().reduce((sum, dish) => sum + dishPrice(dish), 0) * (boss.loss ?? 1)); }
+
+  // One round of his order: a card on every place of the counter, all of them his.
+  function seatRound() {
+    const { who, round, left } = state.boss;
+    boss.orders[round].forEach((dishes, pos) => {
+      const customer = {
+        uid: arrivals.length + 1 + round * BOSS.cards + pos, type: level.types[0], boss: who, pos, state: 'arriving', angry: false, patience: left,
+        items: dishes.map((dish) => ({ ...copyDish(dish), served: false })), paid: 0, temper: null, regular: null, secret: false, greeted: false,
+      };
+      state.customers[pos] = customer;
+      seats[pos] = { timer: 0, bill: 0, tips: 0, patienceMax: boss.seconds };
+      emit('customerArrive', { customer: { ...customer, items: customer.items.map((item) => ({ ...item, mods: [...item.mods] })) } });
+    });
+    Object.assign(boss, { eaten: 0, changed: false, since: 0 });
+    weigh();
+  }
+
+  // How content he is, up or down. Empty: he leaves, and what he ordered this time is taken off the money of the level.
+  function please(share) {
+    const guest = state.boss;
+    guest.left = Math.min(1, guest.left + share);
+    if (guest.left <= 0) { guest.left = 0; bossLeaves(); return; }
+    for (const customer of hisCards()) customer.patience = guest.left;
+  }
+
+  function bossLeaves() {
+    const guest = state.boss;
+    guest.taken = Math.min(state.money, guest.stake);
+    state.money = roundMoney(state.money - guest.taken);
+    guest.phase = 'gone';
+    boss.timer = BOSS_GOES;
+    for (const customer of hisCards()) { customer.patience = 0; customer.angry = true; customer.state = 'leaving'; seats[customer.pos].timer = 0; }
+    state.lost++;
+    state.customersDone++;
+    emit('bossLeft', { who: guest.who, taken: guest.taken });
+    addHeat(HEAT_LOST);
+  }
+
+  // Once in every round he wants something else instead of a dish that nobody has begun.
+  function changeMind() {
+    const { uncovered } = planKitchen(), customer = hisCards().reverse().find(({ items }) => items.some((item) => !item.served && uncovered.has(item)));
+    const item = customer?.items.find((one) => !one.served && uncovered.has(one)), others = level.recipes.filter((recipe) => recipe !== item?.recipe);
+    if (!item || !others.length) return;
+    Object.assign(item, makeDish(others[(state.boss.round + customer.uid) % others.length], []));
+    Object.assign(boss.orders[state.boss.round][customer.pos][customer.items.indexOf(item)], copyDish(item));
+    weigh();
+    emit('bossChange', { uid: customer.uid, pos: customer.pos });
+  }
+
+  function tickBoss(dt) {
+    const guest = state.boss;
+    if (!guest || (guest.phase === null && (arrived < arrivals.length || state.customers.some(Boolean)))) return;
+    boss.timer = Math.max(0, boss.timer - dt);
+    if (guest.phase === null) {
+      guest.phase = 'comes';
+      boss.timer = BOSS_COMES;
+      emit('bossCome', { who: guest.who, big: guest.big, rounds: guest.rounds });
+    } else if (guest.phase === 'comes') {
+      if (boss.timer > 0) return;
+      guest.phase = 'here';
+      seatRound();
+    } else if (guest.phase === 'here') {
+      const cards = hisCards();
+      if (!cards.length) {               // everything of this round is on the table
+        if (state.customers.some(Boolean) || boss.timer > 0) return;
+        guest.round++;
+        seatRound();
+        emit('bossRound', { round: guest.round, rounds: guest.rounds });
+        return;
+      }
+      if (state.flags.noPatience || isOn('freeze') || cards.some((customer) => customer.state === 'arriving')) return;
+      boss.since += dt;
+      if (boss.changes && !boss.changed && boss.since >= boss.changes) { boss.changed = true; changeMind(); }
+      please(-dt * (boss.together && boss.eaten ? boss.together : 1) / (boss.seconds * boss.faster ** guest.round));
+    }
+  }
+
+  // He has got a card's last dish: is that the round, and was it the last one?
+  function bossServed() {
+    const guest = state.boss;
+    if (hisCards().length) return;
+    if (guest.round + 1 < guest.rounds) { boss.timer = BOSS_AGAIN; return; }
+    guest.phase = 'glad';
+    boss.timer = BOSS_GOES;
+    state.served++;
+    state.customersDone++;
+    emit('bossGlad', { who: guest.who, left: guest.left });
+  }
+
   // Unserved order items of everyone at the counter or walking up, most urgent first.
   function openItems() {
     const present = state.customers.filter((customer) => customer && customer.state !== 'leaving');
@@ -438,11 +561,15 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     return present.flatMap((customer) => customer.items.filter((item) => !item.served));
   }
 
+  // Does he take this dish now? kept: it stood on the shelf.
+  const nextCard = () => hisCards().sort((a, b) => a.pos - b.pos).find(({ items }) => items.some((item) => !item.served));
+  const takes = (customer, kept = false) => !customer.boss || !((boss.fresh && kept) || (boss.steps && nextCard() !== customer));
+
   // The waiting customer who gets a dish: ordered exactly this, least patience left.
-  function findTaker(key) {
+  function findTaker(key, kept = false) {
     let taker = null;
     for (const customer of state.customers) {
-      if (!customer || customer.state !== 'waiting') continue;
+      if (!customer || customer.state !== 'waiting' || !takes(customer, kept)) continue;
       const index = customer.items.findIndex((item) => !item.served && item.key === key);
       if (index < 0) continue;
       const sooner = !taker || customer.patience < taker.customer.patience
@@ -469,7 +596,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const price = dishPrice(dish);
     const mul = isOn('double') ? 2 : 1;
     seat.bill += price * mul;
-    seat.tips += price * TIP_RATE * customer.patience * data.CUSTOMER_TYPES[customer.type].tip * loadout.tipMul
+    seat.tips += price * TIP_RATE * customer.patience * (customer.boss ? boss.tip : data.CUSTOMER_TYPES[customer.type].tip) * loadout.tipMul
       * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
     dishes[dish.recipe] = (dishes[dish.recipe] ?? 0) + 1;
@@ -491,14 +618,19 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       customer.paid = amount;
       customer.state = 'leaving';
       seat.timer = 0;
-      state.served++;
-      state.customersDone++;
+      if (!customer.boss) { state.served++; state.customersDone++; }
       state.money = roundMoney(state.money + amount);
-      emit('customerPaid', { uid: customer.uid, pos: customer.pos, amount, tip });
+      emit('customerPaid', { uid: customer.uid, pos: customer.pos, amount, tip, ...(customer.boss && { boss: customer.boss }) });
       if (customer.regular) emit('regularServed', { uid: customer.uid, pos: customer.pos, id: customer.regular.id, remembered: customer.secret });
-      leavePacket(customer, seat.bill, perfect);
-    } else {
+      if (!customer.boss) leavePacket(customer, seat.bill, perfect);
+    } else if (!customer.boss) {
       customer.patience = Math.min(1, customer.patience + PATIENCE_BACK);
+    }
+    if (customer.boss) {
+      boss.eaten++;
+      // a dish that is not cooked has no moment to get right: it counts between the two
+      please(perfect ? boss.perfect : stationOf(dish).heat ? boss.plain : (Math.max(0, boss.plain) + boss.perfect) / 2);
+      if (guestIn()) bossServed();
     }
     addHeat((perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE) * (loadout.heatMul ?? 1));
   }
@@ -544,7 +676,6 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const options = [
       ['use', Object.keys(powers.skills).length ? rules.inside.use : 0],
       ['shards', rules.shardSkills.length ? rules.inside.shards : 0],
-      ['card', rules.cards.length ? rules.inside.card : 0],
       ['money', rules.inside.money],
     ];
     const pick = (list) => list[Math.floor(packetDice() * list.length)];
@@ -552,7 +683,6 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const [kind] = options.find(([, weight]) => { at -= weight; return at < 0; }) ?? options[options.length - 1];
     if (kind === 'use') return { kind, skill: pick(Object.keys(powers.skills)), count: 1 };
     if (kind === 'shards') return { kind, skill: pick(rules.shardSkills), count: pick(rules.shards) };
-    if (kind === 'card') return { kind, ingredient: pick(rules.cards), count: 1 };
     return { kind, amount: Math.max(1, Math.round(bill * rules.billShare)) };
   }
 
@@ -638,8 +768,9 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     state.skills.uses[id]--;
     if (id === 'tea') {
       for (const customer of state.customers) {
-        if (customer && customer.state === 'waiting') customer.patience = Math.min(1, customer.patience + value);
+        if (customer && customer.state === 'waiting' && !customer.boss) customer.patience = Math.min(1, customer.patience + value);
       }
+      if (guestIn()) please(value);
     } else {
       state.skills.on[id] = value;
     }
@@ -653,7 +784,13 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const customer = state.customers[pos];
     if (!powers?.greet || !customer || customer.state !== 'waiting') return { ok: false, reason: 'nobody' };
     if (state.flags.noActions) return refuse('customer', pos, 'locked');
-    if (customer.greeted) return refuse('customer', pos, 'greeted');
+    if (customer.boss ? state.boss.greeted : customer.greeted) return refuse('customer', pos, 'greeted');
+    if (customer.boss) {
+      state.boss.greeted = true;
+      please(powers.greet);
+      emit('greet', { uid: customer.uid, pos, customerType: customer.type, boss: customer.boss });
+      return { ok: true, action: 'greet' };
+    }
     customer.greeted = true;
     customer.patience = Math.min(1, customer.patience + powers.greet);
     emit('greet', { uid: customer.uid, pos, customerType: customer.type });
@@ -812,6 +949,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         slot.dish = null;
         burnt++;
         emit('burn', { slotId: slot.id });
+        if (guestIn() && hisCards().length) please(-boss.burnt);
         addHeat(HEAT_BURN);
       } else if (slot.state === 'cleaning') {
         left = advance(slot, 'cleanT', station.cleanTime, left);
@@ -841,7 +979,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const targets = new Map();
     const uncovered = new Set();
     for (const item of items) {
-      const hold = state.holds.findIndex((held, i) => held && held.key === item.key && !claimed.has(i));
+      const hold = guestIn() && boss.fresh ? -1 : state.holds.findIndex((held, i) => held && held.key === item.key && !claimed.has(i));
       if (hold >= 0) { claimed.add(hold); continue; }
       const committed = state.slots.find((slot) => slot.dish && slot.dish.key === item.key && !claimed.has(slot));
       if (committed) { claimed.add(committed); continue; }
@@ -964,8 +1102,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     if (state.flags.noActions) return refuse('hold', i, 'locked');
     const held = state.holds[i];
     if (!held) return refuse('hold', i, 'empty');
-    const taker = findTaker(held.key);
-    if (!taker) return refuse('hold', i, 'no-taker');
+    const taker = findTaker(held.key, true);
+    if (!taker) return refuse('hold', i, guestIn() && boss.fresh && findTaker(held.key) ? 'not-fresh' : 'no-taker');
     state.holds[i] = null;
     serve(taker, held, held.perfect, 'hold:' + i);
     return { ok: true, action: 'serve', uid: taker.customer.uid };
@@ -998,7 +1136,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       for (const item of customer.items) {
         if (item.served) continue;
         wanted.add(item.key);
-        if (customer.state === 'waiting') servable.add(item.key);
+        if (customer.state === 'waiting' && takes(customer)) servable.add(item.key);
       }
     }
 
@@ -1008,7 +1146,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       if (slot.state === 'done' && servable.has(slot.dish.key) && (!ready || secondsToBurn(slot) < secondsToBurn(ready))) ready = slot;
     }
     if (ready) return { kind: 'slot', id: ready.id };
-    const held = state.holds.findIndex((dish) => dish && servable.has(dish.key));
+    const held = guestIn() && boss.fresh ? -1 : state.holds.findIndex((dish) => dish && servable.has(dish.key));
     if (held >= 0) return { kind: 'hold', id: held };
 
     // 2. a burnt slot is useless until it is emptied
@@ -1073,6 +1211,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       bestCombo,
       dishes: { ...dishes },
       time: Math.round(state.time * 10) / 10,
+      boss: state.boss ? { who: state.boss.who, big: state.boss.big, won: state.boss.phase === 'glad', left: Math.round(state.boss.left * 100) / 100, taken: state.boss.taken } : null,
     };
   }
 
@@ -1083,6 +1222,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     tickFever(dt);
     tickCustomers(dt);
     tickArrivals();
+    tickBoss(dt);
     tickPackets(dt);
     for (const slot of state.slots) tickSlot(slot, dt);
     tickSkills(dt);
@@ -1090,7 +1230,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     // moment after one customer too many has walked off
     const struck = level.endless && state.lost >= level.endless.strikes;
     if (struck) closing += dt;
-    if (struck ? closing > CLOSING_SECONDS : arrived === arrivals.length && state.customers.every((customer) => !customer)) close();
+    if (struck ? closing > CLOSING_SECONDS : arrived === arrivals.length && state.customers.every((customer) => !customer) && (!state.boss || (['glad', 'gone'].includes(state.boss.phase) && boss.timer === 0))) close();
   }
 
   /** Ends the level as it stands: what was earned counts. Also called for a 不打烊 the player has had enough of. */

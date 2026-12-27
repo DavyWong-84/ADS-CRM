@@ -103,7 +103,7 @@ if (query.get('pics') === 'real') {
 
 /* ------------------------------------------------------------------- shell */
 const params = query.get('params') ? JSON.parse(query.get('params')) : undefined;
-for (const tables of [data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
+for (const tables of [data, { COURT: plus.foodcourt.COURT }, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems]) for (const table of Object.values(tables)) if (table && typeof table === 'object') localize(table, ['sign']);
 await setLanguage(query.get('lang') || 'zh');
 document.documentElement.lang = query.get('lang') === 'th' ? 'th' : 'zh-Hans';
 

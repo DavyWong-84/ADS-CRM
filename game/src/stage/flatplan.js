@@ -89,6 +89,8 @@ export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, ho
     trays: places.map((p) => { const wide = Math.min(p.w - gap, (p.h - gap) * TRAY_RATIO); return { ...p, pw: wide, ph: wide / TRAY_RATIO }; }),
     stoves,
     people: xs.map((x) => ({ x, y: counterY + head * 0.34, card: top + 10 * s + CARD.h * card })),    // y: where the counter hides them; card: lower edge of the order card
+    // the big guest: one alone in the middle; between: what the bar at the top and the counter leave for him and his cards
+    boss: { x: x0 + W / 2, y: counterY + Math.min(W * 0.62, up * 0.88) * 0.16, w: Math.min(W * 0.62, up * 0.88), left: x0, right: x0 + W, top, bottom: counterY },
     holds: Array.from({ length: holds }, (_, i) => ({ x: x0 + W / 2 + (i - (holds - 1) / 2) * Math.min(W / 3.2, 110 * s), y: counterY + shelf * 0.5, r: shelf * 0.62 })),
   };
 }

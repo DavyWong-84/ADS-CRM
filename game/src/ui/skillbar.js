@@ -4,7 +4,6 @@
 // unchanged when it is absent.
 import { h, prefersLessMotion } from './dom.js';
 import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS, picture, disc, line, dot, INK } from './skillicons.js';
-import { nameTag } from './dishes.js';
 import { t, localize } from '../lang/lang.js';
 
 // who walked away
@@ -185,7 +184,6 @@ export function createSkillBar({ data, on, powers }) {
   function giftLabel(gift) {
     if (gift.kind === 'use') return [skillIcon(gift.skill), SKILLS[gift.skill].passive ? t`${SKILLS[gift.skill].short}再帮几份` : t`${SKILLS[gift.skill].short} +${gift.count} 次`];
     if (gift.kind === 'shards') return [shardIcon(gift.skill), t`${SKILLS[gift.skill].short}碎片 ×${gift.count}`];
-    if (gift.kind === 'card') return [nameTag(data, gift.ingredient), t` 食材卡 ×${gift.count}`];
     return [coinIcon(), `+${data.CURRENCY}${gift.amount}`];
   }
 

@@ -24,7 +24,7 @@
 .ne-vip > img, .ne-star > img { width: 100%; height: 100%; object-fit: contain; }
 .ne-vip em, .ne-star em { position: absolute; right: -3px; bottom: 0; padding: 0 3px; border-radius: 6px; background: #C8281E; color: #fff; font: 700 11px/13px var(--n-font); }
 .ne-star em { background: #8A55C8; font-size: 11px; }
-.nh-side__one.is-count span { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--n-green); }
+
 .nv-trial { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 10px; }
 .nv-trial .nt-text { flex: 1; }
 @media (max-height: 700px) { .nt .ne-one { height: 54px; } .ne-part.is-8 .ne-one { height: 58px; } .ne-pics { height: 30px; } .ne-pics > i { width: 30px; height: 30px; } .ne-part { margin-top: 6px; } }

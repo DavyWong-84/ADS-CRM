@@ -20,7 +20,7 @@ export function createBag({ data, icons, plus, show, turnTo }) {
       ...(MATERIAL_IDS.includes(id) ? { use: t('升级店面用的'), go: ['home', {}] } : { use: t('员工升 A 级、S 级用的'), go: ['staff', { tab: 'merge' }] }) })),
     ...SKILL_ORDER.map((id) => ({ id, icon: () => shardIcon(id), name: t`${SKILLS[id].short}碎片`, count: save.kit.shards[id] ?? 0, use: t`升级技能「${SKILLS[id].name}」用的`, go: ['hero', { skill: id }] })),
     ...Object.keys(LOOK_SLOTS).map((slot) => ({ id: slot, icon: () => pieceIcon(slot), name: LOOK_SLOTS[slot].piece, count: save.kit.pieces[slot] ?? 0, use: slot === 'wok' ? t('升级镬用的') : t('升级衣服用的'), go: ['hero', { slot }] })),
-    ...Object.entries(save.kit.cards).map(([id, count]) => ({ id: 'card:' + id, icon: () => ingredientIcon(data, icons, id), name: t`${ingredientName(data, id)}卡`, count, use: t('合成更好的食材用的'), go: ['kitchen', { tab: 'food' }] })),
+    ...Object.entries(save.kit.cards).map(([id, count]) => ({ id: 'card:' + id, icon: () => ingredientIcon(data, icons, id), name: t`${ingredientName(data, id)}卡`, count, use: t('大客人留下的，合成更好的食材用'), go: ['kitchen', { tab: 'food' }] })),
     { id: 'sweeps', icon: () => sweepIcon(), name: t('扫荡卡'), count: save.sweeps, use: t('拿过三颗星的关卡，扫一次不用体力'), go: ['home', {}] },
     { id: 'trial', icon: () => clay('pass'), name: t`VIP ${plus.cards.TRIAL_CARD.hours} 小时卡`, count: save.pass.trials, use: t('试用终身卡和月卡的功能'), sheet: 'pass' },
   ].filter(({ count }) => count > 0);

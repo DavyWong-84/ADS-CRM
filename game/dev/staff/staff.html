@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Staff portraits (dev)</title>
+<style>html, body { margin: 0; background: #FFF4DC; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Dev-only: the portraits of the staff (assets/staff/<face>-<grade>.webp), taken from the models of staff.js on a
+// transparent ground. tools/staffshots.cjs calls window.shots.portrait and saves them.
+//   ?show=0-4[&size=1024]     one of them, large
+import { THREE } from '../../src/art/kit.js';
+import { applyStyle } from '../../src/art/style.js';
+import { portrait as model, FRAME } from './staff.js';
+
+const DEG = Math.PI / 180;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0, 0);
+
+const lamp = (scene, colour, power, [x, y, z], shadow) => {
+  const l = new THREE.DirectionalLight(colour, power); l.position.set(x, y, z); scene.add(l);
+  if (!shadow) return l;
+  l.castShadow = true; l.shadow.mapSize.set(shadow, shadow);
+  Object.assign(l.shadow.camera, { left: -2.3, right: 2.3, top: 2.3, bottom: -2.3, near: 1, far: 22 });
+  l.shadow.bias = -0.0008; l.shadow.normalBias = 0.03; l.shadow.radius = 9;
+  return l;
+};
+
+function portrait(face, grade, size, { zoom = 1, turn = 0, at = [0, 0] } = {}) {
+  const scene = new THREE.Scene(), style = applyStyle({ scene, renderer }, 'day', { bounds: 2.3, center: [0, 0, 0], shadowSize: 2048 }), man = model(face, grade), gold = grade === 4, k = 10 / 5.8;
+  scene.background = null; scene.fog = null; scene.environmentIntensity *= 0.42; style.hemi.intensity *= 0.35; style.fill.intensity = 0;
+  // the key from the upper right in front; the light of the sky comes from a ring of dim lamps that cast shadows: dark
+  // under the chin and the hat, between locks and folds
+  style.key.position.set(1.9 * k, 3.4 * k, 4.2 * k); style.key.intensity = 2.35; style.key.shadow.radius = 5; style.key.shadow.normalBias = 0.022; style.key.shadow.bias = -0.0008;
+  for (const [x, y, z, w, c] of [[-6, 3, 7, 0.62, 0xffe4cc], [0, 0.8, 10, 0.5, 0xffead6], [7, 1, 5, 0.34, 0xffe0c8], [-2, 9, 3, 0.42, 0xe8f0ff], [4, 8, -2, 0.3, 0xe8f0ff]]) lamp(scene, c, w, [x, y, z], 1024);
+  // outline: a cool and a warm lamp from behind, both gold for the highest grade
+  lamp(scene, gold ? 0xffb52e : 0x9db8ff, gold ? 3.8 : 2.2, [-6.5, 3.4, -5]); lamp(scene, gold ? 0xffa21e : 0xffb48a, gold ? 5.2 : 2.2, [6.5, 2.2, -5]);
+  if (gold) lamp(scene, 0xff8a1e, 1.4, [0, -6, -3]);
+  man.rotation.y += turn; scene.add(man);
+  const fov = 14, tall = FRAME.tall / zoom, d = tall / 2 / Math.tan((fov / 2) * DEG), camera = new THREE.PerspectiveCamera(fov, 1, 1, 60), y = FRAME.y + at[1];
+  camera.position.set(at[0], y + d * Math.sin(1.5 * DEG), d); camera.lookAt(at[0], y, 0);
+  renderer.setPixelRatio(1); renderer.setSize(size, size, false);
+  renderer.render(scene, camera);
+  man.traverse((o) => o.geometry?.dispose()); style.dispose();
+}
+
+/** The finished picture: drawn large, scaled down, the glow of the highest grade behind it; { url, q }. */
+function picture(face, grade, w, limit, asPng, view = {}) {
+  portrait(face, grade, w <= 512 ? w * (w > 256 ? 2 : 4) : w, view);
+  const cv = document.createElement('canvas'); cv.width = cv.height = w;
+  const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
+  if (grade === 4 && asPng) glow(x, w); // only to look at: with the rays the webp would be 17 KB
+  // a thin dark line round the figure: it must stand out on yellow, green and red cards
+  const line = document.createElement('canvas'); line.width = line.height = w; const l = line.getContext('2d'); l.imageSmoothingQuality = 'high';
+  l.drawImage(renderer.domElement, 0, 0, w, w); l.globalCompositeOperation = 'source-in'; l.fillStyle = grade === 4 ? '#3a1206' : '#40231c'; l.fillRect(0, 0, w, w);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = w / 256 * 1.15; x.drawImage(line, Math.cos(a) * r, Math.sin(a) * r); }
+  x.drawImage(renderer.domElement, 0, 0, w, w);
+  if (asPng) return { url: cv.toDataURL('image/png'), q: 1 };
+  for (let q = 0.94; ; q -= 0.03) { const url = cv.toDataURL('image/webp', q); if (url.length * 0.75 <= limit || q < 0.3) return { url, q }; }
+}
+/** The gold light alone, for the page to lay under the pictures of the highest grade. */
+function rays(w) { const cv = document.createElement('canvas'); cv.width = cv.height = w; glow(cv.getContext('2d'), w); return cv.toDataURL('image/webp', 0.8); }
+/** Gold light behind head and shoulders: a soft disc and rays, gone before the edges. */
+function glow(x, w) {
+  const c = document.createElement('canvas'); c.width = c.height = w; const g = c.getContext('2d'), mx = w * 0.5, my = w * 0.47;
+  const disc = g.createRadialGradient(mx, my, w * 0.1, mx, my, w * 0.49);
+  disc.addColorStop(0, 'rgba(255, 196, 60, 0.95)'); disc.addColorStop(0.55, 'rgba(255, 178, 40, 0.62)'); disc.addColorStop(0.8, 'rgba(255, 170, 40, 0.24)'); disc.addColorStop(1, 'rgba(255, 170, 40, 0)');
+  g.fillStyle = disc; g.fillRect(0, 0, w, w);
+  const ray = g.createRadialGradient(mx, my, w * 0.1, mx, my, w * 0.5);
+  ray.addColorStop(0, 'rgba(255, 240, 170, 1)'); ray.addColorStop(0.62, 'rgba(255, 232, 140, 0.85)'); ray.addColorStop(1, 'rgba(255, 214, 90, 0)');
+  g.fillStyle = ray; g.filter = `blur(${w / 220}px)`;
+  for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2 + 0.07, h = (i % 2 ? 0.045 : 0.085); g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + Math.cos(a - h) * w * 0.6, my + Math.sin(a - h) * w * 0.6); g.lineTo(mx + Math.cos(a + h) * w * 0.6, my + Math.sin(a + h) * w * 0.6); g.fill(); }
+  x.drawImage(c, 0, 0);
+}
+
+window.shots = { portrait, picture, rays };
+const q = new URLSearchParams(location.search), show = q.get('show');
+if (show) portrait(...show.split('-').map(Number), Number(q.get('size') ?? 900));
+window.__ready = true;
+</script>
+</body>
+</html>

@@ -61,6 +61,7 @@ export function giftParts(data, gift) {
     case 'cards': return [homeIcon('album'), t`食材卡 ×${gift.count}`];            // of many ingredients at once
     case 'staff': return [staffIcon({ grade: gift.grade, face: gift.grade }), t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}` + ` ×${gift.count}`];
     case 'stock': return [stockIcon(gift.id), `${MATERIALS[gift.id].name} ×${gift.count}`];
+    case 'ticket': return [clay('gift'), t`外卖券 ×${gift.count}`];
     default: return [];
   }
 }

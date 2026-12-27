@@ -1,0 +1,87 @@
+// The big guests (大客人): in the middle and at the end of every round of a venue (balance.js bossLevels) one of them
+// comes when the ordinary customers have been served. He sits in the middle and has one bar, how content he is: it runs
+// down while he waits, every dish fills it, 「刚刚好」 more, a burnt one empties it. Everything on the table: he pays and leaves
+// ingredient cards. The bar empty: he walks out, and what he ordered last is taken off what the level has earned.
+// Pure rules, like the rest of game/. The guest at the table: sim.js. His pictures: assets/boss/<id>.webp (ui/bosspic.js).
+import { bossLevels } from './balance.js';
+
+/** What all of them have in common. Shares of the bar are shares of a full one. */
+export const BOSS = {
+  guests: 0.7,                   // so many of the ordinary customers still come in his level
+  start: 0.8,                   // how content he sits down
+  plain: 0.06, perfect: 0.1,     // what a dish gives
+  burnt: 0.1,                   // what a burnt one takes, his own or not
+  faster: 0.86,                  // every further round of a big one is that much shorter
+  tip: 1.5,                      // his tips, compared with an ordinary customer's
+  cards: 3,                      // order cards on the table at once
+  rounds: { small: 1, big: 3 },
+  drops: [[0.8, 3], [0.5, 2], [0, 1]],      // ingredient cards by how content he was at the end; the first time all of them
+};
+/** How often a level can be taken in one day: a big guest, his own fights and sweeps together; any other one, sweeps only. */
+export const A_DAY = { boss: 3, sweeps: 10 };
+
+// line: what he is like, said on the level's card and when he comes. rules: what is different with him.
+//   double: so many of his cards hold two dishes    tip, perfect, plain: instead of BOSS'
+//   fresh: nothing that stood on the shelf          wishes: a request with every dish       steps: card 1 first, then 2, then 3
+//   loss: times his order when he leaves            same: the same dish on every card       changes: in every round he changes his mind once, about a dish nobody has begun, after so many seconds
+//   together: once the first dish of a round is served the bar runs so much faster until the last one
+export const BOSSES = {
+  piang: { name: '大胃王', line: '点得特别多', rules: { double: 2 } },
+  jojo: { name: '美食博主', line: '「刚刚好」加倍开心', rules: { perfect: 0.16, plain: 0.03 } },
+  chess: { name: '棋王', line: '照 1、2、3 上菜', rules: { steps: true } },
+  landlady: { name: '包租婆', line: '跑了扣双倍', rules: { loss: 2 } },
+  foreman: { name: '包工头', line: '三份同一道菜', rules: { same: true } },
+  master: { name: '镬气大师', line: '只吃刚起镬的菜', rules: { fresh: true } },
+  rosie: { name: 'Auntie Rosie', line: '没下锅的会改单', rules: { changes: 4 } },
+  critic: { name: '美食家', line: '不「刚刚好」就扣分', rules: { perfect: 0.1, plain: -0.05 } },
+  kopi: { name: 'Kopi King', line: '每道都有要求', rules: { wishes: true } },
+  captain: { name: 'Captain', line: '上了第一道，其他要快', rules: { together: 2.2 } },
+  sambal: { name: 'Sambal Queen', line: '等得很急', rules: {} },
+  dato: { name: "Dato' Huat", line: '一次点三单，小费最多', rules: { double: 3, tip: 3 } },
+};
+
+/** Who comes to which venue, in the order of its big levels, and how many seconds a full bar of his lasts. The seconds
+ * are measured (tools/simtest.cjs --boss tune): ordinary and slow hands together keep him about as content as AIM says. */
+export const CAST = {
+  hawker: { piang: 43, jojo: 34, chess: 45, landlady: 49, foreman: 40, master: 49 },
+  kopitiam: { rosie: 20, jojo: 23, chess: 18, landlady: 34, critic: 27, kopi: 30 },
+  daichow: { foreman: 17, captain: 45, piang: 23, jojo: 21, critic: 21, sambal: 27 },
+  restaurant: { rosie: 19, landlady: 25, master: 18, captain: 46, critic: 15, dato: 29 },
+};
+export const AIM = { hawker: [0.72, 0.62], kopitiam: [0.6, 0.5], daichow: [0.52, 0.42], restaurant: [0.48, 0.38] };      // [small, big]
+
+/** Puts them into the levels of a venue: level.boss = { who, big, seconds }. Fewer ordinary customers come before him. */
+export function seatBosses(stageId, levels) {
+  const cast = Object.entries(CAST[stageId]);
+  bossLevels(stageId).forEach(([number, big], turn) => {
+    const level = levels[number - 1], [who, seconds] = cast[turn];
+    level.boss = { who, big, seconds };
+    level.customers = Math.round(level.customers * BOSS.guests);
+  });
+}
+
+/* -------------------------------------------------------- what he leaves */
+
+const LEAST = 2;       // ingredients every one of them has to give
+const shared = new WeakMap();
+/** { levelId: [ingredient] } for the big levels of a venue: all its ingredients, each with a guest who comes once it is known. */
+function shares(stageId, data) {
+  if (!shared.has(data)) shared.set(data, {});
+  const cache = shared.get(data);
+  if (cache[stageId]) return cache[stageId];
+  const { levels } = data.STAGES[stageId], since = new Map();
+  levels.forEach(({ recipes }, i) => { for (const recipe of recipes) for (const id of data.RECIPES[recipe].steps) if (!since.has(id)) since.set(id, i); });
+  const seats = levels.map((level, i) => ({ level, i, ids: [] })).filter(({ level }) => level.boss);
+  // what is known last is dealt first: it has the fewest guests to go to
+  for (const [id, from] of [...since].sort((a, b) => b[1] - a[1])) seats.filter(({ i }) => i >= from).sort((a, b) => a.ids.length - b.ids.length || a.i - b.i)[0]?.ids.push(id);
+  const times = (id) => seats.filter(({ ids }) => ids.includes(id)).length;
+  for (const seat of seats) while (seat.ids.length < LEAST) seat.ids.push([...since].filter(([id, from]) => from <= seat.i && !seat.ids.includes(id)).sort((a, b) => times(a[0]) - times(b[0]))[0][0]);
+  return (cache[stageId] = Object.fromEntries(seats.map(({ level, ids }) => [level.id, ids])));
+}
+/** The ingredients whose cards the big guest of a level leaves. */
+export const dropsOf = (level, data) => shares(level.id.split('-')[0], data)[level.id] ?? [];
+/** The big levels that give cards of an ingredient, along the road. */
+export const sourcesOf = (ingredient, data) => data.STAGE_ORDER.flatMap((stageId) => data.STAGES[stageId].levels.filter((level) => level.boss && dropsOf(level, data).includes(ingredient)));
+
+/** How many cards for how content he was; the first time as many as he ever gives. */
+export const cardsFor = (left, first = false) => (first ? BOSS.drops[0][1] : BOSS.drops.find(([from]) => left >= from)[1]);

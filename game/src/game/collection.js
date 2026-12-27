@@ -15,9 +15,9 @@
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
 import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
-import { stageOpen, chestSlots, chestState } from './growth.js';
-import { LEVELS_IN_ROUND, dishesAtOnce } from './balance.js';
-import { addStock, dealOf, legendPowers } from './staff.js';
+import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
+import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
+import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 
@@ -123,6 +123,11 @@ export function craft(save, id) {
   return { ok: true, grade: info.grade + 1 };
 }
 
+/** A save from before the cards came from the big guests, when a grade took 3 and 6 of them: its loose ones are worth as much as before. */
+export function keepCards(save) {
+  for (const [id, had] of Object.entries(save.kit.cards)) { const { need } = materialInfo(save, id); if (need !== null) save.kit.cards[id] = Math.ceil((had * need) / (save.kit.grades[id] ? 6 : 3)); }
+}
+
 // Everything that can go up goes up, as often as it can: [{ id, from, to }] of what did.
 const allUp = (ids, now, step) => ids.map((id) => {
   const from = now(id);
@@ -155,7 +160,7 @@ export function craftGain(save, ingredient, data) {
     .map((recipe) => ({ recipe, from: round10(shopPrice(recipe) + dishBonus(save, recipe, data)), to: round10(shopPrice(recipe) + dishBonus(save, recipe, data, better)) }));
 }
 
-/** Ingredients the player can find cards of: those of the venues that are open. */
+/** Ingredients the big guests can leave cards of: those of the venues that are open. */
 export function openIngredients(save, data) {
   const ids = new Set();
   for (const stageId of data.STAGE_ORDER) {
@@ -198,26 +203,14 @@ function neededSkills(save, data) {
   return growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
 }
 
-// Cards come for the venues the player has cooked in (at first the first one), and more often
-// than not for an ingredient that was begun: spread over forty of them, three alike would take
-// for ever.
-export function cardGift(save, data, random, count) {
-  const played = data.STAGE_ORDER.filter((id, i) => i === 0 || (isUnlocked(save, data.STAGES[id].levels[0].id, data) && data.STAGES[id].levels.some((level) => save.stars[level.id] > 0)));
-  const among = [...new Set(played.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))];
-  const growing = among.filter((id) => materialInfo(save, id).need !== null);
-  const begun = growing.filter((id) => save.kit.cards[id] > 0);
-  const from = begun.length && random() < BAG.sameCard ? begun : growing.length ? growing : among;
-  return { kind: 'card', ingredient: pick(from, random), count };
-}
-
 const roundOpen = (save, data) => {
-  const venues = data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)), { levels } = data.STAGES[venues.at(-1)];
-  const rounds = Math.ceil(levels.length / LEVELS_IN_ROUND), open = Array.from({ length: rounds }, (_, i) => i).filter((i) => isUnlocked(save, levels[i * LEVELS_IN_ROUND].id, data)).length;
+  const venues = data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)), last = venues.at(-1), rounds = roundEnds(last).length;
+  const open = Array.from({ length: rounds }, (_, i) => i).filter((i) => isUnlocked(save, data.STAGES[last].levels[roundStart(last, i)].id, data)).length;
   return (venues.length - 1) * rounds + Math.max(1, open) - 1;
 };
 /** What everything that is drawn for coins goes by (bags; staff and materials: staff.js): the price of one bag now. */
 export const drawPrice = (save, data) => BAG.prices[Math.min(BAG.prices.length - 1, roundOpen(save, data))];
-/** The bags sold now: { price, coins, shards, cards }: the coins inside go with the price, the rest with the venue. */
+/** The bags sold now: { price, coins, shards }: the coins inside go with the price, the rest with the venue. */
 export function bagSize(save, data) {
   const price = drawPrice(save, data), tens = (share) => Math.max(10, Math.round((price * share) / 10) * 10);
   const coins = BAG.coinSizes.map(({ share: [lo, hi] }) => (lo === hi ? [tens(lo) - 2, tens(lo) - 2] : [tens(lo), tens(hi)]));     // 388, 778: a lucky number
@@ -233,13 +226,12 @@ function openBag(save, data, random) {
   let kind = pickWeighted(BAG.odds, random);
   // what nobody needs any more becomes something else
   if ((kind === 'pieces' || kind === 'look') && !growing.length) kind = 'shards';
-  if (kind === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null)) kind = 'card';
+  if (kind === 'shards' && neededSkills(save, data).every((id) => skillInfo(save, id).need === null)) kind = 'coins';
 
   if (kind === 'coins') {
     const size = Number(pickWeighted(Object.fromEntries(BAG.coinSizes.map(({ weight }, i) => [i, weight])), random));
     return { kind, size, amount: between(bag.coins[size], random) };
   }
-  if (kind === 'card') return cardGift(save, data, random, between(bag.cards, random));
   if (kind === 'shards') return shardGift(save, data, random, between(bag.shards, random));
   const slot = pick(growing, random);
   if (kind === 'pieces') return { kind, slot, count: between(BAG.pieces, random) };
@@ -256,6 +248,8 @@ export function keepGift(save, gift) {
   if (gift.kind === 'pieces') save.kit.pieces[gift.slot] = (save.kit.pieces[gift.slot] ?? 0) + gift.count;
   if (gift.kind === 'shards') save.kit.shards[gift.skill] = (save.kit.shards[gift.skill] ?? 0) + gift.count;
   if (gift.kind === 'stock') addStock(save, gift.id, gift.count);
+  if (gift.kind === 'gems') save.gems += gift.count;
+  if (gift.kind === 'ticket') save.delivery.tickets += gift.count;
 }
 
 /** Opens 1 or 5 bags; free = without paying (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
@@ -274,27 +268,45 @@ export function openBags(save, count, data, random, { free = false } = {}) {
 
 /* ---------------------------------------------------------------- chests */
 
-/** What the three parts of a chest hold: coins (a share of what three stars ask in its last level), shards, pieces of gear. */
-export const CHEST = { coins: 0.75, shards: 4, pieces: 4, stock: [['brick', 2], ['wood', 2], ['tile', 1]] };
-const CHEST_PARTS = [
-  (save, slot) => ({ kind: 'coins', amount: Math.round((slot.levels.at(-1).stars[2] * CHEST.coins) / 10) * 10 }),
-  (save, slot, data, random) => shardGift(save, data, random, CHEST.shards),
-  (save, slot, data, random) => ({ kind: 'pieces', slot: pick(Object.keys(LOOK_SLOTS), random), count: CHEST.pieces }),
-];
+// What a chest holds follows the road: at each stretch of it what is needed most there. One row for each round of a venue, its
+// three parts in the order the stars open them (growth.js chestState). Coins are a share of what three stars ask in the chest's last level;
+// of building materials the one comes that the player's shops lack most, of gear the piece that lies behind.
+const COINS = { coins: 0.75 };
+export const CHESTS = {
+  hawker: [[], [COINS, { shards: 3 }, { shards: 4 }], [{ build: { brick: 4 } }, { build: { wood: 3 } }, { shards: 5 }]],
+  kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 1 }]],
+  daichow: [[{ shards: 5 }, { ticket: 1 }, { shards: 7 }], [{ pieces: 8 }, { pieces: 8 }, { pieces: 12 }], [{ build: { tile: 4, brick: 6, wood: 4 } }, { build: { neon: 1 } }, { staff: 1 }]],
+  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 1 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 20 }]],
+};
+const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
+export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);
+
+/** How many of a material the next steps of the player's shops ask for that he does not have; the first step of the first shop before there is one. */
+function lacking(save, id) {
+  const levels = Object.values(save.shops).map(({ lv }) => lv + 1), needs = (levels.length ? levels : [2]).flatMap(needsOf);
+  return needs.reduce((sum, one) => sum + (one.id === id ? one.need : 0), 0) - stockOf(save, id);
+}
+function chestGift(save, slot, part, data, random) {
+  if (part.coins) return { kind: 'coins', amount: Math.max(10, Math.round((slot.levels.at(-1).stars[2] * part.coins) / 10) * 10) };
+  if (part.shards) return shardGift(save, data, random, part.shards);
+  if (part.pieces) { const slots = Object.keys(LOOK_SLOTS), least = Math.min(...slots.map((one) => gearLevel(save, one))); return { kind: 'pieces', slot: pick(slots.filter((one) => gearLevel(save, one) === least), random), count: part.pieces }; }
+  if (part.build) { const ids = Object.keys(part.build), id = ids.reduce((best, one) => (lacking(save, one) / part.build[one] > lacking(save, best) / part.build[best] ? one : best)); return { kind: 'stock', id, count: part.build[id] }; }
+  if (part.nest) return { kind: 'stock', id: 'nest', count: part.nest };
+  if (part.staff !== undefined) { const one = recruit(save, { grade: part.staff, perk: pick(Object.keys(PERKS), random), face: Math.min(STAFF_NAMES.length - 1, Math.floor(random() * STAFF_NAMES.length)) }); return one ? { kind: 'staff', grade: one.grade, face: one.face, count: 1, booked: true } : { kind: 'gems', count: 10 }; }     // the house is full
+  if (part.ticket) return { kind: 'ticket', count: part.ticket };
+  return { kind: 'gems', count: part.gems };
+}
 
 /**
- * After a finished level: the parts of its chest that the new stars have opened are booked.
- * @returns {{ slot: object, state: object, gifts: object[] }|null}  null: the level belongs to no chest
+ * After a finished level: the parts of its chest that the new stars have opened are booked; a decoration brings coins.
+ * @returns {{ slot: object, state: object, gifts: object[] }|null}  null: the level belongs to neither
  */
 export function roundChest(save, starsBefore, levelId, data, random) {
-  for (const stageId of data.STAGE_ORDER) for (const round of [1, 2]) {
-    const slot = data.STAGES[stageId] && chestSlots(data, stageId, round).find(({ levels }) => levels.some(({ id }) => id === levelId));
+  for (const stageId of data.STAGE_ORDER) for (const decor of [true, false]) {
+    const slot = data.STAGES[stageId] && (decor ? decorSlots : chestSlots)(data, stageId).find(({ levels }) => levels.some(({ id }) => id === levelId));
     if (!slot) continue;
     const had = chestState({ stars: starsBefore }, slot).got, state = chestState(save, slot);
-    const gifts = CHEST_PARTS.slice(had, state.got).map((part) => part(save, slot, data, random));
-    // from the second venue on (there is a building to build up by then) each part comes with a little building material
-    if (data.STAGE_ORDER.indexOf(stageId) > 0) for (let part = had; part < state.got; part++) { const [id, count] = CHEST.stock[part]; gifts.push({ kind: 'stock', id, count }); }
-    for (const gift of gifts) keepGift(save, gift);
+    const gifts = chestParts(slot, decor).slice(had, state.got).map((part) => { const gift = chestGift(save, slot, part, data, random); keepGift(save, gift); return gift; });
     return { slot, state, gifts };
   }
   return null;
@@ -327,12 +339,12 @@ const levelRegulars = (save, level) => Object.entries(REGULARS.people)
 /** The level object of a venue's 不打烊: made from the last level of its first round. As many dishes as in a level of
  * the venue; every day the next ones of its menu take their turn. */
 export function endlessLevel(stageId, data, now = 0) {
-  const { recipes: menu, levels } = data.STAGES[stageId], last = levels[LEVELS_IN_ROUND - 1];
+  const { recipes: menu, levels } = data.STAGES[stageId], last = levels[CHAPTER - 1];
   const today = Math.floor(new Date(now).setHours(12, 0, 0, 0) / 86400000), count = Math.min(menu.length, dishesAtOnce(data.STAGE_ORDER.indexOf(stageId)));
   const recipes = Array.from({ length: count }, (_, i) => menu[(today + i) % menu.length]);
   const mods = [...new Set(levels.flatMap((level) => level.mods))].filter((mod) => recipes.includes(mod.split('.')[0]));
   return {
-    ...last, id: `${stageId}-endless`, like: last.id, name: ENDLESS.name, intro: null, tutorial: null, tip: null,
+    ...last, id: `${stageId}-endless`, like: last.id, name: ENDLESS.name, boss: null, intro: null, tutorial: null, tip: null,
     recipes, mods, twoItems: Math.min(last.twoItems, ENDLESS.twoItems),
     modChance: last.modChance * ENDLESS.mods, customers: ENDLESS.customers, stars: [],
     arrive: last.arrive.map((gap) => gap * ENDLESS.arrive), patience: last.patience * ENDLESS.patience,
@@ -376,8 +388,6 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
   const tempers = levelTempers(rulesId(level));
   const packets = reached(rulesId(level), PACKET.from, data);
   if (!skills.length && !tempers.length && !packets) return null;
-  const used = [...new Set(level.recipes.flatMap((id) => data.RECIPES[id].steps))];
-  const growing = used.filter((id) => materialInfo(save, id).need !== null);
   return {
     skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
       const { uses, value } = skillInfo(save, id);
@@ -392,7 +402,6 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
       ...(level.endless && { perLevel: level.endless.packets }),
       firstSure: packetSure || level.id === PACKET.from,     // the level that explains packets always has one early
       shardSkills: skills.filter((id) => skillInfo(save, id).need !== null),
-      cards: reached(rulesId(level), CRAFT_FROM, data) ? growing.flatMap((id) => (save.kit.cards[id] > 0 ? [id, id, id] : [id])) : [],   // those begun come more often
     } : null,
   };
 }
