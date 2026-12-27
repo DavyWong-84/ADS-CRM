@@ -1,0 +1,43 @@
+// What was got: the window that shows the things of a gift, a chest, a sweep or a code, each kind once.
+import { h } from './dom.js';
+import { win, btn, sparks } from './neat.js';
+import { big, clay } from './lifeparts.js';
+import { SKILLS, LOOKS, LOOK_SLOTS } from '../game/powers.js';
+import { MATERIALS, GRADES } from '../game/staff.js';
+import { mergeGifts } from '../game/codes.js';
+import { shardIcon } from './skillicons.js';
+import { pieceIcon, stockIcon, staffIcon, sweepIcon } from './lifeicons.js';
+import { TRIAL_CARD } from '../game/cards.js';
+import { ingredientIcon, ingredientName } from './dishes.js';
+import { lookPicture } from './heropanel.js';
+import { t } from '../lang/lang.js';
+
+/** One thing: [picture, how much, its name]. */
+export function giftTile(data, icons, gift) {
+  switch (gift.kind) {
+    case 'stamina': return [clay('bolt'), `+${gift.count}`, t('体力')];
+    case 'coins': return [clay('coin'), `+${big(gift.amount)}`, t('金币')];
+    case 'gems': return [clay('gem'), `+${gift.count}`, t('钻石')];
+    case 'xp': return [clay('hat'), `+${gift.count}`, t('经验')];
+    case 'shards': return [shardIcon(gift.skill), `×${gift.count}`, SKILLS[gift.skill].short];
+    case 'card': return [ingredientIcon(data, icons, gift.ingredient), `×${gift.count}`, ingredientName(data, gift.ingredient)];
+    case 'cards': return [clay('baskets'), `×${gift.count}`, t('食材卡')];
+    case 'pieces': return [pieceIcon(gift.slot), `×${gift.count}`, LOOK_SLOTS[gift.slot].piece];
+    case 'look': return [h('img', { src: lookPicture(gift.look), alt: '', draggable: 'false' }), '', LOOKS[gift.look].name];
+    case 'bag': return [clay('fubag'), `×${gift.count}`, t('福袋')];
+    case 'staff': return [staffIcon({ grade: gift.grade, face: gift.face ?? gift.grade }), `×${gift.count}`, t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}`];
+    case 'stock': return [stockIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
+    case 'sweeps': return [sweepIcon(), `×${gift.count}`, t('扫荡卡')];
+    case 'trial': return [clay('pass'), `×${gift.count}`, t`VIP ${TRIAL_CARD.hours} 小时卡`];
+    default: return [clay('gift'), gift.text ?? '', gift.name ?? ''];
+  }
+}
+/** Tiles of [picture, how much, name]. */
+export const tiles = (list, cls = '') => h('ul', { class: 'nt-things ' + cls }, list.map(([icon, much, name], i) => h('li', { style: { '--i': String(Math.min(i, 14)) } }, h('i', null, icon), much !== '' && h('b', null, much), h('small', null, name))));
+
+/** The window. `more`: tiles that come before the gifts (a level, a shop that opened). It asks for nothing but to be put away. */
+export function gotWindow({ data, icons, title = t('领到了'), gifts, more = [], close, foot = null }) {
+  return win(title, close, tiles([...more, ...mergeGifts(gifts).map((gift) => giftTile(data, icons, gift))], 'is-got'), { cls: 'nt-gotwin', foot: foot ?? btn(t('收下'), { kind: 'red', cls: 'is-big', go: close }) });
+}
+/** ... with its little stars, once it stands there. */
+export const cheerFor = (el) => requestAnimationFrame(() => { const at = el.querySelector('.nt-gotwin .nt-things'); if (at) sparks(el, at, ['#F5B21E', '#fff', '#E85630'], 2); });

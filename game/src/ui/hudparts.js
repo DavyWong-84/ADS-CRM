@@ -14,6 +14,12 @@ import { t, isLongName } from '../lang/lang.js';
 const SLIP_WIDTH = { single: 96, duo: 136 };
 // The same with one big "next ingredient" instead of the row of small pictures.
 const GUIDE_WIDTH = { single: 112, duo: 150 };
+// In the picture kitchen every order is one board of the same width (flat.css).
+const BOARD_WIDTH = { single: 124, duo: 124 };
+
+// several wishes share one narrow line: +蛋 +辣 and a cross before what is left out
+const ADD = /^(?:加|เพิ่ม)/, LEAVE = /^(?:不要|ไม่ใส่)/;
+const shortWish = (label) => (LEAVE.test(label) ? [h('i', { class: 'tk-stamp__no' }, glyph('cross')), label.replace(LEAVE, '')] : [label.replace(ADD, '+')]);
 
 /**
  * The paper of an order chit.
@@ -21,10 +27,11 @@ const GUIDE_WIDTH = { single: 112, duo: 150 };
  * @param {number} tilt          0..2, which way the paper hangs
  * @param {boolean} guide        show only the ingredient to put in now, large and by name, with
  *                               a row of dots for the whole list (venues with name tags)
+ * @param {number} no           the order's number, which the wok it is cooked in wears too (picture kitchen only)
  * @returns {{paper: HTMLElement, width: number, patienceFill: HTMLElement,
  *            items: {el: HTMLElement, hints: {id: string, el: HTMLElement, ticked: boolean, next: boolean}[], showNext: (id: string|null) => void, served: boolean, tickSig: string|null}[]}}
  */
-export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
+export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no = 0) {
   const duo = orderItems.length === 2;
   const items = orderItems.map((item) => {
     const hints = variantIngredients(data, item).map((ing) => ({
@@ -38,7 +45,7 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
       h('div', { class: 'tk-item__head' },
         dishIcon(data, icons, item),
         h('div', { class: 'tk-item__name' + (isLongName(name) ? ' is-long' : '') }, name)),
-      stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, label))),
+      stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') + (stamps.length > 2 ? ' is-three' : ''), 'aria-label': stamps.join('，') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, ...(stamps.length > 1 ? shortWish(label) : [label])))),
       !guide && h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
       h('i', { class: 'tk-item__done' }, glyph('check')));
     let showNext = () => {};
@@ -58,9 +65,10 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false) {
   const patienceFill = h('i', { class: 'tk-patience__fill' });
   const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${tilt}` + (duo ? ' tk-slip__paper--duo' : '') + (guide ? ' tk-slip__paper--guide' : '') },
     h('i', { class: 'tk-slip__clip' }),
+    no > 0 && h('i', { class: 'tk-slip__no' }, String(no)),
     h('div', { class: 'tk-slip__items' }, items.map((it) => it.el)),
     h('div', { class: 'tk-patience' }, patienceFill));
-  const widths = guide ? GUIDE_WIDTH : SLIP_WIDTH;
+  const widths = no ? BOARD_WIDTH : guide ? GUIDE_WIDTH : SLIP_WIDTH;
   return { paper, items, patienceFill, width: duo ? widths.duo : widths.single };
 }
 
@@ -90,12 +98,13 @@ export function ringNode(station) {
   const pips = h('div', { class: 'tk-ring__pips' });
   const nextBox = h('div', { class: 'tk-ring__next' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
+  const no = h('i', { class: 'tk-ring__no' });                               // whose order this is (picture kitchen)
   const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
   const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'));        // 帮手 has done this one
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
-    svg, hat, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, h('i', { class: 'tk-ring__spin' }));
+    svg, hat, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, no, h('i', { class: 'tk-ring__spin' }));
   return {
-    inner, arc, pips, nextBox, prompt, dump,
+    inner, arc, pips, nextBox, prompt, dump, no,
     prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: t('倒掉') },
   };
 }

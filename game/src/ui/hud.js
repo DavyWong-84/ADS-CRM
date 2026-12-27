@@ -29,6 +29,7 @@ const SLIP_CLEAR = 10;                        // px between the top bar and the 
 // The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
 const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
 const TAG_CHAR = 13, TAG_FIXED = 16;           // width of a name tag in that pill: per character, and its padding
+const ROW_APART = 60;                         // px between two slots, up and down, from which they stand in different rows
 const NOTE_GAP = 6;                           // px kept free between the "还差…" notes of two neighbouring slots
 
 // The top bar is laid out for a 390 x 760 px phone and grows with larger screens, so on a
@@ -101,7 +102,9 @@ function spreadRow(row, width) {
   return fit;
 }
 
-const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1 });
+const COINS_FLY_MS = 560, COINS_LEAD_MS = 45, ROLL = 9;      // coins on their way to the board; how fast its number runs after them (1/s)
+
+const nothingShown = () => ({ money: -1, served: '', starsLit: -1, feverSecs: -1, combo: 0, goalScale: -1, heat: -1 });
 
 /**
  * @param {{ data: object, icons: object, on: object, hintsOn: () => boolean, extras?: object|null }} ctx
@@ -115,8 +118,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const flame = flameMeter('hud');
   const heatLabel = h('span', { class: 'tk-heat__label' }, t('镬气'));
   const comboBox = h('span', { class: 'tk-heat__combo', hidden: true });
+  const heatFill = h('i');
   const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': t('镬气') },
-    flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox));
+    flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox, h('span', { class: 'tk-heat__bar' }, heatFill)));
 
   const moneyValue = h('span', { class: 'tk-money__val' }, '0.00');
   const goalFill = h('i', { class: 'tk-goal__fill' });
@@ -146,6 +150,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, extras && extras.layers, topbar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
+  let flat = false;              // the picture kitchen (stage/flatstage.js) is behind the overlay
   let stage = null;              // the StageDef of the level being played (for its wording)
   let level = null;              // its LevelDef (which dishes and requests are on, for the messages)
   let lastState = null;          // the sim state seen last frame; null = a new run starts with the next frame
@@ -154,6 +159,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let hudAnchors = null;         // cached positions of 'hud:money' / 'hud:heat'
   let shown = nothingShown();    // what the DOM currently displays, to skip writes that change nothing
   let feverOn = false, feverMax = 0, ended = false;
+  let rolled = 0, holdMoney = 0, lastFrame = 0;     // the sum the board shows while coins fly there, and until when it waits for them
   let hintsShown = null;
   let guided = [], guideSig = '', guideKey = '';     // 小抄 (frameGuide)
   let kitchen = null, kitchenSig = '';   // which order each slot and kept dish is for (dishes.js kitchenPlan)
@@ -176,6 +182,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   function resetRun(state) {
     shown = nothingShown();
     feverOn = false; feverMax = 0; ended = false;
+    rolled = state.money; holdMoney = 0;
     kitchen = null; kitchenSig = ''; tickedFor = null;
     root.classList.remove('is-fever', 'is-ended');
     heatLabel.textContent = t('镬气');
@@ -238,15 +245,26 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   /* --------------------------------------------------------------- top bar */
   function frameTopbar(state) {
-    if (state.money !== shown.money) {
-      if (shown.money >= 0 && state.money > shown.money) bump(moneyValue);
-      shown.money = state.money;
+    const now = performance.now(), dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (state.phase === 'ended' || state.money < rolled) rolled = state.money;
+    else if (rolled < state.money && now >= holdMoney) rolled = state.money - rolled < 0.05 ? state.money : rolled + (state.money - rolled) * Math.min(1, dt * ROLL);
+    showMoney(state, rolled);
+    if (level.endless) { extras.frameLives(state, servedValue, level.endless.strikes); return; }
+    const served = `${state.served}/${state.customersTotal}`;
+    if (served !== shown.served) { shown.served = served; servedValue.replaceChildren(String(state.served), h('em', null, `/${state.customersTotal}`)); }
+  }
+
+  // Everything on the board that follows the money: the number, the bar and its stars.
+  function showMoney(state, money) {
+    if (money !== shown.money) {
+      shown.money = money;
       // four figures fill the board on a narrow phone: the cents go
-      moneyValue.textContent = state.money >= 1000 ? state.money.toFixed(0) : state.money.toFixed(2);
+      moneyValue.textContent = money >= 1000 ? money.toFixed(0) : money.toFixed(2);
       moneyValue.classList.toggle('is-long', moneyValue.textContent.length > 5);
-      const scale = clamp(level.court ? (state.served % level.endless.wave) / level.endless.wave : level.endless ? state.money / Math.max(level.record, 1) : (state.money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
+      const scale = clamp(level.court ? (state.served % level.endless.wave) / level.endless.wave : level.endless ? money / Math.max(level.record, 1) : (money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
-      const lit = state.goal.filter((g) => state.money >= g).length;
+      const lit = state.goal.filter((g) => money >= g).length;
       if (lit !== shown.starsLit) {
         goalTicks.forEach((tick, i) => {
           const isLit = i < lit;
@@ -256,9 +274,30 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         shown.starsLit = lit;
       }
     }
-    if (level.endless) { extras.frameLives(state, servedValue, level.endless.strikes); return; }
-    const served = `${state.served}/${state.customersTotal}`;
-    if (served !== shown.served) { shown.served = served; servedValue.textContent = served; }
+  }
+
+  // Coins jump from whoever paid to the board, which starts counting when the first one is there.
+  function coinsFrom(key, anchor, count) {
+    const a = anchor(key);
+    if (!a.visible || !size || prefersLessMotion()) return;
+    const at = anchorOf('hud:money'), s = Math.max(1, scaleOf(a)), dx = at.x - (at.w ?? 0) * 0.36 - a.x, dy = at.y - a.y;
+    holdMoney = performance.now() + COINS_FLY_MS;
+    for (let i = 0; i < count; i++) {
+      const coin = h('i', { class: 'tk-coin tk-flycoin', style: { left: a.x + 'px', top: a.y + 'px' } }), turn = Math.PI * (1 + (i + 0.5) / count), out = (34 + (i % 3) * 14) * s;
+      floatLayer.append(coin);
+      const flight = coin.animate([
+        { transform: 'translate(-50%, -50%) scale(0.4)' },
+        { transform: `translate(-50%, -50%) translate(${Math.cos(turn) * out}px, ${Math.sin(turn) * out}px) scale(${1.25 * s})`, offset: 0.38, easing: 'cubic-bezier(0.5, 0, 0.85, 0.6)' },
+        { transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(0.75)` },
+      ], { duration: COINS_FLY_MS + i * COINS_LEAD_MS, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)', fill: 'forwards' });
+      flight.onfinish = () => { coin.remove(); if (i % 2 === 0) bump(moneyBox); };
+    }
+  }
+
+  // The big word over a dish that left the fire at the right moment, with the run it is part of.
+  function praise(key, anchor, combo) {
+    const el = float(key, anchor, 'tk-float--great', h('i', { class: 'tk-great__rays' }), h('b', null, t('刚刚好！')), combo > 1 && h('small', null, '×' + combo));
+    if (el) el.classList.add('is-great');
   }
 
   /* ----------------------------------------------------------- 镬气 / fever */
@@ -284,6 +323,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (secs !== shown.feverSecs) { shown.feverSecs = secs; heatLabel.textContent = t`全开 ${secs}`; }
     }
     flame.fillTo(fill);
+    const full = Math.round(clamp(fill, 0, 1) * 50) / 50;
+    if (full !== shown.heat) { shown.heat = full; heatFill.style.transform = `scaleX(${full})`; }
 
     const combo = state.combo >= 2 ? state.combo : 0;
     if (combo !== shown.combo) {
@@ -295,14 +336,18 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   function showBanner(text, cls, lifeMs, style = null) {
     const banner = h('div', { class: `tk-banner ${cls}`, style }, text);
-    bannerBox.append(banner);
+    bannerBox.replaceChildren(banner);          // one at a time: two on top of each other cannot be read
     if (lifeMs) setTimeout(() => banner.remove(), lifeMs);
   }
 
   /* ------------------------------------------------------------ order chits */
+  // The dish's name stands on the card in the first levels of a stall; later its picture is known. Special wishes take that line.
+  const NAMED_LEVELS = 5;
+  const namesOn = (customer) => Number(level?.id?.match(/-(\d+)$/)?.[1] ?? 99) <= NAMED_LEVELS && customer.items.every((item) => !modLabels(data, item).length);
   function buildSlip(customer) {
-    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags);
+    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, flat ? customer.pos + 1 : 0);
     if (extras) extras.dressSlip(paper, customer);
+    paper.classList.toggle('is-named', namesOn(customer));
     const el = h('div', { class: 'tk-slip' }, paper);
     slipLayer.append(el);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
@@ -374,7 +419,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const scale = Math.round(s * fit * 1000) / 1000;
       const reach = (slip.width / 2 - SLIP_TAIL_INSET) * scale;
       const tailX = clamp(a.x, x - reach, x + reach);
-      const y = Math.max(a.y, size.top + SLIP_CLEAR + slip.height * scale);  // never slide under the top bar
+      const under = size.top + SLIP_CLEAR + slip.height * scale, y = flat ? under : Math.max(a.y, under);   // hung side by side under the top bar
       place(slip, tailX, y, scale);
       shiftPaper(slip, (x - tailX) / scale);
     }
@@ -562,10 +607,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const s = scaleOf(a);
       let room = Infinity;
       for (const other of spots) {
-        if (other !== a && other.visible) room = Math.min(room, Math.abs(other.x - a.x) / s);
+        // (one in the row above or below, as the flat kitchens have them, is not in the way)
+        if (other !== a && other.visible && Math.abs(other.y - a.y) < ROW_APART * s) room = Math.min(room, Math.abs(other.x - a.x) / s);
       }
       frameRing(ring, slot, room, plan, slot.id === dumpId);
       setShown(ring, a.visible && slot.state !== 'empty');
+      if (flat) { const pos = plan.serves.get(slot.id), no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
+      if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); }
       if (ring.shown) place(ring, a.x, a.y, s);
     });
   }
@@ -757,11 +805,12 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       case 'customerPaid': {
         const key = `customer:${evt.pos}:body`;
         float(key, anchor, 'tk-float--money', '+' + rm(evt.amount));
+        coinsFrom(key, anchor, evt.tip > 0 ? 7 : 5);
         if (evt.tip > 0) float(key, anchor, 'tk-float--tip', t`小费 +${rm(evt.tip)}`);
         break;
       }
       case 'itemServed':
-        if (evt.perfect) float(`customer:${evt.pos}:body`, anchor, 'tk-float--perfect', t('刚刚好！'));
+        if (evt.perfect) praise(/^hold:/.test(evt.from ?? '') ? evt.from : 'slot:' + evt.from, anchor, lastState?.combo ?? 0);
         break;
       case 'customerLost':
         float(`customer:${evt.pos}`, anchor, 'tk-float--lost', glyph('anger'), t('不等了！'));
@@ -843,12 +892,14 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
    * @param {object} levelDef  the level; its dishes and requests decide what a refused tap is told
    * @param {object|null} play  the `powers` of the run, null when it has none
    * @param {string[]} sheets  the dishes the player has a 小抄 for
+   * @param {boolean} pictures  the picture kitchen is behind the overlay
    */
-  function start(stageDef, levelDef, play = null, sheets = []) {
+  function start(stageDef, levelDef, play = null, sheets = [], pictures = false) {
     guided = sheets;
     guideSig = guideKey = '';
     if (extras) extras.start(play, root);
     stage = stageDef;
+    flat = pictures;
     level = levelDef;
     lastState = null;
     hudAnchors = null;

@@ -1,0 +1,13 @@
+/* the picture of the player and his card (namecard.js) */
+.nr-me { position: relative; display: block; width: var(--w); height: var(--w); flex: none; border-radius: 50%; overflow: hidden; background: #FFE7C7; border: 2px solid #fff; box-shadow: 0 0 0 1px #D9CBB2; }
+.nr-me > img { position: absolute; left: 50%; top: -6%; width: 178%; max-width: none; transform: translateX(-50%); } .nr-me > img.is-face { width: 100%; top: 0; }
+.nr-face > em { display: none; }
+.nr-win { padding-top: 14px !important; }
+.nr-top { display: flex; align-items: center; gap: 14px; padding: 0 30px 12px 2px; } .nr-top > div { flex: 1; min-width: 0; }
+.nr-top h2 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; margin-bottom: 6px; white-space: nowrap; } .nr-top h2 b { font-size: 13px; color: var(--n-green); }
+.nr-top p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; margin-top: 4px; font-size: 11px; line-height: 15px; color: var(--n-sub); }
+.nr-change { position: relative; flex: none; } .nr-change > span:last-child { position: absolute; left: 50%; bottom: -8px; translate: -50% 0; padding: 0 9px; border-radius: 10px; background: #fff; box-shadow: 0 1px 3px rgba(80, 60, 30, .35); font-size: 11px; line-height: 19px; font-weight: 700; white-space: nowrap; }
+.nr-facts li { min-height: 40px; gap: 9px; } .nr-facts i { width: 26px; height: 26px; color: #F5B21E; } .nr-facts i > * { width: 26px; height: 26px; object-fit: contain; } .nr-facts span { flex: 1; }
+.nr-pictures { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 0; justify-items: center; padding: 2px 0 6px; } .nr-pictures button { position: relative; }
+.nr-pictures .is-on .nr-me, .nr-pictures .is-on .nt-face > i { box-shadow: 0 0 0 2.5px var(--n-green); }
+.nr-pictures u { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; background: var(--n-green); color: #fff; font-size: 11px; display: grid; place-items: center; text-decoration: none; box-shadow: 0 0 0 1.5px #fff; }

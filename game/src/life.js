@@ -12,7 +12,9 @@ import { buyGood, swapCoins } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
 import { redeem } from './game/codes.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
-import { CARD_IDS, turnOn, openCard } from './game/cards.js';
+import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
+import { beginStarter, takeStarter } from './game/starter.js';
+import { takeTicket, applyDelivery, placeAt, placeAll, promote, centreOf } from './game/delivery.js';
 
 const HOUR = 3600000;
 
@@ -65,9 +67,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     openBags: (count) => run((save) => daily.buyBags(save, count, data, now(), random)),
     bringSkill: (id) => run((save) => bringSkill(save, id)),
     // 终身卡 (game/pass.js)
-    sweep: (levelId, times) => {
+    sweep: (levelId, times, card = false) => {
       const level = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels).find(({ id }) => id === levelId);
-      const res = run((save) => sweep(save, data, now(), random, level, times), (done) => ({ play: done.times, serve: done.served, star3: done.times }));
+      const res = run((save) => sweep(save, data, now(), random, level, times, card), (done) => ({ play: done.times, serve: done.served, star3: done.times }));
       if (res.ok && takePresents(getSave(), data, now(), random).length) keep();
       return res;
     },
@@ -75,8 +77,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     sendAll: () => run((save) => sendAll(save, now())),
     collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
     improveShop: (id) => run((save) => improveShop(save, id, now()), ({ price }) => ({ spend: price })),
-    chooseWho: (who) => run((save) => hero.choose(save, who)),
+    chooseWho: (who) => run((save) => { const res = hero.choose(save, who); if (res.ok) beginStarter(save, now()); return res; }),
+    takeStarter: () => run((save) => takeStarter(save, data, now(), random)),
+    startTrial: () => run((save) => startTrial(save, now())),
     train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
+    trainAll: () => run((save) => hero.trainAll(save, data)),
     retrain: () => run((save) => hero.retrain(save)),
     raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
     raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
@@ -85,6 +90,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     hireStaff: (count) => run((save) => staff.hire(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
     mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
+    arrangeStaff: (stageId) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.arrange(save, stageId, shop.level)) : { ok: false, reason: 'closed' }; }),
     unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
     sendStaff: (taskId, id) => run((save) => staff.sendOut(save, now(), taskId, id)),
     // back from an errand: skill shards and stamina are booked here, the rest by the rule
@@ -98,6 +104,12 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       });
       return { ...res, gifts };
     }),
+    // 外卖中心 (game/delivery.js): a run is paid with a ticket
+    startDelivery: () => run((save) => takeTicket(save, now())),
+    finishDelivery: (result) => run((save) => ({ ok: true, ...applyDelivery(save, result) })),
+    placeHelper: (seat, index, id) => run((save) => placeAt(save, seat, index, id)),
+    placeHelpers: () => run((save) => placeAll(save)),
+    promote: (id, step) => run((save) => promote(save, id, step)),
     /** Something is shown to the player once: true the first time it is asked for. */
     firstTime: (key) => {
       const { seen } = getSave();
@@ -125,6 +137,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
     month: (save) => buyCard(save, 'month'),
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
+    delivery: (save) => { save.delivery.done = centreOf(save).next?.from ?? save.delivery.done; save.delivery.tickets += 5; },
   };
   callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
 
@@ -132,6 +145,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
 
   /** Before anything is shown: saves from before all this, and venues that trade by now. True when the save was changed. */
   function begin(save) {
+    // the day the player began; for those who have played before it was written down: three levels were a day
+    const dated = !save.since;
+    if (dated) save.since = daily.dayOf(now() - 24 * HOUR * Math.min(30, Math.floor(Object.values(save.stars).filter((stars) => stars > 0).length / 3)));
     const caught = hero.heroCatchUp(save), closed = closeUnfinished(save, data);
     // whoever has played before there was a home page is told once what is new (ui/news.js)
     const told = save.seen.home === true;
@@ -139,13 +155,13 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
-    const opened = openShops(save, data, now()).length > 0;
+    const opened = openShops(save, data, now()).length > 0, begun = beginStarter(save, now());
     // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
     const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
     // the testers' code was used before the cards were in it
     if (save.seen['code:tester1'] && !save.pass.life) { for (const id of CARD_IDS) turnOn(save, now(), id); keep(); }
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */

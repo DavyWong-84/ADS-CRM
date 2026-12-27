@@ -8,6 +8,7 @@
 //
 // Light is faked three ways: warm pools vertex-painted into the ground, unlit 'glow'
 // surfaces (shop interiors, bulbs, lanterns) and a handful of glow() sprites.
+import { BRIGHT } from '../upcoming.js';
 import {
   THREE, C, rng, lerp, TAU, part, group, place, bake, dynamic, label, glow,
   box, rbox, cyl, cone, sph, capsule, torus, disc, quad, lathe, sweep, blob,
@@ -30,7 +31,7 @@ const FLOOR1_Y = ARCADE_H + BEAM_H; // upstairs floor level
 
 // Colours the shared palette does not have.
 const P = {
-  night: 0x17152e, // everything in the backdrop is mixed toward this
+  night: BRIGHT ? 0xc58a78 : 0x17152e, // everything in the backdrop is mixed toward this
   asphalt: 0x23212c, puddle: 0x2c3352,
   lineYellow: 0xd9a52c, lineWhite: 0xb9b6ae,
   plaster: 0xf3ead8, roofTile: 0xb55a34, timber: 0x6b4226,
@@ -41,7 +42,7 @@ const P = {
 };
 
 // Lit (not glowing) backdrop surfaces are painted already pulled toward P.night by k.
-const dusk = (c, k) => mix(c, P.night, k);
+const dusk = (c, k) => mix(c, P.night, BRIGHT ? k * 0.45 : k);
 
 // The five shops, left to right. Upstairs heights differ so the roofline is uneven.
 const HOUSES = [

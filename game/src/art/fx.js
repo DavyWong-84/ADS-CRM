@@ -288,6 +288,11 @@ const KIND = {
     sprite: SPARK, add: 0.7, count: 6, life: [0.3, 0.5], size: [0.068, 0.028], colors: [0xfff6c8, 0xffb43a],
     alpha: 1, fadeIn: 0, spread: 0.13, up: [0.7, 1.4], out: [0.05, 0.4], gravity: -3.5, drag: 0.8,
   },
+  // hot oil thrown up when something lands in the wok
+  splash: {
+    sprite: SPARK, add: 0.55, count: 14, life: [0.32, 0.6], size: [0.085, 0.03], colors: [0xfff3c0, 0xff8a24],
+    alpha: 1, fadeIn: 0, spread: 0.12, ring: true, up: [1.1, 2.1], out: [0.35, 0.95], gravity: -5.2, drag: 0.5,
+  },
   poof: {
     sprite: PUFF, add: 0, count: 8, life: [0.36, 0.52], size: [0.1, 0.2], colors: [0xffffff, 0xffeed8],
     alpha: 0.9, fadeIn: 0.05, spread: 0.05, ring: true, up: [0.15, 0.3], out: [0.55, 0.8], gravity: 0, drag: 5,
@@ -337,7 +342,7 @@ void main() {
 // world space), call update(dt) every frame and setViewport() on every resize.
 // max = most particles alive at once; when the pool is full the oldest are reused.
 // One draw call, whatever mix of kinds is in the air.
-export function createParticles({ max = 160 } = {}) {
+export function createParticles({ max = 260 } = {}) {
   const R = rng(4242);
   const rand = (range) => lerp(range[0], range[1], R());
 
@@ -389,7 +394,7 @@ export function createParticles({ max = 160 } = {}) {
   return {
     object: points,
 
-    // kind: 'steam' | 'smoke' | 'sizzle' | 'poof' | 'sparkle' | 'ember'
+    // kind: 'steam' | 'smoke' | 'sizzle' | 'splash' | 'poof' | 'sparkle' | 'ember'
     // pos: THREE.Vector3 or [x, y, z], world space. opts.count: how many (default per
     // kind). opts.scale: size of the whole effect (1 = sized for one wok or plate).
     emit(kind, pos, { count, scale: k = 1 } = {}) {

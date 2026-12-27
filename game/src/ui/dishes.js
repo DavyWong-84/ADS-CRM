@@ -105,6 +105,7 @@ export function stillNeeded(contents, ingredients) {
  *              those a slot is being filled for and, for every empty slot, the most urgent uncovered one
  *   wanted     keys of the dishes somebody at the counter, or walking up to it, still waits for
  *   servable   keys of those a customer can take right now (walking up does not count)
+ *   serves     slot id -> the place at the counter it is cooking for
  *   freeHold   a 保温架 place is empty
  */
 export function kitchenPlan(data, state) {
@@ -113,7 +114,7 @@ export function kitchenPlan(data, state) {
   const usedHolds = new Set(), usedSlots = new Set();
   const plan = {
     have: new Map(), keys: new Map(), targets: new Map(), toMake: [], uncovered: [], now: new Set(),
-    wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
+    serves: new Map(), wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
   };
 
   const free = state.slots.filter((slot) => slot.state === 'empty').map((slot) => slot.station);
@@ -136,6 +137,7 @@ export function kitchenPlan(data, state) {
       const committed = state.slots.find((slot) => slot.dish && slot.dish.key === item.key && !usedSlots.has(slot.id));
       if (committed) {
         usedSlots.add(committed.id);
+        plan.serves.set(committed.id, customer.pos);
         // a committed dish whose last ingredients are still settling shows what is really in
         plan.have.set(key, committed.state === 'building' ? committed.contents : everything());
         continue;
@@ -158,6 +160,7 @@ export function kitchenPlan(data, state) {
       }
       plan.now.add(key);
       usedSlots.add(best.slot.id);
+      plan.serves.set(best.slot.id, customer.pos);
       plan.have.set(key, best.slot.contents);
       plan.targets.set(best.slot.id, { key: item.key, missing: best.missing });
     }

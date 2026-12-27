@@ -15,7 +15,7 @@ try { ts = require('typescript'); } catch { ts = require('/opt/node-tools/node_m
 
 const ROOT = path.resolve(__dirname, '..');
 const CHINESE = /[\u3000-\u303f\u3400-\u9fff\uff01-\uff5e]/, HAN = /[\u3400-\u9fff]/;
-const DATA = ['src/game/data.js', 'src/game/data-kopitiam.js', 'src/game/data-daichow.js', 'src/game/data-restaurant.js', 'src/art/front/names.js', 'src/game/growth.js', 'src/game/powers.js', 'src/game/hero.js', 'src/game/daily.js', 'src/game/rounds.js', 'src/game/coming.js', 'src/game/staff.js', 'src/game/gems.js', 'src/game/story.js', 'src/game/layouts.js'];
+const DATA = ['src/game/data.js', 'src/game/data-kopitiam.js', 'src/game/data-daichow.js', 'src/game/data-restaurant.js', 'src/art/front/names.js', 'src/game/growth.js', 'src/game/powers.js', 'src/game/hero.js', 'src/game/foodcourt.js', 'src/game/daily.js', 'src/game/rounds.js', 'src/game/coming.js', 'src/game/staff.js', 'src/game/gems.js', 'src/game/story.js', 'src/game/layouts.js', 'src/game/delivery.js', 'src/game/delivery-map.js'];
 const UI = ['src/main.js', 'src/game/dishlesson.js', ...fs.readdirSync(path.join(ROOT, 'src/ui')).filter((f) => f.endsWith('.js')).map((f) => 'src/ui/' + f)];
 // what the shop has painted on its signs stays Chinese (main.js PAINTED; the 福 on the bag)
 // and 万, 亿 shorten numbers in Chinese only (ui/lifeparts.js big)
@@ -71,7 +71,7 @@ if (listAt > 0) {
   for (const name of ['th']) {
     const { default: table } = await import(pathToFileURL(path.join(ROOT, 'src/lang', name + '.js')));
     const values = (text) => (text.match(/\{\d\}/g) ?? []).sort().join();
-    const say = (what, text) => { bad++; if (bad <= 60) console.log(`${name}: ${what}: ${text}`); };
+    const say = (what, text) => { bad++; if (bad <= 2000) console.log(`${name}: ${what}: ${text}`); };
     for (const one of found.values()) {
       const own = table[one.text];
       if (own === undefined) say('no entry', `${one.text}   (${one.at[0]})`);

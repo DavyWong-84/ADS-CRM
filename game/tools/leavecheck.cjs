@@ -23,7 +23,7 @@ const serve = () => new Promise((resolve) => {
   await page.waitForFunction('window.__ready === true', null, { timeout: 120000 });
   await page.waitForTimeout(900);
   await page.getByRole('button', { name: '开档' }).first().click(); await page.waitForTimeout(800);
-  if (await page.locator('.tkw-who:not([hidden])').count()) { await page.click('.tkw-foot .tk-btn'); await page.waitForTimeout(900); }
+  if (await page.locator('.tkw-who:not([hidden])').count()) { await page.click('.tkw-foot .tk-btn, .tkw-end .tkb-red'); await page.waitForTimeout(900); }
   const stamina = () => page.evaluate(() => window.__tk.G.save.stamina.have);
   const screen = () => page.evaluate(() => document.getElementById('app')?.dataset.screen || document.querySelector('[data-screen]')?.dataset.screen);
   const before = await stamina();

@@ -2,13 +2,15 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY } from './game/save.js';
+import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
 import { shownDecor, hangDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
 import { createTutorial } from './game/tutorial.js';
 import { createDishLesson } from './game/dishlesson.js';
 import { createStage } from './stage/stage.js';
+import { createKitchen } from './stage/flatstage.js';
+import { BRIGHT } from './upcoming.js';
 import { createArranger } from './arrange.js';
 import { LAYOUTS, layoutOf, layoutOpen } from './game/layouts.js';
 import { createIcons } from './stage/icons.js';
@@ -125,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT });
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -148,6 +150,7 @@ async function start(kept) {
 
   G.venue = homeStageId(data, G.save); // its shop is the one shown behind the menus
   stage = createStage({ canvas, styleName: data.STAGES[G.venue].style || 'night' });
+  if (BRIGHT) stage = createKitchen(stage, { host: app, before: canvas.nextSibling });
   stage.onContextLost = pause;
   stage.showFront(true);
   layout();
@@ -337,11 +340,12 @@ function startLevel(levelId, paidUses = {}) {
   audio.music(true, court ? COURT_TUNE : stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data) });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data), wok: plus.collection.worn(G.save, 'wok') });
+  app.classList.toggle('is-flat', !!stage.flat);
   stage.setView('play');
   G.mode = 'play';
   app.dataset.screen = 'hud';
-  ui.show('hud', { level, stage: stageDef, powers, sheets: plus.cheatsheet.sheetsFor(G.save, level, life.now(), data) });
+  ui.show('hud', { level, stage: stageDef, flat: !!stage.flat, powers, sheets: plus.cheatsheet.sheetsFor(G.save, level, life.now(), data) });
 }
 
 // The kitchen stands still and the player moves the trays about. then: see G.arrangeThen.
@@ -355,8 +359,8 @@ function arrangeTrays(then) {
     onChange: (order) => { G.save.trays[stageId] = order; G.save.seen.trayTip = true; G.save.seen.trayMoved = true; keep(null); },
   });
   // until the player has moved a tray once, a hand shows how: from the first tray to the one beside it
-  const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id));
-  const demo = !G.save.seen.trayMoved && from && to && from.visible && to.visible ? { from, to } : null;
+  const [from, to] = (G.save.trays[stageId] || G.entry.stageDef.trays).map((id) => anchor('ingredient:' + id)).filter((at) => at.visible);
+  const demo = !G.save.seen.trayMoved && from && to ? { from, to } : null;
   ui.show('arrange', { start: then === 'start', demo, stageId, level: G.entry.level, stageDef: G.entry.stageDef });
 }
 
@@ -461,6 +465,9 @@ const callbacks = {
     return true;
   },
   toCourt: () => { toMenu('home'); ui.show('court'); },
+  // 外卖中心 has the tune of the 大炒 while the orders come in
+  deliveryTune: (busy) => audio.music(true, busy ? 'daichow' : 'home'),
+  knock: (pattern) => { if (G.save.settings.buzz && navigator.vibrate) navigator.vibrate(pattern); },
   arrange: () => arrangeTrays('pause'),
   arrangeReset: () => G.arranger && G.arranger.reset([...G.entry.stageDef.trays]),
   // 阵型: the whole counter is set out in another way, and stays so in this venue
@@ -494,7 +501,11 @@ const callbacks = {
   next: () => {
     const id = G.entry && nextLevelId(G.entry.level.id, data);
     // the next level may be the first of a venue that is still closed: the map explains what it needs
-    if (id && isUnlocked(G.save, id, data)) ui.show('intro', { level: LEVELS.get(id).level });
+    if (id && isUnlocked(G.save, id, data)) {
+      const entry = LEVELS.get(id), intro = () => ui.show('intro', { level: entry.level });
+      // in the bright look the stall rolls on to the next stop of the street first
+      if (BRIGHT && entry.index > 0) toMenu('map', { stageId: entry.stageId, walk: entry.index, then: intro }); else intro();
+    }
     else toMenu('map', id ? { stageId: LEVELS.get(id).stageId } : undefined);
   },
   toMap: (stageId, round) => toMenu('map', stageId && data.STAGES[stageId] ? { stageId, round } : undefined),
@@ -523,6 +534,14 @@ const callbacks = {
     ui.setSave(G.save);
     // the new burner / shelf appears right away, in the shop it was bought for
     if (G.looking && G.mode === 'menu' && data.STAGES[stageId]) { G.venue = stageId; showStall(); }
+  },
+  // 一键升级: the cheapest step first, as long as there are coins. How many steps it was.
+  buyAll: (stageId) => {
+    const steps = cheapestSteps(G.save, stageId, data);
+    for (const { id, cost } of steps) { buyUpgrade(G.save, stageId, id, data); life.spent(cost); }
+    audio.play(steps.length ? 'buy' : 'error');
+    if (steps.length) keep(null);
+    return steps.length;
   },
   // The shop page (whereAt gives the rectangle of its window), or null when it closes.
   look: (stageId, whereAt = null) => {
@@ -586,6 +605,7 @@ const callbacks = {
     if (res.ok) { keep('buy'); if (G.looking) showStall(); }
     return res;
   },
+  portrait: (face) => { const res = plus.portrait.choosePortrait(G.save, face); if (res.ok) keep(null); return res; },
   newsRead: () => {
     if (!G.save.seen.newsDue) return;
     delete G.save.seen.newsDue;
@@ -732,7 +752,16 @@ const SOUND_FOR = {
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;
 
+// A phone that can gives a short knock with what the fingers do: most of it so light that it is only just felt.
+const BUZZ = { add: 9, cookStart: 16, burn: [40, 50, 60], customerLost: 45, feverStart: [18, 40, 18, 40, 30] };
+function buzz(evt) {
+  if (!G.save.settings.buzz || !navigator.vibrate) return;
+  const knock = evt.type === 'itemServed' ? (evt.perfect ? [14, 40, 22] : 14) : BUZZ[evt.type];
+  if (knock) navigator.vibrate(knock);
+}
+
 function handle(evt) {
+  buzz(evt);
   stage.onEvent(evt);
   ui.hud.event(evt, anchor);
   if (G.tutorial) G.tutorial.onEvent(evt);

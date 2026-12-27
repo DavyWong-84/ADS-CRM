@@ -3,10 +3,12 @@
 // hud.js calls into it at four points (frame, event, anchorOf, dressSlip) and works
 // unchanged when it is absent.
 import { h, prefersLessMotion } from './dom.js';
-import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS } from './skillicons.js';
+import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS, picture, disc, line, dot, INK } from './skillicons.js';
 import { nameTag } from './dishes.js';
 import { t, localize } from '../lang/lang.js';
 
+// who walked away
+const crossFace = () => picture('tks-cross', disc(24, 24, 19, '#EF4B3A', 2.4) + line('M12.500 16.500L20 20.500M35.500 16.500L28 20.500', INK, 3) + dot(17.500, 23.500, 2.600, INK) + dot(30.500, 23.500, 2.600, INK) + line('M16.500 35Q24 27.500 31.500 35', INK, 3));
 export const SKILL_BAR_H = 66;                // px the camera keeps free for the row (main.js layout)
 const PACKET_W = 46, PACKET_H = 56;
 const PACKET_LAST_SECONDS = 3;                // it starts to blink this long before it goes
@@ -30,7 +32,7 @@ export function createSkillBar({ data, on, powers }) {
   let running = '';
   let waves = [];                // per place at the counter: the 招呼 bubble { el, x, y, shown }
   let secrets = new Map();       // customer uid -> the cover over an order that is only 老样子
-  let greets = false, livesLeft = null;
+  let greets = false, livesLeft = null, way = null, walked = null;      // way: the customers of this floor as blocks (美食中心)
   let floor = 0, paid = 0, perFloor = 0;   // 美食中心: the floor in play, and how many customers one has (0 = another level)
   let root = null;               // the HUD's root: carries the classes of running skills
 
@@ -138,21 +140,33 @@ export function createSkillBar({ data, on, powers }) {
   // 不打烊: the bar under the takings fills towards the record, and hearts say how many more
   // customers may walk away.
   function resetTopbar(level, moneyBox) {
-    livesLeft = null;
+    livesLeft = null; walked = null;
     floor = 0; paid = 0;
     perFloor = level.court ? level.endless.wave : 0;
     root.classList.toggle('is-endless', !!level.endless);
     root.classList.toggle('is-court', !!level.court);
+    moneyBox.querySelector('.tks-way')?.remove();
+    way = perFloor ? { no: h('b'), count: h('span'), blocks: Array.from({ length: perFloor }, () => h('i')) } : null;
+    if (way) moneyBox.append(h('div', { class: 'tks-way' }, h('div', null, way.no, way.count), h('div', { class: 'tks-way__blocks' }, way.blocks)));
     moneyBox.classList.toggle('has-record', !!level.endless && (!!level.court || level.record > 0));
   }
 
   function frameLives(state, el, strikes) {
     const left = Math.max(0, strikes - state.lost), on = perFloor ? Math.floor(state.served / perFloor) + 1 : 0;
-    if (left === livesLeft && on === floor) return;
+    if (way && state.served !== walked) {
+      walked = state.served;
+      const here = walked % perFloor;
+      way.no.textContent = t`第 ${on} 层`;
+      way.count.textContent = `${here}/${perFloor}`;
+      way.blocks.forEach((block, i) => block.classList.toggle('is-on', i < here));
+    }
+    if (on !== floor && floor > 0 && way) pop(way.no);
+    floor = on;
+    if (left === livesLeft) return;
     if (livesLeft !== null) pop(el);
     livesLeft = left;
-    floor = on;
-    el.replaceChildren(...(on ? [h('b', { class: 'tks-floor' }, t`第 ${on} 层`)] : []), h('span', { class: 'tks-lives', 'aria-label': t`还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
+    if (way) { el.replaceChildren(crossFace(), h('span', { class: 'tks-gone', 'aria-label': t`还可以跑掉 ${left} 位` }, `${strikes - left}/${strikes}`)); return; }
+    el.replaceChildren(h('span', { class: 'tks-lives', 'aria-label': t`还可以跑掉 ${left} 位` }, Array.from({ length: strikes }, (_, i) => h('i', { class: 'tks-heart' + (i < left ? '' : ' is-gone') }))));
   }
 
   function frame(state, anchor) {

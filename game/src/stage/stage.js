@@ -21,6 +21,7 @@ import { createRig } from './rigs.js';
 import { setFor } from './sets.js';
 import { createShopfront } from './shopfront.js';
 import { inChinese } from '../lang/lang.js';
+import { BRIGHT } from '../upcoming.js';
 
 const FOV = 36;
 // Camera set-ups. `points` must stay inside the safe area of the screen.
@@ -49,6 +50,8 @@ const spread = (n, pitch) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 
 // three places, and a pair standing closer together would have them in their hair.
 const customerXs = (n) => (n >= 3 ? D.customerX : n === 2 ? [D.customerX[0], D.customerX[2]] : spread(n, 1.0));
 const flagsOf = (dish) => Object.fromEntries((dish.mods || []).map((m) => [m, true]));
+// how much bigger a wok is when it has the row for itself, or shares it with one or two more stoves
+const WOK_SIZE = [1.42, 1.24, 1.06];
 const HIDDEN = Object.freeze({ x: -9999, y: -9999, s: 1, visible: false });
 
 // Free everything a removed object owned. Shared kit materials are left alone.
@@ -67,8 +70,8 @@ function disposeTree(root) {
 function trayLid(trayW, trayD) {
   const w = trayW - 0.03, d = trayD - 0.03;
   return group([
-    part(rbox(w, 0.014, d, 0.006, 1), C.steel, 'metal', { p: [0, D.trayH + 0.006, 0] }),
-    part(torus(0.045, 0.008, 6, 12, Math.PI), C.steelDark, 'metal', { p: [0, D.trayH + 0.012, 0] }),
+    part(rbox(w, 0.014, d, 0.006, 1), BRIGHT ? 0x7d4c2b : C.steel, BRIGHT ? 'soft' : 'metal', { p: [0, D.trayH + 0.006, 0] }),
+    part(torus(0.045, 0.008, 6, 12, Math.PI), BRIGHT ? 0x5a351c : C.steelDark, BRIGHT ? 'soft' : 'metal', { p: [0, D.trayH + 0.012, 0] }),
   ]);
 }
 
@@ -145,7 +148,7 @@ export function createStage({ canvas, styleName = 'night' }) {
   // layout: how the counter is set out (game/layouts.js).
   function load({ stageId, stageDef, level, loadout, data, style: wanted, makeWok, greets = false, upgrades = null, trayOrder = stageDef.trays, layout = 'rows' }) {
     unload();
-    const want = wanted || stageDef.style || 'night';
+    const own = wanted || stageDef.style || 'night', want = BRIGHT && own === 'night' && !wanted ? 'sunset' : own;
     if (!style || style.name !== want) setStyle(want);
     ensureSet(stageId, stageDef);
     const world = new THREE.Group();
@@ -205,7 +208,8 @@ export function createStage({ canvas, styleName = 'night' }) {
     });
 
     stations.forEach(({ type, id }, i) => {
-      const rig = createRig(type, { x: out.stations[i][0], z: out.stations[i][1], add, statics, makeWok });
+      const size = BRIGHT && type === 'wok' && layoutId === 'rows' ? WOK_SIZE[stations.length - 1] ?? 1 : 1;
+      const rig = createRig(type, { x: out.stations[i][0], z: out.stations[i][1], add, statics, makeWok, size });
       const slot = { id, type, rig, nodeX: rig.node.position.x, food: null, key: '', flying: 0, last: 'empty', puff: 0, level: 0.35 };
       b.slots.push(slot);
       b.slotById.set(id, slot);
@@ -405,7 +409,9 @@ export function createStage({ canvas, styleName = 'night' }) {
   // a point above a station: dy = 0 is where its steam rises
   const above = (slot, dy = 0) => new THREE.Vector3(slot.rig.x, slot.rig.topY + dy, slot.rig.z);
 
-  function arcMove(obj, from, to, { dur = 0.32, arc = 0.4, spin = 0, scale0 = 1, scale1 = 1, done }) {
+  // swell: how much bigger it is halfway, when it is nearest to the player. trail: steam left behind on the way.
+  function arcMove(obj, from, to, { dur = 0.32, arc = 0.4, spin = 0, scale0 = 1, scale1 = 1, swell = 0, trail = false, done }) {
+    let puffs = 0;
     obj.position.copy(from);
     return tweens.add({
       dur, easing: ease.inOut,
@@ -413,7 +419,8 @@ export function createStage({ canvas, styleName = 'night' }) {
         obj.position.lerpVectors(from, to, e);
         obj.position.y += Math.sin(k * Math.PI) * arc;
         if (spin) obj.rotation.y = spin * e;
-        obj.scale.setScalar(lerp(scale0, scale1, e));
+        obj.scale.setScalar(lerp(scale0, scale1, e) + Math.sin(k * Math.PI) * swell);
+        if (trail && k > puffs * 0.24 && k < 0.95) { puffs++; particles.emit('steam', obj.position, { count: 1, scale: 0.8 }); }
       },
       done,
     });
@@ -517,14 +524,14 @@ export function createStage({ canvas, styleName = 'night' }) {
     b.world.add(obj);
     actor.plates.push(obj);
     arcMove(obj, from, to, {
-      dur: 0.36, arc: 0.5, spin: Math.PI * 2, scale0: 1, scale1: 0.82,
+      dur: 0.44, arc: 0.62, spin: Math.PI * 2, scale0: 1, scale1: 0.82, swell: 0.45, trail: true,
       done: () => {
         if (!b || !b.actors.has(actor.uid)) { if (obj.parent) obj.parent.remove(obj); return; }
         actor.obj.add(obj);
         obj.position.copy(local);
         obj.rotation.y = 0;
         if (actor.obj.userData.cheer) actor.obj.userData.cheer();
-        particles.emit(perfect ? 'sparkle' : 'steam', to.clone().setY(to.y + 0.1), { count: perfect ? 10 : 3 });
+        particles.emit(perfect ? 'sparkle' : 'steam', to.clone().setY(to.y + 0.1), { count: perfect ? 14 : 3 });
       },
     });
   }
@@ -552,13 +559,16 @@ export function createStage({ canvas, styleName = 'night' }) {
         slot.flying++;
         const from = new THREE.Vector3(tr.x, D.counterY + 0.14, tr.z), to = new THREE.Vector3(slot.rig.x, slot.rig.inY, slot.rig.z);
         arcMove(bits, from, to, {
-          dur: 0.24, arc: 0.36, spin: 2.5,
+          dur: 0.26, arc: 0.52, spin: 4, scale0: 1.15, scale1: slot.rig.size || 1, swell: 0.35,
           done: () => {
             if (bits.parent) bits.parent.remove(bits);
             disposeTree(bits);
             slot.flying = Math.max(0, slot.flying - 1);
-            particles.emit('poof', to, { count: 5 });
-            squash(slot.rig.foodHolder, 0.18, 0.2);
+            // hot oil jumps, the fire licks up and the pan dips; wet stations only puff
+            particles.emit(slot.rig.jolt ? 'splash' : 'poof', to, { count: slot.rig.jolt ? 14 : 5, scale: slot.rig.size || 1 });
+            if (slot.rig.jolt) slot.rig.jolt();
+            slot.flare = 0.85;
+            squash(slot.rig.foodHolder, 0.3, 0.26);
           },
         });
         break;
@@ -568,8 +578,8 @@ export function createStage({ canvas, styleName = 'night' }) {
         else if (evt.kind === 'slot') { const s = slotById(evt.id); if (s) shake(s.rig.node, s.nodeX); }
         break;
       }
-      case 'cookStart': { const s = slotById(evt.slotId); if (s && s.rig.fx) particles.emit(s.rig.fx.start, above(s, -0.04), { count: 10 }); break; }
-      case 'cookDone': { const s = slotById(evt.slotId); if (s) particles.emit('steam', above(s), { count: 6 }); break; }
+      case 'cookStart': { const s = slotById(evt.slotId); if (s && s.rig.fx) { s.flare = 1.15; if (s.rig.jolt) s.rig.jolt(); particles.emit(s.rig.fx.start, above(s, -0.04), { count: 16, scale: s.rig.size || 1 }); } break; }
+      case 'cookDone': { const s = slotById(evt.slotId); if (s) { particles.emit('steam', above(s), { count: 5 }); particles.emit('sparkle', above(s), { count: 7 }); } break; }
       case 'burn': { const s = slotById(evt.slotId); if (s) particles.emit('smoke', above(s), { count: 12 }); break; }
       case 'rescue': { const s = slotById(evt.slotId); if (s) particles.emit('sparkle', above(s), { count: 16 }); break; }
       case 'trash': {
@@ -627,8 +637,9 @@ export function createStage({ canvas, styleName = 'night' }) {
 
     const target = cooking ? (fever ? 1.6 : 1) : s.state === 'done' ? 0.6 : s.state === 'building' ? 0.55 : 0.35;
     v.level += (target - v.level) * Math.min(1, dt * 6);
-    rig.fire(v.level);
-    rig.animate(cooking, fever, dt);
+    v.flare = Math.max(0, (v.flare || 0) - dt * 2.6);
+    rig.fire(Math.min(1.6, v.level + v.flare));
+    if (rig.animate(cooking, fever, dt)) { v.flare = Math.max(v.flare, 0.3); particles.emit('splash', above(v, -0.1), { count: 6, scale: 0.8 * (rig.size || 1) }); }
     if (v.food && v.food.userData.update) v.food.userData.update(time, dt); // things bobbing in a pot
 
     v.puff -= dt;
@@ -888,6 +899,7 @@ export function createStage({ canvas, styleName = 'night' }) {
       const s = slotById(parts[1]);
       if (!s) return HIDDEN;
       p = project(s.rig.x, s.rig.topY - 0.03, s.rig.z);
+      p.k = s.rig.size || 1;
     } else if (parts[0] === 'hold') {
       const h = b.holds[Number(parts[1])];
       if (!h) return HIDDEN;

@@ -1,0 +1,94 @@
+// The pieces of the light menus (neat.css): the line at the top, the buttons, the faces, the windows. A page is built
+// from them and holds no style of its own but where something stands. Texts come in translated.
+import { h, glyph, prefersLessMotion } from './dom.js';
+import { big, clay } from './lifeparts.js';
+import { staffIcon } from './lifeicons.js';
+import { GRADES } from '../game/staff.js';
+import { t } from '../lang/lang.js';
+
+/** Any picture in a box of the size its place gives it: `clay` name, or a node. */
+export const pic = (what, cls = 'nt-i') => h('i', { class: cls }, typeof what === 'string' ? clay(what) : what);
+
+/** Coins, 钻石, 体力 in the line at the top. `go`: a tap leads there. */
+export function pill(icon, value, { go = null, label = null, more = null, cls = '' } = {}) {
+  return h(go ? 'button' : 'span', { class: `nt-pill tk-on ${cls}`, ...(go ? { type: 'button', onclick: go } : {}), 'aria-label': label }, pic(icon, null), typeof value === 'number' ? big(value) : value, more);
+}
+export const coinPill = (save) => pill('coin', save.coins, { label: t`金币 ${save.coins}` });
+export const gemPill = (save, show) => pill('gem', save.gems, { label: t`钻石 ${save.gems}`, go: () => show('gems'), more: h('em', null, '+') });
+
+export const round = (icon, label, go, cls = '') => h('button', { class: 'nt-round tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
+
+/** The line at the top of a page. `about`: what the 「！」 says, as a function giving nodes. */
+export function top(title, { back = null, about = null, right = [], left = null } = {}) {
+  return h('header', { class: 'nt-top' }, back && round('back', t('返回'), back), left, title && h('h1', null, title), about && info(title, about), h('i', { class: 'nt-gap' }), right);
+}
+export const info = (title, about) => h('button', { class: 'nt-info tk-on', type: 'button', 'aria-label': t`${title}：说明`, onclick: (event) => explain(event.currentTarget.closest('.nt'), title, about()) }, '!');
+
+/** A small button. kind: '' (white) | 'gold' (costs or brings coins) | 'red' (go). */
+export function btn(label, { kind = '', icon = null, go, off = false, dot = null, cls = '', name = null } = {}) {
+  return h('button', { class: `nt-btn tk-on ${kind && 'is-' + kind} ${cls}` + (off === 'soft' ? ' is-off' : ''), type: 'button', disabled: off === true, onclick: go, 'aria-label': name },
+    icon && pic(icon, null), label, dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
+}
+/** The price of something, in coins: grey (and still to be tapped, it says what is missing) while there are too few. */
+export const price = (cost, have, go, name = null) => btn(big(cost), { kind: 'gold', icon: 'coin', go, off: have < cost && 'soft', name });
+/** The one red button of a page. cost: what it takes, as a node or null. */
+export const main = (label, go, { cost = null, off = false } = {}) => h('button', { class: 'nt-main tk-on', type: 'button', disabled: off, onclick: go }, h('span', null, label), cost);
+export const cost = (icon, n) => h('span', { class: 'nt-cost' }, pic(icon, null), h('b', null, String(n)));
+
+/** Two or three pages in one: [{ id, name, dot }]. */
+export const seg = (tabs, now, turn) => h('nav', { class: 'nt-seg' }, tabs.map(({ id, name, dot }) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : ''), type: 'button', 'aria-pressed': String(id === now), onclick: () => id !== now && turn(id) }, name, dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }))));
+/** A row of choices, such as the shops: [{ id, name, shut }]. */
+export const chips = (list, now, turn) => h('nav', { class: 'nt-chips' }, list.map(({ id, name, shut }) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (shut ? ' is-shut' : ''), type: 'button', 'aria-pressed': String(id === now), onclick: () => (shut ? shut() : id !== now && turn(id)) }, shut && glyph('lock'), name)));
+
+export const heading = (text, ...right) => h('div', { class: 'nt-hd' }, h('h2', null, text), h('i', { class: 'nt-gap' }), right);
+export const progress = (part, whole, cls = '') => h('div', { class: 'nt-bar ' + cls }, h('i', { style: { width: `${Math.min(100, Math.max(0, (part / whole) * 100))}%` } }));
+export const pips = (have, of) => h('span', { class: 'nt-pips', 'aria-label': `${have}/${of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < have ? 'is-on' : '' })));
+export const then = (now, next) => [now, h('i', { class: 'nt-then' }, '›'), h('b', { class: 'nt-up' }, next)];
+
+export const letter = (grade) => h('i', { class: 'nt-letter nt-g' + grade }, GRADES[grade].letter);
+/** One of the staff. count: how many of the same; at: a picture of where he is; cls: is-away | is-picked | is-secret. */
+export const face = (one, { size = 48, count = 0, at = null, cls = '' } = {}) => h('span', { class: `nt-face nt-g${one.grade} ${cls}`, style: { '--w': size + 'px' } }, h('i', null, staffIcon(one)), h('em', null, GRADES[one.grade].letter), count > 1 && h('u', null, '×' + count), at && h('s', null, at));
+export const plus = (size = 48) => h('i', { class: 'nt-plus', style: { '--w': size + 'px' } });
+
+/** A window: in the middle, or `low`: from the foot. Put into a `.nt`; the cross and a tap beside it call `close`. */
+export function win(title, close, inside, { low = false, foot = null, icon = null, wide = null, about = null, cls = '' } = {}) {
+  return h('div', { class: 'nt-dim' + (low ? ' is-low' : ''), onclick: (event) => { if (event.target === event.currentTarget) close?.(); } },
+    h('div', { class: 'nt-win ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, style: wide ? { '--wide': wide + 'px' } : null },
+      title && h('header', null, icon && pic(icon, null), h('h2', null, title), about && info(title, about)),
+      close && h('button', { class: 'nt-x tk-on', type: 'button', 'aria-label': t('关闭'), onclick: close }, glyph('cross')),
+      h('div', { class: 'nt-in-win' }, inside), foot && h('footer', { class: 'nt-foot' }, foot)));
+}
+/** What a 「！」 has to say, over the page. */
+export function explain(host, title, nodes) {
+  const box = win(title, () => box.remove(), h('div', { class: 'nt-about' }, nodes));
+  box.classList.add('nt-explain');
+  host.querySelector(':scope > .nt-explain')?.remove();
+  host.append(box);
+}
+/** The page itself: { el, put(...parts) } with a column of phone width; `foot`: what stands below it (the five places). */
+export function page(cls = '') {
+  const column = h('div', { class: 'nt-in' }), el = h('section', { class: 'nt ' + cls, hidden: true }, column);
+  // the parts anew; what is scrolled stays where it was, a window that was open does not come up again
+  const put = (parts, foot = null, over = null) => {
+    const top = column.querySelector('.nt-body')?.scrollTop ?? 0, had = el.querySelector(':scope > .nt-dim:not(.nt-explain)'), inTop = had?.querySelector('.nt-in-win')?.scrollTop ?? 0;
+    column.replaceChildren(...[parts].flat(3).filter(Boolean));
+    for (const old of el.querySelectorAll(':scope > :not(.nt-in):not(.nt-explain):not(.nt-stay)')) old.remove();
+    if (foot) column.after(foot);
+    el.classList.toggle('nt-still', !!had && !!over);
+    if (over) { el.append(over); const inside = over.querySelector('.nt-in-win'); if (inside && inTop) inside.scrollTop = inTop; }
+    const body = column.querySelector('.nt-body');
+    if (body && top) body.scrollTop = top;
+  };
+  return { el, put, column };
+}
+/** Little stars flying off the middle of a node, `k` times as far and as large; they remove themselves. */
+export function sparks(host, node, colours = ['#FFC832', '#FFF4DC'], k = 1) {
+  if (prefersLessMotion() || !node) return;
+  const area = host.getBoundingClientRect(), at = node.getBoundingClientRect();
+  const box = h('div', { class: 'nt-sparks', 'aria-hidden': 'true', style: { left: `${at.left - area.left + at.width / 2}px`, top: `${at.top - area.top + at.height / 2}px` } }, Array.from({ length: 12 }, (_, i) =>
+    h('i', { style: { '--a': `${i * 30 + (i % 2) * 12}deg`, '--far': `${(i % 2 ? 52 : 76) * k}px`, 'font-size': `${15 * k}px`, color: colours[i % colours.length] } }, glyph('star'))));
+  host.append(box);
+  setTimeout(() => box.remove(), 900);
+}
+/** One thing that gets a moment of the player's eye: it swells and settles. */
+export const pulse = (node, k = 1.3) => { if (node && !prefersLessMotion()) node.animate([{ scale: 1 }, { scale: k }, { scale: 0.95 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); };

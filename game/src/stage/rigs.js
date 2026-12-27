@@ -3,6 +3,7 @@
 // animation. The stage treats them all alike through the object createRig returns.
 import THREE from '../three.js';
 import { D } from '../art/dims.js';
+import { BRIGHT } from '../upcoming.js';
 import { wok, burner, spatula } from '../art/cookware.js';
 import { burnerFlame } from '../art/fx.js';
 import { soupPot, toastGrill, drinkBar } from '../art/kopiware.js';
@@ -20,55 +21,75 @@ import { roaster, platterStand } from '../art/restoware.js';
  * @property {{y: number, r?: number, hw?: number, hd?: number, x: number, z: number}} zone
  *           tap zone on the horizontal plane at height y: a circle (r) or a rectangle (hw, hd)
  * @property {(level: number) => void} fire   0.35 idle, 1 cooking, 1.6 镬气全开
- * @property {(cooking: boolean, fever: boolean, dt: number) => void} animate  called every frame
+ * @property {(cooking: boolean, fever: boolean, dt: number) => boolean|void} animate  called every frame; true = what was tossed has just come down
+ * @property {() => void} [jolt]              something fell in: the pan dips and swings back
  * @property {() => void} rest                back to the neutral pose
  * @property {{start: string, tick: string, every: number}|null} fx  particles while cooking
  * @property {object} [foodOpts]  extra options for this station's food model
  */
 
+const TOSS_EVERY = 0.86, FOOD_SIZE = 1.2;
+
 // Gas burner with a wok that is tossed while it cooks.
-function wokRig({ x, z, add, statics, makeWok = wok }) {
+function wokRig({ x, z, add, statics, makeWok = wok, size = 1 }) {
   const bur = burner();
   bur.position.set(x, D.counterY, z);
+  bur.scale.setScalar(size);
   statics.add(bur);
-  const flame = add(burnerFlame({ r: bur.userData.flameR }), x, D.counterY + bur.userData.flameY, z);
+  const flame = add(burnerFlame({ r: bur.userData.flameR }), x, D.counterY + bur.userData.flameY * size, z);
+  flame.scale.setScalar(size);
   const node = new THREE.Group();
+  node.scale.setScalar(size);
   const pan = makeWok();
-  const foodHolder = new THREE.Group();
-  const foodY = pan.userData.foodY - 0.014;
-  foodHolder.position.y = foodY;
+  const foodHolder = new THREE.Group(), tossed = new THREE.Group();      // the stage squashes the holder, the toss moves what it hangs in
+  const foodY = pan.userData.foodY - 0.014 + (BRIGHT ? 0.012 : 0);
+  tossed.position.y = foodY;
+  tossed.scale.setScalar(BRIGHT ? FOOD_SIZE : 1);
+  tossed.add(foodHolder);
   const spat = spatula();
   spat.visible = false;
-  node.add(pan, foodHolder, spat);
-  const y = D.counterY + bur.userData.wokY;
+  node.add(pan, tossed, spat);
+  const y = D.counterY + bur.userData.wokY * size;
   add(node, x, y, z);
-  let tossT = 0;
+  let tossT = 0, dip = 0, swing = 0, up = false;
   return {
-    x, z, inY: y + 0.1, topY: y + 0.2, node, foodHolder,
-    zone: { x, z, y: D.counterY + 0.2, r: D.wokR * 1.08 },
+    x, z, inY: y + 0.1 * size, topY: y + 0.2 * size, node, foodHolder, size,
+    zone: { x, z, y: D.counterY + 0.2 * size, r: D.wokR * 1.08 * size },
     fx: { start: 'sizzle', tick: 'sizzle', every: 0.22 },
     fire: (level) => flame.userData.setLevel(level),
+    jolt() { swing -= 1.1; },
     animate(cooking, fever, dt) {
       spat.visible = cooking;
+      // the dip of whatever fell in: a stiff spring
+      swing += (-dip * 420 - swing * 17) * Math.min(dt, 0.033);
+      dip += swing * Math.min(dt, 0.033);
       if (!cooking) {
         node.rotation.x *= 0.8;
-        node.position.y = y;
-        foodHolder.position.y = foodY;
-        return;
+        node.position.y = y + dip * size;
+        tossed.position.y = foodY;
+        tossed.rotation.x = 0;
+        up = false;
+        return false;
       }
-      // toss: a quick tilt every beat, the food turns as it is stirred
+      // toss: the pan is jerked up, the food leaves it, turns over in the air and falls back
       tossT += dt * (fever ? 1.5 : 1);
-      const beat = (tossT % 0.7) / 0.7;
-      const kick = beat < 0.35 ? Math.sin((beat / 0.35) * Math.PI) : 0;
-      node.rotation.x = kick * 0.16;
-      node.position.y = y + kick * 0.035;
-      foodHolder.position.y = foodY + kick * 0.05;
+      const beat = (tossT % TOSS_EVERY) / TOSS_EVERY;
+      const kick = beat < 0.3 ? Math.sin((beat / 0.3) * Math.PI) : 0, air = beat > 0.1 && beat < 0.62 ? (beat - 0.1) / 0.52 : 0;
+      node.rotation.x = kick * 0.24;
+      node.position.y = y + (kick * 0.05 + dip) * size;
+      tossed.position.y = foodY + Math.sin(air * Math.PI) * 0.21;
+      tossed.position.z = -Math.sin(air * Math.PI) * 0.05;
+      tossed.rotation.x = -Math.sin(air * Math.PI * 2) * 0.5;
       foodHolder.rotation.y += dt * 3.2;
       const a = tossT * 5;
-      spat.position.set(Math.cos(a) * 0.08, 0.1, Math.sin(a) * 0.08);
+      spat.position.set(Math.cos(a) * 0.1, 0.1, Math.sin(a) * 0.1);
       spat.rotation.set(0, -a - 0.8, 0.75);
+      const landed = up && air === 0;
+      up = air > 0;
+      if (landed) swing -= 0.5;
+      return landed;
     },
-    rest() { tossT = 0; node.rotation.set(0, 0, 0); foodHolder.rotation.y = 0; },
+    rest() { tossT = 0; up = false; node.rotation.set(0, 0, 0); tossed.rotation.x = 0; tossed.position.set(0, foodY, 0); foodHolder.rotation.y = 0; },
   };
 }
 

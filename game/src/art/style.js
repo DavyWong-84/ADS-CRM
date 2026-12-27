@@ -19,6 +19,21 @@ export const STYLES = {
     },
     ground: 0x3b3946,
   },
+  // the hour before the market fills: low sun, everything warm, the lamps just lit
+  sunset: {
+    label: '黏土玩具 · 傍晚',
+    shading: 'clay', tone: 'neutral', exposure: 1.0,
+    sky: ['#5aa6d8', '#ffc98f', '#ffe2b4'],
+    fog: { color: 0xffc592, near: 9.5, far: 34 },
+    hemi: { sky: 0xffefdc, ground: 0xc98f62, intensity: 0.5 },
+    key: { color: 0xffe9c8, intensity: 3.1, pos: [3.2, 7.5, 4.2] },
+    fill: { color: 0xffc9a0, intensity: 0.55, pos: [-4.5, 4.0, -4.5] },
+    env: {
+      top: 0xbfd0dc, horizon: 0xf6c998, ground: 0x9a6a48, intensity: 0.82,
+      lamps: [[0xfff2d6, 2.5, 7, 3, 5.0, 3.4], [0xffb070, 6, 2.5, 0, 1.4, 2.0], [0xffe0c0, -5, 4, -4, 1.2, 2.2]],
+    },
+    ground: 0xb58a66,
+  },
   day: {
     label: '黏土玩具 · 白天',
     shading: 'clay', tone: 'neutral', exposure: 1.0,

@@ -1,0 +1,149 @@
+// Before a level: one window over the page it was opened from. Its goals, tonight's dishes, what is new in it, what
+// comes along (a skill, the 小抄, how the trays stand) and the button that opens the shop.
+import { h, glyph, rm } from './dom.js';
+import { page, win, btn, main, cost, heading, pic } from './neat.js';
+import { skillIcon, temperIcon } from './skillicons.js';
+import { sheetIcon } from './lifeicons.js';
+import { clay } from './lifeparts.js';
+import { stageOfLevel, priceBonus } from './venues.js';
+import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish, nameTag } from './dishes.js';
+import { layoutPicture } from './layouts.js';
+import { LAYOUTS, layoutFrom } from '../game/layouts.js';
+import { levelNumber } from '../game/growth.js';
+import { LEVELS_IN_ROUND } from '../game/balance.js';
+import { THEMES } from '../game/rounds.js';
+import { upgradesOn, computeLoadout } from '../game/save.js';
+import { t } from '../lang/lang.js';
+
+const GUARD_MS = 450;                    // a hasty second tap does not start the level before its card was seen
+const WOK_FROM = 'hawker-5';             // the level whose story asks for a second wok
+
+/** @param {object} ctx  see createMenus (menus.js) */
+export function createLevelStart(ctx) {
+  const { data, icons, on, plus, getSave, show, closeSheet, toast, sfx } = ctx, { SKILLS, TEMPERS, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = plus.powers;
+  const { newIn, levelSkills, broughtSkills, bringLimit, skillInfo, bagSize, endlessRecord } = plus.collection, { STAMINA, staminaState } = plus.daily;
+  const { el, put } = page('is-over nl-start');
+  let level = null, over = null, shownAt = 0, busy = false, wokBought = null;
+  // extra uses chosen here; paid for when the level starts (main.js)
+  let shelfLevel = null, bought = {};
+  const owing = () => Object.entries(bought).reduce((sum, [id, count]) => sum + count * SKILLS[id].price, 0);
+  const usesOf = (id) => (skillInfo(getSave(), id).uses + (bought[id] ?? 0)) * (SKILLS[id].passive ? skillInfo(getSave(), id).value : 1);
+  const starsOf = (id) => getSave().stars[id] ?? 0;
+  const open = (what) => { over = what; sfx('tap'); render(); };
+
+  function begin(how) {
+    if (busy || performance.now() - shownAt < GUARD_MS) return;
+    busy = true;                 // building another venue's kitchen takes a moment: say so, and let that be painted first
+    render();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (el.hidden || on.play(level.id, how) !== false) { busy = false; return; }
+      busy = false;              // not enough stamina: the card is as before
+      render();
+    }));
+  }
+
+  /* ------------------------------------------------------- what is new in it */
+  const arrows = (ids, struck = null) => h('span', { class: 'nl-steps' }, ids.map((id, i) => [i > 0 && h('u', null, '›'), h('i', { class: id === struck ? 'is-struck' : '' }, ingredientIcon(data, icons, id))]));
+  const priceOf = (stageId, id) => data.RECIPES[id].price + priceBonus(data, getSave(), stageId, id) + plus.collection.dishBonus(getSave(), id, data);
+  const news = (tag, picture, name, line) => h('div', { class: 'nl-new' }, h('i', null, picture), h('div', null, h('p', null, h('span', { class: 'nt-tag is-red' }, tag), h('b', null, name)), line));
+  /** The dish or the wish the level brings, with how it is done. */
+  function newDish(stageId) {
+    const { dish, mod: modKey } = level.intro ?? {};
+    if (dish) return news(t('新菜'), dishIcon(data, icons, plainDish(dish)), data.RECIPES[dish].name + ` ${rm(priceOf(stageId, dish))}`, arrows(variantIngredients(data, plainDish(dish)).map(({ id }) => id)));
+    if (!modKey) return null;
+    const [recipeId, modId] = modKey.split('.'), recipe = data.RECIPES[recipeId], mod = recipe.mods[modId], ids = mod.skip ? recipe.steps : variantIngredients(data, { recipe: recipeId, mods: [modId] }).map(({ id }) => id);
+    return news(t('新要求'), dishIcon(data, icons, { recipe: recipeId, mods: [modId], key: `${recipeId}+${modId}` }), `${recipe.name} · ${mod.label}`, arrows(ids, mod.skip));
+  }
+  function newThing() {
+    const fresh = newIn(level.id), say = (text) => h('span', { class: 'nl-say' }, text), layout = layoutFrom(level.id);
+    if (fresh.skill) return news(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, say(SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value)));
+    if (fresh.temper) return news(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, say(TEMPERS[fresh.temper].line));
+    if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t`在「抽卡」里，${bagSize(getSave(), data).price} 金币抽一包`));
+    if (fresh.greet) return news(t('新玩意'), h('b', { class: 'nl-shout' }, t('来！')), GREET.name, say(GREET.line));
+    if (fresh.regulars) return news(t('新客人'), clay('friends'), REGULARS.name, say(REGULARS.line));
+    if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`${GRADES[1].need} 张一样的食材卡，合成「${GRADES[1].name}」，菜就卖得贵。`));
+    if (layout) return news(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, say(t('点「摆食材」就能换')));
+    return null;
+  }
+  /** 「加炉头」: one tap buys the second wok where it is needed. */
+  function wokOffer(stageId) {
+    const save = getSave(), upgrade = upgradesOn(save, stageId, data).find((one) => one.levels.some(({ effect }) => effect.slots?.wok)), has = save.upgrades[stageId]?.[upgrade?.id] ?? 0, next = upgrade?.levels[has], ready = wokBought === level.id;
+    if (!upgrade || level.endless || (!ready && (!next || (level.id === WOK_FROM ? has > 0 : save.coins < next.cost || !starsOf(WOK_FROM))))) return null;
+    const woks = computeLoadout(save, stageId, data).slots.wok ?? 1, buy = () => {
+      if (save.coins < next.cost) { sfx('error'); toast(t`金币不够，还差 ${next.cost - save.coins}`); return; }
+      wokBought = level.id;
+      on.buy(stageId, upgrade.id);
+    };
+    return h('div', { class: 'nl-wok' + (ready ? ' is-ready' : '') }, h('i', null, h('img', { src: 'assets/kitchen/wok-iron.webp', alt: '' })), h('b', null, ready ? (woks > 2 ? t('三镬已就绪') : t('双镬已就绪')) : t`${upgrade.name} +1`),
+      ready ? h('u', null, glyph('check')) : btn(String(next.cost), { kind: 'gold', icon: 'coin', off: save.coins < next.cost && 'soft', name: t`买${upgrade.name}，${next.cost} 金币`, go: buy }));
+  }
+
+  /* ------------------------------------------------------- what comes along */
+  /** The skills to bring along for `level`; redraw() is called when one is chosen or bought (also used by the 美食中心). */
+  function shelf(level, redraw) {
+    const save = getSave(), ids = levelSkills(level.like ?? level.id, data), now = on.now();
+    if (!ids.length) return null;
+    // another level, or the coins went elsewhere meanwhile: chosen afresh
+    if (shelfLevel !== level.id || owing() > save.coins) { shelfLevel = level.id; bought = {}; }
+    const taken = broughtSkills(save, level, data, now), left = save.coins - owing(), limit = bringLimit(save, now);
+    const choose = (id) => {
+      if (taken.includes(id)) { const { name, line } = SKILLS[id]; toast(`${name}：${line(skillInfo(save, id).value)}`); return; }
+      const wish = { ...save, kit: { ...save.kit, bring: [...save.kit.bring.filter((one) => one !== id), id] } };
+      if (!broughtSkills(wish, level, data, now).includes(id)) { sfx('error'); toast(t`第一次玩这关，先试新技能「${SKILLS[newIn(level.id).skill].short}」`); return; }
+      on.bringSkill(id);
+      const kept = broughtSkills(getSave(), level, data, now);
+      for (const one of Object.keys(bought)) if (!kept.includes(one)) delete bought[one];
+      sfx('tap');
+      redraw();
+    };
+    const more = (id) => {
+      const { price } = SKILLS[id];
+      if (left < price) { sfx('error'); toast(t`金币不够，还差 ${price - left}`); return; }
+      sfx('buy');
+      bought[id] = (bought[id] ?? 0) + 1;
+      redraw();
+    };
+    return [
+      h('div', { class: 'nl-skills' }, ids.map((id) => h('button', { class: 'nl-tile tk-on' + (taken.includes(id) ? ' is-on' : ''), type: 'button', 'aria-pressed': String(taken.includes(id)), 'aria-label': SKILLS[id].name, onclick: () => choose(id) }, h('i', null, skillIcon(id)), h('span', null, SKILLS[id].short), taken.includes(id) && h('em', null, `×${usesOf(id)}`)))),
+      h('div', { class: 'nl-more' }, taken.map((id) => ((bought[id] ?? 0) >= MAX_EXTRA_USES ? null : btn([`${SKILLS[id].short} +${SKILLS[id].passive ? skillInfo(save, id).value : 1}`, pic('coin', null), String(SKILLS[id].price)], { off: left < SKILLS[id].price && 'soft', name: t`多带一次${SKILLS[id].name}，${SKILLS[id].price} 金币`, go: () => more(id) }))),
+        ids.length > limit && plus.pass.offered(save, data) && plus.cards.cardExtras(save, now).skills === 0 && btn([pic('pass', null), t('月卡 +1')], { go: () => show('pass') })),
+    ];
+  }
+  /** 小抄: how each dish of tonight is done, and which of them get the blue numbers. */
+  function dishesWindow(stageId) {
+    const save = getSave(), now = on.now(), { count } = plus.cheatsheet.sheetCount(save, now), has = count ? plus.cheatsheet.sheetsFor(save, level, now, data) : [];
+    const take = (id) => { if (!has.includes(id) && on.takeSheet(id, level).ok) { sfx('serve'); render(); } };
+    return win(t('今晚的菜'), () => { over = null; render(); }, h('div', { class: 'nt-card nt-rows nl-dishes' }, level.recipes.map((id) => h('div', null, h('i', { class: 'nl-dish' }, dishIcon(data, icons, plainDish(id))),
+      h('div', { class: 'nt-text' }, h('b', null, data.RECIPES[id].name, h('small', null, rm(priceOf(stageId, id)))), arrows(data.RECIPES[id].steps)),
+      count > 0 && (has.includes(id) ? h('span', { class: 'nl-has' }, '1 2 3') : btn(t('小抄'), { go: () => take(id) }))))), { wide: 340, about: () => [h('p', null, t('有小抄的菜，客人点到时，要下的料会变蓝，还有 1、2、3 的先后。')), h('p', null, t`一共可以有 ${count} 道菜。终身卡和月卡各多 1 道。`)] });
+  }
+
+  /* ----------------------------------------------------------------- drawing */
+  function render(params = null) {
+    if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); }
+    else if (params) level = params.level;
+    const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('bolt', STAMINA.level);
+    price.classList.toggle('is-short', staminaState(save, data, on.now()).have < STAMINA.level);
+    const has = plus.cheatsheet.sheetCount(save, on.now()).count ? plus.cheatsheet.sheetsFor(save, level, on.now(), data) : [], fresh = first && !level.endless ? [newDish(stageId), newThing()].filter(Boolean) : [];
+    const offer = fresh.length && level.id !== WOK_FROM ? null : wokOffer(stageId), tip = first && !fresh.length && !offer && level.intro?.tip, kit = shelf(level, () => render()), record = level.endless && endlessRecord(save, level.id.replace(/-endless$/, ''));
+    const tag = level.theme ? THEMES[level.theme].name : (index + 1) % LEVELS_IN_ROUND === 0 && !level.endless ? t('挑战关') : null, number = level.endless ? stage.name : levelNumber(data, stageId, index);
+    put([], null, over === 'dishes' ? dishesWindow(stageId) : win(null, closeSheet, [
+      h('div', { class: 'nl-head' }, h('h2', null, `${number} ${level.name}`), h('p', null, level.endless ? ENDLESS.line : [t`${level.customers} 位客人`, tag && h('span', { class: 'nt-tag is-red' }, tag)]), !level.endless && level.story && h('p', { class: 'nl-story' }, level.story)),
+      level.endless ? h('div', { class: 'nt-card nl-record' }, h('small', null, t('最高纪录')), h('b', null, record.money > 0 ? rm(record.money, 0) : '—'), record.money > 0 && h('small', null, t`${record.served} 位客人`))
+        : h('div', { class: 'nt-card nl-goals' }, level.stars.map((goal, i) => h('div', { class: starsOf(level.id) > i ? 'is-got' : '' }, h('span', null, [0, 1, 2].map((k) => h('i', { class: k <= i ? 'is-on' : '' }, glyph('star')))), h('b', null, rm(goal, 0))))),
+      fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
+      heading(t('今晚的菜'), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
+      h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
+      kit && [heading(t('带技能')), kit],
+    ], { wide: 348, cls: 'nl-win', foot: [ctx.sweepRow(level, () => el), h('div', { class: 'nl-go' }, played && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : t('开档'), () => begin(), { cost: price }))] }));
+    icons.release?.();
+  }
+  /** The extra uses chosen for this level, and their price; asked for once, when the level starts. */
+  function takeBought(levelId) {
+    if (shelfLevel !== levelId) bought = {};
+    const taken = { uses: bought, price: owing() };
+    shelfLevel = null; bought = {};
+    return taken;
+  }
+  return { intro: { el, render, closed() { over = null; busy = false; } }, takeBought, shelf };
+}

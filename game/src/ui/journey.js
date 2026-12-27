@@ -1,14 +1,13 @@
-// 大关地图: the road of all fifteen venues. On top Malaysia by night with a pin for each of them, below
-// it the same road as a list. The first four are one shop that grows in the player's home town, 「老街」;
-// the others are the venues still to come (game/coming.js), to be seen but not entered. A pin and its card
-// belong together: tapping one lights the other, and while the list is scrolled the lit pin travels along.
-import { h, glyph, svgEl, prefersLessMotion } from './dom.js';
-import { iconButton } from './parts.js';
-import { builtStageIds, starsIn } from './venues.js';
-import { roundsDone, levelNumber } from '../game/growth.js';
+// 大关地图: the road of all fifteen venues on one page. On top Malaysia by day with a pin for each of them,
+// below it the same road as small tiles: the four of 「老街」, one shop that grows in the player's home town,
+// and the ones still to come (game/coming.js), to be looked at but not entered. A tap on a pin or a tile opens
+// the venue, or a window that says what it will be and what it waits for.
+import { h, glyph, svgEl } from './dom.js';
+import { page, top, heading, win, progress, main } from './neat.js';
+import { builtStageIds } from './venues.js';
+import { personPicture } from './lifeparts.js';
+import { roundsDone } from '../game/growth.js';
 import { picture, shape, flat, line, disc, dot, INK, CREAM, GOLD, RED } from './skillicons.js';
-import { personPicture, bar } from './lifeparts.js';
-import { homeIcon } from './lifeicons.js';
 import { TOWN } from './townplan.js';
 import { t } from '../lang/lang.js';
 
@@ -99,19 +98,16 @@ const COASTS = [
 const AROUND = ['99.1 7.6, 99.5 7.1, 99.95 6.66, 100.15 6.4, 100.8 5.9, 101.2 5.5, 101.8 5.7, 102.1 6.22, 101.75 6.55, 101.3 6.86, 100.95 7.0, 100.6 7.6', '94 5.6, 95.4 5.7, 97.5 5.2, 98.3 4.2, 99.3 3.32, 99.95 2.8, 100.5 2.32, 100.95 2.2, 101.4 2.06, 102 1.66, 102.4 1.2, 102.75 0.7, 102.9 -0.4, 94 -0.4',
   '103.64 1.24, 103.8 1.32, 104.0 1.26, 103.84 1.14', '109.35 1.2, 109.64 2.0, 110.6 1.3, 112 1.6, 114 1.9, 115.2 3.2, 115.9 4.2, 117.8 4.12, 117.5 3.4, 118 2.6, 118.2 1.6, 119 0.9, 119.2 -0.6, 109.5 -0.6, 109.3 0.4'];
 const BRUNEI = '114.05 4.62, 114.4 4.72, 114.98 5.0, 115.1 4.6, 114.72 4.1, 114.35 4.3';
-// Towns that only glow
-const LIGHTS = [[100.38, 6.12], [100.72, 4.85], [101.06, 4.0], [102.24, 6.08], [103.08, 5.28], [103.28, 3.78], [102.6, 2.1], [103.72, 1.52], [102.5, 3.5], [103.3, 2.05], [111.85, 2.3], [113.05, 3.05], [114.0, 4.3], [117.95, 5.75], [118.2, 4.95], [117.85, 4.32], [116.2, 5.2], [111.6, 1.35]];
 // The hills between the coasts, [longitude, latitude, size]
 const HILLS = [[101.3, 5.25, 8], [101.42, 4.75, 9.5], [101.66, 4.3, 10], [101.8, 3.86, 8], [103.0, 4.12, 7], [102.9, 3.0, 6], [115.3, 3.6, 6.5], [114.9, 3.1, 6], [113.9, 2.3, 7], [112.9, 2.1, 6], [117.1, 5.1, 6.5], [116.5, 4.8, 6]];
 
 const svg = (body, attrs = {}) => { const el = svgEl('svg', { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, 'aria-hidden': 'true', 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...attrs }); el.innerHTML = body; return el; };
-const hill = ([lon, lat, size]) => { const [x, y] = place([lon, lat]); return shape(`M${at(x - size)} ${at(y)}C${at(x - size * 0.5)} ${at(y - size * 0.5)} ${at(x - size * 0.35)} ${at(y - size * 1.15)} ${at(x)} ${at(y - size * 1.15)}S${at(x + size * 0.6)} ${at(y - size * 0.4)} ${at(x + size)} ${at(y)}Z`, '#357560', 1.3) + flat(`M${at(x + 0.6)} ${at(y - size * 1.05)}C${at(x + size * 0.4)} ${at(y - size)} ${at(x + size * 0.6)} ${at(y - size * 0.3)} ${at(x + size * 0.85)} ${at(y - 0.6)}H${at(x + size * 0.1)}C${at(x + size * 0.3)} ${at(y - size * 0.4)} ${at(x + size * 0.2)} ${at(y - size * 0.8)} ${at(x + 0.6)} ${at(y - size * 1.05)}Z`, '#28594F'); };
-const light = (point) => { const [x, y] = place(point); return dot(at(x), at(y), 7, 'url(#tkj-glow)') + dot(at(x), at(y), 1.5, '#FFE9A8') + dot(at(x + 3.2), at(y + 1.4), 1, '#FFCF6B') + dot(at(x - 2.6), at(y + 2), 1, '#FFCF6B'); };
+const hill = ([lon, lat, size]) => { const [x, y] = place([lon, lat]); return shape(`M${at(x - size)} ${at(y)}C${at(x - size * 0.5)} ${at(y - size * 0.5)} ${at(x - size * 0.35)} ${at(y - size * 1.15)} ${at(x)} ${at(y - size * 1.15)}S${at(x + size * 0.6)} ${at(y - size * 0.4)} ${at(x + size)} ${at(y)}Z`, '#7FBE87', 0.01) + flat(`M${at(x + 0.6)} ${at(y - size * 1.05)}C${at(x + size * 0.4)} ${at(y - size)} ${at(x + size * 0.6)} ${at(y - size * 0.3)} ${at(x + size * 0.85)} ${at(y - 0.6)}H${at(x + size * 0.1)}C${at(x + size * 0.3)} ${at(y - size * 0.4)} ${at(x + size * 0.2)} ${at(y - size * 0.8)} ${at(x + 0.6)} ${at(y - size * 1.05)}Z`, '#28594F'); };
 const wave = (x, y) => `M${x} ${y}q3 -3 6 0t6 0t6 0`;
 const boat = (x, y) => flat(`M${x - 9} ${y + 5}q4.5 -2.6 9 0t9 0`, 'none', 'stroke="#7FB4E8" stroke-width="1.4" opacity=".7"') + shape(`M${x - 7} ${y}H${x + 8}L${x + 5} ${y + 4.6}H${x - 5}Z`, '#E5564A', 1.3) + shape(`M${x - 2} ${y - 5}H${x + 3}V${y}H${x - 2}Z`, CREAM, 1.2) + dot(x + 0.6, y - 2.4, 1.1, GOLD);
 
 // A wind rose in the empty corner
-const compass = (x, y) => `<g opacity=".8">${line(`M${x - 17} ${y}a17 17 0 1 0 34 0a17 17 0 1 0 -34 0`, '#5B7FC4', 1.3, 'stroke-dasharray="2 3.4"')}${flat(`M${x} ${y - 21}L${x + 4} ${y - 4}L${x + 21} ${y}L${x + 4} ${y + 4}L${x} ${y + 21}L${x - 4} ${y + 4}L${x - 21} ${y}L${x - 4} ${y - 4}Z`, '#6E8FD0')}${flat(`M${x} ${y - 21}L${x + 4} ${y - 4}L${x} ${y}L${x - 4} ${y - 4}Z`, '#F2553D')}</g>`;
+const compass = (x, y) => `<g opacity=".8">${line(`M${x - 17} ${y}a17 17 0 1 0 34 0a17 17 0 1 0 -34 0`, '#8FBFD3', 1.2, 'stroke-dasharray="2 3.4"')}${flat(`M${x} ${y - 21}L${x + 4} ${y - 4}L${x + 21} ${y}L${x + 4} ${y + 4}L${x} ${y + 21}L${x - 4} ${y + 4}L${x - 21} ${y}L${x - 4} ${y - 4}Z`, '#8FBFD3')}${flat(`M${x} ${y - 21}L${x + 4} ${y - 4}L${x} ${y}L${x - 4} ${y - 4}Z`, '#F2553D')}</g>`;
 
 /** Where the five venues in and around Kuala Lumpur stand in the lens: too close together for the map itself. */
 const LENS = { x: 190, y: 7, width: 194, height: 134, venues: { alor: [291, 121], ktv: [347, 115], genting: [347, 53], kltower: [266, 66], sky118: [226, 122] } };
@@ -120,27 +116,27 @@ const KL = place([101.7, 3.15]);
 // The city under the lens: the tower on its hill, the tallest one, a street of lanterns, the highland behind.
 function lensArt() {
   const { x, y, width, height } = LENS, block = (bx, top, w, base, fill) => shape(`M${bx} ${base}V${top}H${bx + w}V${base}Z`, fill, 1.2);
-  const windows = (bx, top, columns, rows) => line(Array.from({ length: columns * rows }, (_, i) => `M${bx + (i % columns) * 4} ${top + Math.floor(i / columns) * 5}v.1`).join(''), '#FFD36A', 1.7);
-  return `<clipPath id="tkj-lens"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="30"/></clipPath>`
-    + flat(`M${KL.map(at).join(' ')}L${x + 1} ${y + 82}L${x + 20} ${y + height - 3}Z`, '#FFE7A6', 'opacity=".3"')
-    + `<rect x="${x}" y="${y + 4}" width="${width}" height="${height}" rx="30" fill="#0E0A22" stroke="#0E0A22" stroke-width="9"/>`
-    + `<g clip-path="url(#tkj-lens)"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#372C72"/>`
-    + dot(212, 34, 9, '#FFEDB8') + dot(208.6, 32, 8, '#372C72') + line('M240 20v.1M286 24v.1M300 16v.1M226 52v.1M252 44v.1M282 42v.1', '#FFF4DC', 1.8)
-    + flat('M284 80C300 62 306 60 314 52C322 42 330 40 340 46C352 34 366 40 386 26V90H284Z', '#2F7A60') + flat('M340 48C352 36 366 42 386 28V90H352C356 72 346 62 340 48Z', '#27624F')
-    + flat('M187 78C214 66 238 74 262 70S316 66 340 74S372 70 386 72V142H187Z', '#463A8C') + flat('M187 100C220 92 260 102 300 96S360 98 386 92V142H187Z', '#53459E')
+  const windows = (bx, top, columns, rows) => line(Array.from({ length: columns * rows }, (_, i) => `M${bx + (i % columns) * 4} ${top + Math.floor(i / columns) * 5}v.1`).join(''), '#B9793F', 1.4);
+  return `<clipPath id="nj-lens"><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="22"/></clipPath>`
+    + flat(`M${KL.map(at).join(' ')}L${x + 1} ${y + 82}L${x + 20} ${y + height - 3}Z`, '#FFFDF6', 'opacity=".65"')
+    + `<rect x="${x}" y="${y + 3}" width="${width}" height="${height}" rx="22" fill="#93C3CF" stroke="#93C3CF" stroke-width="6"/>`
+    + `<g clip-path="url(#nj-lens)"><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#DDF0F6"/>`
+    + dot(212, 32, 8, '#FFD979')
+    + flat('M284 80C300 62 306 60 314 52C322 42 330 40 340 46C352 34 366 40 386 26V90H284Z', '#A9D6A0') + flat('M340 48C352 36 366 42 386 28V90H352C356 72 346 62 340 48Z', '#8CC58A')
+    + flat('M187 78C214 66 238 74 262 70S316 66 340 74S372 70 386 72V142H187Z', '#E4EDD6') + flat('M187 100C220 92 260 102 300 96S360 98 386 92V142H187Z', '#D3E3C2')
     + line('M306 63L386 18', INK, 2.6) + line('M306 63L386 18', '#D9DEEC', 1.1) + shape('M364.6 33.6H375.4V42.4H364.6Z', RED, 1.4) + line('M370 27.4V33', INK, 1.6) + line('M367 37.4H373', '#FFE9A6', 2.4)
     // roads
-    + line('M184 131C230 127 262 131 300 127S356 123 390 125M214 142C226 122 240 98 262 72M300 127C314 106 330 98 366 62M187 96C230 88 300 96 390 86', '#3B2F7E', 6) + line('M184 131C230 127 262 131 300 127S356 123 390 125M214 142C226 122 240 98 262 72M300 127C314 106 330 98 366 62M187 96C230 88 300 96 390 86', '#7B69CE', 1.2)
+    + line('M184 131C230 127 262 131 300 127S356 123 390 125M214 142C226 122 240 98 262 72M300 127C314 106 330 98 366 62M187 96C230 88 300 96 390 86', '#FFFDF6', 6) + line('M184 131C230 127 262 131 300 127S356 123 390 125M214 142C226 122 240 98 262 72M300 127C314 106 330 98 366 62M187 96C230 88 300 96 390 86', '#D8CFBB', 1)
     // the tower on its hill
-    + flat('M232 72C236 62 246 60 251 60S264 64 268 74Z', '#2F7A60') + shape('M247.4 34H250.6L252 64H246Z', '#E3E6F2', 1.2) + line('M249 12V22', INK, 2.2) + line('M249 12.6V22', RED, 1) + shape('M242.6 24H255.4L256.6 28.4H241.4Z', RED, 1.3) + shape('M241.4 28.4H256.6C256 32.4 252.6 34.8 249 34.8S242 32.4 241.4 28.4Z', '#C3CADC', 1.3) + line('M244 26.4H254.4', '#FFE27A', 1.4, 'stroke-dasharray="1.6 1.4" stroke-linecap="butt"')
+    + flat('M232 72C236 62 246 60 251 60S264 64 268 74Z', '#8CC58A') + shape('M247.4 34H250.6L252 64H246Z', '#E3E6F2', 1.2) + line('M249 12V22', INK, 2.2) + line('M249 12.6V22', RED, 1) + shape('M242.6 24H255.4L256.6 28.4H241.4Z', RED, 1.3) + shape('M241.4 28.4H256.6C256 32.4 252.6 34.8 249 34.8S242 32.4 241.4 28.4Z', '#C3CADC', 1.3) + line('M244 26.4H254.4', '#FFE27A', 1.4, 'stroke-dasharray="1.6 1.4" stroke-linecap="butt"')
     // houses, then the tallest one
-    + block(192, 104, 9, 126, '#5E4FA8') + windows(194.6, 108, 2, 3) + block(262, 92, 10, 112, '#5E4FA8') + windows(265, 96, 2, 3) + block(272, 98, 9, 112, '#7462C4') + windows(274.8, 102, 2, 2) + block(308, 84, 9, 104, '#5E4FA8') + windows(310.8, 88, 2, 3) + block(376, 92, 12, 118, '#5E4FA8') + windows(379, 96, 2, 4)
+    + block(192, 104, 9, 126, '#F0C79C') + windows(194.6, 108, 2, 3) + block(262, 92, 10, 112, '#F0C79C') + windows(265, 96, 2, 3) + block(272, 98, 9, 112, '#F7DDB5') + windows(274.8, 102, 2, 2) + block(308, 84, 9, 104, '#F0C79C') + windows(310.8, 88, 2, 3) + block(376, 92, 12, 118, '#F0C79C') + windows(379, 96, 2, 4)
     + line('M207 44V54', INK, 2) + shape('M207 50L210 58L209 72L212 86L211 128H200L199 86L203 72L202.4 60Z', '#8CC8F2', 1.5) + flat('M207 53L205 64L207.4 76L204.6 90L205.4 127H210.3L211 86L208 72L209 58.4Z', '#4C8BD0') + line('M203 73L207.4 76L208.4 72M199.6 87L204.6 90L211.4 86M200 106L205 108L211 104', '#fff', 0.9)
     // the street of lanterns and stalls
-    + line('M262 104C272 109 280 109 290 104S308 99 318 104', '#1B1535', 1.2) + [266, 274, 282, 298, 306, 314].map((lx, i) => dot(lx, [106, 108, 107.4, 101.6, 100.6, 102.4][i], 2.3, i % 2 ? GOLD : '#FF6A4D')).join('')
+    + line('M262 104C272 109 280 109 290 104S308 99 318 104', '#B08E62', 1) + [266, 274, 282, 298, 306, 314].map((lx, i) => dot(lx, [106, 108, 107.4, 101.6, 100.6, 102.4][i], 2.3, i % 2 ? GOLD : '#FF6A4D')).join('')
     + [[268, '#E5342B'], [306, '#1FA67A']].map(([sx, colour]) => shape(`M${sx} 122H${sx + 14}V130H${sx}Z`, CREAM, 1.2) + shape(`M${sx - 2} 122L${sx + 1} 116H${sx + 13}L${sx + 16} 122Z`, colour, 1.2) + line(`M${sx + 5} 117V121.4M${sx + 10} 117V121.4`, CREAM, 1.6)).join('')
     + shape('M362 104H374V121H362Z', '#7C2E8F', 1.3) + shape('M360.6 99H375.4V106H360.6Z', '#FF77B0', 1.3) + line('M364 102.6H372', '#fff', 1.5) + dot(368, 113.6, 2.4, '#7CE0FF') + '</g>'
-    + `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="30" fill="none" stroke="${INK}" stroke-width="8"/><rect x="${x}" y="${y}" width="${width}" height="${height}" rx="30" fill="none" stroke="${GOLD}" stroke-width="4"/><rect x="${x + 3}" y="${y + 3}" width="${width - 6}" height="${height - 6}" rx="27" fill="none" stroke="#fff" stroke-width="1" opacity=".5"/>`;
+    + `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="22" fill="none" stroke="#fff" stroke-width="5"/>`;
 }
 
 // What the towns are known for, small, beside their pins.
@@ -161,16 +157,16 @@ const SIGHTS = {
 
 /** The map without its pins. `road`: the way from venue to venue, see wayThrough. */
 function mapArt(venues, road) {
-  const lands = COASTS.map(coast).join(''), way = (d) => line(d, '#1B1535', 4.6, 'opacity=".55"') + line(d, '#FFD98A', 2.4, 'stroke-dasharray=".1 5.6"');
+  const lands = COASTS.map(coast).join(''), way = (d) => line(d, '#FFFDF6', 4.4) + line(d, '#E98B2A', 2.2, 'stroke-dasharray=".1 5.6"');
   return svg(
-    '<radialGradient id="tkj-glow"><stop offset="0" stop-color="#FFC766" stop-opacity=".75"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/></radialGradient>'
-    + line([[10, 104], [18, 132], [40, 178], [212, 184], [252, 166], [234, 212], [214, 206], [286, 180], [362, 160], [262, 200], [22, 44], [118, 236]].map(([x, y]) => wave(x, y)).join(''), '#5B7FC4', 1.4, 'opacity=".55"')
-    + flat(AROUND.map(coast).join(''), '#2B3266', 'stroke="#232A58" stroke-width="1.5"')
-    + `<g transform="translate(0 5)">${flat(lands, '#173B44', `stroke="${INK}" stroke-width="3.4"`)}</g>` + flat(lands, '#4C9272', `stroke="${INK}" stroke-width="2.4"`) + flat(lands, 'none', 'stroke="#8FD3A0" stroke-width="1" opacity=".55" transform="translate(0 1)"')
-    + flat(coast(BRUNEI), '#2B3266', `stroke="${INK}" stroke-width="1.2"`)
-    + HILLS.map(hill).join('') + LIGHTS.map(light).join('') + boat(236, 176) + boat(24, 196) + compass(40, 262)
-    + dot(...KL.map(at), 24, 'url(#tkj-glow)') + venues.filter((venue) => SIGHTS[venue.id] && venue.at).map(({ id, at: where }) => { const [x, y] = place(where); return dot(at(x), at(y), 14, 'url(#tkj-glow)') + SIGHTS[id]([Math.round(x), Math.round(y)]); }).join('')
-    + way(road.west) + way(road.east) + line(road.flights, '#1B1535', 3.4, 'opacity=".4"') + line(road.flights, '#BFE3FF', 1.6, 'stroke-dasharray="5 4"')
+    '<radialGradient id="nj-glow"><stop offset="0" stop-color="#FFC766" stop-opacity=".45"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/></radialGradient>'
+    + line([[10, 104], [18, 132], [40, 178], [212, 184], [252, 166], [234, 212], [214, 206], [286, 180], [362, 160], [262, 200], [22, 44], [118, 236]].map(([x, y]) => wave(x, y)).join(''), '#A6D3E2', 1.4, 'opacity=".55"')
+    + flat(AROUND.map(coast).join(''), '#E9E3D0', 'stroke="#DCD3BA" stroke-width="1.5"')
+    + `<g transform="translate(0 5)">${flat(lands, '#93C3CF', 'stroke="#93C3CF" stroke-width="2"')}</g>` + flat(lands, '#A5D59C', 'stroke="#6BAA76" stroke-width="1.6"') + flat(lands, 'none', 'stroke="#DDF3CC" stroke-width="1" opacity=".55" transform="translate(0 1)"')
+    + flat(coast(BRUNEI), '#E9E3D0', 'stroke="#C9BD9C" stroke-width="1"')
+    + HILLS.map(hill).join('') + boat(236, 176) + boat(24, 196) + compass(40, 262)
+    + venues.filter((venue) => SIGHTS[venue.id] && venue.at).map(({ id, at: where }) => { const [x, y] = place(where); return dot(at(x), at(y), 14, 'url(#nj-glow)') + SIGHTS[id]([Math.round(x), Math.round(y)]); }).join('')
+    + way(road.west) + way(road.east) + line(road.flights, '#FFFDF6', 3, 'opacity=".7"') + line(road.flights, '#5AA6CE', 1.6, 'stroke-dasharray="5 4"')
     + lensArt() + way(road.lens) + dot(...KL.map(at), 4.6, INK) + dot(...KL.map(at), 3, GOLD));
 }
 
@@ -179,7 +175,6 @@ const HOME_TOWN = [143, 99];                 // foot of the sign of 「老街」
 const GATES = { west: [LENS.x + 8, LENS.y + 122], south: [268, LENS.y + LENS.height + 3] };       // where a road and a flight come into the lens
 // How far the way to a venue swings out, in px to its right hand
 const BENDS = { alor: 5, ipoh: -5, penang: 6, melaka: 32, ketam: -7, gaya: 15, kuching: -6, ktv: 26, genting: -10, kltower: 12, sky118: 10 };
-const ARRIVE_GAP = 22;                       // px of the card before that show above the player's own
 
 const spotOf = ({ id, at: where }) => LENS.venues[id] ?? (where ? place(where) : null);
 const curve = ([x1, y1], [x2, y2], bend = 0) => {
@@ -205,143 +200,86 @@ function wayThrough(venues) {
   return way;
 }
 
-export function createJourney({ data, on, plus, toast, getSave, accessOf }) {
+export function createJourney({ data, on, plus, getSave, accessOf }) {
   const { ROUNDS, LEVELS_IN_ROUND } = plus.balance;
   const built = builtStageIds(data).map((id, i) => ({ id, n: i + 1, at: data.STAGES[id].at })), coming = plus.coming.comingVenues();
   const venues = [...built, ...coming], inTown = built.filter((venue) => !spotOf(venue));
-  const el = h('section', { class: 'tk-screen tkj-journey', hidden: true });
-  const starsOf = (level) => getSave().stars[level.id] ?? 0;
+  const { el, put } = page('nj');
 
   let map = null;                            // the picture, drawn once
-  let lit = null;                            // number of the venue whose pin and card are lit
-  let travels = false;                       // the lit pin goes along with the list: only while a finger scrolls it
+  let about = null;                          // number of the venue whose window is open
 
-  /** The venue and the level the player is at: the first open one without a star, or the last there is. */
-  function whereabouts() {
-    const open = built.filter(({ id }) => accessOf(id).open).flatMap((venue) => data.STAGES[venue.id].levels.map((level, i) => ({ venue, level, number: levelNumber(data, venue.id, i) })));
-    const next = open.find(({ level }) => starsOf(level) === 0);
-    return { venue: (next ?? open.find(({ level }) => starsOf(level) < 3) ?? open.at(-1)).venue, number: (next ?? open.at(-1)).number };
-  }
-
-  /* ------------------------------------------------------------------ pins */
   const nameOf = (venue) => venue.name ?? data.STAGES[venue.id].name;
+  const starsOf = (level) => getSave().stars[level.id] ?? 0;
+  const done = (id) => roundsDone(getSave(), id) >= ROUNDS;
+  // like on the home page: scaffolding until the venue trades, which it does from its last finished round on
+  const pictureOf = (id) => TOWN.shops[id][done(id) ? 'open' : 'site'];
+  const image = (src) => h('img', { src, alt: '', draggable: 'false', decoding: 'sync' });
+  const me = () => h('span', { class: 'nj-me' }, image(personPicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0])));
+  const emblem = (id) => picture('nj-emblem', EMBLEMS[id]?.() ?? '');
 
-  function light(n) {
-    lit = n;
-    for (const node of el.querySelectorAll('[data-n]')) node.classList.toggle('is-lit', Number(node.dataset.n) === n);
-    el.querySelector('.tkj-town').classList.toggle('is-lit', inTown.some((venue) => venue.n === n));
+  /** The venue the player is at: the first open one with a level still to win, or the last open one. */
+  function here() {
+    const open = built.filter(({ id }) => accessOf(id).open);
+    return open.find(({ id }) => data.STAGES[id].levels.some((level) => starsOf(level) === 0)) ?? open.at(-1);
   }
-  const cardOf = (n) => el.querySelector(`.tkj-card[data-n="${n}"]`);
-  const hop = (node) => { if (node?.animate && !prefersLessMotion()) node.animate([{ translate: '0 0' }, { translate: '0 -9px' }, { translate: '0 0' }, { translate: '0 -4px' }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' }); };
 
-  function goTo(n) {
-    const scroller = el.querySelector('.tk-scroll'), card = cardOf(n);
-    travels = false;
-    light(n);
-    hop(el.querySelector(`.tkj-pin[data-n="${n}"], .tkj-town.is-lit`));
-    scroller.scrollTo({ top: card.offsetTop - (scroller.clientHeight - card.offsetHeight) / 2, behavior: prefersLessMotion() ? 'auto' : 'smooth' });
+  function enter(venue) {
+    if (!venue.plan && accessOf(venue.id).open) { on.toMap(venue.id); return; }
+    about = venue.n;
+    render();
   }
 
   function pin(venue) {
     const [x, y] = spotOf(venue), name = nameOf(venue);
-    return h('button', {
-      class: `tkj-pin tkj-pin--${venue.id} tk-on` + (venue.plan ? '' : ' is-built'), type: 'button', 'data-n': venue.n, 'aria-label': `${venue.n} ${name}`,
-      style: { left: `${(x / WIDTH) * 100}%`, top: `${(y / HEIGHT) * 100}%`, '--side': (x / WIDTH).toFixed(2) }, onclick: () => goTo(venue.n),
-    },
-      h('span', { class: 'tkj-pin__head' }, String(venue.n)),
-      !LENS.venues[venue.id] && h('span', { class: 'tkj-pin__town' }, venue.place ?? name),
-      h('span', { class: 'tkj-pin__name' }, name));
+    return h('button', { class: `nj-pin nj-pin--${venue.id} tk-on`, type: 'button', 'aria-label': `${venue.n} ${name}`, style: { left: `${(x / WIDTH) * 100}%`, top: `${(y / HEIGHT) * 100}%` }, onclick: () => enter(venue) },
+      h('i', null, String(venue.n)), !LENS.venues[venue.id] && h('span', null, venue.place ?? name));
   }
 
-  // The player's home town: the shop as it is now, and a number for each of its venues.
-  function town(here) {
-    const shop = inTown.includes(here) ? here : inTown.at(-1);
-    return h('button', {
-      class: 'tkj-town tk-on', type: 'button', 'aria-label': `${t('老街')} ${inTown[0].n}–${inTown.at(-1).n}`,
-      style: { left: `${(HOME_TOWN[0] / WIDTH) * 100}%`, top: `${(HOME_TOWN[1] / HEIGHT) * 100}%` }, onclick: () => goTo(shop.n),
-    },
-      h('img', { class: 'tkj-town__shop', src: pictureOf(shop.id), alt: '', draggable: 'false', decoding: 'sync' }),
-      face('tkj-town__me'),
-      h('span', { class: 'tkj-town__sign' }, h('b', null, t('老街')), h('span', null, inTown.map(({ id, n }) => h('i', { class: accessOf(id).open ? 'is-open' : '', 'data-n': n }, String(n))))));
+  // The player's home town: the shop as it is now.
+  function town(now) {
+    const shop = inTown.includes(now) ? now : inTown.at(-1);
+    return h('button', { class: 'nj-town tk-on', type: 'button', 'aria-label': t('老街'), style: { left: `${(HOME_TOWN[0] / WIDTH) * 100}%`, top: `${(HOME_TOWN[1] / HEIGHT) * 100}%` }, onclick: () => enter(shop) },
+      image(pictureOf(shop.id)), me(), h('b', null, t('老街')));
   }
 
-  /* ----------------------------------------------------------------- cards */
-  const face = (cls) => h('span', { class: `tkj-face ${cls}` }, h('img', { src: personPicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0]), alt: '', draggable: 'false', decoding: 'sync' }));
-  // like on the home page: scaffolding until the venue trades, which it does from its first finished round on
-  const pictureOf = (id) => TOWN.shops[id][roundsDone(getSave(), id) >= ROUNDS ? 'open' : 'site'];
-  const dishes = (names) => h('span', { class: 'tkj-dishes' }, names.map((name, i) => [h('span', { class: 'tk-nowrap' }, i < names.length - 1 ? `${name} ·` : name), ' ']));
-  const emblem = (id) => picture('tkj-emblem', EMBLEMS[id]?.() ?? '');
-  const number = (n) => h('b', { class: 'tkj-no' }, String(n));
-
-  // One mark for each round of ten levels: filled as far as it is played, ticked when it is done.
-  const rounds = (stage) => h('span', { class: 'tkj-rounds' }, Array.from({ length: ROUNDS }, (_, i) => {
-    const played = stage.levels.slice(i * LEVELS_IN_ROUND, (i + 1) * LEVELS_IN_ROUND).filter((level) => starsOf(level) > 0).length;
-    return played === LEVELS_IN_ROUND ? h('i', { class: 'is-done' }, glyph('check')) : h('i', { style: { '--part': played / LEVELS_IN_ROUND } });
+  // One mark for each round: filled as far as it is played.
+  const rounds = (stage) => h('span', { class: 'nj-rounds' }, Array.from({ length: ROUNDS }, (_, i) => {
+    const levels = stage.levels.slice(i * LEVELS_IN_ROUND, (i + 1) * LEVELS_IN_ROUND);
+    return h('i', null, h('u', { style: { width: `${(levels.filter((level) => starsOf(level) > 0).length / levels.length) * 100}%` } }));
   }));
 
-  function builtCard({ id, n }, here) {
-    const stage = data.STAGES[id], { open, need } = accessOf(id), stars = starsIn(getSave(), stage), most = stage.levels.length * 3;
-    const done = roundsDone(getSave(), id) === ROUNDS, isHere = open && here.id === id;
-    return h('button', { class: `tkj-card ${open ? (isHere ? 'is-here' : 'is-open') : 'is-locked'} tk-on`, type: 'button', 'data-n': n, onclick: () => on.toMap(id) },
-      number(n),
-      h('span', { class: 'tkj-pic' }, TOWN.shops[id] ? h('img', { src: pictureOf(id), alt: '', draggable: 'false', decoding: 'async' }) : emblem(id), done && h('span', { class: 'tk-stamp tkj-done' }, stars === most ? t('满星') : t('通关')), isHere && face('tkj-pic__me')),
-      h('span', { class: 'tkj-text' },
-        h('span', { class: 'tkj-head' }, h('b', { class: 'tkj-name' }, stage.name), open ? h('span', { class: 'tkj-stars' }, glyph('star'), h('b', null, String(stars)), `/${most}`) : h('span', { class: 'tkj-lock' }, glyph('lock'))),
-        dishes(stage.recipes.map((recipe) => data.RECIPES[recipe].name)),
-        open
-          ? h('span', { class: 'tkj-foot' }, rounds(stage), isHere && h('span', { class: 'tkj-go' }, t('去闯关'), glyph('play')))
-          : h('span', { class: 'tkj-need' }, t`先打完「${need.name}」`, bar(need.have, need.levels))));
+  function tile(venue, now) {
+    const { id, n, plan } = venue, open = !plan && accessOf(id).open;
+    return h('button', { class: 'nj-tile tk-on' + (venue === now ? ' is-here' : '') + (plan ? ' is-coming' : open ? '' : ' is-shut'), type: 'button', onclick: () => enter(venue) },
+      h('span', { class: 'nj-pic' }, plan ? emblem(id) : image(pictureOf(id)), venue === now && me(), !plan && !open && h('i', { class: 'nj-lock' }, glyph('lock'))),
+      h('span', { class: 'nj-name' }, h('em', null, String(n)), h('b', null, nameOf(venue))),
+      open && rounds(data.STAGES[id]));
   }
 
-  function comingCard(venue) {
-    const { id, n, name, scene, plan } = venue;
-    return h('button', { class: 'tkj-card is-coming tk-on', type: 'button', 'data-n': n, onclick: () => { travels = false; light(n); hop(el.querySelector(`.tkj-pin[data-n="${n}"]`)); toast(t`「${name}」还没开张，等更新就来`); } },
-      number(n),
-      h('span', { class: 'tkj-pic tkj-pic--shop' }, emblem(id), h('i', { class: 'tkj-shutter' })),
-      h('span', { class: 'tkj-text' },
-        h('span', { class: 'tkj-place' }, venue.place),
-        h('span', { class: 'tkj-head' }, h('b', { class: 'tkj-name' }, name), h('span', { class: 'tk-stamp tkj-wait' }, t('等更新'))),
-        h('span', { class: 'tkj-scene' }, scene),
-        dishes(venue.dishes),
-        h('span', { class: 'tkj-foot' }, h('span', { class: 'tkj-hero' }, homeIcon('hero'), t`大约 ${plan.hero[0]}–${plan.hero[1]} 级`))));
-  }
+  const dishes = (names) => h('div', { class: 'nj-dishes' }, names.map((name) => h('span', null, name)));
 
-  /* ------------------------------------------------------------- the whole */
-  // While the list is scrolled the lit pin follows: the card at a line that runs down the window as the list runs up, so that each has its turn.
-  function follow(scroller) {
-    const most = scroller.scrollHeight - scroller.clientHeight, line = scroller.scrollTop + scroller.clientHeight * Math.min(1, scroller.scrollTop / Math.max(1, most));
-    const cards = [...scroller.querySelectorAll('.tkj-card')], card = cards.filter((one) => one.offsetTop <= line).at(-1) ?? cards[0];
-    if (Number(card.dataset.n) !== lit) light(Number(card.dataset.n));
+  function aboutWindow() {
+    const venue = venues.find(({ n }) => n === about), close = () => { about = null; render(); };
+    const { id, plan } = venue, name = nameOf(venue), need = plan ? null : accessOf(id).need;
+    return win(name, close, [
+      h('div', { class: 'nj-about' }, h('span', { class: 'nj-pic' }, plan ? emblem(id) : image(pictureOf(id))),
+        h('p', null, plan && h('b', null, venue.place), plan ? venue.scene : t`先打完「${need.name}」`, !plan && progress(need.have, need.levels))),
+      dishes(plan ? venue.dishes : data.STAGES[id].recipes.map((recipe) => data.RECIPES[recipe].name)),
+    ], { wide: 320, foot: plan ? h('p', { class: 'nj-wait' }, t('等更新')) : main(t('知道了'), close) });
   }
 
   function render() {
-    const { venue: here, number: levelNo } = whereabouts();
+    const now = here();
     map ??= mapArt(venues, wayThrough(venues));
-    let waiting = false;
-    const begin = () => { travels = true; };
-    el.replaceChildren(
-      h('header', { class: 'tk-bar tkj-bar' }, iconButton('back', t('回主页'), () => on.toHome()), h('h2', { class: 'tk-bar__title' }, t('大关地图')), h('span', { class: 'tk-bar__gap' }),
-        h('span', { class: 'tkj-far' }, h('b', null, t`第 ${levelNo} 关`))),
-      h('div', { class: 'tkj-sea' }, h('div', { class: 'tkj-map', style: { '--ratio': `${WIDTH} / ${HEIGHT}` } }, map,
-        h('span', { class: 'tkj-lens' }, coming.find(({ id }) => LENS.venues[id])?.place),
-        town(here), venues.filter(spotOf).map(pin))),
-      h('div', {
-        class: 'tk-scroll tkj-list', onpointerdown: begin, onwheel: begin,
-        onscroll: (e) => { if (!travels || waiting) return; waiting = true; const scroller = e.currentTarget; requestAnimationFrame(() => { waiting = false; if (travels) follow(scroller); }); },
-      }, h('div', { class: 'tk-col tkj-col' },
-        built.map((venue) => builtCard(venue, here)),
-        coming.length > 0 && h('h3', { class: 'tkj-next' }, h('b', null, t('走出老街')), h('span', null, t`还有 ${coming.length} 站，等更新`)),
-        coming.map(comingCard))));
-    light(lit ?? here.n);
+    put([
+      top(t('大关地图'), { back: () => on.toHome() }),
+      h('div', { class: 'nj-sea' }, h('div', { class: 'nj-map' }, map, town(now), venues.filter(spotOf).map(pin), h('span', { class: 'nj-city' }, coming.find(({ id }) => LENS.venues[id])?.place))),
+      h('div', { class: 'nj-tiles' }, built.map((venue) => tile(venue, now))),
+      coming.length > 0 && heading(t('走出老街'), h('small', null, t('等更新'))),
+      coming.length > 0 && h('div', { class: 'nj-tiles is-far' }, coming.map((venue) => tile(venue, now))),
+    ], null, about !== null && aboutWindow());
   }
 
-  return {
-    el, render,
-    arrive() {
-      const { venue } = whereabouts(), card = cardOf(venue.n);
-      travels = false;
-      light(venue.n);
-      el.querySelector('.tk-scroll').scrollTop = venue.n === 1 ? 0 : card.offsetTop - ARRIVE_GAP;
-    },
-  };
+  return { el, render, arrive() { about = null; render(); } };
 }

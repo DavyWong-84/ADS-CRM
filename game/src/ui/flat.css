@@ -1,0 +1,71 @@
+/* The picture kitchen (stage/flatstage.js) and the overlay over it. Everything here hangs on .fk or on .is-flat. */
+.fk { position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; background: #241C3F; --fk-s: 1; }
+.fk[hidden] { display: none; }
+.fk img { display: block; }
+.fk-street { position: absolute; top: 0; left: 0; right: 0; background: #7A4A78 url('../../assets/kitchen/street.webp') 50% 100% / cover no-repeat; }
+.fk-street::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(36, 28, 63, 0.75) 0, rgba(36, 28, 63, 0) 26%, rgba(36, 20, 40, 0) 70%, rgba(36, 20, 40, 0.42) 100%); }
+.fk-awning { position: absolute; left: 0; right: 0; background: url('../../assets/kitchen/awning.webp') 50% 100% / auto 100% repeat-x; filter: drop-shadow(0 5px 5px rgba(30, 14, 30, 0.4)); }
+.fk-counter { position: absolute; left: 0; right: 0; bottom: 0; background: #8E8C99 url('../../assets/kitchen/counter.webp') 50% 0 / 100% 100% no-repeat; box-shadow: 0 -5px 12px rgba(30, 14, 30, 0.45); }
+.fk-people, .fk-layer { position: absolute; inset: 0; }
+.fk-fx { position: absolute; top: 0; left: 0; }
+
+.fk-guest { position: absolute; transform-origin: 50% 100%; }
+.fk-guest__pic { width: 100%; height: 100%; transform-origin: 50% 100%; }
+.fk-guest__plate { position: absolute; left: 21%; bottom: -3%; width: 58%; height: 58%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4)); }
+
+.fk-hold { position: absolute; }
+.fk-hold__stand { width: 100%; height: 100%; }
+.fk-hold__plate { position: absolute; left: 9%; bottom: 16%; width: 82%; }
+.fk-hold.is-hint .fk-hold__plate { filter: drop-shadow(0 0 3px #FFD23C) drop-shadow(0 0 7px #FFC832); }
+
+.fk-stove { position: absolute; }
+.fk-stove > img, .fk-pan, .fk-pan > img, .fk-food, .fk-food img, .fk-cooked { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fk-pan { transform-origin: 50% 62%; will-change: transform; }
+.fk-food { will-change: transform; }
+.fk-fire { transform-origin: 50% 72%; opacity: 0; will-change: transform, opacity; }
+.fk-cooked { z-index: 6; }
+.fk-embers { position: absolute; left: 14%; right: 14%; top: 14%; height: 54%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 168, 48, 0.85), rgba(255, 96, 20, 0.5) 55%, rgba(255, 80, 10, 0)); mix-blend-mode: screen; opacity: 0.25; }
+.fk-cooked.is-burnt { filter: brightness(0.3) saturate(0.35); }
+.fk.is-fever .fk-pan > img { filter: drop-shadow(0 0 calc(var(--u, 50px) * 0.16) rgba(255, 150, 30, 0.9)); }
+.fk.is-frozen .fk-street, .fk.is-frozen .fk-people { filter: saturate(0.45) brightness(1.08) hue-rotate(12deg); }
+
+.fk-tray { position: absolute; }
+.fk-tray img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fk-tray__pic { filter: drop-shadow(0 calc(3px * var(--fk-s)) calc(3px * var(--fk-s)) rgba(30, 20, 40, 0.5)); }
+.fk-tray__glow { opacity: 0; filter: drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 7px #FFC832); }
+.fk-tray.is-hint .fk-tray__glow { opacity: 1; animation: fk-glow 0.55s ease-in-out infinite alternate; }
+.fk-tray.is-lifted { z-index: 5; }
+.fk-tray.is-lifted .fk-tray__pic { filter: drop-shadow(0 12px 9px rgba(20, 12, 30, 0.55)); scale: 1.06; }
+@keyframes fk-glow { from { opacity: 0.45; } to { opacity: 1; } }
+
+.fk-flyer { position: absolute; top: 0; left: 0; transform-origin: 50% 50%; will-change: transform; }
+
+/* ------------------------------------------------ the overlay over it */
+/* the rim of the wok fills up while it cooks; what to tap next stands right under it */
+.is-flat .tk-ring__svg { scale: calc(var(--wok, 1) * 1.08) calc(var(--wok, 1) * 0.782); rotate: 0deg; }
+.is-flat .tk-ring__svg circle { transform: rotate(-90deg); transform-origin: 50px 50px; }
+.is-flat .tk-ring__track { stroke: rgba(20, 12, 10, 0.55); stroke-width: 6.5; }
+.is-flat .tk-ring__arc { stroke-width: 5; }
+.is-flat [data-phase="perfect"] .tk-ring__arc { stroke: #58E04A; filter: drop-shadow(0 0 5px #58E04A); }
+.is-flat .tk-ring__build { top: calc(33px - 28.6px * var(--wok, 1)); }
+.is-flat .tk-ring__dump { top: calc(32px - 28.6px * var(--wok, 1)); }
+.is-flat .tk-ring__prompt { top: calc(33px + 28.6px * var(--wok, 1)); bottom: auto; padding: 1px 15px; font-size: 19px; border-color: #FFF6E2; box-shadow: 0 3px 6px rgba(20, 12, 30, 0.5); }
+.is-flat [data-view="done"] .tk-ring__prompt { background: linear-gradient(180deg, #46B43B, #23882A); color: #fff; }
+/* whose order: the same round number on the card and on the wok it is cooked in */
+.tk-ring__no { display: none; }
+.is-flat .tk-ring__no, .is-flat .tk-slip__no { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px; border: 2px solid #FFF6E2; border-radius: 50%; background: #3A2A5E; color: #FFF6E2; font: 700 15px/1 var(--tk-font-display); font-style: normal; box-shadow: 0 2px 4px rgba(20, 12, 30, 0.45); }
+.is-flat .tk-ring__no { z-index: 2; left: calc(50% - 35px * var(--wok, 1)); top: calc(50% - 23px * var(--wok, 1)); }
+.is-flat .tk-slip__no { z-index: 2; top: 5px; left: 7px; }
+.tk-ring__no:empty { display: none; }
+
+.is-flat .tk-traytag .tk-tag { min-width: 58px; padding: 1px 8px; border: 1.5px solid rgba(255, 246, 226, 0.92); border-radius: 7px; font-size: 15px; line-height: 1.35; text-align: center; translate: -50% -50%; box-shadow: 0 2px 4px rgba(20, 12, 30, 0.5); }
+.is-flat .tk-traytag .tk-tag.is-long { font-size: 12px; padding: 2px 5px; }
+.is-flat .tk-hold__label { display: none; }
+.is-flat .tk-hold__serve { top: -34px; }
+@media (prefers-reduced-motion: reduce) { .fk-tray.is-hint .fk-tray__glow { animation: none; } }
+
+/* What a skill or the full heat is called: over the guests, clear of everything that is tapped. */
+.is-flat .tk-banner-box:not(:has(.tk-banner--end)) { inset: 0 0 60% 0; place-items: end center; padding: 0 12px; }
+.is-flat .tk-banner.tks-banner { padding: 3px 24px 6px; border-color: #FFFFFF; border-radius: 16px; background: linear-gradient(180deg, rgba(74, 58, 128, 0.94), rgba(43, 33, 80, 0.94)); box-shadow: 0 0 22px var(--tks-c), 0 5px 12px rgba(20, 10, 40, 0.45); font-size: 32px; text-shadow: 0 2px 0 rgba(20, 10, 40, 0.8); }
+/* no room above the slips on a small phone: the kind of guest by its sign alone, in the corner */
+@media (max-height: 700px) { .is-flat .tks-temper { left: -5px; top: -1px; gap: 0; padding: 2px; border-radius: 50%; font-size: 0; rotate: none; } }

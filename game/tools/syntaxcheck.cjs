@@ -33,6 +33,20 @@ function walk(dir) {
   }
 }
 
+// every glyph that is asked for by name must be drawn in src/ui/dom.js
+const drawn = new Set([.../const GLYPHS = \{([\s\S]*?)\n\};/.exec(fs.readFileSync(path.join(ROOT, 'src/ui/dom.js'), 'utf8'))[1].matchAll(/^  (\w+): \{/gm)].map((m) => m[1]));
+function glyphs(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) { glyphs(full); continue; }
+    if (!entry.name.endsWith('.js')) continue;
+    for (const [, name] of fs.readFileSync(full, 'utf8').matchAll(/(?:\bglyph\(|\biconButton\(|settingSwitch\('\w+', |settingToggle\('\w+', |variant: '\w+', icon: )'(\w+)'/g)) {
+      if (!drawn.has(name)) { bad++; console.error(`NO SUCH GLYPH '${name}' in ${path.relative(ROOT, full)}`); }
+    }
+  }
+}
+glyphs(path.join(ROOT, 'src'));
+
 walk(path.join(ROOT, 'src'));
 const pages = ['index.html', ...fs.readdirSync(path.join(ROOT, 'dev')).filter((name) => name.endsWith('.html')).map((name) => `dev/${name}`)];
 for (const page of pages) {

@@ -7,8 +7,10 @@
 //                  day: '', done: [taskId] }      (done: of that day)
 //                  sent: { day: '', week: '' } }      sent: the last letters of the 厨神 who send something (mail.js)
 // Nothing here costs real money; every price is in coins.
+import { meet } from './portrait.js';
 import { LEGEND } from './balance.js';
 import { t } from '../lang/lang.js';
+import { CREW_SHOWN } from '../upcoming.js';
 
 const HOUR = 3600000;
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -87,6 +89,26 @@ export const PERKS = {
 /** Attributes of the 头家 that staff can add to. Speed comes from his own points and the stoves alone. */
 export const STAFF_ATTRS = ['strength', 'craft', 'energy', 'charm'];
 export const STAFF_NAMES = ['阿明', '小芬', '阿强', '丽丽', '福伯', '珍姐', '阿龙', '梁太', '阿杰', '美凤', '钟叔', '苏姨'];
+/** The same twelve under the names they get next (upcoming.js): what the street calls them, and the title of a 师傅 or 名厨. */
+export const CREW = [
+  { name: () => t('Ah Beng'), street: '火候之王' },
+  { name: () => t('Ah Lian'), street: '招客女王' },
+  { name: () => t('Ah Keong'), street: '双镬高手' },
+  { name: () => t('Kak Ani'), street: '甜嘴女王' },
+  { name: () => t('Uncle Lim'), street: '不老厨神' },
+  { name: () => t('Aunty Jane'), street: '生意女王' },
+  { name: () => t('Ah Boy'), street: '大炒天王' },
+  { name: () => t('Mei Ling'), street: '算盘皇后' },
+  { name: () => t('Raju'), street: '夜市之王' },
+  { name: () => t('Xiao Mei'), street: '救火天后' },
+  { name: () => t('Abang Din'), street: '沙爹大师' },
+  { name: () => t('Ah Fatt'), street: '大胃王' },
+];
+const STREET_FROM = 2;
+/** What everybody calls him, whatever his grade. */
+export const staffName = ({ face }) => (CREW_SHOWN ? CREW[face % CREW.length].name() : STAFF_NAMES[face % STAFF_NAMES.length]);
+/** The title he goes by: of the street for a 师傅 and a 名厨, of the gods for a 厨神, none below. */
+export const titleOf = ({ grade, face }) => (grade >= LEGEND_FROM ? LEGENDS[face % LEGENDS.length].title : CREW_SHOWN && grade >= STREET_FROM ? CREW[face % CREW.length].street : null);
 
 /**
  * 厨神: from this grade on everybody is somebody, with a title and a gift of his own. By face, like STAFF_NAMES. A gift
@@ -105,8 +127,8 @@ export const LEGENDS = [
   { title: '算神', key: 'hours', line: (by) => t`所有店的钱箱多装 ${by} 小时` },
   { title: '星君', key: 'endless', line: (by) => t`「不打烊」金币 +${share(by)}` },
   { title: '凤凰', key: 'rescue', line: (by) => t`每关 ${by} 次，煮焦了自动救回` },
-  { title: '鹤仙', key: 'xp', line: (by) => t`闯关经验 +${share(by)}` },
-  { title: '月神', key: 'nest', line: (by) => t`每周多送 ${by} 个燕窝` },
+  { title: CREW_SHOWN ? '虎王' : '鹤仙', key: 'xp', line: (by) => t`闯关经验 +${share(by)}` },
+  { title: CREW_SHOWN ? '食神' : '月神', key: 'nest', line: (by) => t`每周多送 ${by} 个燕窝` },
 ];
 /** { title, key, by, line } of a 厨神, line in words; null for everybody else. */
 export function legendOf({ grade, face }) {
@@ -154,6 +176,7 @@ export const freeStaff = (save) => save.staff.list.filter(({ id }) => !whereabou
 function addMember(save, grade, perk, face, attr = null) {
   const id = save.staff.next++, one = { id, grade, perk, face, attr: attr ?? STAFF_ATTRS[(id + face) % STAFF_ATTRS.length] };
   save.staff.list.push(one);
+  meet(save, one);
   return one;
 }
 /** One who comes as a gift (codes.js): { grade, perk, face }; null when the house is full. */
@@ -191,12 +214,13 @@ export function hire(save, bag, random, count = 1) {
   if (save.staff.list.length + count > HIRE.most) return { ok: false, reason: 'full' };
   if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
   save.coins -= price;
-  const list = Array.from({ length: count }, () => {
-    const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
-    return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
-  });
-  return { ok: true, price, list };
+  return { ok: true, price, list: draft(save, random, count) };
 }
+/** ... and the drawing itself, which some presents do for nothing (starter.js): as many as there is room for. */
+export const draft = (save, random, count) => Array.from({ length: Math.min(count, HIRE.most - save.staff.list.length) }, () => {
+  const grade = byWeight(GRADES.map(({ odds }, i) => [i, odds]), random), perk = pick(Object.keys(PERKS), random);
+  return addMember(save, grade, perk, Math.floor(random() * STAFF_NAMES.length) % STAFF_NAMES.length);
+});
 
 /**
  * The four steps from a grade to the next: [{ grade, have, need, same: { have, need } | null, nest: { have, need } | null,
@@ -233,12 +257,12 @@ export function party(save, grade, face, picked = [], card = false, lead = null)
   const any = [...wanted, ...rest].slice(0, others);
   return { alike, any, pool, joker, own: all, full: alike.length + (joker === 'same' ? 1 : 0) === MERGE.same[grade] && any.length === others };
 }
-/** Free ones of a grade become one of the next: he keeps the name, the perk and the attribute of the first. For 名厨 and 厨神 `face` says who rises, `picked` who the others are, `card` that a 小丑卡 goes for one of them, `lead` which of him. */
+/** Free ones of a grade become one of the next: he keeps the name, the perk and the attribute of the first. `face` says who rises; for 名厨 and 厨神 `picked` who the others are, `card` that a 小丑卡 goes for one of them, `lead` which of him. */
 export function merge(save, grade, face, picked, card = false, lead = null) {
   const step = mergeState(save)[grade], help = card ? 1 : 0;
   if (card && !(step?.joker > 0)) return { ok: false, reason: 'joker' };
   if (!step || step.have + help < step.need) return { ok: false, reason: 'few' };
-  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card, lead) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).slice(0, step.need), full: true };
+  const { alike, any, full } = step.same ? party(save, grade, face ?? risers(save, grade)[0]?.face, picked, card, lead) : { alike: [], any: freeStaff(save).filter((one) => one.grade === grade).sort((a, b) => (b.face === face) - (a.face === face)).slice(0, step.need), full: true };
   const given = [...alike, ...any];
   if (!full) return { ok: false, reason: 'same' };
   if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };
@@ -257,6 +281,19 @@ export function post(save, stageId, id, level) {
   if (ids.length >= seatsOf(level)) return { ok: false, reason: 'seats' };
   if (twinIn(save, stageId, one.face)) return { ok: false, reason: 'twin' };
   save.staff.posts[stageId] = [...ids, id];
+  return { ok: true };
+}
+/** 推荐阵容: the best who are free or mind this venue already, one of each person, on all its seats. Nobody is taken from another venue. */
+export function bestCrew(save, stageId, level) {
+  const here = save.staff.posts[stageId] ?? [], gain = (one) => { const own = worth(one); return own.income * 1000 + own.points; };
+  const list = save.staff.list.filter(({ id }) => here.includes(id) || !whereabouts(save, id)).sort((a, b) => gain(b) - gain(a) || here.includes(b.id) - here.includes(a.id) || a.id - b.id);
+  return list.filter((one, i) => list.findIndex(({ face }) => face === one.face) === i).slice(0, seatsOf(level)).map(({ id }) => id);
+}
+export function arrange(save, stageId, level) {
+  const here = staffOf(save, stageId).ids, best = bestCrew(save, stageId, level);
+  if (!best.length) return { ok: false, reason: 'nobody' };
+  if (best.length === here.length && best.every((id) => here.includes(id))) return { ok: false, reason: 'best' };
+  save.staff.posts[stageId] = [...here.filter((id) => best.includes(id)), ...best.filter((id) => !here.includes(id))];
   return { ok: true };
 }
 export function unpost(save, id) {

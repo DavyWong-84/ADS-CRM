@@ -1,6 +1,7 @@
 // The pictures of the home page and its sheets, in the style of skillicons.js: 48 x 48, a dark ink
 // outline, flat colours. Each call builds a new element; its size is --tk-icon.
-import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED } from './skillicons.js';
+import { CREW_SHOWN } from '../upcoming.js';
+import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED, clayPicture } from './skillicons.js';
 
 const JADE = '#1FA67A', PURPLE = '#8A56DB';
 /** One colour per attribute, for bars and tags. */
@@ -8,11 +9,10 @@ export const ATTR_COLOURS = { strength: '#E5342B', agility: '#2FA8E6', craft: '#
 
 const BOLT = 'M27.5 3L9 27.5H21.5L18.5 45L39 19H26.5Z';
 /** 体力 */
-export const staminaIcon = () => picture('tkl-svg', shape(BOLT, '#5BE08A', 2.6) + flat('M25 8.5L14 24.5H18.5L27 9Z', '#D9FFE4') + flat('M22 42L36 21.5H31L22.8 33Z', '#1FA65A'));
+export const staminaIcon = () => clayPicture('bolt');
 /** 钻石: a cut stone seen from the side */
-export const gemIcon = () => picture('tkl-svg',
-  shape('M14 7H34L45 19L24 43L3 19Z', '#36C5F4', 2.6) + flat('M14 7H34L29.5 19H18.5Z', '#B8F0FF') + flat('M3 19H18.5L24 43Z', '#1E9BD6') + flat('M45 19H29.5L24 43Z', '#1784C0')
-  + flat('M18.5 19H29.5L24 43Z', '#5AD6FF') + line('M3 19H45M14 7L18.5 19L24 43M34 7L29.5 19L24 43', INK, 1.6) + line('M9.5 15.5L15 9.5', '#FFFFFF', 2.2));
+export const gemIcon = () => clayPicture('gem');
+
 /** Experience */
 export const xpIcon = () => picture('tkl-svg', shape(STAR(24, 25, 21), '#7CC7FF', 2.6) + flat(STAR(23, 23.5, 11), '#E1F3FF'));
 
@@ -37,15 +37,7 @@ const ATTR_ART = {
 export const attrIcon = (id) => picture('tkl-svg', ATTR_ART[id]());
 
 /** A treasure chest: 'shut', 'ready' (it glows) or 'open'. */
-export function chestIcon(state = 'shut') {
-  const body = shape('M6 25H42V41A2.5 2.5 0 0 1 39.5 43.5H8.5A2.5 2.5 0 0 1 6 41Z', '#B5651D', 2.4) + line('M14.5 26V42.5M33.5 26V42.5', GOLD, 3);
-  if (state === 'open') {
-    return picture('tkl-svg', shape('M6 25L9 8.5C9.4 6.5 11 5.5 13 5.5H35C37 5.5 38.6 6.5 39 8.5L42 25Z', '#7A3E10', 2.4) + flat('M10 24L12 11.5H36L38 24Z', '#4A2408')
-      + flat('M12 24.5L17 17L22 21L26 15.5L31 21L36 18.5L37 24.5Z', GOLD) + body);
-  }
-  return picture('tkl-svg' + (state === 'ready' ? ' is-ready' : ''), shape('M6 25V17.5C6 10 11 6 17 6H31C37 6 42 10 42 17.5V25Z', '#D07A28', 2.4) + line('M14.5 7V24M33.5 7V24', GOLD, 3) + body
-    + shape('M20 20.5H28V30.5A4 4 0 0 1 20 30.5Z', GOLD, 2.2) + dot(24, 26, 1.7, INK));
-}
+export const chestIcon = (state = 'shut') => clayPicture(state === 'open' ? 'chest-open' : 'chest');
 
 /** Pieces of a wok or of clothes. */
 export const pieceIcon = (slot) => picture('tkl-svg', shape('M11 6L30 3.5L44 16L40 36L22 45L5 33L4 18Z', slot === 'wok' ? '#FFB86B' : '#D9A6FF', 2.5) + flat('M11 8.5L29 6L20 16L7.5 19Z', 'rgba(255,255,255,0.65)')
@@ -108,7 +100,7 @@ export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
 export const JOKER_COLOUR = '#B99BEA';
-export const GRADE_COLOURS = ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100'];
+export const GRADE_COLOURS = CREW_SHOWN ? ['#F1EDE4', '#86DBB2', '#8CC0F4', '#B99BEA', '#F2A100'] : ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100'];
 /** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
 export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
 /** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): twelve people as in STAFF_NAMES, each in the clothes of the five grades. */
@@ -139,7 +131,9 @@ export function jokerIcon() {
   pic.style.setProperty('--grade', JOKER_COLOUR);
   return pic;
 }
-export const stockIcon = (id) => (id === 'jokerA' ? jokerIcon() : picture('tkl-svg', STOCK_ART[id]()));
+const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest' };
+export const stockIcon = (id) => (id === 'jokerA' ? jokerIcon() : CLAY_STOCK[id] ? clayPicture(CLAY_STOCK[id]) : picture('tkl-svg', STOCK_ART[id]()));
+
 /** 建材包: a wooden crate. */
 export const crateIcon = () => picture('tkl-svg', shape('M5 15H43V41H5Z', '#D9A45B', 2.4) + line('M5 23.700H43M5 32.300H43', '#A86B35', 2) + shape('M5 15L11 8H37L43 15Z', '#EBC078', 2.4)
   + shape('M19 20H29V36H19Z', '#B97B3E', 2) + line('M24 20V36', INK, 1.6));

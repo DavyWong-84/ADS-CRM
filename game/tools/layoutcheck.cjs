@@ -15,17 +15,17 @@ const server = http.createServer((req, res) => {
 });
 
 async function venue(browser, stageId, url, problems) {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true });
+  const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, locale: lang === 'th' ? 'th-TH' : 'zh-CN' });
   page.on('pageerror', (e) => problems.push(`${stageId}: ${e.message}`));
-  await page.goto(`${url}?debug=1&seed=7`);
+  await page.goto(`${url}?debug=1&seed=7${opt("show", "") && "&show=" + opt("show", "")}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 90000 });
-  await page.evaluate(async ({ stageId, lang }) => {
+  await page.evaluate(async ({ stageId }) => {
     const { G, data, startLevel } = window.__tk, stage = data.STAGES[stageId];
     Object.assign(G.save.seen, { 'tut:basics': true, 'tut:timing': true, 'tut:skills': true, trayMoved: true }); G.save.hero.who = 'hawker'; G.save.coins = 99999;
     for (const id of data.STAGE_ORDER) for (const level of data.STAGES[id]?.levels ?? []) G.save.stars[level.id] = 3;
     G.save.upgrades[stageId] = Object.fromEntries(data.UPGRADES[stageId].map((u) => [u.id, u.levels.length]));
     startLevel(stage.levels[stage.levels.length - 2].id);
-  }, { stageId, lang });
+  }, { stageId });
   const play = (ms) => page.evaluate(async (ms) => {
     // plays by the hints of the rules, through taps on the canvas
     const { G, anchor } = window.__tk, end = performance.now() + ms, canvas = document.querySelector('canvas'), missed = [];
@@ -43,24 +43,24 @@ async function venue(browser, stageId, url, problems) {
   for (const id of ['rows', 'sides', 'between', 'three', 'around']) {
     if (id !== 'rows') {
       await page.locator('.tk-topbar .tk-iconbtn').click();
-      await page.locator('.tk-pause .tk-btn--small').click();
+      await page.locator('.nu-pause .nu-one').nth(1).click();
       await page.locator('.tk-layouts__one').nth(['rows', 'sides', 'between', 'three', 'around'].indexOf(id)).click();
       await page.waitForTimeout(700);
       if (stageId === 'hawker' || stageId === 'restaurant') await page.screenshot({ path: `${OUT}/${stageId}-${id}-board.png` });
       const board = await page.evaluate(() => {
-        const box = document.querySelector('.tk-arrange__board').getBoundingClientRect(), { G, anchor } = window.__tk;
-        return G.entry.stageDef.trays.filter((tray) => anchor('ingredient:' + tray).y < box.bottom + 8);
+        const box = document.querySelector('.nu-board').getBoundingClientRect(), { G, anchor } = window.__tk;
+        return G.entry.stageDef.trays.filter((tray) => anchor('ingredient:' + tray).visible && anchor('ingredient:' + tray).y < box.bottom + 8);     // (a flat kitchen sets out only what the level needs)
       });
       if (board.length) problems.push(`${stageId} ${id}: the board covers ${board.join(', ')}`);
-      await page.locator('.tk-arrange__board .tk-btn--red').click();
-      await page.locator('.tk-pause .tk-btn--red').click();
+      await page.locator('.nu-board .nt-btn.is-red').click();
+      await page.locator('.nu-pause .nt-main').click();
     }
     for (const miss of await play(3000)) problems.push(`${stageId} ${id}: ${miss}`);
     problems.push(...(await page.evaluate(({ stageId, id }) => {
       const { G, stage, anchor } = window.__tk, out = [], say = (text) => out.push(`${stageId} ${id}: ${text}`);
       if (G.save.layouts[stageId] !== id && id !== 'rows') say('was not kept');
       const pick = (key) => { const a = anchor(key), hit = stage.pick(a.x, a.y); return hit ? `${hit.kind}:${hit.id}` : 'nothing'; };
-      for (const tray of G.entry.stageDef.trays) if (pick('ingredient:' + tray) !== 'ingredient:' + tray) say(`a tap on ${tray} meets ${pick('ingredient:' + tray)}`);
+      for (const tray of G.entry.stageDef.trays) if (anchor('ingredient:' + tray).visible && pick('ingredient:' + tray) !== 'ingredient:' + tray) say(`a tap on ${tray} meets ${pick('ingredient:' + tray)}`);
       for (const slot of G.sim.state.slots) if (pick('slot:' + slot.id) !== 'slot:' + slot.id) say(`a tap on ${slot.id} meets ${pick('slot:' + slot.id)}`);
       const tags = [...document.querySelectorAll('.tk-traytag .tk-tag')].map((el) => ({ name: el.textContent, box: el.getBoundingClientRect() }));
       tags.forEach((a, i) => tags.slice(i + 1).forEach((b) => {

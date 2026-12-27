@@ -73,8 +73,9 @@
 .nh-float { position: absolute; transform: translate(-50%, -50%); font-size: 17px; color: var(--n-gold-ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; animation: nh-float 1.4s ease-out both; }
 @keyframes nh-float { from { opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } to { opacity: 0; translate: 0 -30px; } }
 .nh-coin { position: absolute; width: 20px; height: 20px; }
-.nh-word { position: absolute; transform: translate(-50%, -50%); padding: 4px 14px; border-radius: 12px; background: var(--n-red); color: #fff; font-size: 15px; box-shadow: 0 0 0 2px #fff, 0 5px 12px rgba(120, 50, 20, .35); animation: nh-word 2.4s cubic-bezier(.3, 1.5, .5, 1) both; }
+.nh-word { position: absolute; transform: translate(-50%, -50%); padding: 4px 14px; border-radius: 12px; background: var(--n-red); color: #fff; font-size: 15px; white-space: nowrap; box-shadow: 0 0 0 2px #fff, 0 5px 12px rgba(120, 50, 20, .35); animation: nh-word 2.4s cubic-bezier(.3, 1.5, .5, 1) both; }
 @keyframes nh-word { from { scale: 0; } 14% { scale: 1; } 85% { opacity: 1; } to { opacity: 0; } }
+.nh-word:lang(th) { padding: 3px 8px; font-size: 12.5px; }
 .nh-confetti { position: absolute; width: 6px; height: 9px; border-radius: 1.5px; animation: nh-confetti 1.3s ease-out both; }
 @keyframes nh-confetti { from { transform: translate(-50%, -50%); } 60% { opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 60px)) rotate(var(--turn)); opacity: 0; } }
 

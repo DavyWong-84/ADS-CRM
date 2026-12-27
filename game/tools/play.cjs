@@ -56,10 +56,10 @@ const serve = (trial) => new Promise((resolve) => {
   await shot('title');
   await clickText('开档');
   // a new player chooses one of the four first; a sheet of news may follow; then the home page
-  if (await page.locator('.tkw-who:not([hidden])').count()) { await shot('who'); await page.click('.tkw-foot .tk-btn'); await page.waitForTimeout(900); }
+  if (await page.locator('.tkw-who:not([hidden])').count()) { await shot('who'); await page.click('.tkw-foot .tk-btn, .tkw-end .tkb-red'); await page.waitForTimeout(900); }
   for (let i = 0; i < 3 && await page.locator('.tk-sheet.tk-help:not([hidden])').count(); i++) { await page.click('.tk-sheet.tk-help:not([hidden]) .tk-actions .tk-btn'); await page.waitForTimeout(500); }
   await shot('home');
-  const found = await page.evaluate((id) => { for (const [stageId, s] of Object.entries(window.__tk.data.STAGES)) for (const [index, l] of s.levels.entries()) if (l.id === id) return { level: l.name, stageId, round: Math.floor(index / 10), next: window.__tk.G.save.stars[id] === undefined && (index === 0 || window.__tk.G.save.stars[s.levels[index - 1].id] > 0) }; return null; }, levelId);
+  const found = await page.evaluate((id) => { for (const [stageId, s] of Object.entries(window.__tk.data.STAGES)) for (const [index, l] of s.levels.entries()) if (l.id === id) return { level: l.name, index, stageId, round: Math.floor(index / 10), next: window.__tk.G.save.stars[id] === undefined && (index === 0 || window.__tk.G.save.stars[s.levels[index - 1].id] > 0) }; return null; }, levelId);
   if (!found) { console.error('[play] no such level: ' + levelId); process.exit(2); }
   const big = page.locator('.tkh-go, .tkh-play').first();
   if (found.next && await big.count()) await big.click();   // the level a player would play next: the big button of the home page
@@ -68,7 +68,10 @@ const serve = (trial) => new Promise((resolve) => {
     await page.evaluate(({ stageId, round }) => window.__tk.ui.show('map', { stageId, round }), found);
     await page.waitForTimeout(700);
     await shot('map');
-    await page.getByText(found.level, { exact: false }).first().click();
+    // on the street of the bright look a stop carries only its number, and the level to play next has the stall on it
+    const stop = page.locator(`.tkr-stop[data-i="${found.index}"]`), street = await page.locator('.tkr-page:not([hidden])').count();
+    if (street) { if (await stop.count()) await stop.click(); else await page.locator('.tkr-foot .tkh-go').click(); }
+    else await page.getByText(found.level, { exact: false }).first().click();
   }
   await page.waitForTimeout(700);
   await shot('intro');

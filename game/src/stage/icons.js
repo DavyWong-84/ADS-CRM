@@ -7,6 +7,8 @@ import { getShading, contactShadow } from '../art/kit.js';
 import * as Foods from '../art/foods.js';
 import { tray } from '../art/cookware.js';
 import { trayWidth } from '../art/dims.js';
+import { BRIGHT } from '../upcoming.js';
+import { dishPicture, ingredientPicture } from './foodpictures.js';
 
 // data: the game's tables; ingredient pictures use the tray size of the venue that stocks them
 export function createIcons({ size = 168, data = null } = {}) {
@@ -94,12 +96,14 @@ export function createIcons({ size = 168, data = null } = {}) {
     // key = recipe id plus mods joined by '+', e.g. 'ckt+egg+spicy'
     dish(key) {
       const [recipe, ...mods] = String(key).split('+');
+      if (BRIGHT) { const drawn = dishPicture(recipe, mods); if (drawn) return drawn; }
       const norm = [recipe, ...mods.sort()].join('+');
       return safe('dish:' + norm, () => Foods.dish(recipe, Object.fromEntries(mods.map((m) => [m, true])), 7));
     },
     // shown in its steel tray, exactly as it sits on the counter: pale food (rice noodles,
     // bean sprouts) would vanish on the paper of an order slip without it
     ingredient(id) {
+      if (BRIGHT) { const drawn = ingredientPicture(id); if (drawn) return drawn; }
       // an ingredient with a name tag has a ground of its own (basket, ice, plate): drawn without
       // the tray it fills the whole picture
       if (data && data.INGREDIENTS[id]?.tag) return safe('ing:' + id, () => Foods.pile(id, { w: 0.41, d: 0.33 }), { elevation: 66, pad: 1.0, shadow: false });

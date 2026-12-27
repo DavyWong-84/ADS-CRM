@@ -4,6 +4,7 @@
 // Everything is modelled for the cook's-side camera (from +Z, above): the worktop stays
 // calm so food pops, and the frame keeps clear of the band where customers' heads and
 // order slips appear.
+import { BRIGHT } from '../upcoming.js';
 import {
   THREE, C, TAU, rng, lerp, part, group, place, bake, dynamic, label, glow,
   rbox, cyl, sph, cone, torus, lathe, sweep, slab, capsule, blob, paintFn, paintGrad, mix, darken, lighten,
@@ -13,7 +14,7 @@ import { sauceBottle, plate, burner, wok, tray } from './cookware.js';
 
 // Colours the shared palette does not have.
 const P = {
-  worktop: 0x919da8, // renders mid-light under the warm key: dark woks and white plates both stand out
+  worktop: BRIGHT ? 0x8f5a34 : 0x919da8, // renders mid-light under the warm key: dark woks and white plates both stand out
   cart: 0x1fa091, cartDark: 0x14776d, cartInside: 0x0f4f4a, // kopitiam turquoise
   signBoard: 0xffd23f, signFrame: 0xb3261c, signInk: '#c2241a',
   lanternHot: 0xffa436, lanternMid: 0xf2452a, lanternRib: 0xb81717,
@@ -134,7 +135,12 @@ export function stallCounter() {
   const parts = [];
 
   // 'soft', not 'metal': a mirror-like top would pick up coloured sky blobs behind the food.
-  parts.push(part(rbox(W, 0.06, depth, 0.022, 2), P.worktop, 'soft', { p: [0, Y - 0.03, zc] }));
+  if (BRIGHT) {
+    // planks, each a little different, with a dark joint between them
+    parts.push(part(rbox(W, 0.05, depth, 0.02, 1), darken(P.worktop, 0.45), 'soft', { p: [0, Y - 0.036, zc] }));
+    const planks = 6, w = W / planks;
+    for (let i = 0; i < planks; i++) parts.push(part(rbox(w - 0.012, 0.06, depth, 0.014, 1), [P.worktop, 0x99623a, 0x875330, 0x955f38, 0x8b5732, 0x9a633b][i], 'soft', { p: [(i - (planks - 1) / 2) * w, Y - 0.03, zc] }));
+  } else parts.push(part(rbox(W, 0.06, depth, 0.022, 2), P.worktop, 'soft', { p: [0, Y - 0.03, zc] }));
   parts.push(part(rbox(W, 0.05, 0.06, 0.02, 2), lighten(C.steel, 0.3), 'metal', { p: [0, Y + 0.02, Z0 + 0.03] }));
 
   // body: three closed sides, open toward the cook with two storage bays
