@@ -1,0 +1,6 @@
+<string>:9: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+<string>:9: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+00:04.262  render           | Saved: '/tmp/claude-0/s/131350770848/scratchpad/altar/g/slice.png'
+DONE slice
+00:06.685  render           | Saved: '/tmp/claude-0/s/131350770848/scratchpad/altar/g/fish.png'
+DONE fish

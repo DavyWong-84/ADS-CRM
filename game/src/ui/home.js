@@ -190,7 +190,7 @@ export function createHome(ctx) {
       const opened = daily.openingState(save, data, on.now()), dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
       const others = stageIds.filter((id) => id !== current), trading = stageIds.filter((id) => shopOf(id)), offered = plus.pass.offered(save, data);
       const court = COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && side('court', plus.foodcourt.COURT.name, () => show('court'));
-      const delivery = DELIVERY_SHOWN && plus.delivery.deliveryOpen(save, data, on.now()) && side('delivery', plus.delivery.DELIVERY.name, () => show('delivery'));
+      const delivery = DELIVERY_SHOWN && plus.guard.guardShown(save, on.now()) && side('delivery', plus.guardData.GUARD.name, () => show('delivery'));
       ticks = []; tills = [];
       day = daily.dayOf(on.now());
       purse.render(); tickStamina();

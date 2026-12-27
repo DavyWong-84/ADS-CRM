@@ -41,7 +41,7 @@ export function createSettings({ data, icons, on, getSettings, setSetting, keeps
     put([], null, got ? gotWindow({ data, icons, gifts: got.gifts, more: more(got), close: () => { holdTaps(HOLD_MS); got = null; render(); } }) : win(t('设置'), closeSheet, [
       h('div', { class: 'nt-seg nz-langs', role: 'group', 'aria-label': t('语言') }, Object.entries(LANGUAGES).map(([id, name]) => h('button', { class: 'tk-on' + (id === language() ? ' is-on' : ''), type: 'button', lang: id, 'aria-pressed': String(id === language()), onclick: () => { if (id !== language()) on.language(id); } }, name))),
       h('div', { class: 'nt-card nt-rows' },
-        toggle('sfx', 'sound', t('音效')), toggle('music', 'music', t('音乐')), 'vibrate' in navigator && toggle('buzz', 'buzz', t('震动')), toggle('hints', 'bulb', t('单子上写下料顺序')),
+        toggle('sfx', 'sound', t('音效')), toggle('music', 'music', t('音乐')), 'vibrate' in navigator && toggle('buzz', 'buzz', t('震动')), toggle('hints', 'bulb', t('单子上写下料顺序')), toggle('effects', 'flame', t('外卖特效')),
         (TRIAL || keepsProgress === false || getSettings().unlockAll) && toggle('unlockAll', 'lock', t('全部解锁（试玩用）')),
         h('div', { class: 'nz-code' }, h('i', { class: 'nz-icon' }, glyph('gift')), input, btn(t('领取'), { go: take }))),
       keepsProgress === false && h('p', { class: 'nz-warn' }, t('这个浏览器存不了进度：关掉页面后星星和金币会清零。想直接看后面的店，可以开「全部解锁」。')),

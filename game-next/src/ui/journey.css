@@ -1,7 +1,7 @@
 /* 大关地图 (journey.js) */
 .nj .nt-in { display: flex; flex-direction: column; }
 .nj-sea { margin: 0 12px 10px !important; }
-.nj-tiles, .nj .nt-in > .nt-hd { margin-left: 12px; margin-right: 12px; }
+.nj .nj-body { padding: 0 0 8px; } .nj-tiles, .nj .nj-body > .nt-hd { margin-left: 12px; margin-right: 12px; }
 .nj-sea { flex: none; display: grid; place-items: center; margin: 0 0 10px; border-radius: 16px; overflow: hidden; background: #CDE8F0; box-shadow: 0 1px 0 #EADFCB; }
 .nj-map { position: relative; height: min(41vh, calc((min(100vw, 460px) - 24px) * 304 / 390)); aspect-ratio: 390 / 304; }
 .nj-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -35,7 +35,8 @@
 .nj-lock { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--n-sub); box-shadow: 0 1px 3px rgb(60 40 10 / .25); }
 .nj-lock svg { width: 12px; height: 12px; }
 .nt .nj-tile.is-coming { background: none; box-shadow: inset 0 0 0 1px var(--n-line); }
-.nj-tile.is-coming .nj-pic { width: 42px; height: 42px; }
+.nj-tile.is-coming .nj-pic { width: 34px; height: 34px; } .nj-tile.is-coming .nj-pic > svg { width: 34px; height: 34px; }
+.nj-tiles.is-far { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } .nt .is-far .nj-tile { padding: 5px 2px 6px; gap: 2px; justify-content: flex-start; } .is-far .nj-name { gap: 2px; align-items: flex-start; } .is-far .nj-name > em { min-width: 0; height: auto; padding: 0; background: none; font-size: 11px; line-height: 13px; } .is-far .nj-name > b { font-size: 11px; line-height: 13px; }
 .nj-tile.is-coming svg { opacity: .8; }
 .nj-tile.is-coming b { color: var(--n-sub); }
 .nj-about { display: flex; align-items: center; gap: 12px; }

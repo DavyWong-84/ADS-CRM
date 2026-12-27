@@ -57,9 +57,11 @@ export function createPauseMenu(ctx, playing) {
     render({ start = false, demo = null, stageId, level, stageDef, chosen = level?.recipes[0] } = {}) {
       const again = (more) => this.render({ start, stageId, level, stageDef, chosen, ...more });
       this.el.replaceChildren(...[demo && dragHand(this.el, demo), h('div', { class: 'nu-board' },
-        h('header', null, h('h2', null, t('摆食材')), btn(t('恢复原样'), { go: () => on.arrangeReset() }), btn(start ? t('摆好，开档') : t('摆好了'), { kind: 'red', go: () => on.arrangeDone() })),
+        h('header', null, h('h2', null, t('摆食材'))),
         level && dishes(level, chosen, (id) => { sfx('tap'); again({ chosen: id }); }),
-        layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }, stageDef))].filter(Boolean));
+        layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }, stageDef)),
+        // the two that end it: at the foot like everywhere, under the trays (the bar of the skills is away meanwhile)
+        h('div', { class: 'nu-done' }, btn(t('恢复原样'), { cls: 'is-big', go: () => on.arrangeReset() }), main(start ? t('摆好，开档') : t('摆好了'), () => on.arrangeDone()))].filter(Boolean));
     },
   };
   return { pause, arrange };

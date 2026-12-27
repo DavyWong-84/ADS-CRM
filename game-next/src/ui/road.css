@@ -35,6 +35,6 @@
 .is-walking .nw-stop.is-fresh .nw-stars i.is-on { animation: nw-star .5s cubic-bezier(.3, 1.8, .5, 1) both; }
 .is-walking .nw-stop.is-fresh .nw-stars i:nth-child(1) { animation-delay: .45s; } .is-walking .nw-stop.is-fresh .nw-stars i:nth-child(2) { animation-delay: .62s; } .is-walking .nw-stop.is-fresh .nw-stars i:nth-child(3) { animation-delay: .79s; }
 @keyframes nw-star { from { opacity: 0; transform: translateY(-26px) scale(2.2); } }
-.nw-road .nw-tools { top: auto; bottom: calc(var(--tk-safe-b) + 12px); gap: 8px; } .nw-road .nw-tools.is-left { left: 8px; right: auto; } .nw-road .nw-tools.is-right { right: 8px; left: auto; }
+.nw-road .nw-tools { top: auto; bottom: calc(var(--tk-safe-b) + 12px); gap: 8px; } .nw-road .nw-tools.is-left { left: 8px; right: auto; bottom: calc(var(--tk-safe-b) + 68px); } .nw-road .nw-tools.is-right { right: 8px; left: auto; }
 .nw-shut { align-self: center; width: 280px; padding: 14px 18px 16px; display: grid; gap: 9px; justify-items: center; text-align: center; line-height: 1.45; } .nw-shut img { width: 180px; } .nw-shut .nt-bar { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .nw-you img, .nw-stars i { animation: none !important; } }

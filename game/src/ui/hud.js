@@ -169,6 +169,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let rolled = 0, holdMoney = 0, lastFrame = 0;     // the sum the board shows while coins fly there, and until when it waits for them
   let hintsShown = null;
   let guided = [], guideSig = '', focusKey = '', numbered = false;     // the one order the screen speaks of (frameGuide)
+  let boardOpen = false;      // ... but for as long as the player arranges the trays the board speaks (markForBoard)
   let kitchen = null, kitchenSig = '';   // which order each slot and kept dish is for (dishes.js kitchenPlan)
   let tickedFor = null;          // the kitchen plan the chits' ticks were last worked out from
   const slips = [];              // per counter position
@@ -231,6 +232,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // focus). It is blue at the counter. With a 小抄 for the dish its trays carry the numbers of their steps, and what is in
   // already loses its number; without one the card says what goes in next. The stations say no names of their own.
   function frameGuide(state, plan) {
+    if (boardOpen) return;
     const { focus } = plan, sheet = !!focus && guided.includes(focus.item.recipe) && !secretOf(state, focus.item);
     const sig = focus ? focus.key + ':' + (sheet ? focus.missing.join() : '-') : '';
     if (sig === guideSig) return;
@@ -965,6 +967,6 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   // the arranging board marks trays of its own: afterwards the numbers are put back
-  const markForBoard = (steps) => { markTrays(steps); guideSig = null; numbered = false; };
+  const markForBoard = (steps) => { boardOpen = !!steps; markTrays(steps); guideSig = null; numbered = false; };
   return { el: root, start, frame, event, anchorOf, markTrays: markForBoard, get numbered() { return numbered; } };
 }

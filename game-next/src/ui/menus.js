@@ -80,7 +80,7 @@ export function createMenus(ctx) {
   }
 
   // the pages of what comes on top of cooking
-  const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createDelivery({ ...ctx, extra }), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
+  const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createGuardSheet(ctx), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
     ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
   return { title, map, ...myShop.screens, intro: start.intro, ...createPauseMenu(ctx, () => playing), result, help, ...createSettings(ctx), ...more, takeBought: start.takeBought, levelStarted };
 }

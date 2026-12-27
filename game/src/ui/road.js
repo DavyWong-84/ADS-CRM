@@ -3,7 +3,7 @@
 // lost in the haze: how long it is stays open. The street is one picture per venue (assets/road/<venue>.webp, four
 // stops long) that joins on to itself.
 import { h, glyph, prefersLessMotion } from './dom.js';
-import { round, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
+import { goBack, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { roundStart, bossLevels } from '../game/balance.js';
@@ -114,7 +114,7 @@ export function createRoad(ctx, of) {
       view = { road, pin, you, at };
       scroller.replaceChildren(road);
       column.replaceChildren(...[
-        h('header', { class: 'nt-top' }, round('back', t('回主页'), () => on.toHome()), h('h1', null, stage.name),
+        h('header', { class: 'nt-top' }, h('h1', null, stage.name),
           access.open && h('button', { class: 'nt-tag is-star tk-on', type: 'button', 'aria-label': t`${stars} 颗星`, onclick: () => { sfx('tap'); toast(stars === count * 3 ? t('星星全部拿满，A 级小丑卡已经拿到') : t('星星全部拿满，送 1 张 A 级小丑卡')); } }, glyph('star'), String(stars)),
           h('i', { class: 'nt-gap' }), pill('bolt', String(have), { go: () => show('stamina'), label: t('体力') }), coinPill(save)),
         shops.filter(({ shut }) => !shut).length > 1 && chips(shops, id, (one) => show('map', { stageId: one })),
@@ -126,6 +126,7 @@ export function createRoad(ctx, of) {
           !access.open ? main(t`回${access.need.name}`, () => show('map', { stageId: access.need.stageId }))
             : next >= 0 ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
           access.open && h('nav', { class: 'nh-side nw-tools is-right' }, tool('map', t('地图'), () => show('journey')), tool('e_learn', t('菜谱'), () => on.openRecipes(id)), tool('kitchen', t('厨具'), () => on.openShop(id), of.canBuy(id) ? t('金币够买新的升级') : null))),
+        goBack(() => on.toHome(), { label: t('回主页') }),
       ].filter(Boolean));
       view.walk = to ? () => walk(to - 1, to, then) : null;
       if (view.walk) el.addEventListener('pointerdown', skip, { once: true });

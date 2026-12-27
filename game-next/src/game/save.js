@@ -26,7 +26,7 @@ export function defaultSave() {
     stars: {},
     best: {},
     upgrades: {},
-    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, lang: '' },     // lang: '' = the phone's
+    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, lang: '' },     // effects: 特效 (guard.js); lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
@@ -48,7 +48,7 @@ export function defaultSave() {
     sheets: [],                                                         // 小抄 (cheatsheet.js)
     court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
     since: '',                                                          // the day the player began (life.js begin)
-    delivery: { tickets: 0, day: '', done: 0, best: 0, pace: 2, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
+    delivery: { tickets: 0, day: '' },                                  // 外卖券 (delivery.js)
     guard: freshGuard(),                                                // 外卖守店 (guard.js)
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
@@ -134,18 +134,14 @@ function readSave(text) {
     save.court = { best: count(best) ?? 0, paid: count(paid) ?? 0, menu: (Array.isArray(menu) ? menu : []).filter((id) => word(id) !== undefined).slice(0, 8), day: word(day) ?? '' };
   }
   save.since = word(raw.since) ?? '';
-  if (isRecord(raw.delivery)) {
-    const { tickets, day, done, best, pace, cooks, riders, promo, rating } = raw.delivery, steps = isRecord(promo) ? promo : {}, ids = (list) => (Array.isArray(list) ? list : []).slice(0, 4).map((id) => count(id) ?? 0);
-    save.delivery = { tickets: count(tickets) ?? 0, day: word(day) ?? '', done: (count(done) ?? 0) * (pace === 2 ? 1 : 2), best: count(best) ?? 0, pace: 2, cooks: ids(cooks), riders: ids(riders),
-      promo: Object.fromEntries(['ads', 'rank', 'ride', 'deal'].filter((id) => [0, 1, 2, 3].includes(steps[id])).map((id) => [id, steps[id]])), rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, rating)) : 4.5 };
-  }
+  if (isRecord(raw.delivery)) save.delivery = { tickets: count(raw.delivery.tickets) ?? 0, day: word(raw.delivery.day) ?? '' };
   save.guard = readGuard(raw.guard);
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
     const { next, list, posts, jobs, day, done, sent, drawn } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
     const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
-      .map(({ id, grade, perk, face, attr, ...rest }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft', ...readLearned(rest) }));
+      .map(({ id, grade, perk, face, attr, ...rest }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft', ...(count(grade) === 4 && count(rest.up) >= 1 && { up: Math.min(10, count(rest.up)) }), ...(rest.lock === true && { lock: true }), ...readLearned(rest) }));
     save.staff = {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),

@@ -99,7 +99,7 @@ export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 /* ------------------------------------------------- staff and building materials */
 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
-export const JOKER_COLOUR = '#B99BEA';
+export const JOKER_COLOUR = '#B99BEA', JOKER_GOLD = '#F2B632';
 export const GRADE_COLOURS = CREW_SHOWN ? ['#F1EDE4', '#86DBB2', '#8CC0F4', '#B99BEA', '#F2A100'] : ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100'];
 /** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
 export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
@@ -132,14 +132,14 @@ const STOCK_ART = {
     + shape('M4.500 22.500H43.500C43.500 33 36.500 39.500 24 39.500S4.500 33 4.500 22.500Z', '#3C73C8', 2.4) + flat('M7.500 25H40.500C40.200 26.700 39.700 28.200 39 29.500H9C8.300 28.200 7.800 26.700 7.500 25Z', '#7FAEEE') + shape('M16.500 39H31.500V43.500H16.500Z', '#26508F', 2.2),
 };
 /** 小丑卡: the jester (assets/staff) on a card of the colour of its grade. */
-export function jokerIcon() {
+export function jokerIcon(id = 'jokerA') {
   const pic = document.createElement('img');
   Object.assign(pic, { className: 'tk-icon tkl-joker', src: 'assets/staff/joker.webp', alt: '', draggable: false });
-  pic.style.setProperty('--grade', JOKER_COLOUR);
+  pic.style.setProperty('--grade', id === 'jokerS' ? JOKER_GOLD : JOKER_COLOUR);
   return pic;
 }
 const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest' };
-export const stockIcon = (id) => (id === 'jokerA' ? jokerIcon() : CLAY_STOCK[id] ? clayPicture(CLAY_STOCK[id]) : picture('tkl-svg', STOCK_ART[id]()));
+export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : CLAY_STOCK[id] ? clayPicture(CLAY_STOCK[id]) : picture('tkl-svg', STOCK_ART[id]()));
 
 /** 建材包: a wooden crate. */
 export const crateIcon = () => picture('tkl-svg', shape('M5 15H43V41H5Z', '#D9A45B', 2.4) + line('M5 23.700H43M5 32.300H43', '#A86B35', 2) + shape('M5 15L11 8H37L43 15Z', '#EBC078', 2.4)

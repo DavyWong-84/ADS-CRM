@@ -274,10 +274,10 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
     map ??= mapArt(venues, wayThrough(venues));
     put([
       top(t('大关地图'), { back: () => on.toHome() }),
-      h('div', { class: 'nj-sea' }, h('div', { class: 'nj-map' }, map, town(now), venues.filter(spotOf).map(pin), h('span', { class: 'nj-city' }, coming.find(({ id }) => LENS.venues[id])?.place))),
+      h('div', { class: 'nt-body nj-body' }, h('div', { class: 'nj-sea' }, h('div', { class: 'nj-map' }, map, town(now), venues.filter(spotOf).map(pin), h('span', { class: 'nj-city' }, coming.find(({ id }) => LENS.venues[id])?.place))),
       h('div', { class: 'nj-tiles' }, built.map((venue) => tile(venue, now))),
       coming.length > 0 && heading(t('走出老街'), h('small', null, t('等更新'))),
-      coming.length > 0 && h('div', { class: 'nj-tiles is-far' }, coming.map((venue) => tile(venue, now))),
+      coming.length > 0 && h('div', { class: 'nj-tiles is-far' }, coming.map((venue) => tile(venue, now)))),
     ], null, about !== null && aboutWindow());
   }
 

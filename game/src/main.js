@@ -127,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery, plus.boss, plus.happenings);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -477,7 +477,7 @@ const callbacks = {
     return true;
   },
   toCourt: () => { toMenu('home'); ui.show('court'); },
-  // 外卖中心 has the tune of the 大炒 while the orders come in
+  // 外卖守店 has the tune of the 大炒 while the orders come in
   deliveryTune: (busy) => audio.music(true, busy ? 'daichow' : 'home'),
   knock: (pattern) => { if (G.save.settings.buzz && navigator.vibrate) navigator.vibrate(pattern); },
   arrange: () => arrangeTrays('pause'),

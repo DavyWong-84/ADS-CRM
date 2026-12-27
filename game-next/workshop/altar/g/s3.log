@@ -1,0 +1,18 @@
+<string>:9: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+/tmp/claude-0/s/131350770848/scratchpad/altar/singles.py:13: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m=bpy.data.materials.new('ice'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=lin('#BFE9FF'); b.inputs['Roughness'].default_value=.12; b.inputs['Transmission Weight'].default_value=.35; b.inputs['Emission Color'].default_value=lin('#8FD8FF'); b.inputs['Emission Strength'].default_value=.35
+<string>:9: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+00:05.179  render           | Saved: '/tmp/claude-0/s/131350770848/scratchpad/altar/g/ice.png'
+DONE ice
+00:08.812  render           | Saved: '/tmp/claude-0/s/131350770848/scratchpad/altar/g/nball.png'
+DONE nball
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/131350770848/scratchpad/altar/singles.py", line 25, in <module>
+    f(); camera((0,0,.06),16,el,0,size); done(os.path.join(OUT,n+'.png')); print('DONE',n,flush=True)
+    ~^^
+  File "/tmp/claude-0/s/131350770848/scratchpad/altar/singles.py", line 17, in leaves
+    for i in range(3): kk(rot((-.25+.25*i,-.2+.2*i,.1*i),(0,-6,38-22*i),1.35),None,i+1)
+                       ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 180, in kk
+TypeError: unsupported operand type(s) for *: 'NoneType' and 'float'
+FAILED leaf

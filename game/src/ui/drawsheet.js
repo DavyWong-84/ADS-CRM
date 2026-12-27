@@ -5,7 +5,7 @@
 // The show is built once and stays (nt-stay): a draw changes the save, and the shell redraws the page while the show
 // has only just begun; render() touches the rows only.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
-import { page, top, coinPill, gemPill, btn, pic, info, letter, sparks } from './neat.js';
+import { page, top, coinPill, gemPill, goBack, btn, pic, info, letter, sparks } from './neat.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shardIcon, bagPicture, coinIcon } from './skillicons.js';
 import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
@@ -64,7 +64,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
       about: bagAbout,
     },
     staff: { name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
-    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`${left.star} 抽内必得`, letter(3)], [t`${left.look} 抽内必得`, t('时装')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 3, face: 4 }), ...hiring('gems', [[3, 6], [3, 1], [2, 11], [2, 5], [1, 2]]) },
+    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`${left.star} 抽内必得`, letter(4)], [t`${left.look} 抽内必得`, t('时装')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
     stock: {
       name: t('建材'), picture: () => clay('e_yard'), icon: () => clay('e_yard'),
       inside: () => ['m_brick', 'm_wood', 'm_tile', 'm_neon', 'coin'].map(clay),
@@ -90,7 +90,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }
   function staffAbout(how) {
     return [odds(GRADES.map(({ letter: sign, name, income, points }, grade) => [staffIcon({ grade, face: grade }), t`${sign} 级${name}`, `+${Math.round(income * 100)}%` + (points ? t`，属性 +${points}` : ''), percent(HIRE[how].odds[grade])]).filter((_, grade) => HIRE[how].odds[grade] > 0)),
-      h('p', null, t('+% 是看店时那间店每小时多赚的。同级员工可以合成高一级的；S 级厨神抽不到，只能合成。')), how === 'gems' && h('p', null, t`连抽 ${HIRE.gems.sure.star} 次，至少一位 A 级；连抽 ${HIRE.gems.sure.look} 次，送一件基础时装，可以一路升级（已经有了，就送时装碎片 100 片）。`), how === 'gems' ? noMoneyGems() : noMoney()];
+      h('p', null, t('+% 是看店时那间店每小时多赚的。同级员工可以合成高一级的，升谁可以自己选。')), how === 'gems' && h('p', null, t`连抽 ${HIRE.gems.sure.star} 次，必得一位 S 级；连抽 ${HIRE.gems.sure.look} 次，送一件基础时装，可以一路升级（已经有了，就送时装碎片 100 片）。`), how === 'gems' ? noMoneyGems() : noMoney()];
   }
   function stockAbout() {
     return [odds(CRATE.odds.map(([inside, weight]) => [inside.coins ? coinIcon() : stockIcon(inside.id), inside.coins ? t('金币') : MATERIALS[inside.id].name, inside.coins ? range(inside.coins.map((share) => share * collection.drawPrice(getSave(), data))) : `×${inside.count}`, percent(weight)])),
@@ -116,7 +116,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   // each beat waits for the one before it: a busy phone makes the show longer, never skips its middle
   function wait(from) { timer = setTimeout(() => { const at = steps[0][0]; step(); if (steps.length) wait(at); }, steps[0][0] - from); }
   function skip() { clearTimeout(timer); while (steps.length) step(); }
-  function clear() { clearTimeout(timer); steps = []; showing.className = 'nd-show nt-stay'; field.replaceChildren(); after.replaceChildren(); }
+  function clear() { clearTimeout(timer); steps = []; showing.className = 'nd-show nt-stay'; field.replaceChildren(); after.replaceChildren(); showing.querySelector('.nt-back')?.remove(); }
   function leave() { clear(); showing.hidden = true; render(); }
   const inGems = (kind) => KINDS[kind].pay === 'gems', has = (kind) => getSave()[inGems(kind) ? 'gems' : 'coins'], coin = (kind) => pic(inGems(kind) ? 'gem' : 'coin', null);
   const purseOf = (kind) => (inGems(kind) ? gemPill(getSave(), show) : coinPill(getSave()));
@@ -125,7 +125,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     const { kind, count } = last, rule = KINDS[kind], price = rule.cost(count);
     purse.replaceChildren(purseOf(kind));
     const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (price > has(kind) ? ' is-off' : ''), type: 'button', onclick: () => draw(kind, count, again) }, t`再抽 ${count}`, coin(kind), big(price));
-    after.replaceChildren(btn(t('返回'), { cls: 'is-big', go: leave }), again);
+    after.replaceChildren(again); showing.querySelector('.nt-back')?.remove(); showing.append(goBack(leave));
   }
   function play(kind, count, gifts) {
     clear();

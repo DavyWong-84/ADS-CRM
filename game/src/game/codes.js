@@ -43,7 +43,7 @@ const CODES = [
     everySkill: 400,
     everyCard: 40,
     pieces: { wok: 800, outfit: 800 },
-    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3 },
+    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2 },
     staff: [
       [4, 'keeper'], [4, 'buyer'], [3, 'keeper'], [3, 'runner'], [3, 'buyer'], [2, 'keeper'], [2, 'runner'], [2, 'buyer'],
       [1, 'keeper'], [1, 'runner'], [0, 'runner'], [0, 'buyer'],

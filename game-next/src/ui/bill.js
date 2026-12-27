@@ -1,7 +1,7 @@
 // After a level: one window over the kitchen, with the 头家 looking over its edge. The stars, what was taken, what
 // was got, one thing that would help, and the way on. The same window tells of a 不打烊 and of a run in the 美食中心.
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
-import { page, btn, main, progress, pic } from './neat.js';
+import { page, goBack, btn, main, progress, pic } from './neat.js';
 import { giftTile } from './got.js';
 import { clay } from './lifeparts.js';
 import { mergeGifts } from '../game/codes.js';
@@ -102,14 +102,13 @@ export function createBill(ctx, of) {
     put([], null, h('div', { class: 'nx-hold' }, h('div', { class: 'nx-win nt-win' },
       h('img', { class: 'nx-hero', src: `assets/scenes/hero-${hero.figureOf(getSave()) ?? 'chen'}-${happy ? 'good' : 'try'}.webp`, alt: '', draggable: 'false' }),
       h('div', { class: 'nx-paper' },
-        h('button', { class: 'nt-round nx-home tk-on', type: 'button', 'aria-label': t('主页'), onclick: () => on.toHome() }, glyph('home')),
         stamps && h('div', { class: 'nx-stars' }, stamps),
         h('p', { class: 'nx-name' }, name), h('p', { class: 'nx-sum' }, sum, unit, best && h('span', { class: 'nt-tag is-red' }, t('新纪录'))),
         bar && progress(bar[0], bar[1]), near && h('p', { class: 'nx-near' }, near),
         h('div', { class: 'nt-card nx-facts' }, facts.map(([value, label, bad]) => h('div', { class: bad ? 'is-bad' : '' }, h('b', null, String(value)), h('span', null, label)))),
         boss, h('ul', { class: 'nx-got' }, got.flat().filter(Boolean)),
         told.length > 0 && h('div', { class: 'nx-notes' }, told),
-        helpEl, h('div', { class: 'nl-go' }, foot)))));
+        helpEl)), h('div', { class: 'nt-foot nx-foot' }, foot), goBack(() => on.toHome(), { label: t('主页'), icon: 'home' })));
   }
   const again = (label = t('再来')) => btn(label, { cls: 'is-big', go: () => on.retry() });
 

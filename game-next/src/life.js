@@ -16,7 +16,8 @@ import { AMA, leavesPage, pagesOf } from './game/grandma.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
-import { takeTicket, applyDelivery, placeAt, placeAll, promote, centreOf } from './game/delivery.js';
+import { takeTicket } from './game/delivery.js';
+import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
 
@@ -91,6 +92,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     buyCrates: (count) => run((save) => staff.buyCrates(save, drawPrice(save, data), random, count), ({ price }) => ({ spend: price })),
     hireStaff: (count, how = 'coins') => run((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'coins' ? { spend: price } : {})),
     mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead)),
+    starStaff: (id, picks) => run((save) => staff.starUp(save, id, picks)),
+    lockStaff: (id, lock) => run((save) => staff.lockMember(save, id, lock)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
     arrangeStaff: (stageId) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.arrange(save, stageId, shop.level)) : { ok: false, reason: 'closed' }; }),
     unpostStaff: (id) => run((save) => { const stageId = staff.whereabouts(save, id)?.post; return banked(save, stageId, stageId ? shopState(save, stageId, now()) : null, () => staff.unpost(save, id)); }),
@@ -106,12 +109,17 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       });
       return { ...res, gifts };
     }),
-    // 外卖中心 (game/delivery.js): a run is paid with a ticket
-    startDelivery: () => run((save) => takeTicket(save, now())),
-    finishDelivery: (result) => run((save) => ({ ok: true, ...applyDelivery(save, result) })),
-    placeHelper: (seat, index, id) => run((save) => placeAt(save, seat, index, id)),
-    placeHelpers: () => run((save) => placeAll(save)),
-    promote: (id, step) => run((save) => promote(save, id, step)),
+    // 外卖守店 (game/guard.js): a run is paid with a ticket; whoever minds a shop learns while the player is away
+    guardLook: () => { if (guard.settlePosts(getSave(), now())) keep(); },
+    guardStart: () => run((save) => takeTicket(save, now())),
+    guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result) })),
+    guardDish: (id, instead, stage) => run((save) => guard.chooseDish(save, data, id, instead, stage)),
+    guardSkill: (id, stage) => run((save) => guard.chooseSkill(save, id, stage)),
+    guardBest: () => run((save) => guard.placeBest(save)),
+    guardPlace: (index, id) => run((save) => guard.placeGuard(save, index, id)),
+    guardTrain: (id, attr, count) => run((save) => guard.trainStaff(save, id, attr, count)),
+    guardTrainAll: () => run((save) => guard.trainTeam(save)),
+    guardUntrain: (id) => run((save) => guard.untrain(save, id)),
     /** Something is shown to the player once: true the first time it is asked for. */
     firstTime: (key) => {
       const { seen } = getSave();
@@ -140,7 +148,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
     ama: (save) => { if (save.seen.amaCome) { delete save.seen.amaCome; delete save.seen.ama; } else save.seen.amaCome = true; },
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
-    delivery: (save) => { save.delivery.done = centreOf(save).next?.from ?? save.delivery.done; save.delivery.tickets += 5; },
+    delivery: (save) => { save.guard.stage = Math.min(99, save.guard.stage + 10); save.delivery.tickets += 5; for (const one of save.staff.list) if (guard.canGuard(one)) one.gx = (one.gx ?? 0) + 1500; },
   };
   callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
 

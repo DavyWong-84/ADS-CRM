@@ -245,6 +245,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   function setPaused(value) {
     paused = value;
     menus.pause.el.hidden = !value;
+    coach.el.classList.toggle('is-away', value);          // the tutorial does not talk over the pause window
     if (value) menus.pause.render();
   }
 

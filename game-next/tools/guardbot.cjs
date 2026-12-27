@@ -1,42 +1,37 @@
 // Pretended hands for 外卖守店 (src/game/guard-run.js): used by simtest.cjs and guardfit.cjs.
-const HANDS = { quick: 0.55, usual: 0.85, slow: 1.25, mash: 0.25 };
-
-/** What a player thinks of a card. */
-function worth(card, { state, boss }, roll) {
-  const taken = state.cards[card.id] ?? 0;
-  if (card.id === 'rep') return state.rep < state.full * 0.45 ? 9 : card.good;
-  if (['calm', 'hot'].includes(card.id) && !boss) return 0;
-  return card.good + (card.own !== undefined ? 0.4 : 0) - taken * 0.5 + roll() * 2;
+// focus: strengthens one dish and nothing else (its id, 'best' for the one it has had most of, or null: takes whatever comes);
+// aims: how well it points: -1 taps wildly round the shop, 0 never, 1 ordinary, 2 very well (minds those who are nearly there). The 大招 as soon as it helps.
+function worth(card, focus, state, roll) {
+  if (card.from === 'fusion') return 50;
+  if (card.from === 'dish') return focus && card.dish === focus ? 40 + roll() : focus ? 6 + card.rare + roll() * 2 : 5 + roll() * 9;
+  if (card.from === 'shop') return card.shop === 'mend' ? (state.rep < state.full * 0.5 ? 45 : 2) : 8 + roll() * (focus ? 2 : 6);
+  return 7 + roll() * (focus ? 2 : 6);
 }
-
-/** Plays a run to its end. rules: guard-run.js and guard-data.js; how: { hands, seed, … what createGuard takes }. */
-function playGuard({ run: { createGuard, dice }, data: { GUARD, KINDS, BOSS } }, { hands = 'usual', seed = 1, ...options }, look) {
-  const guard = createGuard({ ...options, seed }), { state } = guard, roll = dice(seed * 31 + 7), pace = HANDS[hands], boss = options.stage % 5 === 0;
-  let next = 0.5, held = null, peak = 0, seen = 0, ticks = 0;
-  const dt = 0.05, isBoss = (one) => !!KINDS[one.kind].boss;
-  while (!state.over && ticks < 40000) {
+function playGuard({ run: { createGuard, dice } }, { focus = 'best', aims = 1, seed = 1, dt = 1 / 30, ...options }, look) {
+  const guard = createGuard({ ...options, seed }), { state } = guard, roll = dice(seed * 31 + 7);
+  let wait = 1, ticks = 0, peak = 0, seen = 0, slowest = 0;
+  while (!state.over && ticks < 20000) {
     const events = guard.step(dt);
-    look?.(guard, events);
     ticks++;
-    if (state.pick) { const best = state.pick.map((card, i) => [hands === 'mash' ? roll() : worth(card, { state, boss }, roll), i]).sort((a, b) => b[0] - a[0])[0][1]; guard.take(best); continue; }
-    seen += state.orders.length; peak = Math.max(peak, state.orders.length);
-    if ((next -= dt) > 0) continue;
-    if (hands === 'mash') { next = pace * (0.8 + roll() * 0.4); guard.send(Math.floor(roll() * state.dishes.length)); continue; }
-    if (!state.orders.length) continue;
-    // the finger is still down on the dish the last one needs more of
-    if (held !== null) { const more = guard.send(held); held = null; if (more.ok) { const one = state.orders.find(({ id }) => id === more.to); next = GUARD.hold; if (one && !isBoss(one) && one.need - one.coming > 0.02 && one.dish !== null) held = state.dishes.findIndex((_, i) => i === one.dish); continue; } }
-    const slow = state.rain ? 1.05 : 1;
-    if (state.rush >= state.rushNeed && state.orders.length >= 3) { guard.rush(); next = pace * slow; continue; }
-    if (state.boost.wild && state.orders.length >= 8) { guard.wild(); next = 0.3; continue; }
-    if (state.crazy > 0) { guard.send(0); next = GUARD.hold; continue; }
-    const can = (one) => { const dish = state.dishes[one.dish]; return dish.stock > 0 && !(dish.seal > 0) && !(one.hidden > 0) && one.need - one.coming > 0.02 && !(isBoss(one) && one.coming > 0) && one.t > 0.4 && !(one.veil && one.t / one.W < 0.5); };
-    const free = state.orders.filter(can).sort((a, b) => (a.W - a.t) - (b.W - b.t)), roar = free.find((one) => one.act?.roar && one.wait < BOSS.warn && one.since > 0.8);
-    const one = roar ?? free[0];
-    if (!one) continue;
-    next = pace * slow * (0.8 + roll() * 0.4);
-    const dish = roll() < 0.03 ? Math.floor(roll() * state.dishes.length) : one.dish, sent = guard.send(dish);
-    if (sent.ok && !sent.wrong && !isBoss(one) && dish === one.dish && one.need - one.coming > 0.02) { held = dish; next = GUARD.hold; }
+    look?.(guard, events);
+    if (state.pick) {
+      const had = [...state.dishes].sort((a, b) => b.cards - a.cards)[0], on = focus === 'best' ? (had.cards ? had.id : state.pick.find((card) => card.from === 'dish')?.dish) : focus;
+      guard.take(state.pick.map((card, i) => [worth(card, on, state, roll), i]).sort((a, b) => b[0] - a[0])[0][1]);
+      continue;
+    }
+    peak = Math.max(peak, state.mons.length); seen += state.mons.length;
+    if (!aims) continue;
+    if (aims < 0) { if ((wait -= dt) <= 0) { wait = 0.5; const a = state.t * 4.8; guard.aim(Math.cos(a) * 5, Math.sin(a) * 6, true); } continue; }      // taps round in a circle, without looking
+    if (state.ult?.left <= 0 && (state.kings.length || state.mons.length > 45 || state.rep < state.full * 0.5)) guard.useUlt();
+    if ((wait -= dt) > 0) continue;
+    const king = state.kings.find((k) => k.count > 0 && !k.done);
+    if (king) { wait = 0.45; if (roll() < (aims > 1 ? 1 : 0.8)) guard.aim(king.x, king.y, true); continue; }
+    wait = aims > 1 ? 0.8 : 1.8;
+    // where it is thickest near the shop; an ordinary player sees that roughly
+    let best = null, top = 0;
+    for (let i = 0; i < state.mons.length; i += 3) { const m = state.mons[i]; if (m.r > (aims > 1 ? 8.5 : 10.5)) continue; let s = 0; for (const o of state.mons) if (Math.abs(o.x - m.x) < 2.4 && Math.abs(o.y - m.y) < 2.4) s += (13 - o.r) * o.big; if (s > top) { top = s; best = m; } }
+    if (best && top > 30) guard.aim(best.x + (roll() - 0.5) * (aims > 1 ? 0.6 : 1.8), best.y + (roll() - 0.5) * (aims > 1 ? 0.6 : 1.8));
   }
-  return { ...guard.result(), peak, seen: seen / ticks, trace: guard.trace, guard };
+  return { ...guard.result(), peak, seen: seen / ticks, guard };
 }
-module.exports = { HANDS, playGuard };
+module.exports = { playGuard };

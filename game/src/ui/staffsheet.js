@@ -1,8 +1,8 @@
 // 员工 on one page (rules: game/staff.js): 看店 (the shops that trade and who minds them), 跑腿 (today's errands), 我的员工
 // (everybody, best first, the same ones on one pile), and what can rise. An empty place is a 「+」: a tap asks who; a tap on
 // somebody shows what he is good for and where he can go. One tap sends him, both ways round.
-import { h, glyph } from './dom.js';
-import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain } from './neat.js';
+import { h, glyph, prefersLessMotion } from './dom.js';
+import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain, sparks, goBack } from './neat.js';
 import { staffIcon, stockIcon, attrIcon, amaIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { builtStageIds } from './venues.js';
@@ -13,7 +13,7 @@ const percent = (share) => `${Math.round(share * 1000) / 10}%`;
 const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'bolt' };
 
 export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
-  const grandma = plus.grandma, rules = plus.staff, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
+  const grandma = plus.grandma, rules = plus.staff, guard = plus.guard, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
   const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => data.STAGES[id].name;
   const bag = () => plus.collection.drawPrice(getSave(), data);
@@ -22,7 +22,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   const free = () => rules.freeStaff(getSave()), whereOf = (one) => rules.whereabouts(getSave(), one.id);
   const { el, put } = page('ns-staff');
 
-  // the window: { ama: true } | { post, seat? } or { errand }: who goes there | { look: id } | { rise: grade, face, picked, card, lead } | { born: one }
+  // the window: { ama: true } | { post, seat? } or { errand }: who goes there | { look: id } | { star: id, picks, seat?, sure?, lit? } | { rise: grade, face, picked, card, lead } | { born: one }
   let over = null, clocks = [], asked = null;
   const open = (next) => { over = next; sfx('tap'); render(); }, close = () => { over = null; render(); };
 
@@ -92,11 +92,11 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   function piles(list) {
     const all = new Map();
     for (const one of list) {
-      const at = whereOf(one), key = `${one.grade}-${one.face}-${at ? one.id : ''}`;
+      const at = whereOf(one), key = `${one.grade}-${one.face}-${at || one.up ? one.id : ''}`;
       if (!all.has(key)) all.set(key, { one, at, ones: [] });
       all.get(key).ones.push(one);
     }
-    return [...all.values()].sort((a, b) => b.one.grade - a.one.grade || !!b.at - !!a.at || b.ones.length - a.ones.length || a.one.face - b.one.face);
+    return [...all.values()].sort((a, b) => b.one.grade - a.one.grade || (b.one.up ?? 0) - (a.one.up ?? 0) || !!b.at - !!a.at || b.ones.length - a.ones.length || a.one.face - b.one.face);
   }
   const place = (at) => at && clay(at.post ? 'shop' : 'e_market');
   const cell = ({ one, at, ones }, under, go, cls = '') => h('button', { class: 'ns-cell tk-on ' + cls, type: 'button', 'aria-label': `${gradeName(one.grade)} ${nameOf(one)}` + (ones.length > 1 ? ` ×${ones.length}` : ''), onclick: go }, face(one, { count: ones.length, at: place(at), cls: at ? 'is-away' : '' }), under);
@@ -151,7 +151,8 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
     if (over.ama) return amaWindow();
     if (over.born) return bornWindow(over.born);
     if (over.rise !== undefined) return riseWindow();
-    if (over.look) { const one = getSave().staff.list.find(({ id }) => id === over.look); return one ? lookWindow(one) : null; }
+    const id = over.look ?? over.star;
+    if (id) { const one = getSave().staff.list.find((each) => each.id === id); return !one ? null : rules.legendOf(one) ? godPage(one) : win(null, close, aboutPart(one)); }
     return chooseWindow();
   }
 
@@ -175,24 +176,26 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
   }
 
   /** One of them: what he is good for, how he rises, and where he can go. */
-  function lookWindow(one) {
-    const save = getSave(), own = rules.worth(one), legend = rules.legendOf(one), at = whereOf(one), step = rules.mergeState(save)[one.grade], job = at && !at.post && rules.jobsState(save, on.now(), bag()).find(({ one: who }) => who.id === one.id);
+  function aboutPart(one) {
+    const save = getSave(), own = rules.worth(one), legend = rules.legendOf(one), at = whereOf(one), step = rules.mergeState(save)[one.grade], skill = plus.guardData?.SKILLS[one.face], job = at && !at.post && rules.jobsState(save, on.now(), bag()).find(({ one: who }) => who.id === one.id);
     const tile = (icon, value, words) => h('div', { class: 'nt-card ns-good' }, pic(icon, null), h('b', { class: 'nt-up' }, value), h('small', null, words));
     const go = (picture, name, more, act) => h('button', { class: 'ns-go tk-on', type: 'button', onclick: act }, picture, h('b', null, name), h('small', { class: more.startsWith('+') ? 'nt-up' : '' }, more));
     const shops = venues().filter((id) => { const { staff } = shopOf(id); return staff.ids.length < staff.seats && !rules.twinIn(save, id, one.face); }).map((id) => go(h('img', { src: shopPicture(id, shopOf(id)), alt: '', draggable: 'false' }), t`看${stageName(id)}`, '+' + percent(own.income), () => mind(id, one)));
     const errands = rules.errandsToday(save, on.now(), bag()).filter(({ sent }) => !sent).map((errand) => go(clay(THINGS[errand.gives[0][0]]), short(rules.errandGifts(errand, one)), t`${errand.hours} 小时`, () => run(errand.id, one)));
     const places = [...shops, ...errands];
-    return win(null, close, [
-      h('div', { class: 'ns-one' }, h('span', { class: `ns-one__face nt-g${one.grade}` }, staffIcon(one)),
-        h('div', null, h('h2', null, letter(one.grade), plainName(one)), rules.titleOf(one) && h('p', { class: 'ns-one__title' }, rules.titleOf(one)), h('span', { class: 'nt-tag ' + (at ? '' : 'is-green') }, at ? (at.post ? t`在「${stageName(at.post)}」看店` : job?.ready ? t('回来了！') : t`还要 ${longTime(job?.left ?? 0)}`) : t('现在有空')))),
-      legend && h('p', { class: 'ns-one__gift' }, legend.line),
+    const tag = h('span', { class: 'nt-tag ' + (at ? '' : 'is-green') }, at ? (at.post ? t`在「${stageName(at.post)}」看店` : job?.ready ? t('回来了！') : t`还要 ${longTime(job?.left ?? 0)}`) : t('现在有空'));
+    return [
+      !legend && h('div', { class: 'ns-one' }, h('span', { class: `ns-one__face nt-g${one.grade}` }, staffIcon(one)),
+        h('div', null, h('h2', null, letter(one.grade), plainName(one), padlock(one)), rules.titleOf(one) && h('p', { class: 'ns-one__title' }, rules.titleOf(one)), tag)),
+      legend && h('div', { class: 'nt-card ns-gifts' }, h('p', null, h('small', null, t('店铺技能')), h('b', { class: 'nt-up' }, legend.line)), skill && h('p', null, h('small', null, t`守店「${skill.name}」`), h('b', { class: 'nt-up' }, skill.text(skill.by[one.grade] * (1 + rules.starPlus(one.up ?? 0)), skill.many?.[one.grade])))),
       h('div', { class: 'ns-goods' }, tile('shop', '+' + percent(own.income), t('看店每小时')), own.attr && tile(attrIcon(own.attr), `+${own.points}`, t`头家${ATTRS[own.attr].name}`),
         own.hours ? tile('clock', t`+${own.hours} 小时`, t('钱箱多装')) : own.errand ? tile('e_market', '+' + percent(own.errand), t('跑腿多带')) : tile('m_brick', percent(own.crate), t('建材多 1 个'))),
       step && h('div', { class: 'nt-card ns-step' }, letter(one.grade), h('i', { class: 'nt-then' }, glyph('next')), letter(one.grade + 1), h('div', null, progress(step.have, step.need, 'is-green is-thin'), h('small', null, t`${GRADES[one.grade].letter} 级 ${step.have}/${step.need} 个`)), btn(t('升级'), { off: !step.have && 'soft', go: () => (step.have ? openRise(one.grade, at ? null : one.face) : toast(t('没有空闲的员工'))), dot: step.ready && t('可以升级') })),
-      !at && places.length > 0 && [h('h3', { class: 'ns-where' }, t('去哪里？')), h('div', { class: 'ns-goes' }, places)],
+      !at && places.length > 0 && [h('h3', { class: 'ns-where' }, t('去哪里？'), legend && tag), h('div', { class: 'ns-goes' }, places)],
+      legend && at && h('p', { class: 'ns-at' }, tag),
       at?.post && h('div', { class: 'ns-acts' }, btn(t('休息'), { cls: 'is-big', go: () => rest(one) }), btn(t('换人'), { cls: 'is-big', go: () => open({ post: at.post, seat: one.id }) })),
       job?.ready && h('div', { class: 'ns-acts' }, btn(t('领取'), { kind: 'red', cls: 'is-big', go: () => { over = null; takeBack(job); } })),
-    ]);
+    ];
   }
 
   /** A few of one grade become one of the next: who rises, who goes for it, what else it asks. */
@@ -208,7 +211,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
     // the 小丑卡 comes along by itself where somebody is missing without it; from then on it is as the player taps it
     const byCard = !!same && shown && cards > 0 && (over.card ?? (!rules.party(save, grade, who, over.picked).full && rules.party(save, grade, who, over.picked, true).full));
     const party = same && shown ? rules.party(save, grade, who, over.picked, byCard, over.lead) : null;
-    const given = same ? [] : [...free().filter((one) => one.grade === grade)].sort((a, b) => (b.face === who) - (a.face === who)).slice(0, need), lead = party ? party.alike[0] : given[0];
+    const given = same ? [] : [...rules.spareStaff(getSave()).filter((one) => one.grade === grade)].sort((a, b) => (b.face === who) - (a.face === who)).slice(0, need), lead = party ? party.alike[0] : given[0];
     const next = shown && { ...lead, grade: up, face: who }, legend = next && rules.legendOf(next), enough = !nest || nest.have >= nest.need, ready = !!shown && enough && (same ? party.full : have >= need);
     const picture = (one, more, words, cls = '') => h('div', { class: cls }, h('span', { class: `ns-one__face nt-g${one.grade}` }, staffIcon(one)), h('b', null, plainName(one)), h('small', { class: more ? 'nt-up' : '' }, words));
     // another one instead of this one: the next in the row who does not go yet
@@ -236,6 +239,126 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
       ] : h('div', { class: 'nt-none' }, t`没有空闲的 ${GRADES[grade].letter} 级员工`)],
       { low: true, about: aboutRise, foot: main(t('升级'), () => rise(grade, who, party, byCard), { off: !ready }) });
   }
+  /* ------------------------------------------------------------ 升星 of an S */
+  const starRow = (up, next = false) => h('span', { class: 'ns-stars', role: 'img', 'aria-label': t`${up} 星` }, Array.from({ length: rules.STARS.most }, (_, i) => h('i', { class: i < up ? 'is-on' : next && i === up ? 'is-next' : '' }, glyph('star'))));
+  /** The S in the house, each once, the one with the most stars (whoever is looked at in his place): what the arrows turn through. */
+  function godsNow(id) {
+    const all = getSave().staff.list.filter((one) => rules.legendOf(one)), shown = all.find((one) => one.id === id), faces = [...new Set(all.map(({ face: who }) => who))].sort((a, b) => a - b);
+    return faces.map((who) => (shown?.face === who ? shown : best(all.filter((one) => one.face === who), (one) => (one.up ?? 0) + (whereOf(one) ? 0.5 : 0))));
+  }
+  const numberIn = (line) => line.match(/[+−]?\d[\d.]*\s?%?/g)?.at(-1).trim() ?? line, around = (line) => line.replace(numberIn(line), '').replace(/\s+/g, ' ').trim();
+  const padlock = (one) => h('button', { class: 'ns-lock tk-on' + (one.lock ? ' is-on' : ''), type: 'button', 'aria-pressed': String(!!one.lock), 'aria-label': one.lock ? t('已锁住，点一下解锁') : t('锁住，不会被用掉'), onclick: () => { on.lockStaff(one.id, !one.lock); sfx('tap'); render(); toast(one.lock ? t('锁住了，升级和升星都不会用掉') : t('解锁了')); } }, glyph('lock'));
+  /** One S on a page of his own: himself large, below what he does, or how his next star comes. */
+  function godPage(one) {
+    const gods = godsNow(one.id), at = gods.indexOf(one), { up = 0 } = one, star = !!over.star, state = rules.starState(getSave(), one.id, over.picks), most = !state.need, next = { ...one, up: up + 1 }, lit = over.lit;
+    const turn = (step) => open({ [star ? 'star' : 'look']: gods[(at + step + gods.length) % gods.length].id });
+    const arrow = (step, name) => gods.length > 1 && h('button', { class: `ns-turn tk-on ${step < 0 ? 'is-left' : 'is-right'}`, type: 'button', 'aria-label': name, onclick: () => turn(step) }, glyph(step < 0 ? 'back' : 'next'));
+    const power = guard?.canGuard(one) && guard.powerOf(one), arrowTo = () => h('i', { class: 'nt-then' }, glyph('next')), empty = state.seats.some(({ who, card }) => !who && !card);
+    return h('div', { class: 'ns-god' + (lit ? ' is-shine' + (most ? ' is-most' : '') : '') },
+      h('div', { class: 'ns-god__stage' }, h('i', { class: 'ns-god__rays' }), h('i', { class: 'ns-god__ring' }), h('i', { class: 'ns-god__wave' }),
+        h('i', { class: 'ns-god__self', role: 'img', 'aria-label': nameOf(one), style: { 'background-position': `${((one.face % 4) / 3) * 100}% ${(Math.floor((one.face % 12) / 4) / 2) * 100}%` } }),
+        arrow(-1, t('上一位')), arrow(1, t('下一位'))),
+      h('div', { class: 'ns-god__sheet' },
+        h('div', { class: 'ns-god__name' }, letter(one.grade), h('h2', null, nameOf(one)), h('small', null, plainName(one)), padlock(one)), starRow(up, star && !most),
+        h('p', { class: 'ns-god__line' }, star && !most ? [h('span', null, t`${up} 星`), arrowTo(), h('b', { class: 'is-gold' }, t`${up + 1} 星`)] : most ? h('b', { class: 'is-gold' }, t('已满星')) : null,
+          power && h('span', { class: 'ns-power' }, t('战力'), h('b', null, String(power)), star && !most && [arrowTo(), h('b', { class: 'nt-up' }, String(guard.powerOf(next)))])),
+        h('div', { class: 'nt-in-win' }, star ? starPart(one, state) : aboutPart(one)),
+        h('div', { class: 'nt-foot' }, !star ? main(t('升星'), () => open({ star: one.id }), { dot: !most && rules.starReady(getSave(), one.id) })
+          : most ? main(t('返回员工'), close) : empty ? main(t('一键放入'), () => fill(one, state)) : main(t`升至 ${up + 1} 星`, () => { over = { ...over, lit: false, sure: true }; sfx('tap'); render(); }))),
+      goBack(close, { label: t('关闭'), icon: 'cross' }),
+      star && over.seat !== undefined && !most && pickWindow(one, state), star && over.sure && state.full && sureWindow(one, state));
+  }
+  const picksNow = (state) => state.seats.map(({ who, card }) => (card ? 'card' : who?.id ?? null));
+  const lay = (picks, more = {}) => { over = { star: over.star, picks, ...more }; sfx('tap'); render(); };
+  /** One tap for all the empty places; who has to be put in on purpose is said. */
+  function fill(one, state) {
+    const picks = rules.starFill(getSave(), one.id, picksNow(state)), after = rules.starState(getSave(), one.id, picks), left = after.seats.filter(({ who, card }) => !who && !card);
+    lay(picks);
+    if (!left.length) return;
+    const chosen = new Set(picks), spare = after.others.some(({ one: who, why }) => !why && !chosen.has(who.id) && left.some(({ same }) => !same || who.face === one.face)) || (after.cards > 0 && !chosen.has('card'));
+    sfx('error'); toast(spare ? t('最后一张、本体和小丑卡要自己点选') : t`还缺 ${left.length} 位 S`);
+  }
+  /** What the next star brings, and the places for those who go for it. */
+  function starPart(one, state) {
+    const { need, up, seats, cards } = state, most = rules.STARS.most, now = rules.legendOf(one), then = rules.legendOf({ ...one, up: Math.min(most, up + 1) }), skill = plus.guardData?.SKILLS[one.face], plusNow = `+${percent(rules.starPlus(up))}`, plusThen = `+${percent(rules.starPlus(up + 1))}`;
+    // what is counted in whole ones does not grow with every star: then it says with which one
+    const later = now.by >= 1 && now.by === then.by && need ? Array.from({ length: most - up }, (_, i) => up + 1 + i).find((n) => rules.legendOf({ ...one, up: n }).by > now.by) : null;
+    const row = (icon, words, line, from, to) => h('div', { class: 'ns-more' }, pic(icon, 'ns-more__icon'), h('div', null, h('b', null, words), h('small', null, line)), need && from && [h('span', null, from), h('i', { class: 'nt-then' }, glyph('next'))], h('b', { class: 'nt-up' }, need ? to : from ?? to));
+    const card = h('div', { class: 'nt-card ns-mores' },
+      now.by >= 1 ? row('shop', t('店铺技能'), around(now.line), later ? null : numberIn(now.line), later ? t`${later} 星再加` : numberIn(then.line)) : row('shop', t('店铺技能'), now.line, plusNow, plusThen),
+      skill && row('delivery', t('守店技能'), skill.name, plusNow, plusThen));
+    if (!need) return [card, h('div', { class: 'nt-card ns-full' }, glyph('star'), h('b', null, t('两项技能都加到顶了')))];
+    const picks = picksNow(state), at = picks.indexOf('card'), taken = picks.filter((pick) => pick !== null).length, without = (k) => picks.map((pick, i) => (i === k ? null : pick));
+    const useCard = () => { const free = picks.indexOf(null); lay(picks.map((pick, i) => (i === (free >= 0 ? free : need.same ? need.same - 1 : 0) ? 'card' : pick))); };
+    const seat = ({ same, who, card: byCard }, i) => h('button', { class: 'ns-seat tk-on' + (who || byCard ? ' is-in' : ''), type: 'button', 'aria-label': (same ? t('同名 S') : t('任意 S')) + (who ? `：${nameOf(who)}` : byCard ? `：${t('小丑卡')}` : ''), onclick: () => lay(picks, { seat: i }) }, byCard ? stockIcon('jokerS') : who ? staffIcon(who) : [same && h('i', { class: 'is-shade' }, staffIcon(one)), h('i', { class: 'nt-plus' })]);
+    const group = (from, count, words, cls) => count > 0 && h('div', { class: 'ns-group ' + cls, style: { 'flex-grow': String(count) } }, h('small', null, words), h('div', null, seats.slice(from, from + count).map((own, i) => seat(own, from + i))));
+    return [card, h('div', { class: 'nt-card ns-stuff' },
+      h('div', { class: 'ns-stuff__top' }, h('b', null, t('升星材料')), h('span', { class: taken === seats.length ? 'nt-up' : '' }, `${taken} / ${seats.length}`), info(t('升星'), aboutStars), h('i', { class: 'nt-gap' }), taken > 0 && h('button', { class: 'ns-clear tk-on', type: 'button', onclick: () => lay([]) }, t('清空'))),
+      h('div', { class: 'ns-groups' }, group(0, need.same, t`同名 S × ${need.same}`, 'is-same'), group(need.same, need.any, t`任意 S × ${need.any}`, '')),
+      (cards > 0 || at >= 0) && h('button', { class: 'ns-usecard tk-on', type: 'button', onclick: () => (at >= 0 ? lay(without(at)) : useCard()) }, stockIcon('jokerS'), h('span', null, at >= 0 ? t('已使用 1 张小丑卡') : t`小丑卡可替 1 张（有 ${cards}）`), h('b', null, at >= 0 ? t('取回') : t('使用'), at < 0 && glyph('next'))))];
+  }
+  const WHY = { post: () => t('看店中'), job: () => t('派工中'), up: () => t('有星'), lock: () => t('锁住了') };
+  /** Who goes into this place: everybody there is of that grade, one of each person, and why somebody can not. */
+  function pickWindow(one, state) {
+    const k = over.seat, { same, who, card } = state.seats[k], picks = picksNow(state), put = (pick) => lay(picks.map((own, i) => (i === k ? pick : own === pick ? null : own)));
+    const people = new Map();
+    for (const other of state.others) if (!same || other.one.face === one.face) people.set(other.one.face, [...(people.get(other.one.face) ?? []), other]);
+    const cells = [...people.values()].map((all) => {
+      const free = all.filter(({ one: other, why }) => !why && !picks.includes(other.id)).map(({ one: other }) => other).sort((a, b) => (a.gx ?? 0) - (b.gx ?? 0)), here = all.find(({ one: other }) => other.id === who?.id)?.one, shown = here ?? free[0] ?? all[0].one, off = !here && !free.length;
+      return { rank: here ? 1e3 : free.length, node: h('button', { class: 'ns-cell tk-on' + (here ? ' is-here' : '') + (off ? ' is-off' : ''), type: 'button', disabled: off, 'aria-label': nameOf(shown), onclick: () => put(here ? null : free[0].id) }, face(shown, { size: 46 }), h('small', null, off ? (WHY[all.find(({ why }) => why)?.why]?.() ?? t('已放入')) : nameOf(shown)), h('u', { class: here ? 'is-on' : '' }, here ? '✓' : free.length)) };
+    }).sort((a, b) => b.rank - a.rank).map(({ node }) => node);
+    if (state.cards > 0) cells.push(h('button', { class: 'ns-cell tk-on' + (card ? ' is-here' : ''), type: 'button', onclick: () => put(card ? null : 'card') }, h('span', { class: 'ns-jok' }, stockIcon('jokerS')), h('small', null, t('小丑卡')), h('u', { class: card ? 'is-on' : '' }, card ? '✓' : state.cards)));
+    return win(same ? t`选同名的 ${nameOf(one)}` : t('选任意 S'), () => lay(picks), cells.length ? h('div', { class: 'ns-cells ns-picks' }, cells) : h('div', { class: 'nt-none' }, t`没有别的 ${nameOf(one)}`),
+      { low: true, foot: (who || card) && main(t('拿出来'), () => put(null)) });
+  }
+  /** Once more before they go: who, how many, and that they do not come back. */
+  function sureWindow(one, state) {
+    const next = state.up + 1, people = new Map();
+    for (const { who } of state.seats) if (who) people.set(who.face, [...(people.get(who.face) ?? []), who]);
+    const cards = state.seats.filter(({ card }) => card).length, gone = state.seats.length - cards;
+    return win(t('确认升星'), () => lay(picksNow(state)), h('div', { class: 'ns-sure' },
+      h('p', { class: 'ns-sure__up' }, `${nameOf(one)} `, t`${state.up} 星`, h('i', { class: 'nt-then' }, glyph('next')), h('b', null, t`${next} 星`)),
+      h('p', null, h('b', null, cards ? (gone ? t`会用掉 ${gone} 位 S 和 1 张小丑卡` : t('会用掉 1 张小丑卡')) : t`会用掉 ${gone} 位 S`)),
+      h('div', { class: 'ns-cells' }, [...people.values()].map((all) => h('span', { class: 'ns-cell' }, face(all[0], { size: 46 }), h('small', null, `${nameOf(all[0])} ×${all.length}`))), cards > 0 && h('span', { class: 'ns-cell' }, h('span', { class: 'ns-jok' }, stockIcon('jokerS')), h('small', null, `${t('小丑卡')} ×1`))),
+      h('p', { class: 'nt-no' }, t('用掉后拿不回来'))), { low: true, foot: main(t('确认升星'), () => starUp(one, state)) });
+  }
+  /** It happens: those who go fly to him as light, he jumps, the star falls into its place, the numbers run up. One second and a half. */
+  function starUp(one, state) {
+    const still = prefersLessMotion(), old = still ? [] : [...el.querySelectorAll('.ns-seat.is-in')].map((seat) => ({ box: seat.getBoundingClientRect(), picture: seat.firstElementChild.cloneNode(true) }));
+    const res = on.starStaff(one.id, picksNow(state));
+    if (!res.ok) { sfx('error'); over = { star: one.id }; render(); return; }
+    over = { star: one.id, picks: [], lit: true }; sfx('buy'); render();
+    const god = el.querySelector('.ns-god'), self = god.querySelector('.ns-god__self').getBoundingClientRect(), area = god.getBoundingClientRect(), up = res.one.up, star = god.querySelectorAll('.ns-stars i')[up - 1];
+    if (still) { sfx('fever'); return; }
+    old.forEach(({ box, picture }, i) => {
+      const fly = h('i', { class: 'ns-fly', style: { left: `${box.left - area.left}px`, top: `${box.top - area.top}px`, width: `${box.width}px`, height: `${box.height}px` } }, picture), x = self.left + self.width / 2 - box.left - box.width / 2, y = self.top + self.height * 0.6 - box.top - box.height / 2;
+      god.append(fly);
+      fly.animate([{ translate: '0 0', scale: 1 }, { translate: `${x * 0.25}px ${y * 0.35 - 30}px`, scale: 0.9, offset: 0.4 }, { translate: `${x}px ${y}px`, scale: 0.25, opacity: 0.4 }], { duration: 440, delay: i * 45, easing: 'ease-in', fill: 'both' }).onfinish = () => fly.remove();
+    });
+    const later = (ms, what) => setTimeout(() => god.isConnected && what(), ms);
+    later(620, () => { sfx('fever'); sparks(god, god.querySelector('.ns-god__self'), undefined, 1.7); });
+    later(900, () => sparks(god, star, undefined, 0.8));
+    // the numbers run from what they were to what they are
+    const rows = [...god.querySelectorAll('.ns-more')].map((row) => row.querySelector(':scope > span') ?? row.querySelector(':scope > .nt-up')), before = rules.starPlus(up - 1) * 100, after = rules.starPlus(up) * 100;
+    const power = god.querySelector('.ns-power > b'), from = power && guard.powerOf({ ...res.one, up: up - 1 }), to = power && Number(power.textContent), run = rows.filter((node) => node?.textContent === `+${percent(rules.starPlus(up))}`), began = performance.now() + 850;
+    const count = (now) => {
+      if (!god.isConnected) return;
+      const part = Math.min(1, Math.max(0, (now - began) / 550));
+      for (const node of run) { node.textContent = `+${Math.round(before + (after - before) * part)}%`; node.classList.toggle('is-up', part < 1); }
+      if (power) { power.textContent = String(Math.round(from + (to - from) * part)); power.classList.toggle('is-up', part < 1); }
+      if (part < 1) requestAnimationFrame(count);
+    };
+    count(performance.now());
+    if (up >= rules.STARS.most) for (const [ms, sel] of [[1000, '.ns-turn.is-left'], [1150, '.ns-turn.is-right'], [1300, '.ns-god__self']]) later(ms, () => sparks(god, god.querySelector(sel) ?? star, ['#FFC832', '#E8533A', '#3FB27F', '#8654BC'], 1.6));
+  }
+  const aboutStars = () => [
+    h('p', null, t('S 级最高 10 星，越往上要的人越多。店铺技能和外卖守店的技能一起加强。')),
+    h('ul', null, rules.STARS.steps.map(({ same, any }, i) => h('li', null, h('b', null, t`${i + 1} 星`), h('span', null, same ? t`同名 ${same} + 任意 ${any}` : t`任意 ${any}`), h('span', { class: 'nt-up' }, `+${percent(rules.starPlus(i + 1))}`)))),
+    h('p', null, t('「同名」要同一位 S，「任意」哪一位 S 都可以。看店中、派工中、有星和锁住的不会用到。')),
+    h('p', null, t('一键放入先用重复最多的，每位留下最后一张，本体也留给后面的星。')),
+    h('p', null, h('b', null, t('S 级小丑卡')), t('：每次顶 1 张，同名也可以。守店第 50 关和第 100 关第一次守住就送。')),
+  ];
+
   function rise(grade, who, party, card) {
     const res = on.mergeStaff(grade, who, party ? party.any.map(({ id }) => id) : [], card, over?.lead);
     if (!res.ok) { sfx('error'); return; }

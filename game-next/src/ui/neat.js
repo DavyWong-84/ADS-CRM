@@ -18,9 +18,14 @@ export const gemPill = (save, show) => pill('gem', save.gems, { label: t`钻石 
 
 export const round = (icon, label, go, cls = '') => h('button', { class: 'nt-round tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
 
-/** The line at the top of a page. `about`: what the 「！」 says, as a function giving nodes. */
+/** The way out of whatever is open: it always stands at the foot on the left, where the thumb is, on every page and every window of the game. */
+export const goBack = (go, { label = t('返回'), icon = 'back', cls = '' } = {}) => h('button', { class: 'nt-back tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
+
+/** The line at the top of a page. back: where one came from, its button goes to the foot (page.put). `about`: what the 「！」 says, as a function giving nodes. */
 export function top(title, { back = null, about = null, right = [], left = null } = {}) {
-  return h('header', { class: 'nt-top' }, back && round('back', t('返回'), back), left, title && h('h1', null, title), about && info(title, about), h('i', { class: 'nt-gap' }), right);
+  const line = h('header', { class: 'nt-top' }, left, title && h('h1', null, title), about && info(title, about), h('i', { class: 'nt-gap' }), right);
+  if (back) line.goBack = goBack(back);
+  return line;
 }
 export const info = (title, about) => h('button', { class: 'nt-info tk-on', type: 'button', 'aria-label': t`${title}：说明`, onclick: (event) => explain(event.currentTarget.closest('.nt'), title, about()) }, '!');
 
@@ -32,7 +37,7 @@ export function btn(label, { kind = '', icon = null, go, off = false, dot = null
 /** The price of something, in coins: grey (and still to be tapped, it says what is missing) while there are too few. */
 export const price = (cost, have, go, name = null) => btn(big(cost), { kind: 'gold', icon: 'coin', go, off: have < cost && 'soft', name });
 /** The one red button of a page. cost: what it takes, as a node or null. */
-export const main = (label, go, { cost = null, off = false } = {}) => h('button', { class: 'nt-main tk-on', type: 'button', disabled: off, onclick: go }, h('span', null, label), cost);
+export const main = (label, go, { cost = null, off = false, dot = false } = {}) => h('button', { class: 'nt-main tk-on', type: 'button', disabled: off, onclick: go }, h('span', null, label), cost, dot && h('i', { class: 'nt-dot' }));
 export const cost = (icon, n) => h('span', { class: 'nt-cost' }, pic(icon, null), h('b', null, String(n)));
 
 /** Two or three pages in one: [{ id, name, dot }]. */
@@ -47,16 +52,16 @@ export const then = (now, next) => [now, h('i', { class: 'nt-then' }, '›'), h(
 
 export const letter = (grade) => h('i', { class: 'nt-letter nt-g' + grade }, GRADES[grade].letter);
 /** One of the staff. count: how many of the same; at: a picture of where he is; cls: is-away | is-picked | is-secret. */
-export const face = (one, { size = 48, count = 0, at = null, cls = '' } = {}) => h('span', { class: `nt-face nt-g${one.grade} ${cls}`, style: { '--w': size + 'px' } }, h('i', null, staffIcon(one)), h('em', null, GRADES[one.grade].letter), count > 1 && h('u', null, '×' + count), at && h('s', null, at));
+export const face = (one, { size = 48, count = 0, at = null, cls = '' } = {}) => h('span', { class: `nt-face nt-g${one.grade} ${cls}`, style: { '--w': size + 'px' } }, h('i', null, staffIcon(one)), h('em', null, GRADES[one.grade].letter), one.up > 0 && h('b', { class: 'nt-ups' }, one.up), count > 1 && h('u', null, '×' + count), at && h('s', null, at));
 export const plus = (size = 48) => h('i', { class: 'nt-plus', style: { '--w': size + 'px' } });
 
-/** A window: in the middle, or `low`: from the foot. Put into a `.nt`; the cross and a tap beside it call `close`. */
+/** A window: in the middle, or `low`: from the foot. Put into a `.nt`; the cross (at the foot on the left, as every way out) and a tap beside it call `close`. */
 export function win(title, close, inside, { low = false, foot = null, icon = null, wide = null, about = null, cls = '' } = {}) {
-  return h('div', { class: 'nt-dim' + (low ? ' is-low' : ''), onclick: (event) => { if (event.target === event.currentTarget) close?.(); } },
+  return h('div', { class: 'nt-dim' + (low ? ' is-low' : '') + (close ? ' has-back' : ''), onclick: (event) => { if (event.target === event.currentTarget) close?.(); } },
     h('div', { class: 'nt-win ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, style: wide ? { '--wide': wide + 'px' } : null },
       title && h('header', null, icon && pic(icon, null), h('h2', null, title), about && info(title, about)),
-      close && h('button', { class: 'nt-x tk-on', type: 'button', 'aria-label': t('关闭'), onclick: close }, glyph('cross')),
-      h('div', { class: 'nt-in-win' }, inside), foot && h('footer', { class: 'nt-foot' }, foot)));
+      h('div', { class: 'nt-in-win' }, inside), (foot || (low && close)) && h('footer', { class: 'nt-foot' + (foot ? '' : ' is-bare') }, foot)),
+    close && goBack(close, { label: t('关闭'), icon: 'cross' }));
 }
 /** What a 「！」 has to say, over the page. */
 export function explain(host, title, nodes) {
@@ -73,6 +78,10 @@ export function page(cls = '') {
     const top = column.querySelector('.nt-body')?.scrollTop ?? 0, had = el.querySelector(':scope > .nt-dim:not(.nt-explain)'), inTop = had?.querySelector('.nt-in-win')?.scrollTop ?? 0;
     column.replaceChildren(...[parts].flat(3).filter(Boolean));
     for (const old of el.querySelectorAll(':scope > :not(.nt-in):not(.nt-explain):not(.nt-stay)')) old.remove();
+    // the way back: at the foot on the left; a page with the five places has 主页 there
+    const back = foot ? null : column.querySelector(':scope > .nt-top')?.goBack;
+    column.classList.toggle('has-back', !!back);
+    if (back) { if (!column.querySelector(':scope > .nt-foot')) column.append(h('div', { class: 'nt-foot is-bare' })); column.append(back); }
     if (foot) column.after(foot);
     el.classList.toggle('nt-still', !!had && !!over);
     if (over) { el.append(over); const inside = over.querySelector('.nt-in-win'); if (inside && inTop) inside.scrollTop = inTop; }

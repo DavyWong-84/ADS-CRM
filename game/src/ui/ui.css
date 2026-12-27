@@ -877,7 +877,7 @@
 
 /* --------------------------------------------------------------- tutorial */
 
-.tk-coach { position: absolute; inset: 0; overflow: hidden; }
+.tk-coach { position: absolute; inset: 0; overflow: hidden; } .tk-coach.is-away { visibility: hidden; }
 .tk-coach.is-plain { background: rgba(12, 8, 28, 0.62); }
 .tk-coach.is-plain :is(.tk-coach__hole, .tk-coach__hand) { display: none; }
 /* The spotlight: a round window whose enormous shadow is the dim layer; the inner
