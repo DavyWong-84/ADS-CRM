@@ -1,6 +1,6 @@
 // the best twenty (the same face twice at most) after so many days, when as many are kept as the centre has places. node crew20.cjs <draws a day> <燕窝 a day>
 const own=require.main===module,[dr,ne]=[+((own&&process.argv[2])||6),+((own&&process.argv[3])||1.5)];const rnd=(s)=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
-const ODDS=[62,26,9,2.5,.5],dayOf=(n)=>90*Math.pow(n/100,1.45),slots=(d)=>{const n=Math.min(100,100*Math.pow(Math.max(0,d-10)/90,1/1.45));return Math.min(20,3+Math.floor(n/5));},OUT={};
+const ODDS=[62,26,9,2.5,.5],dayOf=(n)=>90*Math.pow(n/100,1.45),slots=(d)=>{const n=Math.min(100,100*Math.pow(Math.max(0,d-10)/90,1/1.45));return Math.min(20,2+2*Math.floor((n-1)/5));},OUT={};
 for(let k=0;k<50;k++){const R=rnd(k*99+1),c=Array.from({length:5},()=>Array(10).fill(0));let nest=0;const tot=(g)=>c[g].reduce((a,b)=>a+b,0),all=()=>c.reduce((s,_,g)=>s+tot(g),0),take=(g,n)=>{for(;n>0;n--){const f=c[g].map((x,j)=>[x,j]).filter(([x])=>x>0).sort((a,b)=>b[0]-a[0])[0];c[g][f[1]]--;}};
  for(let d=1;d<=150;d++){nest+=ne;const keep=slots(d)+2;for(let i=0;i<dr;i++){let r=R()*100,g=0;while(r>ODDS[g]){r-=ODDS[g];g++;}c[g][Math.floor(R()*10)]++;}
   for(const g of [0,1])while(tot(g)>=10&&all()-9>=keep){const w=c[g].map((x,j)=>[x,c[g+1][j],j]).filter(([x])=>x>0).sort((a,b)=>a[1]-b[1])[0][2];c[g][w]--;take(g,9);c[g+1][w]++;}

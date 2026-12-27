@@ -1,4 +1,4 @@
-# 订单怪: orders that walk up to the shop. monster.py <bag|hurry|gold|tiffin> <out.png> <samples> <ppu> [turn]
+# 订单怪: orders that walk up to the shop. monster.py <bag|hurry|gold|tiffin|small> <out.png> <samples> <ppu> [turn]
 import sys,os
 HERE=os.path.dirname(os.path.abspath(__file__)); ARGS=sys.argv[:]; __name__='page'
 exec(open(os.path.join(HERE,'clay.py'),encoding='utf-8').read().replace("os.path.abspath(__file__)","os.path.join(HERE,'clay.py')"))
@@ -47,13 +47,13 @@ if kind in ('bag','hurry','gold'):
         put(lathe([(.56,1.42),(.6,1.46),(.6,1.56)],Matrix.Diagonal((1,.4,1,1)),64),GOLD(),B)
         for i in range(-2,3): put(tube([(i*.24,-.2 if abs(i)<2 else -.08,1.5),(i*.27,-.2 if abs(i)<2 else -.08,1.74)],[.12,.02],10),GOLD(),B)
 else:   # a tiffin carrier: three enamel tins and a handle, a big order
-    tins=(('#2E8C74','#F8EBD2'),('#F3E3C0','#D8432E'),('#D8432E','#F8EBD2')); z=-1.25
+    tins=(('#3F6FB5','#F8EBD2'),('#F3E3C0','#3F6FB5')) if kind=='small' else (('#2E8C74','#F8EBD2'),('#F3E3C0','#D8432E'),('#D8432E','#F8EBD2')); z=-1.25; arm=tins[0][0]
     for k,(c,rim) in enumerate(tins):
         put(lathe([(1.02,z),(1.16,z+.05),(1.2,z+.4),(1.18,z+.76),(1.1,z+.8)],Matrix(),72),mat(c,.25,coat=.6,bump=.03),B); put(torus((0,0,z+.79),1.13,.06,n=72),clay(rim,.35),B); z+=.84
     put(lathe([(1.12,z-.04),(1.0,z+.14),(.55,z+.3),(.01,z+.34)],Matrix(),72),mat('#F3E3C0',.25,coat=.6,bump=.03),B); put(ball((0,0,z+.42),.14),GOLD(),B)
     steel=mat('#D9D4CC',.28,.8,bump=.02); put(tube([(-1.27,0,-1.2),(-1.3,0,.4),(-1.27,0,z+.2),(-.7,0,z+.72),(0,0,z+.82),(.7,0,z+.72),(1.27,0,z+.2),(1.3,0,.4),(1.27,0,-1.2)],.085,60),steel,B)
     eyes(-1.12,.02,.42,.33); mouth(-1.12,-.76,.56,.3,5)
-    for s in (-1,1): limb([(s*1.25,-.1,-.2),(s*1.62,-.4,-.05),(s*1.6,-.55,.4)],'#2E8C74',.14); put(ball((s*1.6,-.57,.52),.19),clay('#2E8C74'),B); limb([(s*.5,0,-1.2),(s*.52,-.05,-1.5)],'#7A2A1E',.15); shoe(s*.54,-.15,-1.62,'#4A3A34')
+    for s in (-1,1): limb([(s*1.25,-.1,-.2),(s*1.62,-.4,-.05),(s*1.6,-.55,.4)],arm,.14); put(ball((s*1.6,-.57,.52),.19),clay(arm),B); limb([(s*.5,0,-1.2),(s*.52,-.05,-1.5)],'#7A2A1E',.15); shoe(s*.54,-.15,-1.62,'#4A3A34')
 B.rotation_euler=Euler((rad(10 if kind=='hurry' else 3),rad(-7 if kind=='hurry' else 0),rad(turn)),'XYZ'); B.location=(0,0,-.05 if kind!='tiffin' else -.1)
 if kind=='tiffin': B.scale=(.9,.9,.9)
 bpy.context.scene.render.filepath=os.path.abspath(out); bpy.ops.render.render(write_still=True)
