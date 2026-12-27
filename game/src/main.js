@@ -2,7 +2,7 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
+import { createStore, keepPace, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
 import { shownDecor, hangDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
@@ -138,7 +138,8 @@ async function start(kept) {
   G.save = store.load();
   addEndless();
   const road = G.save.road;
-  if (keepOpened(G.save, data)) { if (G.save.road !== road) { plus.hero.keepLevel(G.save); plus.collection.keepCards(G.save); } store.save(G.save); }     // a save from before the shop grew, or from when a venue had ten or thirty levels
+  if (keepOpened(G.save, data)) { if (G.save.road !== road) { keepPace(G.save, data, true); plus.collection.keepCards(G.save); } store.save(G.save); }     // a save from before the shop grew, or from when a venue had ten or thirty levels
+  if (keepPace(G.save, data)) store.save(G.save);     // from when level 100 took nine months and no level waited for the 头家
   if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since

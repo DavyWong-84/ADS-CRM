@@ -37,13 +37,19 @@ export const MATERIALS = {
   jokerA: { name: 'A 级小丑卡', from: null },
   // ... and in the place of an S when another one rises by a star (STARS). For the 50th and the 100th stage of 外卖守店 (guard-data.js FIRST).
   jokerS: { name: 'S 级小丑卡', from: null },
+  // 招聘券: one draw each, kept as long as he likes. From 外卖守店 (guard-data.js TICKETS).
+  hire: { name: '普通招聘券', from: null },
+  hireTop: { name: '高级招聘券', from: null },
+  bagTicket: { name: '福袋券', from: null },                    // powers.js BAG; from the chests of the day and the week
+  shardTicket: { name: '技能碎片券', from: null },               // powers.js SHARD_DRAW; from the last chest of a day and 美食中心
 };
+const SHOP_TOP = 20;                                             // business.js SHOP_MAX
 export const MATERIAL_IDS = Object.keys(MATERIALS).filter((id) => MATERIALS[id].from !== null);
 /** Ten in one go cost a tenth less, whatever is drawn: bags, staff or materials. */
 export const MANY = 10;
 export const dealOf = (price, count) => (count >= MANY / 2 ? Math.round(price * count * 0.9) : price * count);
 
-/** What the step up TO `level` (2 to 20) asks for, whatever the venue: about 100 crates for all 19 steps of one building. */
+/** What the step up TO `level` (2 to 20) asks for, whatever the venue: 216 things for all 19 steps of one building. */
 export function needsOf(level) {
   const needs = {
     brick: 2 + Math.round(level * 0.4),
@@ -55,13 +61,10 @@ export function needsOf(level) {
 }
 
 /**
- * 建材包: one thing in each. `price`: in lucky bags (collection.js drawPrice), as many as he has coins for; so are
- * the few `coins` that come back now and then: it never pays for itself.
+ * Materials are found in the levels of a venue, whoever plays them, the player or a sweep: `chance` for each time a level is won. It is what the shop
+ * of that same venue lacks most for its next step, so who wants to build a shop goes to its levels. The rest comes from errands and chests.
  */
-export const CRATE = {
-  price: 1,
-  odds: [[{ id: 'brick', count: 3 }, 38], [{ id: 'wood', count: 2 }, 28], [{ id: 'tile', count: 2 }, 16], [{ id: 'neon', count: 1 }, 8], [{ coins: [0.4, 0.8] }, 10]],
-};
+export const FOUND = { chance: 0.08 };
 
 export const stockOf = (save, id) => save.stock[id] ?? 0;
 export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) + count; }
@@ -74,7 +77,7 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
  * grade: 1, 2, 4, 10, 24 percent. From 师傅 on he also
  * adds `points` to one attribute of the 头家 (never 敏捷; they count as gear, inside its limit of +20).
  * Besides, each has one perk (PERKS): `hours` more that the till holds, `errand` share more brought back
- * from an errand, `crate` chance of one thing more in a 建材包.
+ * from an errand, `crate` chance of one more when a level holds a material.
  */
 export const GRADES = [
   { id: 'trainee', letter: 'D', name: '学徒', income: 0.01, points: 0, hours: 1, errand: 0.1, crate: 0.06 },
@@ -159,11 +162,11 @@ export function legendPowers(save) {
 }
 
 /**
- * Two ways to hire. For coins: `price` in lucky bags, like that of a 建材包; nobody above a 师傅. For 钻石: `gems` each; nobody
+ * Two ways to hire. For coins: `price` in lucky bags, like that of a lucky bag; nobody above a 师傅. For 钻石: `gems` each; nobody
  * above a 厨神, and that one so seldom that making him (MERGE: about 90 draws) is the shorter way. `odds`: percent by grade, D to S. `sure`: at the latest the so many-th
  * draw since the last one is a 厨神 (star), or clothes (look) in the place of a person. `most`: room in the house.
  */
-export const HIRE = { most: 99, coins: { price: 1, odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
+export const HIRE = { most: 99, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
 const STAR = 4;
 /** How many draws for 钻石 are left until then: { star, look }. */
 export const sureIn = (save) => Object.fromEntries(Object.entries(HIRE.gems.sure).map(([what, most]) => [what, most - save.staff.drawn[what]]));
@@ -229,17 +232,19 @@ export function staffPoints(save) {
   for (const one of posted(save)) { const { attr, points: n } = worth(one); if (attr) points[attr] = (points[attr] ?? 0) + n; }
   return points;
 }
-/** Chance of one thing more in a 建材包: what the 采购 who mind a venue add up to. */
-export const crateLuck = (save) => Math.min(1, posted(save).reduce((sum, one) => sum + (worth(one).crate ?? 0), 0));
+/** Chance of one more when a material is found: what the 采购 who mind a venue add up to. */
+export const buyerLuck = (save) => Math.min(1, posted(save).reduce((sum, one) => sum + (worth(one).crate ?? 0), 0));
 
 /** What `count` of them cost, `how`: 'coins' or 'gems' (`bag`: the price of a lucky bag now). */
+// 招聘券 pay when there are enough of them for all of these draws, one each; a part of a draw they never pay
+const ticketsFor = (save, count, how) => stockOf(save, HIRE[how].ticket) >= count;
 export const hireCost = (bag, count, how = 'coins') => dealOf(how === 'gems' ? HIRE.gems.gems : HIRE.coins.price * bag, count);
 /** Draws `count` of them. @returns {{ ok, price?, list?, reason?: 'full' | 'coins' | 'gems', missing? }}  list: members, { look: true } where clothes come (life.js books them) */
 export function hire(save, bag, random, count = 1, how = 'coins') {
-  const price = hireCost(bag, count, how);
+  const price = ticketsFor(save, count, how) ? 0 : hireCost(bag, count, how);
   if (save.staff.list.length + count > HIRE.most) return { ok: false, reason: 'full' };
   if (save[how] < price) return { ok: false, reason: how, missing: price - save[how] };
-  save[how] -= price;
+  if (price) save[how] -= price; else addStock(save, HIRE[how].ticket, -count);
   if (how === 'coins') return { ok: true, price, list: draft(save, random, count) };
   const { drawn } = save.staff, { sure } = HIRE.gems;
   return { ok: true, price, list: Array.from({ length: count }, () => {
@@ -417,7 +422,7 @@ export function partTwins(save, stageId) {
  */
 export const MATE = { face: 6, grade: 1, stage: 'hawker', from: 'hawker-10', portions: 2, wait: 3, every: 8, line: '放学来帮忙：没人顾的单，他先下锅。' };
 
-/** A venue begins to trade: its first 学徒 stands in it, in the first one 阿弟. (Materials are not given: they come from crates, errands and chests.) */
+/** A venue begins to trade: its first 学徒 stands in it, in the first one 阿弟. (Materials are not given: they come from its levels, errands and chests.) */
 export function welcome(save, stageId) {
   const { grade, face } = stageId === MATE.stage ? MATE : { grade: 0, face: save.staff.list.length % STAFF_NAMES.length }, one = addMember(save, grade, 'keeper', face);
   save.staff.posts[stageId] = [...(save.staff.posts[stageId] ?? []), one.id];
@@ -426,27 +431,19 @@ export function welcome(save, stageId) {
 /** A venue no longer trades: its staff are free again. */
 export function sendHome(save, stageId) { delete save.staff.posts[stageId]; }
 
-/* ----------------------------------------------------------------- crates */
+/* ------------------------------------------------------- found in a level */
 
-/** Draws `count` 建材包 for coins (`bag`: as for hire). @returns {{ ok, price?, gifts?: ({ id, count, more: boolean } | { coins })[] }}  more: a 采购 found one more */
-export function buyCrates(save, bag, random, count = 1) {
-  const price = dealOf(CRATE.price * bag, count);
-  if (save.coins < price) return { ok: false, reason: 'coins', missing: price - save.coins };
-  save.coins -= price;
-  return { ok: true, price, gifts: Array.from({ length: count }, () => openCrate(save, bag, random)) };
-}
-/** Materials as a 建材包 holds them, for a lucky bag: { id, count }. */
-export const anyMaterial = (random) => byWeight(CRATE.odds.filter(([{ id }]) => id), random);
-function openCrate(save, bag, random) {
-  const inside = byWeight(CRATE.odds, random);
-  if (inside.coins) {
-    const [least, most] = inside.coins, coins = Math.round((bag * (least + random() * (most - least))) / 10) * 10;
-    save.coins += coins;
-    return { coins };
+/** What `times` won levels of a venue hold: [{ kind: 'stock', id, count }], booked. Nothing before the first shop trades. A 采购 may find one more. */
+export function findMaterials(save, stageId, random, times = 1) {
+  if (!Object.keys(save.shops).length) return [];
+  const found = {};
+  for (let i = 0; i < times; i++) {
+    if (random() >= FOUND.chance) continue;
+    const level = save.shops[stageId]?.lv ?? 1, needs = needsOf(Math.min(SHOP_TOP, level + 1)), { id } = needs.reduce((best, one) => (stockOf(save, one.id) / one.need < stockOf(save, best.id) / best.need ? one : best)), count = random() < buyerLuck(save) ? 2 : 1;
+    addStock(save, id, count);
+    found[id] = (found[id] ?? 0) + count;
   }
-  const count = inside.count + (random() < crateLuck(save) ? 1 : 0);
-  addStock(save, inside.id, count);
-  return { id: inside.id, count, more: count > inside.count };
+  return Object.entries(found).map(([id, count]) => ({ kind: 'stock', id, count }));
 }
 
 /* ---------------------------------------------------------------- errands */

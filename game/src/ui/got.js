@@ -25,7 +25,7 @@ export function giftTile(data, icons, gift) {
     case 'cards': return [clay('baskets'), `×${gift.count}`, t('食材卡')];
     case 'pieces': return [pieceIcon(gift.slot), `×${gift.count}`, LOOK_SLOTS[gift.slot].piece];
     case 'look': return [h('img', { src: lookPicture(gift.look), alt: '', draggable: 'false' }), '', LOOKS[gift.look].name];
-    case 'bag': return [clay('fubag'), `×${gift.count}`, t('福袋')];
+    case 'bag': return [clay('fubag'), `×${gift.count}`, t('福袋券')];
     case 'staff': return [staffIcon({ grade: gift.grade, face: gift.face ?? gift.grade }), `×${gift.count}`, t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}`];
     case 'stock': return [stockIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
     case 'sweeps': return [sweepIcon(), `×${gift.count}`, t('扫荡卡')];

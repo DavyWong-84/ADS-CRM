@@ -44,10 +44,7 @@ export function stageAccess(data, save, unlockAll, stageId) {
   };
 }
 
-/** A level opens when the one before it has at least one star. */
-export function levelOpen(save, unlockAll, stage, index) {
-  return unlockAll || index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
-}
+export { levelOpen, levelGate } from '../game/save.js';
 
 /** True when the coins are enough for the next step of at least one of the venue's upgrades. */
 export function canAffordUpgrade(data, save, stageId) {

@@ -1,13 +1,13 @@
 // 抽卡: the one page where something is drawn for coins. One row under the other, each for its own thing: 福袋
-// (game/powers.js BAG), 员工 for coins and for 钻石 (staff.js HIRE), 建材 (CRATE). A new kind of draw is one more entry in DRAWS and KINDS: it
+// (game/powers.js BAG), 技能碎片 (SHARD_DRAW), 员工 for coins and for 钻石 (staff.js HIRE). A new kind of draw is one more entry in DRAWS and KINDS: it
 // becomes one more row. What is drawn bursts out over the whole screen; 「再抽」 goes on at once, a tap anywhere else
-// leads back. Chances and explanations are behind the 「！」 of each row.
+// leads back. A row says how much is missing till something is certain; the chances are behind the one 「！」 of the page.
 // The show is built once and stays (nt-stay): a draw changes the save, and the shell redraws the page while the show
 // has only just begun; render() touches the rows only.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
-import { page, top, coinPill, gemPill, goBack, btn, pic, info, letter, sparks } from './neat.js';
+import { page, top, coinPill, gemPill, goBack, btn, pic, letter, sparks } from './neat.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
-import { shardIcon, bagPicture, coinIcon } from './skillicons.js';
+import { shardIcon, bagPicture, skillIcon } from './skillicons.js';
 import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
 import { big, clay } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
@@ -15,7 +15,7 @@ import { stageOfLevel } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 
-export const DRAWS = ['bag', 'staff', 'fine', 'stock'];
+export const DRAWS = ['bag', 'skill', 'staff', 'fine'];
 // the show, in ms after the tap
 const BURST_AT = 760, DEAL_AT = 900, TURN_AFTER = 420, TURN_EVERY = 130, PRIZE_WAIT = 420;
 const GUARD_MS = 350;            // the tap that skips the show must not close it as well
@@ -23,21 +23,23 @@ const HURRY_MS = 700;            // taps that follow a skip or a close this quic
 const ROWS_OF_TEN = [3, 4, 3];
 
 export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo }) {
-  const { collection, daily, staff } = plus, { BAG, SKILLS, LOOKS, LOOK_SLOTS, RARITY_NAMES, WHOLE_PIECES } = plus.powers;
-  const { GRADES, MATERIALS, CRATE, HIRE, MANY } = staff;
+  const { collection, daily, staff } = plus, { BAG, SHARD_DRAW, SKILLS, SKILL_ORDER, LOOKS, LOOK_SLOTS } = plus.powers;
+  const { GRADES, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
   const trades = () => Object.keys(getSave().shops).length > 0;
-  const percent = (n) => `${n}%`, lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
+  const lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
   const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`第 ${levelNumber(data, at.stageId, at.index)} 关开`; };
   const shopFrom = () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.levelsIn(data.STAGE_ORDER[0]) - 1)} 关开`);
+  // what a row says: how much is missing till the next thing, a picture and a few words
+  const till = (icon, missing) => (missing ? [icon, t`还差 ${missing}`] : [icon, h('b', { class: 'nt-up' }, t('可以升级'))]);
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
   const person = (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.staffName(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
   const hiring = (how, faces) => ({
-    pay: how, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: shopFrom,
+    pay: how, ticket: HIRE[how].ticket, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: shopFrom,
     cost: (count) => staff.hireCost(collection.drawPrice(getSave(), data), count, how),
     act: (count) => { const res = on.hireStaff(count, how); return res.ok ? { ...res, gifts: res.list } : res; },
-    tile: (one) => (one.kind ? KINDS.bag.tile(one) : person(one)), about: () => staffAbout(how),
+    tile: (one) => (one.kind ? KINDS.bag.tile(one) : person(one)),
   });
 
   /* --------------------------------------------------------------- the kinds */
@@ -45,10 +47,11 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const KINDS = {
     bag: {
       name: t('福袋'), picture: bagPicture, icon: bagPicture,
-      inside: () => [clay('coin'), ingredientIcon(data, icons, 'prawn'), shardIcon('freeze'), lookPart('enamel'), lookPart('apron')],
+      inside: () => [clay('coin'), pieceIcon('wok'), pieceIcon('outfit'), lookPart('enamel'), lookPart('apron')],
       closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
-      cost: (count) => collection.bagCost(getSave(), count, data),
+      pay: 'ticket', ticket: BAG.ticket, cost: (count) => count,
       free: () => collection.bagOpen(getSave(), data) && daily.openingState(getSave(), data, on.now()).ready && daily.OPENING.bags,
+      sure: () => { const { ready, left } = daily.openingState(getSave(), data, on.now()); const near = collection.gearNear(getSave(), (slot) => plus.hero.gearState(getSave(), slot).next?.ready); return [near && till(pieceIcon(near.slot), near.missing), !ready && left > 0 && [t`明天再送 ${daily.OPENING.bags} 个`]].filter(Boolean); },
       act: (count) => on.openBags(count), actFree: () => on.takeOpening(),
       tile(gift) {
         switch (gift.kind) {
@@ -56,45 +59,30 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
           case 'card': return { icon: ingredientIcon(data, icons, gift.ingredient), name: `${ingredientName(data, gift.ingredient)} ×${gift.count}`, prize: 0 };
           case 'look': return { icon: lookPart(gift.look), name: LOOKS[gift.look].name, prize: 2 };
           case 'pieces': return gift.whole ? { icon: lookPart(gift.whole), name: `${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`, prize: 2 } : { icon: pieceIcon(gift.slot), name: `${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`, prize: 0 };
-          case 'staff': return person(gift);
-          case 'stock': return { icon: stockIcon(gift.id), name: `${MATERIALS[gift.id].name} ×${gift.count}`, prize: 0 };
           default: return { icon: shardIcon(gift.skill), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: 0 };
         }
       },
-      about: bagAbout,
     },
-    staff: { name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
-    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`${left.star} 抽内必得`, letter(4)], [t`${left.look} 抽内必得`, t('时装')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
-    stock: {
-      name: t('建材'), picture: () => clay('e_yard'), icon: () => clay('e_yard'),
-      inside: () => ['m_brick', 'm_wood', 'm_tile', 'm_neon', 'coin'].map(clay),
-      closed: shopFrom, cost: (count) => staff.dealOf(CRATE.price * collection.drawPrice(getSave(), data), count),
-      act: (count) => on.buyCrates(count),
-      tile: (gift) => (gift.coins ? { icon: clay('coin'), name: `+${big(gift.coins)}`, prize: 0 } : { icon: stockIcon(gift.id), name: `${MATERIALS[gift.id].name} ×${gift.count}`, prize: gift.id === 'neon' ? 1 : 0 }),
-      about: stockAbout,
+    skill: {
+      name: t('技能碎片'), picture: () => skillIcon('boost'), icon: () => shardIcon('freeze'),
+      inside: () => SKILL_ORDER.map((id) => shardIcon(id)),
+      closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()), full: () => !collection.skillsGrowing(getSave(), data).length && t('都满级了'),
+      pay: 'gems', ticket: SHARD_DRAW.ticket, cost: collection.shardCost,
+      sure: () => collection.skillsGrowing(getSave(), data).slice(0, 2).map(({ id, missing }) => till(shardIcon(id), missing)),
+      act: (count) => on.drawShards(count),
+      // a whole card shows the skill itself in the colour of the card, and what it turned into
+      tile: (gift) => ({ icon: gift.grade === undefined ? shardIcon(gift.skill) : h('i', { class: `nd-skill nt-g${gift.grade}` }, skillIcon(gift.skill)), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: gift.size ?? 0 }),
     },
+    staff: { sure: () => { const near = staff.mergeState(getSave()).slice(0, 2).map(({ grade, have, need }) => ({ grade, missing: Math.max(0, need - have) })).sort((a, b) => a.missing - b.missing)[0]; return near.missing ? [[letter(near.grade), t`还差 ${near.missing}`, glyph('next'), letter(near.grade + 1)]] : [[letter(near.grade), glyph('next'), letter(near.grade + 1), h('b', { class: 'nt-up' }, t('可以合成'))]]; }, name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
+    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`再 ${left.star} 抽`, letter(4)], [t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
   };
 
   /* ----------------------------------------------------------- behind the ! */
-  const odds = (rows) => h('ul', { class: 'nd-odds' }, rows.map(([icon, name, what, share]) => h('li', null, h('i', { class: 'nt-i' }, icon), h('b', null, name), h('span', null, what), h('em', null, share))));
-  const range = ([lo, hi]) => (lo === hi ? String(lo) : `${lo}–${hi}`);
-  const noMoney = () => h('p', { class: 'nt-s' }, t('只用游戏里的金币，不用真钱。一次抽 10 个打九折，关卡越后面价钱越高。')), noMoneyGems = () => h('p', { class: 'nt-s' }, t('只用玩游戏拿到的钻石，不用真钱。一次抽 10 个打九折。'));
-  function bagAbout() {
-    const size = collection.bagSize(getSave(), data), { odds: parts, coinSizes } = BAG, sum = coinSizes.reduce((n, { weight }) => n + weight, 0);
-    return [odds([
-      ...coinSizes.map(({ name, weight }, i) => [coinIcon(), i ? t`金币${name}` : t('金币小包'), range(size.coins[i]), percent((parts.coins * weight) / sum)]),
-      [shardIcon('freeze'), t('技能碎片'), `×${range(size.shards)}`, percent(parts.shards)],
-      [pieceIcon('wok'), t('镬和时装的碎片'), `×${range(BAG.pieces)}`, percent(parts.pieces)], [lookPart('enamel'), t('整件镬或时装'), RARITY_NAMES[1], percent(parts.look)],
-      [staffIcon({ grade: 1, face: 7 }), t('员工'), t`最高 ${GRADES[2].letter} 级`, percent(parts.staff)], [clay('e_yard'), t('建材'), '×1–3', percent(parts.stock)],
-    ]), h('p', null, t`一次抽 10 个，金币最多 ${BAG.mostCoins} 个。开了店，才会抽到员工和建材；碎片都够了，就换成员工和建材。整件已经有了，就换成 ${WHOLE_PIECES} 片碎片。`), noMoney()];
-  }
-  function staffAbout(how) {
-    return [odds(GRADES.map(({ letter: sign, name, income, points }, grade) => [staffIcon({ grade, face: grade }), t`${sign} 级${name}`, `+${Math.round(income * 100)}%` + (points ? t`，属性 +${points}` : ''), percent(HIRE[how].odds[grade])]).filter((_, grade) => HIRE[how].odds[grade] > 0)),
-      h('p', null, t('+% 是看店时那间店每小时多赚的。同级员工可以合成高一级的，升谁可以自己选。')), how === 'gems' && h('p', null, t`连抽 ${HIRE.gems.sure.star} 次，必得一位 S 级；连抽 ${HIRE.gems.sure.look} 次，送一件基础时装，可以一路升级（已经有了，就送时装碎片 100 片）。`), how === 'gems' ? noMoneyGems() : noMoney()];
-  }
-  function stockAbout() {
-    return [odds(CRATE.odds.map(([inside, weight]) => [inside.coins ? coinIcon() : stockIcon(inside.id), inside.coins ? t('金币') : MATERIALS[inside.id].name, inside.coins ? range(inside.coins.map((share) => share * collection.drawPrice(getSave(), data))) : `×${inside.count}`, percent(weight)])),
-      h('p', null, t('扩建店面要用建材。')), noMoney()];
+  // of every draw one line: what is in it, and how often in a hundred
+  function chances() {
+    const people = (how) => HIRE[how].odds.map((share, grade) => share > 0 && [letter(grade), share]).filter(Boolean).reverse(), { odds } = BAG;
+    const lines = { skill: SHARD_DRAW.sizes.map(({ count, grade, weight }) => [h('span', { class: 'nd-times' }, grade === undefined ? shardIcon('freeze') : h('i', { class: `nd-skill nt-g${grade}` }, skillIcon('freeze')), h('em', null, `×${count}`)), weight]), bag: [[clay('coin'), odds.coins], [pieceIcon('wok'), odds.pieces], [lookPart('enamel'), odds.look]], staff: people('coins'), fine: people('gems') };
+    return h('ul', { class: 'nd-chance' }, DRAWS.map((kind) => h('li', null, h('b', null, KINDS[kind].name), h('div', null, lines[kind].map(([icon, share]) => h('span', null, h('i', null, icon), `${share}%`))))));
   }
 
   /* --------------------------------------------------------------- the show */
@@ -118,20 +106,23 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function skip() { clearTimeout(timer); while (steps.length) step(); }
   function clear() { clearTimeout(timer); steps = []; showing.className = 'nd-show nt-stay'; field.replaceChildren(); after.replaceChildren(); showing.querySelector('.nt-back')?.remove(); }
   function leave() { clear(); showing.hidden = true; render(); }
+  // 招聘券 pay for a draw as soon as there are enough of them for all of it
+  const onlyTickets = (kind) => KINDS[kind].pay === 'ticket', short = (kind, count, price) => (onlyTickets(kind) ? staff.stockOf(getSave(), KINDS[kind].ticket) < count : price > has(kind));
+  const byTicket = (kind, count) => !!KINDS[kind].ticket && (onlyTickets(kind) || staff.stockOf(getSave(), KINDS[kind].ticket) >= count);
   const inGems = (kind) => KINDS[kind].pay === 'gems', has = (kind) => getSave()[inGems(kind) ? 'gems' : 'coins'], coin = (kind) => pic(inGems(kind) ? 'gem' : 'coin', null);
-  const purseOf = (kind) => (inGems(kind) ? gemPill(getSave(), show) : coinPill(getSave()));
+  const purseOf = (kind) => (onlyTickets(kind) ? null : inGems(kind) ? gemPill(getSave(), show) : coinPill(getSave()));
   /** Under what came out: once more the same, or back to the rows. */
   function drawAfter() {
-    const { kind, count } = last, rule = KINDS[kind], price = rule.cost(count);
-    purse.replaceChildren(purseOf(kind));
-    const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (price > has(kind) ? ' is-off' : ''), type: 'button', onclick: () => draw(kind, count, again) }, t`再抽 ${count}`, coin(kind), big(price));
+    const { kind, count } = last, rule = KINDS[kind], ticket = byTicket(kind, count), price = ticket ? 0 : rule.cost(count);
+    purse.replaceChildren(...[purseOf(kind)].filter(Boolean));
+    const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (short(kind, count, price) ? ' is-off' : ''), type: 'button', onclick: () => draw(kind, count, again) }, t`再抽 ${count}`, ticket ? stockIcon(rule.ticket) : coin(kind), big(ticket ? count : price));
     after.replaceChildren(again); showing.querySelector('.nt-back')?.remove(); showing.append(goBack(leave));
   }
   function play(kind, count, gifts) {
     clear();
     last = { kind, count };
     idle.replaceChildren(KINDS[kind].picture());
-    purse.replaceChildren(purseOf(kind));
+    purse.replaceChildren(...[purseOf(kind)].filter(Boolean));
     showing.hidden = false;
     const tiles = gifts.map((gift) => KINDS[kind].tile(gift)), best = Math.max(...tiles.map(({ prize }) => prize));
     // where a card flies to from the middle of the show, in cards: ten lie in three rows
@@ -176,6 +167,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     sfx('error');
     shake(tapped);
     if (res?.reason === 'coins') toast(t`金币不够，还差 ${big(res.missing)}`);
+    else if (res?.reason === 'ticket') toast(t`福袋券不够，还差 ${res.missing} 张`);
     else if (res?.reason === 'gems') toast(t`还差 ${res.missing} 颗钻石`);
     else if (res?.reason === 'full') { toast(t('员工住满了，先去合成')); clear(); showing.hidden = true; turnTo('staff', { tab: 'merge' }); }
   }
@@ -187,20 +179,21 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
 
   /* --------------------------------------------------------------- the rows */
   function drawButton(kind, count, look, free = false) {
-    const rule = KINDS[kind], price = free ? 0 : rule.cost(count), button = h('button', { class: `nt-btn ${look} tk-on` + (price > has(kind) ? ' is-off' : ''), type: 'button', 'aria-label': free ? t`${rule.name}，免费抽 ${count} 个` : inGems(kind) ? t`${rule.name}，抽 ${count} 个，${price} 钻石` : t`${rule.name}，抽 ${count} 个，${price} 金币`, onclick: () => draw(kind, count, button, free) },
-      t`抽 ${count}`, free ? h('span', { class: 'nd-free' }, t('免费')) : [coin(kind), big(price)]);
+    const rule = KINDS[kind], ticket = !free && byTicket(kind, count), price = free || ticket ? 0 : rule.cost(count), button = h('button', { class: `nt-btn ${look} tk-on` + (!free && short(kind, count, price) ? ' is-off' : ''), type: 'button', 'aria-label': free ? t`${rule.name}，免费抽 ${count} 个` : ticket ? t`${rule.name}，抽 ${count} 个，用 ${count} 张券` : inGems(kind) ? t`${rule.name}，抽 ${count} 个，${price} 钻石` : t`${rule.name}，抽 ${count} 个，${price} 金币`, onclick: () => draw(kind, count, button, free) },
+      h('b', null, t`抽 ${count}`), free ? h('span', { class: 'nd-free' }, t('免费')) : ticket ? h('span', { class: 'nd-ticket' }, stockIcon(rule.ticket), count) : h('span', null, coin(kind), big(price)));
     return button;
   }
   function kindRow(kind) {
-    const rule = KINDS[kind], closed = rule.closed(), free = !closed && rule.free?.();
+    const rule = KINDS[kind], closed = rule.closed(), full = !closed && rule.full?.(), free = !closed && rule.free?.(), sure = closed || full ? [] : rule.sure?.() ?? [];
     return h('li', { class: `nt-card nd-row is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('i', { class: 'nd-row__pic' }, rule.picture()),
-      h('div', null, h('h2', null, rule.name, rule.most !== undefined && h('small', { class: 'nd-most' }, t('最高'), letter(rule.most)), info(rule.name, rule.about)), h('div', { class: 'nd-inside' }, rule.inside().map((one) => h('i', null, one)))),
-      h('div', { class: 'nd-row__go' }, closed ? h('p', { class: 'nd-when' }, glyph('lock'), closed) : [rule.sure && h('p', { class: 'nd-sure' }, rule.sure().map((part) => h('span', null, part))), drawButton(kind, 1, ''), free ? drawButton(kind, free, 'is-red', true) : drawButton(kind, MANY, 'is-gold')]));
+      h('div', null, h('h2', null, rule.name, rule.most !== undefined && h('small', { class: 'nd-most' }, t('最高'), letter(rule.most)), rule.ticket && staff.stockOf(getSave(), rule.ticket) > 0 && h('small', { class: 'nd-have' }, stockIcon(rule.ticket), big(staff.stockOf(getSave(), rule.ticket)))), h('div', { class: 'nd-inside' }, rule.inside().map((one) => h('i', null, one))),
+        sure.length > 0 && h('p', { class: 'nd-sure' }, sure.map((part) => h('span', null, part)))),
+      h('div', { class: 'nd-row__go' }, closed || full ? h('p', { class: 'nd-when' }, glyph(closed ? 'lock' : 'check'), closed || full) : [drawButton(kind, 1, ''), free ? drawButton(kind, free, 'is-red', true) : drawButton(kind, MANY, 'is-gold')]));
   }
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }
     const save = getSave();
-    put([top(t('抽卡'), { back: closeSheet, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)), skipBox())], dock(null));
+    put([top(t('抽卡'), { back: closeSheet, about: chances, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)), skipBox())], dock(null));
     if (params?.kind) el.querySelector(`[data-kind="${params.kind}"]`)?.scrollIntoView?.({ block: 'nearest' });
     icons.release?.();
   }

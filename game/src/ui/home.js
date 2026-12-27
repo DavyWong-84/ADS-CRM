@@ -34,7 +34,7 @@ export function createHome(ctx) {
 
   /** The level to play next: the first open one without a star, then the first without all three, then 不打烊. */
   function nextLevel() {
-    const open = stageIds.filter((id) => access(id).open).flatMap((id) => data.STAGES[id].levels.filter((_, i) => levelOpen(getSave(), unlockAll(), data.STAGES[id], i)));
+    const open = stageIds.filter((id) => access(id).open).flatMap((id) => data.STAGES[id].levels.filter((_, i) => levelOpen(getSave(), unlockAll(), data.STAGES[id], i, data)));
     const level = open.find((one) => starsOf(one) === 0) ?? open.find((one) => starsOf(one) < 3);
     if (level) return level;
     const { stageId } = stageOfLevel(data, open.at(-1).id);
@@ -271,7 +271,7 @@ export function createHome(ctx) {
     const lacks = next.needs.find(({ need, have }) => have < need);
     const act = !next.ready ? btn(t`头家 ${next.hero} 级`, { off: 'soft', go: () => { closeSheet(); ctx.turnTo('hero'); } })
       : !next.staff.ok ? btn(t`要 ${next.staff.need} 位员工`, { go: () => show('staff', { post: stageId }) })
-        : lacks ? btn(t('拿建材'), { go: () => { closeSheet(); ctx.turnTo('draw', { kind: 'stock' }); } })
+        : lacks ? btn(t('去闯关拿'), { go: () => on.toMap(stageId) })
           : price(next.cost, getSave().coins, () => improve(stageId), t('扩建'));
     return h('li', { class: 'nh-grow' }, h('span', { class: 'nt-pic' }, clay('e_roof')),
       h('div', { class: 'nt-text' }, h('b', null, t`扩建到 ${shop.level + 1} 级`), h('span', null, t('每小时 '), then(big(shop.hour), big(next.hour)), next.seat && h('b', { class: 'nt-up' }, t('+1 员工位'))),

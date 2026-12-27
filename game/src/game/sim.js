@@ -356,6 +356,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   let packetsLeft = powers?.packet?.perLevel ?? 0;
   let packetsMissed = 0;      // customers in a row who could have left one and did not
   const isOn = (skill) => state.skills !== null && state.skills.on[skill] > 0;
+  const turned = (skill) => powers?.skills[skill]?.turns ?? {};       // what its levels 20, 40, 60 and 80 added (powers.js)
+  let held = 0;               // seconds in which nobody loses patience, after 凉茶
   const times = (what) => (state.happening && happening[what]) || 1;      // what comes by changes this, so many times
   for (const station of stage.stations) {
     const count = loadout.slots[station.type] ?? station.base;
@@ -391,7 +393,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   function addHeat(delta) {
     if (state.fever > 0) return;   // the meter is spent by the fever itself
-    const value = Math.min(1, Math.max(0, roundHeat(state.heat + delta)));
+    const value = Math.min(1, Math.max(0, roundHeat(state.heat + (delta > 0 && isOn('boost') ? delta * (turned('boost').heat ?? 1) : delta))));
     if (value === state.heat) return;
     emit('heat', { value, delta: roundHeat(value - state.heat) });
     state.heat = value;
@@ -452,7 +454,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   function losePatience(customer, seat, seconds) {
     if (customer.boss) return;                 // he has a bar of his own
-    if (state.flags.noPatience || isOn('freeze')) return;
+    if (state.flags.noPatience || isOn('freeze') || held > 0) return;
     customer.patience -= seconds * times('patience') / seat.patienceMax;
     if (customer.secret && customer.patience < powers.regulars.tellAt) reveal(customer);
     if (customer.patience > 0) return;
@@ -632,7 +634,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const mul = isOn('double') ? 2 : 1;
     seat.bill += price * mul * times('price') * (perfect ? times('perfect') : 1);
     seat.tips += price * TIP_RATE * customer.patience * (customer.boss ? boss.tip : data.CUSTOMER_TYPES[customer.type].tip) * loadout.tipMul
-      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * times('tip') * tipByTemper(customer, dish, perfect);
+      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * (mul > 1 ? turned('double').tip ?? mul : mul) * times('tip') * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
     dishes[dish.recipe] = (dishes[dish.recipe] ?? 0) + 1;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
@@ -765,6 +767,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
 
   function tickSkills(dt) {
     if (!state.skills) return;
+    held = Math.max(0, held - dt);
+    if (isOn('freeze') && turned('freeze').calm) for (const customer of state.customers) if (customer?.state === 'waiting' && !customer.boss) customer.patience = Math.min(1, customer.patience + turned('freeze').calm * dt);
     for (const id of Object.keys(state.skills.on)) {
       if (state.skills.on[id] === 0) continue;
       state.skills.on[id] = Math.max(0, state.skills.on[id] - dt);
@@ -833,6 +837,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         if (customer && customer.state === 'waiting' && !customer.boss) customer.patience = Math.min(1, customer.patience + value);
       }
       if (guestIn()) please(value);
+      held = turned('tea').hold ?? 0;
     } else {
       state.skills.on[id] = value;
     }
@@ -996,7 +1001,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         slot.perfect = true;
         slot.twice = loadout.twice > 0 && twiceDice() < loadout.twice;
         emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish), twice: slot.twice });
-      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze')) {
+      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze') && !(slot.helped === true && turned('helper').safe)) {
         const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
         slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow * state.perfectMul;

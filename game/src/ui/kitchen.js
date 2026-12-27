@@ -92,7 +92,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const dearer = (gain) => h('ul', { class: 'nt-card nk-dearer' }, gain.filter(({ recipe }) => known(recipe)).slice(0, 6).map(({ recipe, from, to }) => h('li', null, h('i', null, dish(recipe)), h('b', null, dishName(recipe)), h('span', null, then(rm(from), rm(to))))));
   /** The big guests who leave its cards: the furthest ones the player can reach first, then the next one along the road. */
   function sources(id) {
-    const all = sourcesOf(id, data).map((level) => { const { stage, stageId, index } = stageOfLevel(data, level.id); return { level, number: numberOf(level.id), open: access(stageId).open && levelOpen(getSave(), !!getSettings().unlockAll, stage, index) }; });
+    const all = sourcesOf(id, data).map((level) => { const { stage, stageId, index } = stageOfLevel(data, level.id); return { level, number: numberOf(level.id), open: access(stageId).open && levelOpen(getSave(), !!getSettings().unlockAll, stage, index, data) }; });
     const reached = all.filter(({ open }) => open), next = all.filter(({ open }) => !open);
     const rows = [...reached.slice(-2).reverse(), ...next].slice(0, 2);
     return h('ul', { class: 'nt-card nt-rows nk-from' }, rows.map(({ level, number, open }) => {
@@ -126,7 +126,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const priceOf = (id) => data.RECIPES[id].price + priceBonus(data, getSave(), stageOf(id), id) + collection.dishBonus(getSave(), id, data);
   function learned(id) {              // null, or the level it is sold from
     const stage = data.STAGES[stageOf(id)], first = stage.levels.findIndex(({ recipes }) => recipes.includes(id));
-    return levelOpen(getSave(), !!getSettings().unlockAll, stage, first) ? null : numberOf(stage.levels[first].id);
+    return levelOpen(getSave(), !!getSettings().unlockAll, stage, first, data) ? null : numberOf(stage.levels[first].id);
   }
   const order = (ids) => h('span', { class: 'nk-order' }, ids.map((id, i) => [i > 0 && h('i', { class: 'nt-then' }, '›'), h('i', null, food(id))]));
   const recipeRow = (id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open({ dish: id }) }, h('i', { class: 'nk-dish' }, dish(id)), h('div', { class: 'nt-text' }, h('b', null, dishName(id)), order(data.RECIPES[id].steps)), h('b', { class: 'nk-price' }, rm(priceOf(id))));

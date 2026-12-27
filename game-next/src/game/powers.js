@@ -14,41 +14,53 @@ import { t } from '../lang/lang.js';
 
 /* ----------------------------------------------------------------- skills */
 
-// A skill is owned for good from the level it appears in. Every level gives a free use of each
-// (FREE_USES); coins (`price`, before a level) and now and then a red packet give more. `values`
-// is what it does at level 1, 2, ... 15; shards of the same skill raise its level.
-const SECONDS = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 14];
+// A skill is owned for good from the level it appears in. Every level gives a free use of each (FREE_USES); coins (`price`, before a level) and now and
+// then a red packet give more. `values` is what it does at level 1, 2, ... 80; shards of the same skill raise its level: a little with every level, and
+// at 20, 40, 60 and 80 something more (`turns`; a second and a third free use come at 20 and 60). To the top takes about a year.
+export const SKILL_TOP = 80, SKILL_TURN = 20;
+/** The colour of a skill, as of staff: white, from 20 on green, blue, violet, and gold at 80. Red is kept for later levels. */
+export const skillGrade = (level) => Math.floor(level / SKILL_TURN);
+const grow = (from, to, unit) => Array.from({ length: SKILL_TOP }, (_, i) => Math.round((from + ((to - from) * i) / (SKILL_TOP - 1)) / unit) * unit).map((n) => Number(n.toFixed(3)));
+const SECONDS = grow(6, 14, 0.1);
 // No skill makes anything cook faster: only the 头家's own 敏捷 and the stoves of the shop do (hero.js).
-const PORTIONS = Array.from({ length: 15 }, (_, i) => i + 3);
-const percent = (share) => `${Math.round(share * 100)}%`;
+const percent = (share) => `${Math.round(share * 1000) / 10}%`;
+const MORE_TIME = { at: 80, plus: 3, say: () => t`多 ${3} 秒` };
 export const SKILLS = {
   freeze: {
     name: '冻结时间', short: '冻结', from: 'hawker-5', price: 40, values: SECONDS,
     line: (v) => t`时间停住 ${v} 秒：客人不会等急，熟了也不会烧焦，你照样可以煮。`, gain: (v) => t`${v} 秒`,
+    turns: [{ at: 40, calm: 0.01, say: () => t('停住时，客人的耐心慢慢回来') }, MORE_TIME],
   },
   boost: {
     name: '猛火', short: '猛火', from: 'hawker-13', price: 40, values: SECONDS,
     line: (v) => t`${v} 秒内火候全开：熟了的菜，几时端都算「刚刚好」。`, gain: (v) => t`${v} 秒`,
+    turns: [{ at: 40, heat: 1.5, say: () => t('猛火时，镬气涨快一半') }, MORE_TIME],
   },
   tea: {
-    name: '凉茶', short: '凉茶', from: 'hawker-17', price: 50, values: [0.4, 0.45, 0.5, 0.55, 0.6, 0.64, 0.68, 0.72, 0.76, 0.8, 0.84, 0.88, 0.92, 0.96, 1],
+    name: '凉茶', short: '凉茶', from: 'hawker-17', price: 50, values: grow(0.4, 1, 0.001),
     line: (v) => t`请每位客人喝一杯，耐心回 ${percent(v)}。`, gain: (v) => t`回 ${percent(v)}`,
+    turns: [{ at: 40, hold: 4, say: () => t`喝完 ${4} 秒内不会急` }, { at: 80, hold: 8, say: () => t`喝完 ${8} 秒内不会急` }],
   },
   double: {
     name: '双倍红包', short: '双倍', from: 'hawker-23', price: 60, values: SECONDS,
     line: (v) => t`${v} 秒内端上的菜，菜钱和小费都算两倍；点红包拿到的钱也两倍。`, gain: (v) => t`${v} 秒`,
+    turns: [{ at: 40, tip: 3, say: () => t('小费算三倍') }, MORE_TIME],
   },
   helper: {
-    name: '帮手', short: '帮手', from: 'hawker-26', price: 50, values: PORTIONS,
-    passive: { wait: 2.5, every: 6 },      // works by itself: on an order nobody has begun for so many seconds, and so many between two
-    line: (v) => t`带着就会自己帮忙，不用点：看到没人顾的单，替你下料、放上火，一关 ${v} 份。熟了你来端。`, gain: (v) => t`${v} 份`,
+    name: '帮手', short: '帮手', from: 'hawker-26', price: 50, values: grow(3, 17, 1),
+    passive: { wait: 2.5, every: grow(7, 4, 0.01) },      // works by itself: on an order nobody has begun for so many seconds, and so many between two (at every level)
+    line: (v) => t`带着就会自己帮忙，不用点：看到没人顾的单，替你下料、放上火，一关 ${v} 份。熟了你来端。`, gain: (v, level) => t`${v} 份，每 ${SKILLS.helper.passive.every[level - 1]} 秒 1 份`,
+    turns: [{ at: 20, plus: 2, say: () => t`多帮 ${2} 份` }, { at: 40, wait: 1.5, say: () => t('早 1 秒动手') }, { at: 60, plus: 4, say: () => t`多帮 ${4} 份` }, { at: 80, safe: true, say: () => t('他放上火的菜不会焦') }],
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
-// Shards to go from level 1 to 2, 2 to 3, ... 14 to 15 (363 in all). The first steps come quickly;
-// the shards are rare: red packets and bags hold few, a player who only cooks ends near level 2.
-export const SHARDS_FOR_LEVEL = [4, 6, 8, 10, 13, 16, 20, 24, 29, 34, 40, 46, 53, 60];
-export const FREE_USES = [1, 8, 15];              // the levels at which a skill comes along once, twice, three times
+// Shards to go from level 1 to 2, 2 to 3, ... 79 to 80: about 13000 in all. Whoever plays and sweeps all his stamina has five skills at 20 after a week, at 40
+// after six, at 60 after five months, at 80 after a year; without the cards it is 40 after four months and 60 after a year (tools/freeplayer.cjs).
+export const SHARDS_FOR_LEVEL = Array.from({ length: SKILL_TOP - 1 }, (_, i) => Math.round(3 + 0.0339 * (i + 1) ** 2.2));
+export const FREE_USES = [1, 20, 60];             // the levels at which a skill comes along once, twice, three times
+export const ONCE_MORE = () => t('每关多带 1 次');
+// The level of a save from when 15 was the top: the one that does as much.
+export const SKILL_WAS = [1, 11, 16, 21, 26, 31, 36, 41, 45, 50, 55, 60, 65, 70, 80];
 export const BRING = 1;                           // so many skills come along into a level, one more with a 月卡 (cards.js)
 export const MAX_EXTRA_USES = 2;                  // of one skill, bought before one level
 
@@ -177,31 +189,30 @@ export const GEAR_MAX_LEVEL = 30;
 export const GEAR_PIECES = [10, 10, 12, 12, 14, 14, 16, 16, 18, 20, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50];
 export const WHOLE_PIECES = 10;
 /** What the step into a kind asks of the 头家: his level and points of his own in the slot's `attr`. */
+export const GEAR_FOUND = { chance: 0.3, upTo: 10 };       // a piece in three levels out of ten, up to level 10 (collection.js findPieces)
 export const GEAR_NEEDS = { 1: { level: 5 }, 10: { level: 30, points: 25 }, 20: { level: 60, points: 50 } };
 
 /* ------------------------------------------------------------- lucky bags */
 
-// Bought with the coins of the game only. The odds are shown to the player as they are here.
+// Bought with the coins of the game only.
 // The bags grow with the shop: an evening in the restaurant earns ten times what the stall does,
-// so a bag there costs more and holds more (`sizes`, by the venue the shop has grown into).
+// so a bag there costs more and holds more coins.
 export const BAG = {
   from: 'hawker-7',
-  // What one bag costs, by the round of ten levels the player has come to. Nothing limits how many are
-  // drawn but the coins, so the prices are set by a player who puts all he has into them (tools/simtest.cjs --life).
+  ticket: 'bagTicket',                         // a bag is opened for 福袋券 only, never for coins or 钻石
+  // What a draw for coins goes by, and the coins inside a bag, by the round of ten levels the player has come to (collection.js drawPrice).
   prices: [200, 400, 800, 1000, 1500, 2000, 3000, 5000, 7000, 9000, 12000, 15000],
-  odds: { coins: 40, shards: 18, pieces: 24, staff: 8, stock: 8, look: 2 },   // percent; look: a whole one, always 普通; staff, stock: as the other two draws give them, once a venue trades (coins before)
+  odds: { coins: 50, pieces: 48, look: 2 },   // percent; look: a whole one, always 普通. Neither staff nor building materials nor shards of skills: each has a draw of its own
   mostCoins: 5,                                // of ten that are drawn together
   // the coins inside, as shares of the price: a little back most of the time, now and then the big one.
-  // On average about two fifths of the price comes back, so bags never pay for themselves
   coinSizes: [{ name: '小包', weight: 70, share: [0.2, 0.6] }, { name: '中包', weight: 25, share: [0.88, 1.28] }, { name: '大奖', weight: 5, share: [3.88, 3.88] }],
-  sizes: {
-    hawker: { shards: [2, 4] },
-    kopitiam: { shards: [2, 4] },
-    daichow: { shards: [3, 5] },
-    restaurant: { shards: [4, 7] },
-  },
-  pieces: [2, 5],                              // of a wok or of clothes, whatever the size of the shop
+  pieces: [1, 3],                              // of a wok or of clothes, whatever the size of the shop
 };
+/**
+ * 技能碎片 has a draw of its own, for 技能碎片券 or 钻石: loose shards of one skill that can still grow, or a whole card of it, white or green (`grade`), which
+ * turns into shards because he has the skill already. About seven shards a draw.
+ */
+export const SHARD_DRAW = { gems: 60, ten: 540, ticket: 'shardTicket', sizes: [{ count: 5, weight: 75 }, { count: 10, grade: 0, weight: 20 }, { count: 30, grade: 1, weight: 5 }] };
 
 /* ----------------------------------------------------------------- lesson */
 

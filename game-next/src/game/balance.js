@@ -10,8 +10,8 @@
 //   - Three stars ask twice what two ask, two twice what one asks. What they ask depends on the number
 //     of the level in the whole game (its place on the road), never on how many levels there are: new
 //     venues change nothing about the old ones.
-//   - Fifteen venues of three rounds, one venue after the other: 40 levels, then 75, then 90 in each: 1285 levels,
-//     three new ones a day. Level 100 with the tenth venue, level 150 with the last. A new venue starts from
+//   - Fifteen venues of three rounds, one venue after the other: 40 levels, then 75, then 90 in each: 1285 levels.
+//     Level 100 with the tenth venue after a year, level 150 with the last. The level of the 头家 opens them (levelsOpen). A new venue starts from
 //     venuePlan(n); then the robot players try it and say what its stars must be: `node tools/simtest.cjs --suggest`.
 
 /* -------------------------------------------------------------- the road */
@@ -35,19 +35,34 @@ export const bossLevels = (stageId) => roundEnds(stageId).flatMap((end, round, e
 // So many dishes come up in one level at the most, by the place of the venue on the road: one more with each venue, four for good.
 export const DISHES_AT_ONCE = [2, 3, 4];
 export const dishesAtOnce = (venue) => DISHES_AT_ONCE[Math.min(venue, DISHES_AT_ONCE.length - 1)];
-export const NEW_LEVELS_A_DAY = 3;                               // the first venue in 13 days, the second in 25, the others in 30 each
-/** The day (0 = the first) on which the ordinary player comes to level `n` of the game, counted from the very first. */
-export const dayOf = (n) => (n - 1) / NEW_LEVELS_A_DAY;
-export const DAILY_XP = 660;                                     // of an ordinary player: about 32 levels and all daily tasks, an hour
 const CAP_FIRST = 100, CAP_STEP = 10, CAP_FROM = 10;              // up to 100 for all; every venue finished from the tenth on opens ten more
-const DAYS_TO_CAP = levelsBefore(CAP_FROM + 1) / NEW_LEVELS_A_DAY;  // the tenth venue finished: nine months
+// Level 100, and with it the end of the tenth venue, takes a year (Davy): of somebody who has both cards, cooks an hour a day, buys all the
+// stamina of the day and leaves none of it. Who pays nothing needs well over twice as long. Measured with tools/freeplayer.cjs.
+export const DAYS_TO_CAP = 365;
+export const NEW_LEVELS_A_DAY = levelsBefore(CAP_FROM + 1) / DAYS_TO_CAP;
+/** The day (0 = the first) on which this player comes to level `n` of the game, counted from the very first. */
+export const dayOf = (n) => (n - 1) / NEW_LEVELS_A_DAY;
+/** The experience this player gets in a day, by his level: in the first weeks there is less to sweep and less to buy. */
+const XP_A_DAY = [[1, 1500], [8, 2400], [18, 3600], [30, 4000], [60, 3700], [100, 3450]];
+export const xpADay = (level) => { const i = XP_A_DAY.findIndex(([at]) => at >= level); if (i <= 0) return XP_A_DAY.at(i)[1]; const [a, u] = XP_A_DAY[i - 1], [b, v] = XP_A_DAY[i]; return u + ((v - u) * (level - a)) / (b - a); };
 /** The highest level the 头家 can have with so many venues finished. */
 export const levelCap = (venuesDone) => Math.min(MAX_LEVEL, CAP_FIRST + CAP_STEP * Math.max(0, venuesDone - CAP_FROM + 1));
 /** Days it takes from one level to the next: quicker than quick at first, then ever slower and never a sudden wall. From 100 on ten to a venue. */
 export function daysFor(level) {
-  if (level >= CAP_FIRST) return endsOf(CAP_FROM).at(-1) / NEW_LEVELS_A_DAY / CAP_STEP;
+  if (level >= CAP_FIRST) return (DAYS_TO_CAP * (2 * CAP_FIRST - 3)) / (CAP_FIRST - 1) ** 2 + (level - CAP_FIRST) * 0.12;       // as slow as the last one before, and slower
   return DAYS_TO_CAP * ((level / (CAP_FIRST - 1)) ** 2 - ((level - 1) / (CAP_FIRST - 1)) ** 2);
 }
+/**
+ * So many levels of the whole game are open to a 头家 of this level: quick hands alone do not run through a venue in two days, and
+ * every step up opens something. A dozen from the start, a little ahead of the pace above all the way, the tenth venue whole at 100.
+ */
+export function levelsOpen(level) {
+  if (level >= CAP_FIRST) return levelsBefore(CAP_FROM + 1) + Math.round(((level - CAP_FIRST) * endsOf(CAP_FROM).at(-1)) / CAP_STEP);
+  const way = (level - 1) / (CAP_FIRST - 1);
+  return Math.min(levelsBefore(CAP_FROM + 1), Math.floor(12 + 70 * way * (1 - way) + levelsBefore(CAP_FROM + 1) * way * way));
+}
+/** The level of the 头家 that opens level `n` of the whole game. */
+export function opensAt(n) { let level = 1; while (level < MAX_LEVEL && levelsOpen(level) < n) level++; return level; }
 /** What a finished level brings: more for more stars, a little even when it failed, extra the first time. */
 export const PLAY_XP = { base: 8, star: 4, first: 20, endlessMax: 12 };
 

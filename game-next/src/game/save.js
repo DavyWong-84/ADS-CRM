@@ -4,14 +4,16 @@
 
 import { cleanFace, cleanMet } from './portrait.js';
 import { stageOpen } from './growth.js';
-import { incomeShare, CHARACTER_ORDER } from './hero.js';
+import { incomeShare, CHARACTER_ORDER, heroLevel, keepLevel } from './hero.js';
 import { STAFF_ATTRS } from './staff.js';
-import { levelsIn } from './balance.js';
+import { levelsIn, levelsBefore, levelsOpen, opensAt } from './balance.js';
+import { SKILL_WAS } from './powers.js';
 import { freshGuard, readGuard, readLearned } from './guard-data.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
 const SAVE_VERSION = 1;
+const PACE = 2;               // 1: level 100 in nine months and every next level open at once; 2: a year, and the level of the 头家 opens them
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
 
 // How an upgrade effect value joins the loadout (see data.js UPGRADES).
@@ -33,6 +35,8 @@ export function defaultSave() {
     layouts: {},     // per venue, how the counter is set out (layouts.js)
     opened: [],      // venues that stay open by an earlier rule (growth.js keepOpened); null in a save that has not been asked yet
     road: levelsIn(),     // levels the longest venues had when the save was last brought up to date (growth.js keepOpened)
+    pace: PACE,      // which road to level 100 its experience is counted by (keepPace)
+    ahead: 0,        // levels open to him beyond what his level opens: he had come further before that was the rule
     // skills, cards, looks and records (collection.js)
     kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
     hero: { who: null, xp: 0, spent: {}, talent: 1, face: null },                  // hero.js; who: null until one of the four is chosen
@@ -100,6 +104,8 @@ function readSave(text) {
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));
   save.layouts = cleanMap(raw.layouts, word);
   save.road = count(raw.road) ?? 10;
+  save.pace = count(raw.pace) ?? 1;
+  save.ahead = count(raw.ahead) ?? 0;
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
     for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed', 'guests']) save.kit[key] = cleanMap(raw.kit[key], count);
@@ -275,11 +281,41 @@ export function buyUpgrade(save, stageId, upgradeId, data) {
 /* ----------------------------------------------------------------- levels */
 
 // The stages that are built, in the order the player meets them.
+/** The number of a level in the whole game, 1 = the very first. */
+export const numberInGame = (data, stageId, index) => levelsBefore(data.STAGE_ORDER.indexOf(stageId) + 1) + index + 1;
+/** The level the 头家 must reach before this one opens; 0 when his is enough or it has been passed. */
+export function levelGate(save, data, stageId, index) {
+  const n = numberInGame(data, stageId, index);
+  if (save.settings.unlockAll || (save.stars[data.STAGES[stageId].levels[index].id] ?? 0) > 0 || levelsOpen(heroLevel(save).level) + save.ahead >= n) return 0;
+  return opensAt(n - save.ahead);
+}
+/** Is this level of an open venue open? */
+export function levelOpen(save, unlockAll, stage, index, data) {
+  return unlockAll || ((index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1) && !levelGate(save, data, stage.levels[index].id.replace(/-\d+$/, ''), index));
+}
+/** The levels that a step up of the 头家 opens: { from, to } as { stageId, index }, or null. */
+export function openedBy(save, data, before, after) {
+  const road = data.STAGE_ORDER.filter((id) => data.STAGES[id]?.levels?.length).flatMap((stageId) => data.STAGES[stageId].levels.map((_, index) => ({ stageId, index })));
+  const from = levelsOpen(before) + save.ahead, to = Math.min(road.length, levelsOpen(after) + save.ahead);
+  return to > from ? { from: road[from], to: road[to - 1], count: to - from } : null;
+}
+/** For a save from before that: the 头家 keeps his level, and the levels he has come to stay open, with a few more. True when the save was changed. */
+export function keepPace(save, data, old = false) {
+  if (save.pace >= PACE) return false;
+  keepLevel(save, old);
+  const last = Math.max(0, ...data.STAGE_ORDER.filter((id) => data.STAGES[id]?.levels?.length).flatMap((stageId) => data.STAGES[stageId].levels.map(({ id }, index) => (save.stars[id] > 0 ? numberInGame(data, stageId, index) : 0))));
+  const venues = (save.opened ?? []).filter((id) => data.STAGES[id]?.levels?.length).map((id) => numberInGame(data, id, 0));       // open by an earlier rule, not played yet
+  save.ahead = last || venues.length ? Math.max(0, last + 5 - levelsOpen(heroLevel(save).level), ...venues.map((n) => n - levelsOpen(heroLevel(save).level))) : 0;
+  for (const [id, level] of Object.entries(save.kit.skillLv)) save.kit.skillLv[id] = SKILL_WAS[Math.min(Math.max(level, 1), SKILL_WAS.length) - 1];
+  save.pace = PACE;
+  return true;
+}
+
 const builtStages = (data) => data.STAGE_ORDER.map((stageId) => data.STAGES[stageId]).filter(Boolean);
 
 /**
- * When a stage opens: growth.js stageOpen. Inside an open stage the first level is always
- * open, each next one needs a star on the one before.
+ * When a stage opens: growth.js stageOpen. Each level needs a star on the one before and the level of the
+ * 头家 that opens it (levelGate); what has been passed once stays open.
  * The "unlock everything" setting (for looking around) opens every level there is.
  */
 export function isUnlocked(save, levelId, data) {
@@ -289,7 +325,7 @@ export function isUnlocked(save, levelId, data) {
     if (index < 0) continue;
     if (save.settings.unlockAll) return true;
     if (!stageOpen(save, stageId, data)) return false;
-    return index === 0 || (save.stars[stage.levels[index - 1].id] ?? 0) >= 1;
+    return levelOpen(save, false, stage, index, data);
   }
   return false;
 }

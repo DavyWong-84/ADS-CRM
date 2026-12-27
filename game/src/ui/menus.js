@@ -41,7 +41,7 @@ export function createMenus(ctx) {
   const unlockAll = () => ctx.getSettings().unlockAll === true;
   const starsOf = (levelId) => getSave().stars[levelId] ?? 0;
   const accessOf = (stageId) => stageAccess(data, getSave(), unlockAll(), stageId);
-  const isLevelOpen = (stage, index) => levelOpen(getSave(), unlockAll(), stage, index);
+  const isLevelOpen = (stage, index) => levelOpen(getSave(), unlockAll(), stage, index, data);
   const nextIn = (stage) => stage.levels.findIndex((level, i) => isLevelOpen(stage, i) && starsOf(level.id) === 0);
   const knownStage = (stageId) => {
     if (stageId && data.STAGES[stageId]) return stageId;

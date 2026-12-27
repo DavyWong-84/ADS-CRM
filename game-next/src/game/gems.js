@@ -3,7 +3,6 @@
 // what real money will buy one day: nothing is connected to a payment. Before that is done: 钻石 that were bought must not
 // be drawn with, or the draw has to be cleared for it first (a game of chance for money, by law of many countries).
 import { giveReward, rewardOf, buySnack, snacksLeft, today, STAMINA } from './daily.js';
-import { openSkills, skillInfo } from './collection.js';
 import { gearState, heroLevel } from './hero.js';
 import { swapWorth, cardExtras } from './cards.js';
 
@@ -11,7 +10,6 @@ import { swapWorth, cardExtras } from './cards.js';
 // sold here too: its price, its amount and its count for the day are those of the rule there.
 export const GEM_GOODS = [
   { id: 'stamina', name: '体力便当', gems: STAMINA.snack.gems, reward: { stamina: STAMINA.snack.gives }, snack: true },
-  { id: 'shards', name: '技能碎片', gems: 60, reward: { shards: 6 }, needs: 'skill' },
   { id: 'wok', name: '镬碎片', gems: 60, reward: { pieces: ['wok', 6] }, needs: 'wok' },
   { id: 'outfit', name: '时装碎片', gems: 60, reward: { pieces: ['outfit', 6] }, needs: 'outfit' },
 ];
@@ -39,9 +37,7 @@ export function swapCoins(save, now) {
 // 49.90 = 3280, 99.99 = 6480; the first time a pack is bought it brings three times as much.
 export const GEM_PACKS = [{ id: 'small', gems: 60 }, { id: 'middle', gems: 330 }, { id: 'large', gems: 980 }];
 
-const useful = (save, data, needs) => (!needs ? true
-  : needs === 'skill' ? openSkills(save, data).some((id) => skillInfo(save, id).need !== null)
-    : !!gearState(save, needs).next);
+const useful = (save, needs) => !needs || !!gearState(save, needs).next;
 
 /**
  * The shelf: [{ id, name, gems, reward, open, short, left, over }]; open: of use to this player now, short:
@@ -50,14 +46,14 @@ const useful = (save, data, needs) => (!needs ? true
 export const gemGoods = (save, data, now) => GEM_GOODS.map(({ id, name, gems, reward, needs, snack }) => {
   const left = snack ? snacksLeft(save, now) : null;
   return {
-    id, name, gems, open: useful(save, data, needs), short: Math.max(0, gems - save.gems), left, over: left === 0,
+    id, name, gems, open: useful(save, needs), short: Math.max(0, gems - save.gems), left, over: left === 0,
     reward: { ...rewardOf(save, data, reward), pieces: reward.pieces ?? null },
   };
 });
 
 export function buyGood(save, data, now, id, random) {
   const good = GEM_GOODS.find((one) => one.id === id);
-  if (!good || !useful(save, data, good.needs)) return { ok: false, reason: 'closed' };
+  if (!good || !useful(save, good.needs)) return { ok: false, reason: 'closed' };
   if (good.snack) {
     const res = buySnack(save, data, now);
     return res.ok ? { ok: true, gems: res.gems, got: [{ kind: 'stamina', count: res.stamina }] } : res;

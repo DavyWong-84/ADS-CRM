@@ -138,12 +138,9 @@ export function jokerIcon(id = 'jokerA') {
   pic.style.setProperty('--grade', id === 'jokerS' ? JOKER_GOLD : JOKER_COLOUR);
   return pic;
 }
-const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest' };
+const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', hire: 'hire', hireTop: 'hiretop', shardTicket: 'shardticket', bagTicket: 'fubag' };
 export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : CLAY_STOCK[id] ? clayPicture(CLAY_STOCK[id]) : picture('tkl-svg', STOCK_ART[id]()));
 
-/** 建材包: a wooden crate. */
-export const crateIcon = () => picture('tkl-svg', shape('M5 15H43V41H5Z', '#D9A45B', 2.4) + line('M5 23.700H43M5 32.300H43', '#A86B35', 2) + shape('M5 15L11 8H37L43 15Z', '#EBC078', 2.4)
-  + shape('M19 20H29V36H19Z', '#B97B3E', 2) + line('M24 20V36', INK, 1.6));
 /** 经营: a clipboard with ticks. */
 export const manageIcon = () => picture('tkl-svg', shape('M9 8H39A2.500 2.500 0 0 1 41.500 10.500V41A2.500 2.500 0 0 1 39 43.500H9A2.500 2.500 0 0 1 6.500 41V10.500A2.500 2.500 0 0 1 9 8Z', '#FFF4DC', 2.4) + shape('M17 4.500H31V11.500H17Z', GOLD, 2.2)
   + line('M12.500 20L15.500 23L20.500 17M12.500 31L15.500 34L20.500 28', JADE, 2.8, 'stroke-linecap="round" stroke-linejoin="round"') + line('M25 20.500H35.500M25 31.500H35.500', INK, 2.4, 'stroke-linecap="round"'));

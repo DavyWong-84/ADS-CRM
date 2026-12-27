@@ -13,11 +13,11 @@
 //   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, WHOLE_PIECES, BAG, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SKILL_TOP, SKILL_TURN, SHARDS_FOR_LEVEL, FREE_USES, ONCE_MORE, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, GEAR_FOUND, WHOLE_PIECES, BAG, SHARD_DRAW, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
 import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
-import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, draft, anyMaterial, STAFF_NAMES, PERKS, MATE } from './staff.js';
+import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 import { AMA, amaIn } from './grandma.js';
@@ -86,14 +86,22 @@ export function bringSkill(save, id) {
 
 const freeUses = (level) => FREE_USES.filter((from) => level >= from).length;       // (a passive skill grows by its value alone)
 
-/** { level, max, value, next, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
+const withMore = (value, plus) => Number((value + plus).toFixed(3));
+/** What comes at the next of the levels 20, 40, 60, 80: { at, say } or null. */
+export function turnAfter(id, level) {
+  const at = (Math.floor(level / SKILL_TURN) + 1) * SKILL_TURN, turn = SKILLS[id].turns.find((one) => one.at === at);
+  return at > SKILL_TOP ? null : { at, say: turn ? turn.say() : ONCE_MORE() };
+}
+/** { level, max, value, next, turns (what 20, 40 … added, for the kitchen), nextTurn, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
 export function skillInfo(save, id) {
   const { values } = SKILLS[id];
   const level = Math.min(Math.max(save.kit.skillLv[id] ?? 1, 1), values.length);
   const need = level < values.length ? SHARDS_FOR_LEVEL[level - 1] : null;
   const shards = save.kit.shards[id] ?? 0;
+  const turns = SKILLS[id].turns.filter(({ at }) => level >= at), plus = (from) => SKILLS[id].turns.reduce((most, { at, plus: more }) => (more && from >= at ? more : most), 0);
   return {
-    level, max: values.length, value: values[level - 1], next: need === null ? null : values[level],
+    level, max: values.length, value: withMore(values[level - 1], plus(level)), next: need === null ? null : withMore(values[level], plus(level + 1)),
+    turns: Object.assign({}, ...turns.map(({ at, plus: more, say, ...rest }) => rest)), nextTurn: turnAfter(id, level),
     uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
   };
 }
@@ -211,34 +219,28 @@ const roundOpen = (save, data) => {
 };
 /** What everything that is drawn for coins goes by (bags; staff and materials: staff.js): the price of one bag now. */
 export const drawPrice = (save, data) => BAG.prices[Math.min(BAG.prices.length - 1, roundOpen(save, data))];
-/** The bags sold now: { price, coins, shards }: the coins inside go with the price, the rest with the venue. */
+/** The bags sold now: { price, coins }: the coins inside go with the price. */
 export function bagSize(save, data) {
   const price = drawPrice(save, data), tens = (share) => Math.max(10, Math.round((price * share) / 10) * 10);
-  const coins = BAG.coinSizes.map(({ share: [lo, hi] }) => (lo === hi ? [tens(lo) - 2, tens(lo) - 2] : [tens(lo), tens(hi)]));     // 388, 778: a lucky number
-  return { price, coins, ...BAG.sizes[data.STAGE_ORDER.filter((id) => stageOpen(save, id, data)).at(-1)] };
+  return { price, coins: BAG.coinSizes.map(({ share: [lo, hi] }) => (lo === hi ? [tens(lo) - 2, tens(lo) - 2] : [tens(lo), tens(hi)])) };     // 388, 778: a lucky number
 }
+/** The gear that is nearest to its next level: { slot, missing (pieces, 0 = it can rise: `ready`, hero.js gearState) }; null when all of it is at the top or waits for the 头家. */
+export const gearNear = (save, ready) => Object.keys(LOOK_SLOTS).filter((slot) => gearLevel(save, slot) < GEAR_PIECES.length).map((slot) => ({ slot, missing: Math.max(0, GEAR_PIECES[gearLevel(save, slot)] - (save.kit.pieces[slot] ?? 0)) })).filter(({ slot, missing }) => missing > 0 || ready(slot)).sort((a, b) => a.missing - b.missing)[0] ?? null;
 export const bagCost = (save, count, data) => dealOf(bagSize(save, data).price, count);
 
 // Pieces a slot can still use, after those the player has.
 const piecesMissing = (save, slot) => GEAR_PIECES.slice(gearLevel(save, slot)).reduce((sum, n) => sum + n, 0) - (save.kit.pieces[slot] ?? 0);
 
-// One thing out of a bag. What the player has no use for any more becomes something he always has: one of the staff or
-// materials, as their own draws give them. `coins`: false when there were enough of them among the ten.
+// One thing out of a bag. What the player has no use for any more he gets all the same: it waits for what comes with an update.
+// `coins`: false when there were enough of them among the ten.
 function openBag(save, data, random, coins = true) {
-  const bag = bagSize(save, data), growing = Object.keys(LOOK_SLOTS).filter((slot) => piecesMissing(save, slot) > 0), learning = neededSkills(save, data).some((id) => skillInfo(save, id).need !== null), trading = Object.keys(save.shops).length > 0;
-  let kind = pickWeighted(coins ? BAG.odds : { ...BAG.odds, coins: 0 }, random);
-  if (kind === 'pieces' || kind === 'look') kind = growing.length ? kind : trading ? 'staff' : 'shards';
-  if (kind === 'shards' && !learning) kind = trading ? 'stock' : 'coins';
-  if ((kind === 'staff' || kind === 'stock') && !trading) kind = coins ? 'coins' : growing.length ? 'pieces' : 'shards';
-  if (kind === 'staff') { const [one] = draft(save, random, 1); if (one) return { kind, grade: one.grade, face: one.face, count: 1, booked: true }; kind = 'stock'; }     // the house is full
-  if (kind === 'stock') { return { kind, ...anyMaterial(random) }; }
-
+  const bag = bagSize(save, data), growing = Object.keys(LOOK_SLOTS).filter((slot) => piecesMissing(save, slot) > 0), drawn = pickWeighted(coins ? BAG.odds : { ...BAG.odds, coins: 0 }, random);
+  const kind = drawn === 'look' && !growing.length ? 'pieces' : drawn;
   if (kind === 'coins') {
     const size = Number(pickWeighted(Object.fromEntries(BAG.coinSizes.map(({ weight }, i) => [i, weight])), random));
     return { kind, size, amount: between(bag.coins[size], random) };
   }
-  if (kind === 'shards') return shardGift(save, data, random, between(bag.shards, random));
-  const slot = pick(growing, random);
+  const slot = pick(growing.length ? growing : Object.keys(LOOK_SLOTS), random);
   if (kind === 'pieces') return { kind, slot, count: between(BAG.pieces, random) };
   // a whole one is always 普通; whoever has it gets its pieces
   const look = Object.keys(LOOKS).find((id) => LOOKS[id].slot === slot && LOOKS[id].rarity === 1);
@@ -264,14 +266,53 @@ export function keepGift(save, gift) {
   if (gift.kind === 'ticket') save.delivery.tickets += gift.count;
 }
 
-/** Opens 1 or 5 bags; free = without paying (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
+/** Opens 1 or 10 bags for 福袋券; free = without any (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
 export function openBags(save, count, data, random, { free = false } = {}) {
-  const cost = free ? 0 : bagCost(save, count, data);
-  if (save.coins < cost) return { ok: false, reason: 'coins', missing: cost - save.coins };
-  save.coins -= cost;
+  const cost = free ? 0 : count, have = stockOf(save, BAG.ticket);
+  if (have < cost) return { ok: false, reason: 'ticket', missing: cost - have };
+  if (cost) addStock(save, BAG.ticket, -cost);
   const gifts = [], enough = Math.ceil((count * BAG.mostCoins) / 10);
   for (let i = 0; i < count; i++) {
     const gift = openBag(save, data, random, count < 5 || gifts.filter(({ kind }) => kind === 'coins').length < enough);
+    keepGift(save, gift);
+    gifts.push(gift);
+  }
+  return { ok: true, gifts };
+}
+
+/**
+ * The first wok and the first clothes are raised with what is found in the levels, played or swept, until they are at the top of 普通; what comes after is
+ * a matter of the bags. The one that lies behind is found first. @returns {object[]} gifts, booked
+ */
+export function findPieces(save, random, times = 1) {
+  const found = {}, rest = (slot) => (gearLevel(save, slot) ? GEAR_PIECES.slice(gearLevel(save, slot), GEAR_FOUND.upTo).reduce((sum, n) => sum + n, 0) - (save.kit.pieces[slot] ?? 0) : 0);
+  for (let i = 0; i < times; i++) {
+    if (random() >= GEAR_FOUND.chance) continue;
+    const slot = Object.keys(LOOK_SLOTS).filter((one) => rest(one) > 0).sort((a, b) => rest(b) - rest(a))[0];
+    if (!slot) break;
+    keepGift(save, { kind: 'pieces', slot, count: 1 });
+    found[slot] = (found[slot] ?? 0) + 1;
+  }
+  return Object.entries(found).map(([slot, count]) => ({ kind: 'pieces', slot, count }));
+}
+
+/* ---------------------------------------------------------- 技能碎片 */
+
+/** The skills that can still grow: { id, missing (shards till the next level, 0 = it can rise now), rest (till the top) }, the nearest first. */
+export const skillsGrowing = (save, data) => openSkills(save, data).map((id) => {
+  const { level, need, shards } = skillInfo(save, id);
+  return { id, missing: need === null ? null : Math.max(0, need - shards), rest: SHARDS_FOR_LEVEL.slice(level - 1).reduce((sum, n) => sum + n, 0) - shards };
+}).filter(({ missing, rest }) => missing !== null && rest > 0).sort((a, b) => a.missing - b.missing);
+export const shardCost = (count) => (count === 10 ? SHARD_DRAW.ten : count * SHARD_DRAW.gems);
+/** Draws shards, 1 or 10 times: for 技能碎片券 when there are enough of them for all, or else for 钻石; nothing is taken when no skill can use any. */
+export function drawShards(save, count, data, random) {
+  if (!skillsGrowing(save, data).length) return { ok: false, reason: 'max' };
+  const ticket = stockOf(save, SHARD_DRAW.ticket) >= count, cost = ticket ? 0 : shardCost(count), gifts = [];
+  if (save.gems < cost) return { ok: false, reason: 'gems', missing: cost - save.gems };
+  if (ticket) addStock(save, SHARD_DRAW.ticket, -count); else save.gems -= cost;
+  for (let i = 0; i < count; i++) {
+    const growing = skillsGrowing(save, data).map(({ id }) => id), size = Number(pickWeighted(Object.fromEntries(SHARD_DRAW.sizes.map(({ weight }, n) => [n, weight])), random));
+    const gift = { kind: 'shards', skill: pick(growing.length ? growing : openSkills(save, data), random), count: SHARD_DRAW.sizes[size].count, size, ...(SHARD_DRAW.sizes[size].grade !== undefined && { grade: SHARD_DRAW.sizes[size].grade }) };
     keepGift(save, gift);
     gifts.push(gift);
   }
@@ -298,6 +339,8 @@ function lacking(save, id) {
   const levels = Object.values(save.shops).map(({ lv }) => lv + 1), needs = (levels.length ? levels : [2]).flatMap(needsOf);
   return needs.reduce((sum, one) => sum + (one.id === id ? one.need : 0), 0) - stockOf(save, id);
 }
+/** What the next steps of the player's shops still ask for: [{ id, missing }], the most first; [] before there is a shop. */
+export const lackingNow = (save, ids) => (Object.keys(save.shops).length ? ids.map((id) => ({ id, missing: lacking(save, id) })).filter(({ missing }) => missing > 0).sort((a, b) => b.missing - a.missing) : []);
 function chestGift(save, slot, part, data, random) {
   if (part.coins) return { kind: 'coins', amount: Math.max(10, Math.round((slot.levels.at(-1).stars[2] * part.coins) / 10) * 10) };
   if (part.shards) return shardGift(save, data, random, part.shards);
@@ -403,8 +446,8 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
   if (!skills.length && !tempers.length && !packets && !ama) return null;
   return {
     skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
-      const { uses, value } = skillInfo(save, id);
-      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value, ...(SKILLS[id].passive && { passive: SKILLS[id].passive }) }];
+      const { level: grown, uses, value, turns } = skillInfo(save, id), { passive } = SKILLS[id];
+      return [id, { uses: uses + Math.min(bought[id] ?? 0, MAX_EXTRA_USES), value, turns, ...(passive && { passive: { wait: turns.wait ?? passive.wait, every: passive.every[grown - 1] } }) }];
     })),
     tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
     nerve: tempers.length ? NERVE : 0,

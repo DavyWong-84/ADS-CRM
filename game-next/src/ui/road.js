@@ -8,6 +8,7 @@ import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { roundStart, bossLevels } from '../game/balance.js';
 import { shopPicture } from './townplan.js';
+import { levelGate } from './venues.js';
 import { t } from '../lang/lang.js';
 
 const PIC = 'assets/road/', WIDE = 900, STEP = 400, SWAY = 200;      // px of the street's picture: its width, from stop to stop, how far the road swings
@@ -31,13 +32,15 @@ export function createRoad(ctx, of) {
   const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(400 - Math.round(p * 10) + z); return node; };
   const start = (level) => { if (walking()) return; clearTimeout(timer); show('intro', { level }); };
 
+  /** The level the 头家 needs for a stop of an open venue whose turn has come; 0 when it is not that. */
+  const gateOf = (stageId, stage, i) => (of.accessOf(stageId).open && (i === 0 || of.starsOf(stage.levels[i - 1].id) > 0) ? levelGate(getSave(), data, stageId, i) : 0);
   /** A stop of the road: passed (its stars), the one to play, or still to come. */
   function plate(stageId, stage, i, now) {
-    const level = stage.levels[i], stars = of.starsOf(level.id), open = of.isLevelOpen(stage, i), number = levelNumber(data, stageId, i), done = stars > 0;
+    const level = stage.levels[i], stars = of.starsOf(level.id), open = of.isLevelOpen(stage, i), number = levelNumber(data, stageId, i), done = stars > 0, gate = !open && gateOf(stageId, stage, i);
     return place(h('button', { class: `nw-stop tk-on ${now ? 'is-now' : done ? 'is-done' : open ? 'is-open' : 'is-ahead'}`, type: 'button', 'data-i': i, 'aria-label': t`第 ${number} 关 ${level.name}` + (open ? '' : t('（未解锁）')),
-      onclick: () => { if (walking()) return; if (open) start(level); else { sfx('tap'); toast(t('先在上一关拿到一颗星')); } } },
+      onclick: () => { if (walking()) return; if (open) start(level); else { sfx('tap'); toast(gate ? t`头家 ${gate} 级，就开 ${number}` : t('先在上一关拿到一颗星')); } } },
       h('b', null, String(number)), done && !now && h('span', { class: 'nw-stars' }, [0, 1, 2].map((k) => h('i', { class: k < stars ? 'is-on' : '' }, glyph('star')))),
-      bossAt(stageId).has(i + 1) && !done && !now && h('u', null, glyph('flame'))), i);
+      gate ? h('em', null, glyph('lock'), t`${gate} 级`) : bossAt(stageId).has(i + 1) && !done && !now && h('u', null, glyph('flame'))), i);
   }
 
   /** What three levels bring together: a decoration for the shop, later a chest. */
@@ -102,12 +105,12 @@ export function createRoad(ctx, of) {
     render({ stageId, walk: to = 0, then = null } = {}) {
       this.leave();
       const id = of.knownStage(stageId), stage = data.STAGES[id], access = of.accessOf(id), save = getSave(), count = stage.levels.length, have = staminaState(save, data, on.now()).have;
-      const next = !access.open ? 0 : to || of.nextIn(stage), furthest = Math.max(next, access.open ? of.nextIn(stage) : 0), now = next < 0 ? count - 1 : next, last = Math.min(count - 1, Math.max(now, furthest) + AHEAD), level = stage.levels[now];
+      const next = !access.open ? 0 : to || of.nextIn(stage), wait = next < 0 ? stage.levels.findIndex(({ id: one }) => of.starsOf(one) === 0) : -1, furthest = Math.max(next, wait, access.open ? of.nextIn(stage) : 0), now = next >= 0 ? next : wait > 0 ? wait - 1 : wait === 0 ? 0 : count - 1, last = Math.min(count - 1, Math.max(now, furthest) + AHEAD), level = stage.levels[now];
       const stops = [], stars = stage.levels.reduce((sum, one) => sum + of.starsOf(one.id), 0);
       for (let i = last; i >= 0; i--) stops.push(plate(id, stage, i, access.open && i === next));
       const gifts = !access.open ? [] : rowOf(id).map((one) => ({ one, end: stage.levels.indexOf(one.slot.levels.at(-1)) })).filter(({ end }) => end <= last).map(({ one, end }) => gift(one, id, end));
       const chapters = [1, 2].filter((turn) => roundStart(id, turn) - 1 <= last).map((turn) => chapter(id, turn));
-      const at = next < 0 ? count : now, end = at >= count - 1 ? grown(id, count + 1.1) : null;       // everything passed: he stands behind the last stop
+      const at = next < 0 && wait < 0 ? count : now, end = at >= count - 1 ? grown(id, count + 1.1) : null;       // everything passed: he stands behind the last stop
       const you = access.open ? person(level) : null, road = h('div', { class: 'nw-street', style: { '--stops': Math.max(last, at) + (end ? 2.45 : 1.25) } }, h('i', { class: 'nw-pave', style: { 'background-image': `url("${PIC}${id}.webp")` } }), chapters, gifts, stops, end, you);
       const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), price = cost('bolt', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
       price.classList.toggle('is-short', have < STAMINA.level);
@@ -124,7 +127,7 @@ export function createRoad(ctx, of) {
         h('div', { class: 'nt-foot nw-foot' },
           access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && tool('clock', endless.name, () => start(endless)), tool('shop', t('装饰'), () => show('myshop', { stageId: id }))),
           !access.open ? main(t`回${access.need.name}`, () => show('map', { stageId: access.need.stageId }))
-            : next >= 0 ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
+            : next >= 0 || wait > 0 ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
           access.open && h('nav', { class: 'nh-side nw-tools is-right' }, tool('map', t('地图'), () => show('journey')), tool('e_learn', t('菜谱'), () => on.openRecipes(id)), tool('kitchen', t('厨具'), () => on.openShop(id), of.canBuy(id) ? t('金币够买新的升级') : null))),
         goBack(() => on.toHome(), { label: t('回主页') }),
       ].filter(Boolean));

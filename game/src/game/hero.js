@@ -4,7 +4,7 @@
 //   save.hero { who: 'mei', xp: 1250, spent: { strength: 6 } }
 //
 // The numbers (what a point does, where it ends, the road to level 100) are in balance.js.
-import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DECOR_POINTS, COOK_FLOOR, DAILY_XP, PLAY_XP, TALENT, TALENT_STEPS, daysFor, levelCap } from './balance.js';
+import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DECOR_POINTS, COOK_FLOOR, xpADay, PLAY_XP, TALENT, TALENT_STEPS, daysFor, levelCap } from './balance.js';
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { staffPoints, legendPowers } from './staff.js';
 import { ownedDecor, venuesDone } from './growth.js';
@@ -59,7 +59,7 @@ export const DECOR_ATTR = {
 
 const roundXp = (xp) => (xp < 100 ? Math.max(5, Math.round(xp / 5) * 5) : Math.round(xp / 10) * 10);
 /** XP_NEXT[n]: experience from level n to n + 1. */
-export const XP_NEXT = Array.from({ length: MAX_LEVEL }, (_, level) => (level === 0 ? 0 : roundXp(daysFor(level) * DAILY_XP)));
+export const XP_NEXT = Array.from({ length: MAX_LEVEL }, (_, level) => (level === 0 ? 0 : roundXp(daysFor(level) * xpADay(level))));
 
 export function playXp({ stars = 0, first = false, endless = false, served = 0 }) {
   if (endless) return PLAY_XP.base + Math.min(PLAY_XP.endlessMax, Math.floor(served / 5));
@@ -276,14 +276,17 @@ export function addHero(loadout, save, data) {
   return loadout;
 }
 
-// Days from one level to the next as they were while a venue had thirty levels and a hundred was the end of everything.
-const daysOnce = (level) => (level < 50 ? 30 * ((level / 49) ** 2 - ((level - 1) / 49) ** 2) : level < 70 ? 1.22 + (level - 50) * 0.034 : level < 80 ? 2.1 + (level - 70) * 0.12 : level < 90 ? 3.1 : 3.25);
+// Days from one level to the next as they were before, at 660 experience a day: while a venue had thirty levels and a hundred was the end of
+// everything (`old`), and then while a hundred took nine months of an ordinary player.
+const ONCE = 660, daysOnce = (level) => (level < 50 ? 30 * ((level / 49) ** 2 - ((level - 1) / 49) ** 2) : level < 70 ? 1.22 + (level - 50) * 0.034 : level < 80 ? 2.1 + (level - 70) * 0.12 : level < 90 ? 3.1 : 3.25);
+const daysThen = (level) => (835 / 3) * ((level / 99) ** 2 - ((level - 1) / 99) ** 2);
 /** For saves from then: the level stays what it was, and so does the way already gone in it. True when the save was changed. */
-export function keepLevel(save) {
+export function keepLevel(save, old) {
+  const days = old ? daysOnce : daysThen, need = (level) => roundXp(days(level) * ONCE);
   let into = save.hero.xp, level = 1;
-  for (let need; level < FIRST_CAP && into >= (need = roundXp(daysOnce(level) * DAILY_XP)); level++) into -= need;
+  for (; level < FIRST_CAP && into >= need(level); level++) into -= need(level);
   if (!(save.hero.xp > 0)) return false;
-  save.hero.xp = xpFor(level) + (level < FIRST_CAP ? Math.floor((into / roundXp(daysOnce(level) * DAILY_XP)) * XP_NEXT[level]) : 0);
+  save.hero.xp = xpFor(level) + (level < FIRST_CAP ? Math.floor((into / need(level)) * XP_NEXT[level]) : 0);
   return true;
 }
 

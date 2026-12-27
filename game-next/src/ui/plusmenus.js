@@ -35,11 +35,11 @@ export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plu
     { from: PACKET.from, picture: helpPicture(packetIcon()), title: t('红包：快点拿'), text: t('上菜够快，客人偶尔会留红包。里面有小费和技能碎片，运气好还有技能。') },
     { from: GREET.from, picture: helpPicture(h('span', { class: 'tks-helpsay' }, GREET.name)), title: t('客人等久了，喊一声'), text: GREET.line },
     { from: REGULARS.from, picture: helpPicture(heart(), h('span', { class: 'tks-helpsay' }, t('老样子'))), title: t('熟客：记得爱吃什么'), text: REGULARS.line },
-    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和后厨'), text: t`金币可以抽福袋。技能碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级；大客人留下食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
+    { from: BAG.from, picture: helpPicture(bagIcon()), title: t('福袋和后厨'), text: t`福袋用福袋券抽，每天和每周的宝箱有送。技能碎片用技能碎片券抽，每天的最后一个宝箱和美食中心有送；碎片够了，技能升级，最高 ${SKILLS.freeze.values.length} 级，每 20 级多一个变化；大客人留下食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。镬和时装的碎片，在「头家」里用。` },
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
+  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), tickets: t('四种券各 +10'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
   const { el, put } = page('is-over'), tryout = {
     el,
     render() {

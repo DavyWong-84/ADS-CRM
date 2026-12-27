@@ -21,7 +21,7 @@ import { CARD_IDS, turnOn } from './cards.js';
 
 /**
  * What a code brings, all of it optional:
- *   reward      a reward table of daily.js giveReward: gems, stamina (up to STAMINA.most), bag (opened at once) ...
+ *   reward      a reward table of daily.js giveReward: gems, stamina (up to STAMINA.most), bag (福袋券) ...
  *   coins       coins as a plain number (`coins` of a reward table would be counted in lucky bags)
  *   everySkill  shards for each skill of the game, open or not
  *   everyCard   cards for each ingredient of the venues that are open
@@ -38,12 +38,12 @@ const CODES = [
   // and four shops to the level a 头家 of 60 can build
   {
     id: 'tester1', hash: '1j0g12u4rai',
-    reward: { gems: 30000, stamina: 500, bag: 50 },
+    reward: { gems: 30000, stamina: 500 },
     coins: 1000000,
-    everySkill: 400,
+    everySkill: 13100,
     everyCard: 40,
     pieces: { wok: 800, outfit: 800 },
-    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2 },
+    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50 },
     staff: [
       [4, 'keeper'], [4, 'buyer'], [3, 'keeper'], [3, 'runner'], [3, 'buyer'], [2, 'keeper'], [2, 'runner'], [2, 'buyer'],
       [1, 'keeper'], [1, 'runner'], [0, 'runner'], [0, 'buyer'],
@@ -93,7 +93,7 @@ export function redeem(save, data, now, random, text) {
 
   const result = { ok: true, id: code.id, gifts: [] };
   const keep = (gift) => { keepGift(save, gift); result.gifts.push(gift); };
-  // first what opens things, so that the bags below are opened by the player he is from now on
+  // first what opens things: the cards below are of all that is open
   if (code.unlockAll && save.settings.unlockAll !== true) { save.settings.unlockAll = true; result.unlocked = true; }
   if (code.allTrade) {
     save.seen.allTrade = true;
@@ -106,9 +106,8 @@ export function redeem(save, data, now, random, text) {
     result.level = { from, to };
   }
 
-  const { bag = 0, ...plain } = code.reward ?? {};
   const had = staminaState(save, data, now).have;
-  const given = giveReward(save, data, now, random, plain), filled = staminaState(save, data, now).have - had;
+  const given = giveReward(save, data, now, random, code.reward ?? {}), filled = staminaState(save, data, now).have - had;
   // stamina ends at STAMINA.most: the gift says what was really added
   result.gifts.push(...given.flatMap((gift) => (gift.kind !== 'stamina' ? [gift] : filled > 0 ? [{ ...gift, count: filled }] : [])));
   if (code.cards) for (const id of CARD_IDS) turnOn(save, now, id);
@@ -118,7 +117,6 @@ export function redeem(save, data, now, random, text) {
   for (const [slot, count] of Object.entries(code.pieces ?? {})) keep({ kind: 'pieces', slot, count });
   for (const [id, count] of Object.entries(code.stock ?? {})) keep({ kind: 'stock', id, count });
   (code.staff ?? []).forEach(([grade, perk, own], turn) => { if (recruit(save, { grade, perk, face: own ?? turn % STAFF_NAMES.length })) result.gifts.push({ kind: 'staff', grade, count: 1 }); });
-  if (bag) result.gifts.push(...giveReward(save, data, now, random, { bag }));
   return result;
 }
 

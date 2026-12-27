@@ -20,7 +20,7 @@ const percent = (part) => `${Math.round(part * 1000) / 10}%`;
 export function createHeroPanel(ctx) {
   const { data, icons, on, plus, getSave, toast, sfx, dock, turnTo } = ctx, bag = createBag(ctx);
   const { hero, collection } = plus, { ATTRS, ATTR_ORDER } = hero;
-  const { LOOKS, LOOK_SLOTS, RARITY_NAMES, SKILLS, SKILL_ORDER, GEAR_NEEDS, BAG } = plus.powers;
+  const { LOOKS, LOOK_SLOTS, RARITY_NAMES, SKILLS, SKILL_ORDER, skillGrade, GEAR_NEEDS, BAG } = plus.powers;
   const SLOTS = Object.keys(LOOK_SLOTS);
   const { el, put } = page('np-hero');
   const look = (id, cls = null) => h('img', { class: cls, src: lookPicture(id, hero.figureOf(getSave())), alt: '', draggable: 'false', decoding: 'sync' });
@@ -124,7 +124,7 @@ export function createHeroPanel(ctx) {
   function skillTile(save, id) {
     if (!collection.openSkills(save, data).includes(id)) return h('div', { class: 'np-skill is-shut' }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, glyph('lock'), numberOf(SKILLS[id].from)));
     const { level, ready } = collection.skillInfo(save, id);
-    return h('button', { class: 'nt-card np-skill tk-on', type: 'button', 'aria-label': t`${SKILLS[id].name}，${level} 级`, onclick: () => open({ skill: id }) }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, t`${level} 级`), ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
+    return h('button', { class: `nt-card np-skill nt-g${skillGrade(level)} tk-on`, type: 'button', 'aria-label': t`${SKILLS[id].name}，${level} 级`, onclick: () => open({ skill: id }) }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, t`${level} 级`), ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
   }
 
   // Behind the 「！」: how the points work, and what everything comes to.
@@ -139,14 +139,14 @@ export function createHeroPanel(ctx) {
 
   /* ------------------------------------------------------------ the windows */
   const need = (ok, picture, text) => h('li', { class: ok ? 'is-done' : '' }, h('i', { class: 'nt-i' }, picture), h('span', null, text), glyph(ok ? 'check' : 'cross'));
-  const wayToBags = () => (collection.bagOpen(getSave(), data) ? btn(t('去抽'), { icon: 'cards', go: () => turnTo('draw', { kind: 'bag' }) }) : h('small', null, t`第 ${numberOf(BAG.from)} 关开福袋`));
+  const wayToDraw = (kind) => (collection.bagOpen(getSave(), data) ? btn(t('去抽'), { icon: 'cards', go: () => turnTo('draw', { kind }) }) : h('small', null, t`第 ${numberOf(BAG.from)} 关开抽卡`));
   const windowOf = (title, picture, note, inside, foot) => win(title, close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic' }, picture), h('div', null, h('h2', null, title), note)), inside], { foot, cls: 'np-window' });
 
   function gearWindow(slot) {
     const save = getSave(), state = hero.gearState(save, slot), { next, have, rarity } = state, worn = hero.wornLook(save, slot), asks = next && GEAR_NEEDS[next.level], { attr } = LOOK_SLOTS[slot];
     return windowOf(LOOKS[worn].name, look(worn), h('span', { class: `nt-tag np-r${rarity}` }, kindName(state)), [
       h('div', { class: 'np-goods' }, gives(state.gives, next?.gives).map(([name, now, more, up]) => h('div', { class: 'nt-card' }, h('small', null, name), h('span', null, up && more ? then(now, more) : h('b', { class: 'nt-up' }, now))))),
-      next && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, pieceIcon(slot)), h('div', null, progress(have, next.need, 'is-thin ' + (have >= next.need ? 'is-green' : '')), h('small', null, `${LOOK_SLOTS[slot].piece} ${have}/${next.need}`)), have < next.need && wayToBags()),
+      next && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, pieceIcon(slot)), h('div', null, progress(have, next.need, 'is-thin ' + (have >= next.need ? 'is-green' : '')), h('small', null, `${LOOK_SLOTS[slot].piece} ${have}/${next.need}`)), have < next.need && (state.level < plus.powers.GEAR_FOUND.upTo ? btn(t('去闯关拿'), { go: () => { closeSheet(); on.toMap(); } }) : wayToDraw('bag'))),
       asks && h('ul', { class: 'np-needs' }, asks.level && need(!next.missing?.level, clay('hat'), t`头家 ${asks.level} 级`), asks.points && need(!next.missing?.attr, attrIcon(attr), t`自己的${ATTRS[attr].name} ${asks.points} 点`)),
       heading(slot === 'wok' ? t('换一口镬') : t('换一套衣服'), h('span', null, t('只换样子'))),
       h('div', { class: 'np-looks' }, Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot).map((id) => {
@@ -163,11 +163,12 @@ export function createHeroPanel(ctx) {
   }
   function skillWindow(id) {
     const info = collection.skillInfo(getSave(), id), skill = SKILLS[id];
-    return windowOf(skill.name, skillIcon(id), h('span', { class: 'nt-tag' }, t`${info.level} 级`), [
+    return windowOf(skill.name, h('i', { class: `np-skillbig nt-g${skillGrade(info.level)}` }, skillIcon(id)), h('span', { class: 'nt-tag' }, t`${info.level} 级`), [
       h('p', { class: 'np-say' }, skill.line(info.value)),
-      h('div', { class: 'np-goods' }, h('div', { class: 'nt-card' }, h('small', null, t('效果')), h('span', null, info.need === null ? h('b', { class: 'nt-up' }, skill.gain(info.value)) : then(skill.gain(info.value), skill.gain(info.next)))),
+      h('div', { class: 'np-goods' }, h('div', { class: 'nt-card' }, h('small', null, t('效果')), h('span', null, info.need === null ? h('b', { class: 'nt-up' }, skill.gain(info.value, info.level)) : then(skill.gain(info.value, info.level), skill.gain(info.next, info.level + 1)))),
         !skill.passive && h('div', { class: 'nt-card' }, h('small', null, t('每关送')), h('span', null, info.nextUses > info.uses ? then(t`${info.uses} 次`, t`${info.nextUses} 次`) : h('b', null, t`${info.uses} 次`)))),
-      info.need !== null && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, shardIcon(id)), h('div', null, progress(info.shards, info.need, 'is-thin ' + (info.ready ? 'is-green' : '')), h('small', null, `${t('技能碎片')} ${info.shards}/${info.need}`)), !info.ready && wayToBags()),
+      info.nextTurn && h('div', { class: 'nt-card np-turn' }, h('i', { class: `np-dot nt-g${skillGrade(info.nextTurn.at)}` }), h('b', null, t`${info.nextTurn.at} 级`), h('span', null, info.nextTurn.say)),
+      info.need !== null && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, shardIcon(id)), h('div', null, progress(info.shards, info.need, 'is-thin ' + (info.ready ? 'is-green' : '')), h('small', null, `${t('技能碎片')} ${info.shards}/${info.need}`)), !info.ready && wayToDraw('skill')),
     ], info.need !== null && btn(t('升级'), { kind: 'red', cls: 'is-big np-wide', go: () => (info.ready ? raiseSkill(id) : (sfx('error'), toast(t`还差 ${info.need - info.shards} 片技能碎片`))), off: !info.ready && 'soft' }));
   }
   function resetWindow() {

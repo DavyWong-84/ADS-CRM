@@ -19,6 +19,8 @@ import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
 import { createDock } from './dock.js';
 import { stageOfLevel } from './venues.js';
+import { openedBy } from '../game/save.js';
+import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
 import { BRIGHT } from '../upcoming.js';
 import { t } from '../lang/lang.js';
@@ -148,12 +150,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   cheerBox.addEventListener('pointerdown', () => { endCheer(); holdTaps(); });       // the tap that sends it away does nothing else
   function levelUp(level, points) {
     clearTimeout(cheerTimer);
+    const opened = openedBy(save, data, level - points / plus.hero.POINTS_PER_LEVEL, level), codes = opened && [...new Set([opened.from, opened.to].map(({ stageId, index }) => levelNumber(data, stageId, index)))];
     const bits = prefersLessMotion() ? [] : Array.from({ length: 34 }, (_, i) => {
       const turn = (i / 34) * Math.PI * 2, out = 90 + ((i * 53) % 110);
       return h('i', { class: 'tk-levelup__bit', style: { background: CHEER_COLOURS[i % CHEER_COLOURS.length], '--x': `${Math.round(Math.cos(turn) * out)}px`, '--y': `${Math.round(Math.sin(turn) * out - 60)}px`, '--turn': `${(i * 131) % 720 - 360}deg`, 'animation-delay': `${(i % 6) * 28}ms` } });
     });
     cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
-      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`)));
+      h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`), codes && h('span', null, t`新开 ${codes.join(' ~ ')}`)));
     cheerBox.hidden = false;
     sfx('levelup');
     cheerTimer = setTimeout(endCheer, CHEER_MS);

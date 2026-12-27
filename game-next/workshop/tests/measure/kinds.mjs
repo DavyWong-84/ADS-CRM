@@ -1,0 +1,2 @@
+import * as d from '/tmp/claude-0/s/131350770848/scratchpad/next/game/src/game/guard-data.js';
+for (const n of [1,2,3,5,8,11,14,16,18,21,24,26,30,35,41,48,55,61,72,81,91,95,100]) { const s=d.sharesAt(n); console.log(n, d.kindsAt(n).map((id)=>d.KINDS[id].name+' '+(s[id]*100).toFixed(1)).join(', '), 'all', (Object.values(s).reduce((a,b)=>a+b,0)*100).toFixed(0), 'forms', d.formsAt(n), 'elites', d.elitesAt(n)); }

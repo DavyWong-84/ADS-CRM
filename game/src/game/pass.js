@@ -3,11 +3,11 @@
 // Pure rules, like the rest of game/: `now` in ms, `random` handed in.
 import { staminaState, spendStamina, STAMINA, clock } from './daily.js';
 import { canUse } from './cards.js';
-import { openSkills, shardGift, keepGift } from './collection.js';
+import { openSkills, shardGift, keepGift, findPieces } from './collection.js';
 import { sweepsLeft, wonOver, sweptLevel } from './guestbook.js';
 import { levelXp, addXp, incomeShare } from './hero.js';
 import { shopState, collect } from './business.js';
-import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
+import { errandsToday, freeStaff, sendOut, findMaterials, PERKS } from './staff.js';
 import { PACKET } from './powers.js';
 import { cameTo } from './save.js';
 
@@ -38,7 +38,7 @@ export function sweep(save, data, now, random, level, times, card = false) {
   if (!card && (!(count >= 1) || count > state.times)) return { ok: false, reason: 'stamina' };
   const base = level.stars[SWEEP.stars - 1], coins = (base + Math.round(base * incomeShare(save))) * count, found = new Map();
   const { inside, shards } = PACKET, all = Object.values(inside).reduce((sum, weight) => sum + weight, 0);
-  const note = (gift) => { const key = gift.kind + (gift.skill ?? gift.ingredient), same = found.get(key); if (same) same.count += gift.count; else found.set(key, { ...gift }); };
+  const note = (gift) => { const key = gift.kind + (gift.skill ?? gift.ingredient ?? gift.slot ?? gift.id), same = found.get(key); if (same) same.count += gift.count; else found.set(key, { ...gift }); };
   for (let i = 0; i < count; i++) {
     if (card) save.sweeps--; else spendStamina(save, data, now);
     for (let p = 0; p < SWEEP.packets; p++) {
@@ -48,7 +48,7 @@ export function sweep(save, data, now, random, level, times, card = false) {
       note(gift);
     }
   }
-  for (const gift of sweptLevel(save, data, now, random, level, count)) note(gift);
+  for (const gift of [...sweptLevel(save, data, now, random, level, count), ...findMaterials(save, data.STAGE_ORDER.find((id) => data.STAGES[id]?.levels?.some((one) => one.id === level.id)), random, count), ...findPieces(save, random, count)]) note(gift);
   save.coins += coins;
   const xp = levelXp(save, { stars: SWEEP.stars, first: false, endless: false, served: level.customers }) * count;
   addXp(save, xp);

@@ -5,9 +5,9 @@ import { h, glyph } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { page as newPage, goBack, top, btn, main, heading, progress, face, letter, plus as empty, win, pic, info, seg } from './neat.js';
 import { clay, big, facePicture } from './lifeparts.js';
-import { attrIcon, jokerIcon } from './lifeicons.js';
+import { attrIcon, stockIcon } from './lifeicons.js';
 import { countUp } from './bill.js';
-import { createGuardView, loadGuardArt, paintBoss, paintPlace } from './guardview.js';
+import { createGuardView, loadGuardArt, paintBoss, paintFoe, paintPlace } from './guardview.js';
 import { ATTRS, ATTR_ORDER } from '../game/hero.js';
 import { homeOf } from '../game/foodcourt.js';
 import { levelNumber } from '../game/growth.js';
@@ -21,11 +21,13 @@ const secs = (n) => t`${Math.round(n * 100) / 100} 秒`;
 
 /** @param {object} ctx  as for createMenus (menus.js) */
 export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getSave, getSettings, setSetting, plus, holdTaps = () => {} }) {
-  const { guard: rules, guardData: tables } = plus, { GUARD, TRAITS, KINDS, OPENS, FOOD, FEATS, ROLES, EVOLVES, SKILLS, SKILL_KINDS, STEPS, RARE, SHOP, FEES, EVENTS, ULTS } = tables, { GRADES } = plus.staff;
+  const { guard: rules, guardData: tables } = plus, { GUARD, TRAITS, KINDS, OPENS, FOOD, FEATS, ROLES, EVOLVES, SKILLS, SKILL_KINDS, stepOf, CHANGES, RARE, SHOP, FEES, EVENTS, ULTS } = tables, { GRADES } = plus.staff;
   const { el, put } = newPage('gd');
   const nameOf = (one) => (one.temp ? t('临时工') : plus.staff.staffName(one));
   const dishPic = (id) => (id === 'roti' ? stock('dish') : dishIcon(data, icons, plainDish(id)));
-  const roleTag = (id) => h('em', { class: 'gd-role', style: { '--c': ROLES[FOOD[id].role].hex } }, ROLES[FOOD[id].role].name);
+  const roleTag = (id) => h('em', { class: 'gd-role', style: { '--c': ROLES[FOOD[id].role].hex } }, FOOD[id].way ?? ROLES[FOOD[id].role].name);
+  /** Under the name of a dish: how far it reaches and how often it strikes. */
+  const reach = (id) => h('small', { class: 'gd-far' }, tables.attacks(id) && h('i', null, t('射程'), h('b', null, t`${tables.metres(FOOD[id].far)} 米`)), h('i', null, t('攻速'), h('b', null, t`${FOOD[id].every} 秒/次`)));
   const featTag = (id) => h('em', { class: 'gd-role is-feat', style: { '--c': FEATS[FOOD[id].feat].hex } }, FEATS[FOOD[id].feat].name);
   const lean = () => getSettings().effects === false;          // 特效 is turned off
 
@@ -39,12 +41,15 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
 
   const about = () => [
     t`全部自动：菜自己煮、自己找单子飞过去。点单子是帮忙：马上多飞一张小飞饼，那一圈单子多痛 ${percent(GUARD.aimed - 1)}；点空地没有影响。订单走进店里就是超时，信誉会掉，掉到 0 就输。`,
-    t('升级三张卡选一张。同一道菜的卡拿到 3、5、7、11 张就进化——专心加强一道，比什么都拿一点强得多。'),
-    t('单体：攻击高，一次打一单。范围：攻击低，一次打一片。飞饼是店里的普通攻击，一直都在。'),
-    t('暴击（金色大字）：出手慢，只有暴击的菜才会暴击。'),
-    t('燃烧（红）和熏（紫）：一直扣血，各叠各的层，可以两种一起扣。冰冻（蓝）：走得很慢。晕眩（星星）：站着不动。黑咖啡：看不到路，乱走。'),
+    t`升级三张卡选一张，卡上的数字是这道菜的第几张。拿到第 ${GUARD.focus[0]} 张、第 ${GUARD.focus[1]} 张，马上再送一次加强版三选一，也算一张。专心加强一道菜，后面的回合才守得住。`,
+    t('每一关来的单子都不一样，越后面种类越多；有些回合会变样：急单冲锋、四面包围、大单压阵、一拥而上。'),
+    t('打一单的攻击高，打一片的攻击低。飞饼是店里的普通攻击，一直都在。'),
+    t('射程：单子走进这个距离才出手；按住下面的菜，地上就亮出来。攻速：几秒打一次。'),
+    t('头家的等级也算：等级越高，所有攻击乘上去的倍数越大。'),
+    t('暴击（金色大字）：每道菜一开始都有 5%，三选一能加；燃烧一直扣的血不算。'),
+    t('燃烧（红）：一直扣血，可以叠层。冰冻（蓝）：走得很慢。龙卷风：把旁边的单吸过去。晕眩（星星）：站着不动。'),
     t('boss 头上出现圈圈时，马上点他：打中 3 下就能打断。'),
-    t`第 ${tables.FIRM} 关起的 boss 脚下有金圈，免疫控制：走慢、晕眩、看不到路都没用；攻击、燃烧和打断照样有效。`,
+    t`第 ${tables.FIRM} 关起的 boss 脚下有金圈，免疫控制：走慢、晕眩都没用；攻击、燃烧和打断照样有效。`,
     t('3 颗星：结束时信誉是满的（掉了再补回来也算）；2 颗：剩一半以上；1 颗：守住就有。'),
     t('连击 50：做菜快一成；100：订单走慢；150：有时多出一份；200：爆单！超时会从头算。'),
   ];
@@ -55,12 +60,16 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
   const place = () => { if (!painted) { painted = true; paintPlace(altar).catch(() => { painted = false; }); } return altar; };
   const newHere = (n) => Object.keys(OPENS).find((id) => OPENS[id] === n);
 
+  // the special orders of a stage, each with its face
+  const foesHere = (n) => Object.keys(tables.sharesAt(n)).sort((a, b) => tables.sharesAt(n)[b] - tables.sharesAt(n)[a]), faces_ = new Map();
+  const foePic = (id) => { let pic = faces_.get(id); if (!pic) { pic = h('canvas', { width: 96, height: 96 }); faces_.set(id, pic); paintFoe(pic, id).then(() => { for (const one of el.querySelectorAll(`canvas[data-foe="${id}"]`)) copy(one, pic); }).catch(() => faces_.delete(id)); } const one = h('canvas', { width: 96, height: 96, 'data-foe': id }); copy(one, pic); return one; };
+  const copy = (to, from) => { const c = to.getContext('2d'); c.clearRect(0, 0, 96, 96); c.drawImage(from, 0, 0); };
   function scene(save, n) {
     const boss = tables.bossOf(n), trait = TRAITS[tables.traitAt(n)], stars = rules.starsAt(save, n), fresh = newHere(n), last = rules.nextStage(save);
     const go = (by) => { const to = n + by; if (to < 1 || to > last) { sfx('error'); return; } sfx('tap'); stage = to; redo(); };
     return h('div', { class: 'gd-scene' }, place(), boss && bossFace(boss),
       h('div', { class: 'gd-scene__name' }, h('b', null, t`第 ${n} 关`), h('span', { class: 'gd-stars' }, [1, 2, 3].map((i) => h('i', { class: i <= stars ? 'is-on' : '' }, glyph('star'))))),
-      h('div', { class: 'gd-scene__facts' }, h('span', null, t`${tables.roundsAt(n)} 回合`), h('span', { class: 'is-trait' }, trait.name), boss && h('span', { class: 'is-boss' }, boss.name), tables.isFirm(boss) && h('span', { class: 'is-firm' }, t('免疫控制')), fresh && h('span', { class: 'is-new' }, KINDS[fresh].name)),
+      h('div', { class: 'gd-scene__facts' }, h('span', null, t`${tables.roundsAt(n)} 回合`), h('span', { class: 'is-trait' }, trait.name), boss && h('span', { class: 'is-boss' }, boss.name), tables.isFirm(boss) && h('span', { class: 'is-firm' }, t('免疫控制')), foesHere(n).length > 0 && h('button', { class: 'gd-kinds tk-on', type: 'button', 'aria-label': t('这一关的单'), onclick: () => window_('foes') }, foesHere(n).slice(0, 5).map((id) => foePic(id)), fresh && h('b', null, t('新')))),
       n > 1 && h('button', { class: 'gd-turn is-left tk-on', type: 'button', 'aria-label': t('上一关'), onclick: () => go(-1) }, glyph('back')), n < last && h('button', { class: 'gd-turn is-right tk-on', type: 'button', 'aria-label': t('下一关'), onclick: () => go(1) }, glyph('next')));
   }
   function steps(save, n) {
@@ -69,7 +78,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
   }
   function dishRow(save, n) {
     const menu = rules.menuOf(save, data, n), trait = tables.traitAt(n), slots = [...Array.from({ length: GUARD.attack }, (_, i) => menu.filter((id) => id !== tables.BASE && tables.attacks(id))[i] ?? null), ...Array.from({ length: GUARD.aid }, (_, i) => menu.filter((id) => !tables.attacks(id))[i] ?? null)];
-    return h('div', { class: 'gd-menu' }, slots.map((id, i) => (id ? h('button', { class: 'gd-dish tk-on' + (tables.attacks(id) ? '' : ' is-aid'), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { looked = null; window_('dish', { id }); } }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), roleTag(id), h('b', null, FOOD[id].name), FOOD[id].good?.includes(trait) && h('u', { role: 'img', 'aria-label': t('适合这一关') }, glyph('check')))
+    return h('div', { class: 'gd-menu' }, slots.map((id, i) => (id ? h('button', { class: 'gd-dish tk-on' + (tables.attacks(id) ? '' : ' is-aid'), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { looked = null; window_('dish', { id }); } }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), roleTag(id), h('b', null, FOOD[id].name), reach(id), FOOD[id].good?.includes(trait) && h('u', { role: 'img', 'aria-label': t('适合这一关') }, glyph('check')))
       : h('span', { class: 'gd-dish is-none' }, h('i', { class: 'gd-dish__pic' }, glyph('lock')), h('b', null, i < GUARD.attack ? t('还没学会') : t('辅助菜'))))));
   }
   function skillRow(save, n) {
@@ -108,16 +117,21 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
 
   /* ----------------------------------------------- the windows of the lobby */
 
-  const facts = (id) => { const d = FOOD[id]; return [d.role === 'burn' ? [t('每层每秒'), d.burn] : [t('攻击'), d.hit], [t('出手'), t`${d.every} 秒一次`], d.most && [t('最多叠'), t`${d.most} 层`], d.burn && [t('烧多久'), secs(d.long)], d.crit && [t('暴击'), percent(d.crit)], d.crit && [t('暴击伤害'), `×${d.hurt}`], d.stuns && [t('晕眩'), secs(d.stuns)], d.slows && [t('走慢'), secs(d.slows)], d.blinds && [t('看不到路'), secs(d.blinds)], d.lifts && [t('抛远'), t`${d.lifts} 步`], d.aside && [t('旁边'), percent(d.aside)], d.feat === 'pull' && [t('吸住'), secs(d.long)], d.n > 1 && [t('数量'), d.n], d.hops && [t('弹跳'), t`${d.hops} 下`]].filter(Boolean); };
+  const facts = (id) => { const d = FOOD[id]; return [d.role === 'burn' ? [t('每层每秒'), d.burn] : [t('攻击'), d.hit], [t('射程'), t`${tables.metres(d.far)} 米`], [t('攻击速度'), t`${d.every} 秒/次`], d.most && [t('最多叠'), t`${d.most} 层`], d.burn && [t('烧多久'), secs(d.long)], [t('暴击'), percent(d.crit ?? tables.CRIT.by)], d.hurt && [t('暴击伤害'), `×${d.hurt}`], d.through && [t('穿透'), t`${d.through} 单`], d.stuns && [t('晕眩'), secs(d.stuns)], d.slows && [t('走慢'), secs(d.slows)], d.blinds && [t('看不到路'), secs(d.blinds)], d.lifts && [t('抛远'), t`${d.lifts} 步`], d.aside && [t('旁边'), percent(d.aside)], (d.feat === 'pull' || d.feat === 'drag') && [t('吸住'), secs(d.long)], d.n > 1 && [t('数量'), d.n], d.hops && [d.mode === 'bolt' ? t('连电') : t('弹跳'), d.mode === 'bolt' ? t`最多 ${d.hops} 单` : t`${d.hops} 下`]].filter(Boolean); };
+  /** What a dish is strong in, in pips, so that two of them can be compared at a glance. */
+  const rates = (id) => h('div', { class: 'gd-rates' }, [t('打一只'), t('打一群'), t('控制')].map((name, i) => h('div', { 'aria-label': `${name} ${tables.RATES[id][i]}/5` }, h('span', null, name), h('i', null, Array.from({ length: 5 }, (_, k) => h('i', { class: k < tables.RATES[id][i] ? 'is-on' : '' }))))));
   const WINDOWS = {
+    // which special orders come in this stage
+    foes: (save, n) => win(t('这一关的单'), () => window_(null), [h('div', { class: 'gd-foes' }, [...foesHere(n), ...(tables.elitesAt(n) ? tables.eliteKinds(n) : [])].map((id) => h('div', { class: 'nt-card' }, foePic(id), h('b', null, KINDS[id].name, OPENS[id] === n && h('u', null, t('新'))), h('small', null, KINDS[id].text))))], { wide: 340 }),
     /** Which dish takes this place: all there are, with what each does. */
     dish(save, n) {
       const aid = !tables.attacks(open.id), known = rules.larder(save, data)[aid ? 'aid' : 'attack'], all = tables.FOOD_IDS.filter((id) => id !== tables.BASE && tables.attacks(id) !== aid), now = looked ?? open.id, d = FOOD[now], can = known.includes(now), menu = rules.menuOf(save, data, n);
       return win(aid ? t('辅助菜') : t('换一道菜'), () => window_(null), [
         h('div', { class: 'gd-shelf' }, all.map((id) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (known.includes(id) ? '' : ' is-far'), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { looked = id; redo(); } }, dishPic(id), menu.includes(id) && h('u', null, glyph('check'))))),
-        h('div', { class: 'nt-card gd-about' }, h('header', null, h('b', null, d.name), roleTag(now), !aid && featTag(now), h('i', { class: 'nt-gap' }), d.good?.map((id) => h('span', { class: 'nt-tag' + (id === tables.traitAt(n) ? ' is-green' : '') }, TRAITS[id].name))), h('p', null, d.does), !aid && h('p', { class: 'gd-feat', style: { '--c': FEATS[d.feat].hex } }, h('b', null, FEATS[d.feat].name), FEATS[d.feat].text),
+        h('div', { class: 'nt-card gd-about' }, h('header', null, h('b', null, d.name), roleTag(now), !aid && featTag(now), h('i', { class: 'nt-gap' }), d.good?.map((id) => h('span', { class: 'nt-tag' + (id === tables.traitAt(n) ? ' is-green' : '') }, TRAITS[id].name))), h('p', null, d.does), !aid && h('p', { class: 'gd-feat', style: { '--c': FEATS[d.feat].hex } }, h('b', null, FEATS[d.feat].name), FEATS[d.feat].text), !aid && rates(now),
           aid ? h('dl', null, h('div', null, h('dt', null, t('每')), h('dd', null, secs(d.every)))) : h('dl', null, facts(now).map(([name, value]) => h('div', null, h('dt', null, name), h('dd', null, String(value))))),
-          !aid && h('ol', null, EVOLVES[now].map((_, i) => h('li', null, h('small', null, t`${GUARD.focus[i]} 张`), h('b', null, tables.evolvedName(now, i)))))),
+          CHANGES[now] && h('p', { class: 'gd-two-ways' }, h('span', null, t('三选一变化')), Object.values(CHANGES[now]).map(({ name }) => h('b', null, name))),
+          !aid && h('ol', null, EVOLVES[now].map((_, i) => h('li', null, h('b', null, tables.evolvedName(now, i)), h('small', null, Object.values(CHANGES[now] ?? {})[i] ? t`${Object.values(CHANGES[now])[i].name}加强` : t('攻击加强')))))),
       ], { low: true, foot: main(can ? (now === open.id ? t('就用这道') : t('换上')) : t`在「${whereOf(now)}」学会`, () => { if (now !== open.id) act(on.guardDish(now, open.id, n)); window_(null); }, { off: !can }), cls: 'gd-window' });
     },
     skills(save, n) {
@@ -128,7 +142,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     team(save) {
       const team = rules.teamOf(save), own = tables.teamPowers(team.sums), free = team.list.some((one) => one && !one.temp && rules.freePoints(one) > 0);
       return win(t('守店员工'), () => window_(null), [
-        h('div', { class: 'gd-powers' }, [[t('攻击'), `+${Math.round((own.hit - 1) * 100)}%`], [t('速度'), `+${Math.round((own.fast - 1) * 100)}%`], [t('专长'), `+${percent(own.craft)}`], [t('收入'), `+${percent(own.price - 1)}`], [t('信誉'), team.rep]].map(([name, value]) => h('div', null, h('b', null, String(value)), h('small', null, name)))),
+        h('div', { class: 'gd-powers' }, [[t('攻击'), `+${Math.round((own.hit - 1) * 100)}%`], [t('速度'), `+${Math.round((own.fast - 1) * 100)}%`], [t('专长'), `+${percent(own.craft)}`], [t('收入'), `+${percent(own.price - 1)}`], [t('信誉'), team.rep], [t('头家等级'), `×${rules.leadNow(save).toFixed(1)}`]].map(([name, value]) => h('div', null, h('b', null, String(value)), h('small', null, name)))),
         h('div', { class: 'gd-team' }, team.list.map((one, i) => h('button', { class: 'tk-on', type: 'button', 'aria-label': one ? nameOf(one) : t('空位'), onclick: () => window_(one && !one.temp ? 'member' : 'pick', { index: i, id: one?.id, tab: null }) }, one && !one.temp ? [face(one, { size: 50 }), h('small', null, t`${rules.levelOf(one).level} 级`), rules.freePoints(one) > 0 && h('i', { class: 'nt-dot' })] : [empty(50), h('small', null, one ? t('临时工') : t('空位'))]))),
         team.places < GUARD.places[2] && h('p', { class: 'gd-note' }, t`每打赢 5 关多 2 个位子`),
       ], { low: true, cls: 'gd-window', foot: [btn(t('自动安排'), { cls: 'is-big', go: () => act(on.guardBest(), t('安排好了')) }), main(t('一键加点'), () => act(on.guardTrainAll(), t('点数加好了')), { off: !free })] });
@@ -175,7 +189,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     holdTaps(COUNT_OFF);
   }
 
-  const SOUNDS = { disc: 'toss', fling: 'toss', shot: 'plop', flip: 'toss', steps: 'plop', spout: 'pour', ice: 'clink', ink: 'pour', shell: 'toss', pool: 'pour', pierce: 'toss', vine: 'pour', bounce: 'plop', orbit: 'pour', flame: 'toss', dash: 'toss', crawl: 'clink', bomb: 'toss', arc: 'clink', nova: 'pour', pull: 'pour', rain: 'toss' };
+  const SOUNDS = { disc: 'toss', fling: 'toss', shot: 'plop', flip: 'toss', steps: 'plop', spout: 'pour', hop: 'plop', lance: 'clink', blast: 'toss', roll: 'plop', twister: 'pour', bolt: 'clink', ice: 'clink', ink: 'pour', shell: 'toss', pool: 'pour', pierce: 'toss', vine: 'pour', bounce: 'plop', orbit: 'pour', flame: 'toss', dash: 'toss', crawl: 'clink', bomb: 'toss', arc: 'clink', nova: 'pour', pull: 'pour', rain: 'toss' };
   const LOUD = { toss: 0.34, pour: 0.32, plop: 0.36, clink: 0.4 };
 
   function build(n, how) {
@@ -195,7 +209,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     put([], null, h('div', { class: 'gd-run' }, canvas, h('i', { class: 'gd-tint' }),
       h('header', { class: 'gd-head' }, h('div', { class: 'gd-rep' }, h('b', null, t('信誉')), h('span', null, ui.rep), ui.repn), h('div', { class: 'gd-wave' }, ui.wave, h('span', null, ui.wt))),
       ui.purse, ui.comboBox, ui.bosses, ui.event, ui.shout, ui.hint, ui.cut, ui.crew, how.hero && ui.ult, ui.dishes, goBack(pause, { label: t('暂停'), icon: 'pause', cls: 'is-pause' }), ui.wait, ui.over));
-    ui.dishes.replaceChildren(...how.menu.map(({ id }) => h('div', { class: 'gd-pot' + (id === tables.BASE ? ' is-base' : tables.attacks(id) ? '' : ' is-aid'), style: { '--c': FOOD[id].hex } }, h('i', { class: 'gd-pot__plate' }), h('i', { class: 'gd-pot__pic' }, dishPic(id)), h('span', null, FOOD[id].name), h('em'))));
+    ui.dishes.replaceChildren(...how.menu.map(({ id }) => h('div', { class: 'gd-pot' + (id === tables.BASE ? ' is-base' : tables.attacks(id) ? '' : ' is-aid'), style: { '--c': FOOD[id].hex }, ...(tables.attacks(id) ? { onpointerdown: () => showFar(id) } : {}) }, h('i', { class: 'gd-pot__plate' }), h('i', { class: 'gd-pot__pic' }, dishPic(id)), h('span', null, FOOD[id].name), h('em'))));
     const kinds = [...Object.keys(tables.sharesAt(n)).filter((id) => tables.sharesAt(n)[id] > 0), ...(tables.sharesAt(n).group > 0 || tables.bossesAt(n).some(({ act: does }) => does.split) ? ['mini'] : []), ...(tables.elitesAt(n) ? tables.eliteKinds(n) : []), ...(n >= EVENTS.rich.from ? ['rich'] : [])];
     Promise.all([view.load(tables.bossesAt(n), kinds), new Promise((done) => setTimeout(done, 500))]).then(() => {
       if (fight !== g) return;
@@ -206,6 +220,8 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
       if (getSave().guard.stage === 0) hint(t('自动攻击；点单子更痛'), true);
       g.last = performance.now();
     }).catch(() => { if (fight !== g) return; ui.wait.replaceChildren(h('b', null, t('图片没载到')), btn(t('再试一次'), { cls: 'is-big', go: () => { cancelAnimationFrame(g.raf); build(n, how); } })); });
+    // a finger on a dish shows how far it goes
+    const showFar = (id) => { const d = g.guard?.state.dishes.find((one) => one.id === id); if (d) view.reachOf(d.far, FOOD[id].hex); };
     // a finger on the ground says where the food goes; it stays there as long as it is down
     const at = (event, tap) => { if (!g.guard || g.guard.state.pick || g.still) return; const box = canvas.getBoundingClientRect(), { x, y } = view.spot(event.clientX - box.left, event.clientY - box.top); g.guard.aim(x, y, tap); g.point = [x, y]; };
     canvas.addEventListener('pointerdown', (event) => { g.held = true; canvas.setPointerCapture?.(event.pointerId); at(event, true); hint(null); });
@@ -235,7 +251,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     send: ({ mode }) => { const name = SOUNDS[mode]; if (name) ring(name, LOUD[name]); },
     done: () => ring('coin', 0.13, 0.17),
     in: () => ring('reject', 0.4), bite: () => { ring('angry', 0.9); on.knock?.(60); },
-    wave: ({ n, last }) => { shout(t`第 ${n} 回合`, last ? t('最后一回合') : n === 1 ? TRAITS[tables.traitAt(fight.n)].tip : '', n === 1 ? 1.6 : 1.1); ring('xp', 0.5); },
+    wave: ({ n, last, form }) => { const fresh = n === 1 && newHere(fight.n); if (fresh) shout(t`新的单：${KINDS[fresh].name}`, KINDS[fresh].text, 2, true); else if (form) shout(form.name, form.text, 1.5, true); else shout(t`第 ${n} 回合`, last ? t('最后一回合') : n === 1 ? TRAITS[tables.traitAt(fight.n)].tip : '', n === 1 ? 1.6 : 1.1); ring('xp', 0.5); },
     boss: ({ boss }) => { shout(boss.name, boss.size === 2 ? t('大 boss 来了') : t('小 boss 来了'), 1.5, true); ring('angry', 0.9); bossBars(); },
     warn: () => { ring('error', 0.8); if (!getSave().seen.guardBreak) hint(t('快点他！打中 3 下就打断')); },
     break: () => { shout(t('打断！'), t('boss 倒地，多算一倍'), 1.1, true); ring('perfect', 0.9); on.knock?.(40); on.firstTime('guardBreak'); hint(null); },
@@ -244,13 +260,13 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     boom: ({ n }) => { shout(t('爆单！'), t`${n} 连击，全店疯狂出餐`, 1.4, true); ring('fever', 0.9); on.knock?.([30, 40, 30]); },
     mark: ({ id }) => { shout(t`${GUARD.combo[id]} 连击`, { fast: t('做菜快一成'), slow: t('订单走慢'), twice: t('有时多出一份') }[id], 1); ring('happy', 0.7); },
     life: () => { shout(SHOP.life.name, t('救回来了！'), 1.4, true); ring('fever', 0.9); },
-    evolve: ({ name }) => { shout(name, t('进化！'), 1.6, true); ring('perfect', 1); },
+    evolve: ({ name }) => { shout(name, t('加强版'), 1.6, true); ring('perfect', 1); },
     fused: ({ fusion }) => { shout(fusion.name, t('合体技能！'), 1.7, true); ring('fever', 1); dress(); },
     ult: ({ name, text }) => { shout(name, text, 1.4, true); ring('fever', 1); on.knock?.([30, 40, 30]); },
     skill: ({ who }) => { cutIn(who); ring('happy', 0.7); },
     aid: ({ aid }) => ring(aid === 'heal' ? 'lid' : 'add', 0.5),
     event: ({ id }) => { shout(EVENTS[id].name, EVENTS[id].text, 1.7, true); ring('arrive', 0.9); },
-    level: ({ extra }) => deal(extra), over: ({ won }) => { fight.over = 0.001; ring(won ? 'win' : 'lose', 1); shout(won ? t('守住了！') : t('信誉没了'), '', 1.6, true); hint(null); },
+    level: ({ extra, strong, n }) => deal(extra, strong, n), over: ({ won }) => { fight.over = 0.001; ring(won ? 'win' : 'lose', 1); shout(won ? t('守住了！') : t('信誉没了'), '', 1.6, true); hint(null); },
   };
   function hear(events) { fight.view.hear(events); for (const e of events) HEARS[e.type]?.(e); }
 
@@ -289,7 +305,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
     fight.money += ((fight.sum ?? 0) - fight.money) * Math.min(1, dt * 7); setText(ui.money, big(Math.round(fight.money)));
     const hot = state.crazy > 0;
     ui.comboBox.classList.toggle('is-on', state.combo >= 5); ui.comboBox.classList.toggle('is-hot', hot); setText(ui.combo, String(state.combo)); setVar(ui.comboBar, '--v', `${Math.round(hot ? (state.crazy / GUARD.boom) * 100 : ((state.combo % GUARD.combo.boom) / GUARD.combo.boom) * 100)}%`);
-    state.dishes.forEach((d, i) => { const box = ui.dishes.children[i]; setVar(box, '--k', `${Math.round(d.cook * 50) * 2}%`); box.classList.toggle('is-tap', d.tap > 0); box.classList.toggle('is-off', d.off > 0); if (box.cards !== d.cards) { box.cards = d.cards; setText(box.querySelector('em'), d.cards ? String(d.cards) : ''); if (d.called) setText(box.querySelector('span'), d.called); box.classList.toggle('is-evolved', d.evolved > 0); } if (d.mode === 'steps') { box.next ??= box.appendChild(h('s')); setText(box.next, `×${d.n + ((d.turn ?? 0) % 5)}`); } });
+    state.dishes.forEach((d, i) => { const box = ui.dishes.children[i]; setVar(box, '--k', `${Math.round(d.cook * 50) * 2}%`); box.classList.toggle('is-tap', d.tap > 0); box.classList.toggle('is-off', d.off > 0); if (box.cards !== d.cards) { box.cards = d.cards; setText(box.querySelector('em'), d.cards ? String(d.cards) : ''); if (d.called) setText(box.querySelector('span'), d.called); box.classList.toggle('is-evolved', d.evolved > 0); } if (d.mode === 'hop') { box.next ??= box.appendChild(h('s')); setText(box.next, `×${d.hops + 1 + ((d.turn ?? 0) % 5)}`); } });
     ui.dishes.classList.toggle('is-quick', state.quick > 0 || hot);
     for (const c of state.crew) if (c.node) setVar(c.node, '--k', `${Math.round((1 - Math.max(0, c.t) / c.every) * 100)}%`);
     if (state.ult) { const k = 1 - state.ult.left / state.ult.every; setVar(ui.ult, '--k', `${Math.round(k * 100)}%`); ui.ult.classList.toggle('is-ready', k >= 1); }
@@ -308,26 +324,27 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
 
   /* ---------------------------------------------------- three cards, take one */
 
-  const FORMS = { hit: (n) => String(Math.round(n)), every: (n) => secs(n), crit: percent, hurt: (n) => `×${(Math.round(n * 100) / 100)}`, R: (n) => `${Math.round(n * 100)}%`, n: (n) => t`${n} 个`, hops: (n) => t`${n} 下`, burn: (n) => t`每秒 ${Math.round(n)}`, most: (n) => t`${n} 层`, long: secs, slows: secs, stuns: secs, blinds: secs, lifts: (n) => t`${Math.round(n * 10) / 10} 步` };
+  const FORMS = { hit: (n) => String(Math.round(n)), every: (n) => t`${Math.round(n * 100) / 100} 秒/次`, crit: percent, hurt: (n) => `×${(Math.round(n * 100) / 100)}`, R: (n) => `${Math.round(n * 100)}%`, n: (n) => t`${n} 个`, hops: (n) => t`${n} 下`, burst: (n) => (n < 2 ? t('单发') : t`${n} 连射`), split: (n) => (n ? t`裂成 ${n} 粒` : t('不分裂')), drops: (n) => (n ? t`溅出 ${n} 粒火` : t('不溅射')), flips: (n) => t`打 ${n + 2} 次`, stay: secs, rise: (n) => t`每弹 +${Math.round(n * 100)}%`, swell: (n) => t`每弹 +${Math.round(n * 100)}%`, jolt: percent, far: (n) => t`${tables.metres(n)} 米`, through: (n) => t`${n} 单`, burn: (n) => t`每秒 ${Math.round(n)}`, most: (n) => t`${n} 层`, long: secs, slows: secs, stuns: secs, blinds: secs, lifts: (n) => t`${Math.round(n * 10) / 10} 步` };
   function face_(card) {
     const { state } = fight.guard;
-    if (card.from === 'dish') { const d = state.dishes.find(({ id }) => id === card.dish); return { feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: STEPS[card.stat].name, name: d.called ?? FOOD[card.dish].name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: d.cards, evolves: card.evolves }; }
+    if (card.from === 'dish') { const d = state.dishes.find(({ id }) => id === card.dish); return { feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: stepOf(card.dish, card.stat).name, less: stepOf(card.dish, card.stat).less, change: !!CHANGES[card.dish]?.[card.stat], name: d.called ?? FOOD[card.dish].name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: d.cards, evolves: card.evolves }; }
+    if (card.from === 'strong') { const d = state.dishes.find(({ id }) => id === card.dish), two = Object.values(CHANGES[card.dish] ?? {}), i = Object.keys(CHANGES[card.dish] ?? {}).indexOf(card.stat); return { feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: two[i] ? t`${two[i].name}加强` : t('攻击加强'), name: card.name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: card.have }; }
     if (card.from === 'crew') { const one = SKILLS[card.who], form = one.does === 'heal' ? percent : one.does === 'twice' ? (n) => t`${Math.max(1, Math.round(n))} 轮` : one.does === 'back' ? (n) => t`${Math.round(n * 10) / 10} 步` : one.does === 'fire' ? (n) => `×${Math.round(n * 10) / 10}` : (n) => secs(Math.round(n * 10) / 10); return { hex: SKILL_KINDS[one.kind], art: face(rules.skillsOf(getSave()).find(({ id }) => id === card.who)?.one ?? { face: card.who, grade: card.grade }, { size: 74 }), kind: t('员工技能'), name: one.name, ...(form(card.was) === form(card.to) ? { from: secs(Math.round(card.every[0] * 10) / 10), to: secs(Math.round(card.every[1] * 10) / 10) } : { from: form(card.was), to: form(card.to) }) }; }
     if (card.from === 'fusion') return { hex: '#8A3BE0', art: h('span', { class: 'gd-two' }, card.fusion.faces.map((id) => face(rules.skillsOf(getSave()).find((one) => one.id === id)?.one ?? { face: id, grade: 0 }, { size: 56 }))), kind: t('合体技能'), name: card.fusion.name, text: card.fusion.text };
     const one = SHOP[card.shop];
-    return { hex: '#2B7FD8', art: h('img', { src: `${PIC}ticket.webp`, class: 'gd-shopcard', alt: '' }), kind: t('全店'), name: one.name, from: one.what, to: `+${Math.round((card.shop === 'life' || card.shop === 'thick' || card.shop === 'mend' ? one.by : one.by - 1) * 100)}%` };
+    return { hex: '#2B7FD8', art: h('img', { src: `${PIC}ticket.webp`, class: 'gd-shopcard', alt: '' }), kind: t('全店'), name: one.name, from: one.what, to: `+${Math.round((['life', 'thick', 'mend', 'crit'].includes(card.shop) ? one.by : one.by - 1) * 100)}%` };
   }
-  function deal(extra = false) {
+  function deal(extra = false, strong = null, n = 0) {
     const { guard, ui } = fight, { state } = guard;
     fight.picked = 0; fight.held = false; fight.dealt = performance.now();
     ring('levelup', 0.7);
     ui.over.hidden = false;
-    ui.over.classList.toggle('is-gift', extra);
-    ui.over.replaceChildren(h('h2', null, extra ? t('小 boss 送你一张') : t`升到 ${state.level} 级`), h('div', { class: 'gd-hand' }, state.pick.map((card, i) => {
-      const { hex, art, kind, name, from, to, text, pips, evolves, feat } = face_(card);
+    ui.over.classList.toggle('is-gift', extra || !!strong);
+    ui.over.replaceChildren(h('h2', null, strong ? [t`${FOOD[strong].name}第 ${n} 张`, h('small', null, t('加强版，再选一张'))] : extra ? t('小 boss 送你一张') : t`升到 ${state.level} 级`), h('div', { class: 'gd-hand' }, state.pick.map((card, i) => {
+      const { hex, art, kind, name, from, to, text, pips, evolves, feat, less, change } = face_(card);
       return h('button', { class: `gd-card tk-on is-r${card.rare}` + (evolves ? ' is-evo' : ''), type: 'button', style: { '--c': hex, '--i': String(i) }, onclick: (event) => choose(i, event.currentTarget) },
-        h('s', null, RARE[card.rare]), h('i', { class: 'gd-card__art' }, art), h('u', null, kind), h('b', null, name), feat && h('em', { style: { '--c': feat.hex } }, feat.name), text ? h('p', { class: 'is-text' }, text) : [h('p', null, from), h('p', { class: 'is-to' }, to)],
-        pips !== undefined && h('span', { class: 'gd-pips' }, Array.from({ length: GUARD.focus.at(-1) }, (_, k) => h('i', { class: (k < pips ? 'is-on' : k === pips ? 'is-now' : '') + (GUARD.focus.includes(k + 1) ? ' is-star' : '') }))), evolves && h('q', null, t`进化「${evolves}」`));
+        h('s', null, card.from === 'strong' ? t('加强版') : change ? t('变化') : RARE[card.rare]), h('i', { class: 'gd-card__art' }, art), h('u', null, kind), h('b', null, name), feat && h('em', { style: { '--c': feat.hex } }, feat.name), text ? h('p', { class: 'is-text' }, text) : [h('p', null, from), h('p', { class: 'is-to' }, to), less < 1 && h('p', { class: 'is-less' }, t`攻击 −${Math.round((1 - less) * 100)}%`)],
+        pips !== undefined && h('span', { class: 'gd-pips' }, Array.from({ length: GUARD.focus.at(-1) }, (_, k) => h('i', { class: (k < pips ? 'is-on' : k === pips ? 'is-now' : '') + (GUARD.focus.includes(k + 1) ? ' is-star' : '') }))), pips !== undefined && h('var', null, String(pips + 1)), evolves && h('q', null, t('再送加强版三选一')));
     })));
   }
   function choose(i, node) {
@@ -397,7 +414,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, getS
         h('p', null, h('span', null, t('外卖营业额')), info(t('账单'), () => [t`外卖价 = 店里的价钱 + ${percent(tables.MARKUP - 1)}。`, t`服务税 ${percent(tables.TAX)}，照平台抽成算。`, t`同样的菜在店里卖：RM ${ringgit(sum.counter)}。`, t('骑手补贴和包装盒，每张单都要付。达到目标，每一项都会降。'), booked.extra > 0 ? t`到手的钱换成金币，再加头家的收入加成 ${booked.extra}。` : null].filter(Boolean).map((line) => h('p', null, line))), h('i', { class: 'nt-gap' }), h('b', null, `RM ${ringgit(sum.food)}`)),
         h('div', { class: 'gd-bill__lines' }, minus(t('优惠'), sum.deal), minus(t('平台抽成'), sum.kept), minus(t('服务税'), sum.tax), minus(t('广告'), sum.ads), minus(t('排名'), sum.rank), minus(t('骑手补贴'), sum.ride), minus(t('包装盒'), sum.boxes), sum.tips > 0.004 && h('div', { class: 'is-plus' }, h('span', null, t('小费')), h('b', null, `+${ringgit(sum.tips)}`))),
         h('p', { class: 'is-net' }, h('span', null, t('到手')), h('i', { class: 'nt-gap' }), h('b', null, `RM ${ringgit(sum.net)}`))),
-      h('ul', { class: 'gd-bill__got' }, h('li', null, h('i', null, clay('coin')), got, h('small', null, t('金币'))), booked.exp > 0 && staff.length > 0 && h('li', null, h('i', null, clay('staff')), h('b', null, `+${booked.exp}`), h('small', null, t('员工经验'))), gifts.map((gift) => (gift.what === 'gems' ? h('li', null, h('i', null, clay('gem')), h('b', null, `+${gift.count}`), h('small', null, t('钻石'))) : !gift.list ? h('li', null, h('i', null, jokerIcon(gift.what)), h('b', null, `+${gift.count}`), h('small', null, t('S 级小丑卡'))) : gift.list.map((one) => h('li', { class: 'is-face' }, face(one, { size: 40 }), h('small', null, nameOf(one))))))),
+      h('ul', { class: 'gd-bill__got' }, h('li', null, h('i', null, clay('coin')), got, h('small', null, t('金币'))), booked.exp > 0 && staff.length > 0 && h('li', null, h('i', null, clay('staff')), h('b', null, `+${booked.exp}`), h('small', null, t('员工经验'))), gifts.map((gift) => (gift.what === 'gems' ? h('li', null, h('i', null, clay('gem')), h('b', null, `+${gift.count}`), h('small', null, t('钻石'))) : h('li', { class: gift.what === 'hireTop' ? 'is-rare' : '' }, h('i', null, stockIcon(gift.what)), h('b', null, `+${gift.count}`), h('small', null, plus.staff.MATERIALS[gift.what].name))))),
       h('div', { class: 'gd-bill__news' }, booked.record && h('span', { class: 'nt-tag is-red' }, t('连击新纪录')), up.length > 0 && h('span', { class: 'nt-tag is-green' }, t`${up.length} 位员工升级`), places.to > places.from && h('span', { class: 'nt-tag is-star' }, t`多 ${places.to - places.from} 个员工位子`), fees.map((id) => h('span', { class: 'nt-tag is-green' }, t`${FEES[id].name}降了`)))),
       h('div', { class: 'nt-foot' }, onward && btn(t('再来一次'), { cls: 'is-big', go: () => again(n) }), main(onward ? t('下一关') : t('再来一次'), () => again(onward ? n + 1 : n), { cost: h('span', { class: 'nt-cost' + (have > 0 ? '' : ' is-short') }, h('i', null, ticketIcon()), '1') })),
       goBack(lobbyAgain)));

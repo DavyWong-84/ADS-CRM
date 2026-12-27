@@ -56,7 +56,7 @@ export function giftParts(data, gift) {
     case 'card': return [nameTag(data, gift.ingredient), t`食材卡 ×${gift.count}`];
     case 'pieces': return [pieceIcon(gift.slot), t`${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`];
     case 'look': return [lookIcon(gift.look), LOOKS[gift.look].name];
-    case 'bag': return [bagIcon(), t`福袋 ×${gift.count}`];
+    case 'bag': return [bagIcon(), t`福袋券 ×${gift.count}`];
     case 'gems': return [gemIcon(), t`钻石 +${gift.count}`];
     case 'cards': return [homeIcon('album'), t`食材卡 ×${gift.count}`];            // of many ingredients at once
     case 'staff': return [staffIcon({ grade: gift.grade, face: gift.grade }), t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}` + ` ×${gift.count}`];

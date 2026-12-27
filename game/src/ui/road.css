@@ -15,6 +15,7 @@
 .nw-stop { width: 64px; height: 52px; display: grid; place-items: center; }
 .nw-stop::before { content: ''; position: absolute; left: 50%; top: 50%; width: 52px; height: 30px; translate: -50% -50%; border-radius: 50%; background: linear-gradient(#fff, #EFE6D6); box-shadow: 0 4px 0 #C2B196, 0 8px 10px rgba(60, 40, 30, .3); }
 .nw-stop > b { position: relative; font-size: 13px; line-height: 16px; color: #8C7E6D; }
+.nw-stop > em { position: absolute; left: 50%; bottom: -9px; translate: -50% 0; display: flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 9px; background: #4A3B30; color: #fff; font: 700 12px/16px var(--n-font); white-space: nowrap; }
 .nw-stop.is-done > b { color: var(--n-green); } .nw-stop.is-open > b { color: var(--n-ink); }
 .nw-stop.is-now { width: 80px; height: 60px; } .nw-stop.is-now::before { width: 66px; height: 38px; background: linear-gradient(#FF8A62, var(--n-red)); box-shadow: 0 0 0 3px #fff, 0 6px 0 3px var(--n-red-d), 0 12px 14px rgba(60, 20, 10, .4); }
 .nt .nw-stop.is-now > b { color: #fff; font-size: 15px; }

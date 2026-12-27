@@ -23,7 +23,7 @@ const WOK_FROM = 'hawker-5';             // the level whose story asks for a sec
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createLevelStart(ctx) {
   const { data, icons, on, plus, getSave, show, closeSheet, toast, sfx } = ctx, { SKILLS, TEMPERS, GRADES, GREET, REGULARS, ENDLESS, MAX_EXTRA_USES } = plus.powers;
-  const { newIn, levelSkills, broughtSkills, bringLimit, skillInfo, bagSize, endlessRecord } = plus.collection, { STAMINA, staminaState } = plus.daily;
+  const { newIn, levelSkills, broughtSkills, bringLimit, skillInfo, endlessRecord } = plus.collection, { STAMINA, staminaState } = plus.daily;
   const { el, put } = page('is-over nl-start');
   let level = null, over = null, shownAt = 0, busy = false, wokBought = null;
   // extra uses chosen here; paid for when the level starts (main.js)
@@ -61,7 +61,7 @@ export function createLevelStart(ctx) {
     if (level.id === MATE.from) return news(t('新帮手'), staffIcon(MATE), plus.staff.staffName(MATE), say(MATE.line));
     if (fresh.skill) return news(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, say(SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value)));
     if (fresh.temper) return news(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, say(TEMPERS[fresh.temper].line));
-    if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t`在「抽卡」里，${bagSize(getSave(), data).price} 金币抽一包`));
+    if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t('在「抽卡」里，一张福袋券抽一个')));
     if (fresh.greet) return news(t('新玩意'), h('b', { class: 'nl-shout' }, t('来！')), GREET.name, say(GREET.line));
     if (fresh.regulars) return news(t('新客人'), clay('friends'), REGULARS.name, say(REGULARS.line));
     if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`大客人留下的食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。`));

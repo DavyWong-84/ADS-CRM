@@ -94,3 +94,11 @@
 @media (max-width: 385px) { .np-figure { left: -3px; } .np-podium { left: 8px; } .np-lines { left: 110px; right: 7px; } .np-line { gap: 6px; padding: 0 6px; } .np-pic { width: 36px; height: 36px; } .np-pic img { width: 32px; height: 32px; } .np-line .nt-btn { padding: 0 8px; min-width: 0; } .np-have .nt-bar { max-width: 44px; } }
 .np-r1 { --g: #3DA97B; --gs: #DDF3E8; } .np-r2 { --g: #3F87D9; --gs: #DEEBFA; } .np-r3 { --g: #EE9A17; --gs: #FFEFCB; }
 .nt-tag:is(.np-r1, .np-r2, .np-r3) { background: var(--gs); color: var(--g); }
+
+/* the colour of a skill: white, green, blue, violet, gold (powers.js skillGrade) */
+.nt button.np-skill:is(.nt-g1, .nt-g2, .nt-g3, .nt-g4) { background: linear-gradient(#fff 30%, var(--gs)); box-shadow: inset 0 0 0 1.5px var(--g); }
+.np-skill > small { color: var(--g); font-weight: 700; } .np-skill.is-shut > small { color: var(--n-faint); font-weight: 400; }
+.np-skillbig { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 24%; background: var(--gs); box-shadow: inset 0 0 0 2px var(--g); } .np-skillbig > :is(img, svg) { width: 80% !important; height: 80% !important; }
+.np-turn { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 10px; line-height: 16px; } .np-turn > b { white-space: nowrap; color: var(--n-ink); } .np-turn > span { flex: 1; min-width: 0; }
+.np-dot { flex: none; width: 14px; height: 14px; border-radius: 5px; background: var(--g); }
+.np-turn { margin: 8px 0; }

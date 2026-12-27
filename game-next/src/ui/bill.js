@@ -5,7 +5,7 @@ import { page, goBack, btn, main, progress, pic } from './neat.js';
 import { giftTile } from './got.js';
 import { clay } from './lifeparts.js';
 import { mergeGifts } from '../game/codes.js';
-import { stageOfLevel } from './venues.js';
+import { stageOfLevel, levelGate } from './venues.js';
 import { packetIcon } from './skillicons.js';
 import { BOSSES } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
@@ -115,14 +115,14 @@ export function createBill(ctx, of) {
   function ofLevel({ level, result: run, reward, gifts, news, gained }) {
     const { stageId, stage, index } = stageOfLevel(data, level.id), nextLevel = stage.levels[index + 1], nextVenue = of.stageIds[of.stageIds.indexOf(stageId) + 1];
     of.played(stageId);
-    const canGoOn = nextLevel && (run.stars >= 1 || of.starsOf(level.id) >= 1), moveOn = !nextLevel && nextVenue && of.accessOf(nextVenue).open ? nextVenue : null, goal = level.stars[run.stars];
+    const passed = run.stars >= 1 || of.starsOf(level.id) >= 1, gate = nextLevel && passed ? levelGate(getSave(), data, stageId, index + 1) : 0, canGoOn = nextLevel && passed && !gate, moveOn = !nextLevel && nextVenue && of.accessOf(nextVenue).open ? nextVenue : null, goal = level.stars[run.stars];
     const onward = canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
     // the shop has grown into the next one: he sees that first
     const go = news?.grown ? () => show('reward', { news: { decor: null, grown: news.grown }, onward: { ...onward, map: () => on.toMap() } }) : onward.go;
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,
       bar: goal !== undefined && [run.money, goal], near: goal !== undefined && [t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就一颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就两颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就三颗星`][run.stars],
       facts: [[run.served, t('上菜')], [run.lost, t('跑掉'), run.lost > 0], [run.burnt, t('烧焦'), run.burnt > 0]],
-      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: notes(gained),
+      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: [gate > 0 && h('span', { class: 'nt-tag is-star' }, glyph('lock'), t`头家 ${gate} 级，就开 ${levelNumber(data, stageId, index + 1)}`), ...notes(gained)],
       tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
   }
   function ofEndless({ level, result: run, reward, gifts, gained }) {

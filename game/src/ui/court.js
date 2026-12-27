@@ -16,12 +16,12 @@ export function createCourt({ data, icons, on, sfx, toast, closeSheet, getSave, 
 
   const daily = () => menuOfDay(getSave(), data, on.now()), shown = () => (today ? daily().menu : menu);
   const picture = (id) => dishIcon(data, icons, plainDish(id)), tick = () => h('u', null, glyph('check'));
-  const prize = ({ gems, shards, nest }) => [gems > 0 && [gemIcon(), h('b', null, String(gems))], shards > 0 && [shardIcon('freeze'), h('b', null, String(shards))], nest > 0 && [stockIcon('nest'), h('b', null, String(nest))]];
+  const prize = ({ gems, draws, nest }) => [gems > 0 && [gemIcon(), h('b', null, String(gems))], draws > 0 && [stockIcon('shardTicket'), h('b', null, String(draws))], nest > 0 && [stockIcon('nest'), h('b', null, String(nest))]];
   const about = () => [
     h('p', null, t`${COURT.floor} 位客人是一层，越高越快；跑掉 ${COURT.strikes} 位就收档。`),
     h('p', null, t`过第 ${COURT.every}、${COURT.every * 2}、${COURT.every * 3} 层……第一次都有奖。`),
     h('p', null, t('点「刷新」换一组菜；点下面的菜，换上那一样。')),
-    h('p', null, t`今日菜单大家都一样，过 ${COURT.today.floor} 层送 ${COURT.today.shards} 片技能碎片，每天一次。`),
+    h('p', null, t`过 ${COURT.tickets.floor} 层送 1 张技能碎片券，每天 ${COURT.tickets.runs} 张。今日菜单大家都一样，再多送 ${COURT.today.draws} 张，每天一次。`),
   ];
 
   // A dish on the board goes off it, another one comes on: in a free place, else in the place of the one from its own
@@ -66,7 +66,7 @@ export function createCourt({ data, icons, on, sfx, toast, closeSheet, getSave, 
         h('div', { class: 'nt-card nc-best' }, h('span', null, save.court.best > 0 ? [t('最高'), ' ', h('b', null, String(save.court.best)), ' ', t('层')] : t('还没有纪录')), h('i', { class: 'nt-gap' }), h('small', null, t`到 ${floor} 层`), h('img', { src: 'assets/ui/chest.webp', alt: '' }), prize(reward)),
         h('div', { class: 'nc-pick' }, h('b', null, t`选 ${COURT.dishes} 样菜来卖`), seg([{ id: false, name: t('自己选') }, { id: true, name: t('今日菜单'), dot: !daily().done && t('还有奖') }], today, (to) => { today = to; sfx('tap'); render(); })),
         h('div', { class: 'nc-slots' }, Array.from({ length: COURT.dishes }, (_, i) => slot(i))),
-        today ? h('div', { class: 'nt-card nc-day' + (day.done ? ' is-done' : '') }, day.done ? [tick(), t('今天的奖拿到了')] : [t`过 ${day.floor} 层`, shardIcon('freeze'), h('b', null, `×${day.shards}`)])
+        today ? h('div', { class: 'nt-card nc-day' + (day.done ? ' is-done' : '') }, day.done ? [tick(), t('今天的奖拿到了')] : [t`过 ${day.floor} 层`, stockIcon('shardTicket'), h('b', null, `×${day.draws}`)])
           : h('div', { class: 'nt-card nc-all' }, known.map((id) => h('button', { class: 'tk-on' + (menu.includes(id) ? ' is-on' : ''), type: 'button', 'aria-pressed': String(menu.includes(id)), onclick: (event) => tap(id, event.currentTarget) }, h('i', null, picture(id), menu.includes(id) && tick()), h('span', null, data.RECIPES[id].name)))),
       ], { wide: 372, cls: 'nc-win', about, foot: [brought.length > 0 && h('button', { class: 'nc-skill tk-on', type: 'button', 'aria-label': t('带技能'), onclick: () => { sfx('tap'); shelfOpen = true; render(); } }, skillIcon(brought.at(-1)), brought.length > 1 && h('em', null, String(brought.length))),
         !today && btn(t('刷新'), { cls: 'is-big', go: deal }), main(busy ? t('备料中…') : missing > 0 ? t`还差 ${missing} 样菜` : t('开档'), begin, { cost: missing > 0 ? null : price, off: !checkMenu(shown(), data).ok })] }));

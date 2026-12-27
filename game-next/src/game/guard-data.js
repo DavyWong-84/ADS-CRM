@@ -6,15 +6,15 @@ import { t } from '../lang/lang.js';
 
 export const GUARD = {
   name: '外卖守店', stages: 100,
-  crowd: 170,                             // on the picture at once, at most
+  crowd: 260,                             // on the picture at once, at most
   places: [2, 2, 20], twins: 2,           // on duty: at first, more after every fifth stage, at most; the same person so often at most
   take: 3, attack: 3, aid: 2,             // 守店技能, dishes that attack and dishes that help: so many come along
   needs: 3,                               // it opens when the player has learned so many dishes that attack
-  focus: [3, 5, 7, 11],                     // with so many cards of one dish it becomes something else
+  focus: [5, 10],                         // with so many cards of one dish three strong ones for it alone come up besides (EVOLVES); there are more cards after the last one
   combo: { fast: 50, slow: 100, twice: 150, boom: 200 }, boom: 7,      // 连击: what so many without a late order bring; the last one again and again, for so many seconds
   carry: 0.82,                            // of the attack a dish for one had too much, so much goes on to the next one
   // it attacks by itself. A tap on orders helps: those within `reach` of it are marked for `calm` seconds (everything hurts them `aimed` times as much), and a small 飞饼 flies there at once, `by` of its attack, not more often than `every`. A tap where nobody is changes nothing
-  calm: 1.2, reach: 3, aimed: 1.2, flick: { every: 0.35, by: 0.5 },
+  calm: 1.2, reach: 4.6, aimed: 1.2, flick: { every: 0.35, by: 0.5 },
 };
 
 /* ---------------------------------------------------------------- stages */
@@ -26,53 +26,91 @@ export const roundsAt = (n) => (n <= 10 ? 8 : n <= 20 ? 12 : n < 30 ? 15 : 20);
 export const levelsAt = (n) => ({ 8: 11, 12: 14, 15: 17, 20: 20 })[roundsAt(n)];
 export const placesAt = (passed) => Math.min(GUARD.places[2], GUARD.places[0] + GUARD.places[1] * Math.floor(passed / 5));
 /** The venues whose dishes an ordinary player has by then (tools/guardfit.cjs). */
-export const venueAt = (n) => (n <= 10 ? 1 : n <= 45 ? 2 : n <= 75 ? 3 : 4);
+export const venueAt = (n) => (n <= 5 ? 1 : n <= 20 ? 2 : 3);
 
 /** What most of the orders of a stage are like: another dish is good against each. many: how many come, life: how much they stand, pace: how fast they walk. */
 export const TRAITS = {
   plain: { name: '什么都有', many: 1, life: 1, pace: 1, tip: '专心加强一道菜' },
   many: { name: '单子多', many: 1.3, life: 0.76, pace: 1, tip: '范围菜一次扫一片' },
   thick: { name: '血厚', many: 0.62, life: 1.62, pace: 0.95, tip: '单体、暴击打得最痛' },
-  quick: { name: '跑得快', many: 0.88, life: 0.82, pace: 1.28, tip: '控制菜拖住他们' },
+  quick: { name: '跑得快', many: 0.88, life: 0.82, pace: 1.28, tip: '出手快的菜和控制菜最好用' },
 };
 const TURN = ['plain', 'many', 'thick', 'quick', 'thick', 'many', 'quick', 'thick', 'many', 'plain'];
 export const traitAt = (n) => (n < 3 ? 'plain' : TURN[(n - 1) % 10]);
 
 /** What is new, one thing at a time: the stage from which it comes. */
-export const OPENS = { hurry: 3, gold: 6, double: 11, group: 31, urge: 51, veil: 71 };
+export const OPENS = { hurry: 3, gold: 6, double: 11, wrap: 16, hop: 21, mender: 26, group: 31, cool: 41, urge: 51, blink: 61, veil: 71, tin: 81, angry: 91 };
 /**
  * The orders. life: how much they stand, of an ordinary one; pace: how fast; size: on the picture; late: what one that gets
  * in takes, times that of an ordinary one; pays: how many orders it counts as on the bill; exp: for the levels of a run.
+ * What some of them can do: film, so many touches do nothing; leaps, every so many seconds a leap nearer; mends, so much of
+ * their life a second those near by get back; cool, nothing slows, stops, blinds or throws it; blinks, once touched it stands so
+ * many steps nearer; skin, one touch takes so much of its life at most; rage, so much quicker when nearly done.
  */
 export const KINDS = {
   plain: { name: '普通单', life: 1, pace: 1, size: 1, late: 1, pays: 1, exp: 1 },
   hurry: { name: '急单', text: '跑得快', life: 0.5, pace: 2.2, size: 1, late: 1, pays: 1, exp: 1 },
   gold: { name: '金单', text: '血厚，钱多', life: 3, pace: 0.85, size: 1.25, late: 1.5, pays: 6, exp: 3 },
   double: { name: '大份单', text: '血厚', life: 4.2, pace: 0.78, size: 1.5, late: 2, pays: 3, exp: 4 },
+  wrap: { name: '保鲜膜单', text: '头 2 下打不痛', film: 2, life: 0.9, pace: 1, size: 1.1, late: 1, pays: 1, exp: 1 },
+  hop: { name: '跳跳单', text: '一跳一大步', leaps: 2.4, life: 0.85, pace: 0.8, size: 1, late: 1, pays: 1, exp: 1 },
+  mender: { name: '补料单', text: '旁边的单会回血，先送它', mends: 0.07, life: 2.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
+  cool: { name: '冰柜单', text: '变慢、晕眩、推开都没用', cool: true, life: 1.3, pace: 1.05, size: 1.1, late: 1, pays: 1, exp: 1 },
+  blink: { name: '闪现单', text: '一打到就往前闪', blinks: 3.2, life: 1.5, pace: 1, size: 1.05, late: 1, pays: 1, exp: 1 },
+  tin: { name: '铁罐单', text: '一下最多掉两成血', skin: 0.2, life: 1.5, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
+  angry: { name: '差评单', text: '越打越快，进门扣三倍', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
   group: { name: '团购', text: '送到后变三只', life: 2, pace: 0.9, size: 1.35, late: 2, pays: 2, exp: 2 },
   mini: { name: '团购', life: 0.45, pace: 1.15, size: 0.8, late: 0.5, pays: 1, exp: 0 },
   urge: { name: '催单包', text: '旁边的都变快', life: 2.4, pace: 1, size: 1.2, late: 1.5, pays: 2, exp: 2 },
   veil: { name: '隐藏单', text: '走近才看得到', life: 0.9, pace: 1.05, size: 1, late: 1, pays: 1, exp: 1 },
   packet: { name: '红包', harmless: true, life: 0.7, pace: 1.7, size: 1, late: 0, pays: 8, exp: 1 },
   rich: { name: '土豪单', life: 16, pace: 0.62, size: 1.7, late: 1, pays: 60, exp: 5 },
-  swift: { name: '精英 · 跑得快', elite: true, life: 8, pace: 1.7, size: 1.55, late: 3, pays: 5, exp: 5 },
-  stout: { name: '精英 · 血厚', elite: true, life: 20, pace: 0.75, size: 1.75, late: 3, pays: 6, exp: 6 },
-  both: { name: '精英 · 两样都强', elite: true, life: 15, pace: 1.3, size: 1.75, late: 4, pays: 8, exp: 8 },
+  swift: { name: '精英 · 跑得快', text: '又大又快', elite: true, life: 8, pace: 1.7, size: 1.55, late: 3, pays: 5, exp: 5 },
+  stout: { name: '精英 · 血厚', text: '一只顶二十只', elite: true, life: 20, pace: 0.75, size: 1.75, late: 3, pays: 6, exp: 6 },
+  both: { name: '精英 · 两样都强', text: '又快又厚', elite: true, life: 15, pace: 1.3, size: 1.75, late: 4, pays: 8, exp: 8 },
 };
-/** How many of a hundred orders are of a kind. */
+/**
+ * No two stages have the same orders: of the kinds that have come so far some take part, others in the next stage, a new one in
+ * its first three stages always. The first of the list comes most. part: how common a kind is beside the others.
+ */
+const PART = { hurry: 1, double: 0.4, wrap: 0.9, hop: 0.9, mender: 0.22, group: 0.4, cool: 0.8, urge: 0.2, blink: 0.8, veil: 0.9, tin: 0.5, angry: 0.3 };
+export const kindsAt = (n) => {
+  const open = Object.keys(PART).filter((id) => n >= OPENS[id]).sort((a, b) => OPENS[a] - OPENS[b]), many = Math.min(open.length, n < 20 ? 2 : n < 40 ? 3 : n < 70 ? 4 : 5), out = [];
+  if (open.length && n - OPENS[open.at(-1)] < 3) out.push(open.at(-1));
+  for (let i = (n * 5 + Math.floor(n / 7)) % (open.length || 1); out.length < many; i = (i + 1) % open.length) if (!out.includes(open[i])) out.push(open[i]);
+  return out;
+};
+/** How many of a hundred orders are of a kind: hardly any at first, more than half in the last stages. */
 export const sharesAt = (n) => {
-  const b = block(n), from = (id, part) => (n >= OPENS[id] ? part : 0);
-  return { hurry: from('hurry', Math.min(0.14, 0.07 + b * 0.008)), gold: from('gold', 0.012), double: from('double', Math.min(0.055, 0.03 + b * 0.003)), group: from('group', 0.03), urge: from('urge', 0.016), veil: from('veil', 0.1) };
+  const kinds = kindsAt(n), all = 0.08 + 0.5 * ((n - 1) / 99) ** 0.8, weigh = kinds.map((id, i) => PART[id] * (i ? 1 : 2)), sum = weigh.reduce((x, y) => x + y, 0);
+  return { ...(n >= OPENS.gold ? { gold: 0.012 } : {}), ...Object.fromEntries(kinds.map((id, i) => [id, (all * weigh[i]) / Math.max(sum, 1)])) };
 };
+/**
+ * 变化: some rounds are not like the others. from: the stage from which it can come; many, life, pace: of that round, times the usual;
+ * pour: so much of the time they take to come; kind, part: so many of them are of that kind; ring: they come out of the ground all around at once.
+ */
+export const FORMS = {
+  rush: { name: '急单冲锋', text: '这一回合都跑得快', from: 12, many: 0.9, life: 0.8, pace: 1.4, pour: 0.8 },
+  ring: { name: '四面包围', text: '从地下一圈冒出来', from: 22, many: 1, life: 1, pace: 0.9, pour: 0.9, ring: 0.85 },
+  wall: { name: '大单压阵', text: '单少，血很厚', from: 32, many: 0.6, life: 1.15, pace: 0.9, pour: 1, kind: 'double', part: 0.35 },
+  flood: { name: '一拥而上', text: '一半的时间全部来', from: 42, many: 1.05, life: 0.9, pace: 1, pour: 0.45 },
+};
+/** How many such rounds a run has. */
+export const formsAt = (n) => (n < 12 ? 0 : n < 22 ? 1 : n < 42 ? 2 : n < 62 ? 3 : 4);
 /** The four bodies an order can have: what each stands. */
-export const BODIES = [{ id: 'box', life: 162 }, { id: 'cup', life: 66 }, { id: 'bag', life: 96 }, { id: 'tiffin', life: 126 }];
+export const BODIES = [{ id: 'box', life: 86 }, { id: 'cup', life: 35 }, { id: 'bag', life: 51 }, { id: 'tiffin', life: 67 }];
 /**
  * How many come in a round: a few in the first, more with every one, a crowd in the last. bend: how late it gets thick. They take
  * `pour` seconds to come, in the last round `more` longer; so much of them (hole) out of holes in the ground, from the second
  * round on, `heap` at once in the last. rest: seconds between two rounds. few: so much of a round may still walk about when the next begins; alone: so long a boss has the ground to himself before it does.
  */
 export const FLOW = { first: 12, last: { 8: 90, 12: 130, 15: 160, 20: 200 }, bend: 1.15, pour: 11, more: 3, hole: 0.4, heap: 8, rest: 0.9, few: 0.06, alone: 10 };
-export const PACE = 1.15, HARDER = 1.8;      // steps a second; so much more they stand at the end of a run than at its beginning
+/** Steps a second. */
+export const PACE = 1.8;
+/** So much more they stand at the end of a run than at its beginning, and how late it comes: the first half leaves time to collect cards for one dish, the second asks for them. By how many rounds the run has. */
+export const HARDER = { 8: { by: 6, bend: 1.4 }, 12: { by: 12, bend: 1.6 }, 15: { by: 20, bend: 1.8 }, 20: { by: 20, bend: 1.8 } };
+/** From the eleventh stage on the first rounds are lighter: who loses has seen his dish grow. `share` of what they would stand at the start, all of it after `until` of the run. */
+export const LIGHT = { from: 11, share: 0.4, until: 0.65 };
 
 /* ---------------------------------------------------------------- events */
 
@@ -94,7 +132,7 @@ export const EVENTS = {
 
 export const BOSS = {
   every: 7, warn: 2.6, hits: 3, falls: 3.4,       // seconds between two of its tricks; to point at it in time; so many hits break it off; seconds it lies on the ground
-  life: [4500, 12600], pace: 1.25, stop: 6.9,      // what it stands, small and big; steps a second; how near it comes
+  life: [2400, 6700], pace: 2.1, stop: 8.4, ring: 5.6,      // what it stands, small and big; steps a second; how near it comes; ring: so near a finger points at it
   miss: [0.08, 0.13], bite: 5, twice: 2.2, crack: 0.12,      // of the usual 信誉, when nobody broke it off; seconds between two bites at the altar; what counts more while it lies there; of its life when it falls
   held: 3, burnt: 0.15,                           // seconds staff can hold it up in all; of its life that the fire of the staff can take in all (dishes: `most` layers)
 };
@@ -135,8 +173,8 @@ export const bossesAt = (n) => {
   if (!own) return [];
   return own.size === 1 ? [{ ...own, at: at[1] }] : [{ ...(bossOf(n - 15) ?? bossOf(n - 5)), at: at[0] }, { ...bossOf(n - 5), at: at[1] }, { ...own, at: last }];
 };
-/** Élites: no tricks, but quicker, or stronger, or both. How many in a stage, and of what kind. */
-export const elitesAt = (n) => (n % 10 === 0 ? 4 + Math.floor(block(n) / 2) : n % 5 === 0 ? 2 + Math.floor(block(n) / 3) : 0);
+/** Élites: no tricks, but quicker, or stronger, or both. How many in a stage, and of what kind; later on in every stage. */
+export const elitesAt = (n) => (n % 10 === 0 ? 4 + Math.floor(block(n) / 2) : n % 5 === 0 ? 2 + Math.floor(block(n) / 3) : n < 24 ? 0 : 1 + Math.floor((n - 24) / 20));
 export const eliteKinds = (n) => (n < 15 ? ['swift'] : n < 45 ? ['swift', 'stout'] : ['swift', 'stout', 'both']);
 
 /* ------------------------------------------------------------------ food */
@@ -158,21 +196,23 @@ export const ROLES = {
 /**
  * 特性: besides its way of attacking every dish has something of its own that really does something, not only looks. The colours are fixed:
  * 燃烧 red, 熏 violet (both go on hurting, each heaps up its own layers and both can burn at once), 冰冻 blue (walks slowly), 晕眩 stars (stands still), 看不到路 black (walks about),
- * 暴击 gold. Only a dish of 暴击 ever has a critical hit: never what burns, smokes, freezes or stuns, and no card, staff or 大招 gives one.
+ * 暴击 gold. Every dish has a critical hit now and then, those of 暴击 much more often (CRIT, `crit`); what goes on burning or smoking never has one.
  */
+export const CRIT = { by: 0.05, hurt: 2 };        // how often to begin with; what one counts
 export const FEATS = {
-  back: { name: '回旋', hex: '#C98A10', text: '去回各打一次' }, chase: { name: '连炒', hex: '#D8402A', text: '同一单连着炒，越打越痛' }, punch: { name: '重拳', hex: '#8A4A28', text: '还满血的单多痛一半；送完还有力，再打旁边那单' },
-  sides: { name: '两面煎', hex: '#C98A10', text: '盖下去打一次，翻面再打一次' }, more: { name: '越丢越多', hex: '#C26A1A', text: '第一轮 1 粒，一轮多一粒，到 5 粒再从头来' }, spout: { name: '连喷', hex: '#B08A10', text: '一口气喷四秒，自己转去单子最多的那边' },
-  crack: { name: '破壳', hex: '#D99A00', text: '直接砸中的最痛，蛋液溅到旁边的少一点' }, blind: { name: '看不到路', hex: '#4A3024', text: '黑到找不到店，乱走几秒' }, frost: { name: '冰冻', hex: '#2E8BE0', text: '晕一下，醒来还冻到走得很慢' }, snare: { name: '缠绕', hex: '#2F8F3B', text: '缠越久走越慢' },
-  fire: { name: '燃烧', hex: '#E0301E', text: '一直扣血，可以叠层' }, smoke: { name: '熏', hex: '#8A3FD0', text: '一直扣血，可以叠层，能跟燃烧一起扣' }, crit: { name: '暴击', hex: '#D98A00', text: '四成机会打出三倍' }, pierce: { name: '穿透', hex: '#B08A10', text: '一条线全中，不会变弱' },
-  crowd: { name: '挤爆', hex: '#D9478F', text: '越多单挤在一起越痛' }, chain: { name: '连锁', hex: '#C98A10', text: '一单接一单传过去' }, lift: { name: '捞起', hex: '#E07B1A', text: '整圈捞起来，抛回远处' }, pull: { name: '聚拢', hex: '#D9402E', text: '把散开的吸到一起' }, big: { name: '专砸大只', hex: '#B84A1A', text: '精英怪和 boss 多痛四成' },
+  back: { name: '回旋', hex: '#C98A10', text: '去回各打一次' }, chase: { name: '连炒', hex: '#D8402A', text: '同一单连着炒，越打越痛' }, punch: { name: '重拳', hex: '#8A4A28', text: '还满血的单多痛一倍；送完还有力，再打旁边那单' },
+  sides: { name: '两面煎', hex: '#C98A10', text: '盖下去打一次，翻面再打一次' }, more: { name: '越弹越多', hex: '#C26A1A', text: '第一轮弹 1 单，一轮多弹一单，到 5 单再从头来' }, spout: { name: '连喷', hex: '#B08A10', text: '一口气喷四秒，自己转去单子最多的那边' },
+  crack: { name: '破壳', hex: '#D99A00', text: '直接砸中的最痛，蛋液溅到旁边的少一点' }, blind: { name: '看不到路', hex: '#4A3024', text: '黑到找不到店，乱走几秒' }, frost: { name: '冰冻', hex: '#2E8BE0', text: '中了的都冻到走得很慢' }, snare: { name: '缠绕', hex: '#2F8F3B', text: '缠越久走越慢' },
+  fire: { name: '燃烧', hex: '#E0301E', text: '一直扣血，可以叠层' }, smoke: { name: '熏', hex: '#8A3FD0', text: '一直扣血，可以叠层，能跟燃烧一起扣' }, crit: { name: '暴击', hex: '#D98A00', text: '比别的菜更常暴击，也更痛，跳大字' }, pierce: { name: '穿透', hex: '#B08A10', text: '一条线全中，不会变弱' },
+  crowd: { name: '挤爆', hex: '#D9478F', text: '越多单挤在一起越痛' }, chain: { name: '连锁', hex: '#C98A10', text: '一单接一单传过去' }, lift: { name: '捞起', hex: '#E07B1A', text: '整圈捞起来，抛回远处' }, roll: { name: '滚过就中', hex: '#E0622A', text: '路上碰到的全部扣血，每弹一次再算过' }, drag: { name: '牵引', hex: '#2F8F3B', text: '把旁边的单吸进风里，越吸越挤' }, pull: { name: '聚拢', hex: '#D9402E', text: '把散开的吸到一起' }, big: { name: '专砸大只', hex: '#B84A1A', text: '精英怪和 boss 多痛四成' },
 };
 /**
  * Only whole dishes come along, those the player has learned in the kitchen, and not every dish: here is what each does. No two
  * attack in the same way. mode: how it flies (guard-run.js) and looks (ui/guardview.js).
  *  hit     attack of one touch                    n      how many at once
  *  R       how wide it is, or how far it reaches  hops   jumps to so many
- *  crit    chance of a critical hit, hurt what it counts: only 暴击
+ *  crit    chance of a critical hit, hurt what it counts: CRIT when nothing else is said
+ *  burst   so many one after the other; split: breaks into so many small ones where it lands; drops: throws out so many small fires where it bursts; flips: turned over so many times more; rise: so much more with every jump; swell: so much wider with every turn; jolt: those beside get so much of it. All of them only by cards (CHANGES)
  *  burn    attack of one layer in a second, long the seconds it burns, most so many layers at most, adds layers with one touch, stay the seconds it lies or swims there: only 持续伤害
  *  slows   walks slowly for so many seconds, at `chill` of its pace (knots: and slower with every touch); stuns: cannot move for so many; blinds: does not see the way and walks about for so many; lifts: thrown back so many steps; long: pulls them together for so many
  *  aside   what those beside the one it hits get of it
@@ -183,74 +223,90 @@ export const FEATS = {
  * with what it is: hot ones burn, ice is a drink, black coffee takes the sight, belacan smokes.
  */
 export const FOOD = {
-  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '店里一直丢，飞出去再转回来，来回都算', hex: '#FFB01F', hit: 30, n: 1, R: 0.8, tops: { hit: 4, every: 3, n: 3, R: 5 } },
+  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '店里一直丢，飞出去再转回来，来回都算', hex: '#FFB01F', far: 13, hit: 24, n: 1, R: 1.15, tops: { hit: 7, every: 5, far: 2 } },
   // 路边炒档
-  ckt: { name: '炒粿条', type: 'noodle', role: 'one', mode: 'fling', feat: 'chase', does: '一镬甩过去，一单一单打', hex: '#FF4B2E', hit: 210, chase: 0.15, n: 1, R: 0.6, good: ['thick', 'quick'], tops: { hit: 5, every: 4, n: 3 } },
-  hokkien: { name: '福建面', type: 'noodle', role: 'one', every: 5, mode: 'shot', feat: 'punch', does: '一大团黑面直直打过去，慢，但是最重', hex: '#8A4A28', hit: 440, fresh: 0.5, n: 1, R: 0.5, good: ['thick'], tops: { hit: 5, every: 4, n: 3 } },
-  ohchien: { name: '蚝煎', type: 'fry', role: 'many', mode: 'flip', feat: 'sides', does: '一大片盖下去，翻面再盖一次', hex: '#E0A030', hit: 78, n: 1, R: 2.3, good: ['many', 'quick'], tops: { hit: 4, every: 3, n: 3, R: 4 } },
-  carrotcake: { name: '炒萝卜糕', type: 'fry', role: 'one', mode: 'steps', feat: 'more', does: '一粒打一单，一轮比一轮多一粒', hex: '#F2C14A', hit: 84, n: 1, R: 0.5, good: ['many', 'quick'], tops: { hit: 5, every: 4, n: 3 } },
+  ckt: { name: '炒粿条', type: 'noodle', role: 'one', way: '单体', mode: 'fling', feat: 'chase', does: '一镬甩过去，一单一单打', hex: '#FF4B2E', far: 15.6, hit: 100, chase: 0.15, n: 1, R: 0.6, good: ['thick', 'quick'], tops: { hit: 7, every: 5, far: 2 } },
+  hokkien: { name: '福建面', later: true, type: 'noodle', role: 'one', every: 5, mode: 'shot', feat: 'punch', does: '一大团黑面直直打过去，慢，但是最重', hex: '#8A4A28', hit: 151, fresh: 1, n: 1, R: 0.5, good: ['thick'], tops: { hit: 5, every: 4, n: 3 } },
+  ohchien: { name: '蚝煎', type: 'fry', role: 'many', way: '范围', mode: 'flip', feat: 'sides', does: '一大片盖下去，翻面再盖一次', hex: '#E0A030', far: 9.1, hit: 70, n: 1, R: 3.2, good: ['many', 'quick'], tops: { hit: 5, every: 5, R: 4, far: 2 } },
+  carrotcake: { name: '炒萝卜糕', type: 'fry', role: 'one', way: '弹射', mode: 'hop', feat: 'more', does: '一粒弹过去，再弹去旁边那单；弹倒的不算次数', hex: '#F2C14A', far: 6.5, hit: 65, hops: 0, n: 1, R: 0.5, good: ['many', 'quick'], tops: { hit: 6, every: 5, far: 3 } },
   // 茶室
-  wantan: { name: '云吞面', type: 'noodle', role: 'many', every: 5, mode: 'spout', feat: 'spout', does: '云吞连汤直线喷四秒，喷到的全中', hex: '#E9C98A', hit: 33, stay: 4, n: 1, R: 0.75, good: ['thick'], tops: { hit: 4, every: 3, n: 3, R: 3 } },
-  cham: { name: '鸳鸯', type: 'drink', role: 'hold', mode: 'ice', feat: 'frost', does: '一粒大冰块，专砸最壮的', hex: '#5CC4F2', hit: 2100, n: 1, R: 0.6, stuns: 1, slows: 2, chill: 0.45, good: ['thick'], tops: { hit: 4, every: 3, n: 3, stuns: 4 } },
-  kopi: { name: '咖啡', type: 'drink', role: 'holds', mode: 'ink', feat: 'blind', does: '泼一团黑咖啡，里面的看不到路', hex: '#4A3024', hit: 96, n: 1, R: 2.6, blinds: 2.7, long: 1.6, good: ['many', 'quick'], tops: { hit: 4, every: 3, n: 3, R: 4, blinds: 4 } },
-  eggs: { name: '生熟蛋', type: 'drink', role: 'many', mode: 'shell', feat: 'crack', does: '像大炮一样抛出去，砸中就破壳', hex: '#FFC21E', hit: 280, aside: 0.4, n: 1, R: 2, good: ['thick', 'many'], tops: { hit: 4, every: 3, n: 3, R: 4 } },
-  currymee: { name: '咖喱面', type: 'noodle', role: 'burn', mode: 'pool', feat: 'fire', does: '泼一滩咖喱，踩越久烧得越旺', hex: '#F0941C', hit: 12, n: 1, R: 2.5, burn: 18, long: 3, most: 6, adds: 1, stay: 3, good: ['many'], tops: { burn: 5, every: 3, n: 3, R: 4, long: 3, most: 3 } },
+  wantan: { name: '云吞面', type: 'noodle', role: 'many', way: '直线', every: 5, mode: 'spout', feat: 'spout', does: '云吞连汤喷成一条直线，线上的全中', hex: '#E9C98A', far: 14.3, hit: 24, stay: 4, n: 1, R: 1.05, good: ['many'], tops: { hit: 5, every: 5, R: 3, far: 1 } },
+  cham: { name: '鸳鸯', type: 'drink', role: 'hold', way: '冰冻穿透', every: 4, mode: 'lance', feat: 'frost', does: '一块大冰直直飞，穿过五单', hex: '#5CC4F2', far: 9.1, hit: 95, n: 1, R: 1.3, through: 4, slows: 3, chill: 0.45, good: ['thick', 'quick'], tops: { hit: 5, every: 5, through: 2, slows: 3, far: 3 } },
+  kopi: { name: '咖啡', later: true, type: 'drink', role: 'holds', mode: 'ink', feat: 'blind', does: '泼一团黑咖啡，里面的看不到路', hex: '#4A3024', hit: 33, n: 1, R: 3.6, blinds: 2.7, long: 1.6, good: ['thick', 'quick'], tops: { hit: 4, every: 3, n: 3, R: 4, blinds: 4 } },
+  eggs: { name: '生熟蛋', later: true, type: 'drink', role: 'many', mode: 'shell', feat: 'crack', does: '像大炮一样连抛两粒，砸中就破壳', hex: '#FFC21E', hit: 101, aside: 0.5, n: 2, R: 2.8, good: ['thick'], tops: { hit: 4, every: 3, n: 3, R: 4 } },
+  currymee: { name: '咖喱面', type: 'noodle', role: 'burn', way: '燃烧爆炸', mode: 'blast', feat: 'fire', does: '一大碗咖喱射过去炸开，旁边的一起烧', hex: '#F0941C', far: 10.4, hit: 80, n: 1, R: 3.4, burn: 30, long: 4, most: 6, adds: 2, good: ['many', 'thick'], tops: { burn: 5, every: 5, long: 2, most: 3, far: 2 } },
   // 大炒
-  friedrice: { name: '蛋炒饭', type: 'noodle', role: 'many', mode: 'pierce', feat: 'pierce', does: '一条线穿过去，一路全中', hex: '#F4DE8E', hit: 240, n: 1, R: 0.9, good: ['thick'], tops: { hit: 5, every: 4, n: 3, R: 2 } },
-  kangkung: { name: '马来风光', type: 'fry', role: 'holds', mode: 'vine', feat: 'snare', does: '蕹菜缠住一片，缠越久走越慢', hex: '#3FAE46', hit: 96, n: 1, R: 2.6, slows: 1.6, chill: 0.55, knots: 0.1, long: 1.6, good: ['many'], tops: { hit: 4, every: 3, n: 3, R: 4, slows: 4 } },
-  gulurou: { name: '咕噜肉', type: 'fry', role: 'crit', mode: 'bounce', feat: 'crit', does: '一粒弹八下，下下可能暴击', hex: '#FF7A3C', hit: 54, n: 1, R: 0, crit: 0.4, hurt: 3, hops: 8, good: ['thick'], tops: { hit: 3, every: 3, n: 3, hops: 4, crit: 4, hurt: 4 } },
-  steamfish: { name: '清蒸鱼', type: 'sea', role: 'burn', mode: 'orbit', feat: 'fire', does: '围着店游，碰一下烫一层', hex: '#7FC8D8', hit: 9, n: 2, R: 0.95, burn: 18, long: 3, most: 6, adds: 1, stay: 3.2, good: ['many', 'quick'], tops: { burn: 5, every: 3, n: 4, R: 3, long: 3, most: 3 } },
-  sambalprawn: { name: '参巴虾', type: 'sea', role: 'burn', mode: 'flame', feat: 'fire', does: '点着两单，送完再传给旁边', hex: '#F03A22', hit: 78, n: 2, R: 2, burn: 44, long: 6, most: 9, adds: 3, good: ['thick'], tops: { burn: 5, every: 3, n: 3, R: 3, long: 3, most: 3 } },
+  friedrice: { name: '蛋炒饭', later: true, type: 'noodle', role: 'many', mode: 'pierce', feat: 'pierce', does: '一条线穿过去，一路全中', hex: '#F4DE8E', hit: 106, n: 1, R: 2.2, good: ['thick'], tops: { hit: 5, every: 4, n: 3, R: 2 } },
+  kangkung: { name: '马来风光', type: 'fry', role: 'holds', way: '龙卷风', mode: 'twister', feat: 'drag', does: '蕹菜卷成一阵龙卷风，走到哪里吸到哪里', hex: '#3FAE46', far: 9.7, hit: 72, n: 1, R: 3.4, long: 3, good: ['quick', 'many'], tops: { hit: 5, every: 5, R: 4, far: 2 } },
+  gulurou: { name: '咕噜肉', type: 'fry', role: 'many', way: '滚球', every: 5, mode: 'roll', feat: 'roll', does: '一粒大肉丸弹来弹去，滚过的地方都中', hex: '#FF7A3C', far: 11.7, hit: 25, n: 1, R: 1.5, hops: 3, good: ['many'], tops: { hit: 5, every: 5, R: 3, far: 2 } },
+  steamfish: { name: '清蒸鱼', later: true, type: 'sea', role: 'burn', mode: 'orbit', feat: 'fire', does: '围着店游，碰一下烫一层', hex: '#7FC8D8', hit: 5, n: 2, R: 1.35, burn: 7, long: 3, most: 6, adds: 1, stay: 3.2, good: ['many'], tops: { burn: 5, every: 3, n: 4, R: 3, long: 3, most: 3 } },
+  sambalprawn: { name: '参巴虾', type: 'sea', role: 'crit', way: '雷电', mode: 'bolt', feat: 'crit', does: '辣到触电：一道雷打一单，倒下了马上打下一单', hex: '#F03A22', far: 8.4, hit: 180, crit: 0.35, hurt: 2.5, n: 1, R: 0, hops: 5, good: ['thick'], tops: { hit: 5, every: 5, crit: 3, hurt: 3, far: 3 } },
   // 酒楼
-  roastduck: { name: '烧鸭', type: 'roast', role: 'crit', mode: 'dash', feat: 'crit', does: '整只冲出去，再冲回来', hex: '#C8541E', hit: 540, n: 1, R: 2.6, crit: 0.4, hurt: 3, good: ['thick'], tops: { hit: 3, every: 3, n: 3, crit: 4, hurt: 4 } },
-  kamheongcrab: { name: '甘香蟹', type: 'sea', role: 'burn', mode: 'crawl', feat: 'smoke', does: '横着爬出去，峇拉煎香到呛，走到哪里熏到哪里', hex: '#8A3FD0', hit: 9, n: 1, R: 1.7, burn: 25, long: 3, most: 7, adds: 1, stay: 3.6, good: ['many', 'thick'], tops: { burn: 5, every: 3, n: 3, R: 4, long: 3, most: 3 } },
-  peachbuns: { name: '寿桃包', type: 'drink', role: 'many', mode: 'bomb', feat: 'crowd', does: '丢进最挤的地方炸开，越挤越痛', hex: '#FF8FB4', hit: 114, crowd: 0.06, n: 1, R: 2.4, good: ['quick'], tops: { hit: 4, every: 3, n: 3, R: 4 } },
-  butterprawn: { name: '奶油虾', type: 'sea', role: 'many', mode: 'arc', feat: 'chain', does: '两条金丝，一条连七单', hex: '#FFD24A', hit: 138, n: 2, R: 3.4, hops: 7, good: ['many'], tops: { hit: 4, every: 3, n: 2, hops: 5 } },
-  yeesang: { name: '捞生', type: 'sea', role: 'holds', mode: 'nova', feat: 'lift', does: '捞啊！一圈全部捞起来抛远', hex: '#E07B1A', hit: 45, n: 1, R: 5.2, lifts: 1.6, good: ['many', 'quick'], tops: { hit: 4, every: 4, R: 4, lifts: 4 } },
-  bbqpork: { name: '蜜汁叉烧', type: 'roast', role: 'holds', mode: 'pull', feat: 'pull', does: '香味把一片单吸在一起', hex: '#D9402E', hit: 51, n: 1, R: 3.2, long: 1, good: ['quick'], tops: { hit: 5, every: 3, n: 2, R: 4, long: 3 } },
-  roastcombo: { name: '烧味双拼', type: 'roast', role: 'many', mode: 'rain', feat: 'big', does: '一碟烧味从天上掉，专砸大只的', hex: '#E0702A', hit: 120, big: 0.4, n: 5, R: 1.35, good: ['thick'], tops: { hit: 4, every: 3, n: 5, R: 3 } },
+  roastduck: { name: '烧鸭', later: true, type: 'roast', role: 'crit', mode: 'dash', feat: 'crit', does: '整只冲出去，再冲回来', hex: '#C8541E', hit: 127, n: 1, R: 3.2, crit: 0.4, hurt: 3, good: ['thick'], tops: { hit: 3, every: 3, n: 3, crit: 4, hurt: 4 } },
+  kamheongcrab: { name: '甘香蟹', later: true, type: 'sea', role: 'burn', mode: 'crawl', feat: 'smoke', does: '横着爬出去，峇拉煎香到呛，走到哪里熏到哪里', hex: '#8A3FD0', hit: 5, n: 1, R: 2.4, burn: 18, long: 3, most: 7, adds: 1, stay: 3.6, good: ['many'], tops: { burn: 5, every: 3, n: 3, R: 4, long: 3, most: 3 } },
+  peachbuns: { name: '寿桃包', later: true, type: 'drink', role: 'many', mode: 'bomb', feat: 'crowd', does: '丢进最挤的地方炸开，越挤越痛', hex: '#FF8FB4', hit: 68, crowd: 0.06, n: 1, R: 3.3, good: ['many', 'quick'], tops: { hit: 4, every: 3, n: 3, R: 4 } },
+  butterprawn: { name: '奶油虾', later: true, type: 'sea', role: 'many', mode: 'arc', feat: 'chain', does: '两条金丝，一条连七单', hex: '#FFD24A', hit: 69, n: 2, R: 4.8, hops: 7, good: ['many'], tops: { hit: 4, every: 3, n: 2, hops: 5 } },
+  yeesang: { name: '捞生', later: true, type: 'sea', role: 'holds', mode: 'nova', feat: 'lift', does: '捞啊！一圈全部捞起来抛远', hex: '#E07B1A', hit: 18, n: 1, R: 8, lifts: 1.2, good: ['many'], tops: { hit: 4, every: 4, R: 4, lifts: 4 } },
+  bbqpork: { name: '蜜汁叉烧', later: true, type: 'roast', role: 'holds', mode: 'pull', feat: 'pull', does: '香味把一片单吸在一起', hex: '#D9402E', hit: 33, n: 1, R: 4.4, long: 1, good: ['quick', 'thick'], tops: { hit: 5, every: 3, n: 2, R: 4, long: 3 } },
+  roastcombo: { name: '烧味双拼', later: true, type: 'roast', role: 'many', mode: 'rain', feat: 'big', does: '一碟烧味从天上掉，专砸大只的', hex: '#E0702A', hit: 80, big: 0.4, n: 6, R: 1.9, good: ['thick'], tops: { hit: 4, every: 3, n: 5, R: 3 } },
   // these do not attack
   teh: { name: '拉茶', type: 'drink', role: 'aid', aid: 'fast', hex: '#3FA7FF', every: 9, by: 0.45, long: 4.5, does: '做菜加快' },
   toast: { name: '咖椰吐司', type: 'drink', role: 'aid', aid: 'money', hex: '#9AB02E', every: 12, by: 0.5, long: 6, does: '多赚五成' },
   bkt: { name: '肉骨茶', type: 'roast', role: 'aid', aid: 'heal', hex: '#22B573', every: 9, by: 0.05, does: '补信誉' },
 };
 for (const food of Object.values(FOOD)) food.every ??= ROLES[food.role].every;
-export const FOOD_IDS = Object.keys(FOOD);
+/** Those that are in the game now; the others wait for an update of their own. */
+export const FOOD_IDS = Object.keys(FOOD).filter((id) => !FOOD[id].later);
 export const attacks = (id) => FOOD[id].role !== 'aid';
+/** 射程 in metres, as the player reads it: 炒粿条 reaches a hundred. */
+export const metres = (far) => Math.round((far * 7.7) / 5) * 5;
 export const BASE = 'roti';               // 普通攻击: comes along to every run and takes no place
+/**
+ * What each is strong in, in pips of 0 to 5, for the window in which the player compares them: [one order, many, holding them back].
+ * One and many: from what it does in a second on a stand (tools/guardrate.cjs), what burns counted for less because it takes its time.
+ * All of them win about as often as each other when the player strengthens them (tools/guarddish.cjs): more of one, less of the other.
+ */
+export const RATES = {
+  roti: [1, 1, 0],
+  ckt: [6.5, 1.5, 0], hokkien: [5, 1, 0], ohchien: [2, 3, 0], carrotcake: [3, 3, 0],
+  wantan: [2.5, 4.5, 0], cham: [3, 3.5, 4], kopi: [1, 3, 4], eggs: [2, 4, 0], currymee: [3, 5, 0],
+  friedrice: [2, 4, 0], kangkung: [3, 3, 4], gulurou: [1, 4, 0], steamfish: [2, 5, 0], sambalprawn: [5, 2, 0],
+  roastduck: [5, 3, 0], kamheongcrab: [1, 5, 0], peachbuns: [1, 5, 0], butterprawn: [1, 5, 0], yeesang: [1, 3, 5], bbqpork: [1, 4, 3], roastcombo: [4, 3, 0],
+};
 /** Better ingredients (食材卡 普通, 上等, 极品): more attack, a little wider. */
 export const GRADED = { hit: [1, 1.15, 1.32], R: [1, 1.05, 1.1] };        // hit: also what burns
-/** With so many cards of one dish (GUARD.focus) it becomes something else, and stays of its kind: a name, and what grows. hit, R and burn multiply; the others are added (again: goes twice; through: goes on through so many). */
+/**
+ * 加强版: with so many cards of one dish (GUARD.focus) three more come up at once, all of them for this dish, and the player takes one:
+ * the strong form of its first 变化 (CHANGES), of its second, or plain strength. The same one can be taken both times. A name, and what
+ * grows: hit, R and burn multiply, the others are added.
+ */
 export const EVOLVES = {
-  roti: [['双面煎', { hit: 1.35 }], ['千层飞饼', { n: 1, again: 1 }], ['满天飞饼', { n: 2, hit: 1.35 }]],
-  ckt: [['猛火炒', { hit: 1.4 }], ['双镬齐炒', { n: 1 }], ['镬气冲天', { n: 1, hit: 1.6 }]],
-  hokkien: [['弹牙面团', { hit: 1.4 }], ['双股面', { n: 1 }], ['黑酱重拳', { n: 1, hit: 1.6 }]],
-  ohchien: [['大颗生蚝', { hit: 1.4 }], ['加蛋加大', { R: 1.2, hit: 1.2 }], ['连环蚝煎', { n: 1, hit: 1.4 }]],
-  carrotcake: [['金黄粿', { hit: 1.4 }], ['加料粿', { n: 2 }], ['暴雨粿', { n: 2, hit: 1.4 }]],
-  wantan: [['皮薄馅多', { hit: 1.4 }], ['双管云吞', { n: 1 }], ['云吞瀑布', { n: 1, hit: 1.3, R: 1.25 }]],
-  cham: [['大冰砖', { hit: 1.4, stuns: 0.3 }], ['双冰鸳鸯', { n: 1 }], ['冰河鸳鸯', { n: 2, hit: 1.4, slows: 1 }]],
-  kopi: [['浓黑咖啡', { R: 1.2, hit: 1.4 }], ['黑到没有路', { blinds: 0.6, hit: 1.6 }], ['黑咖啡海', { n: 1, hit: 1.6 }]],
-  eggs: [['双黄蛋', { hit: 1.4 }], ['连珠蛋炮', { n: 1 }], ['满天蛋雨', { n: 2, hit: 1.4, R: 1.15 }]],
-  currymee: [['浓咖喱', { burn: 1.35 }], ['滚滚咖喱', { n: 1, R: 1.15 }], ['咖喱火海', { n: 1, burn: 1.35, most: 4, R: 1.15 }]],
-  friedrice: [['粒粒分明', { hit: 1.4 }], ['三线炒饭', { n: 2 }], ['黄金炒饭', { n: 2, hit: 1.3, R: 1.3 }]],
-  kangkung: [['大把蕹菜', { R: 1.25, hit: 1.3 }], ['缠住不放', { slows: 1, hit: 1.5 }], ['蕹菜丛林', { n: 2, hit: 1.3 }]],
-  gulurou: [['爆汁肉丸', { hit: 1.4 }], ['连环肉丸', { n: 1, hops: 2 }], ['肉丸雨', { n: 2, crit: 0.15, hurt: 0.5 }]],
-  steamfish: [['大火蒸鱼', { burn: 1.35, R: 1.15 }], ['双圈鱼', { n: 1, again: 1 }], ['鱼群', { n: 2, burn: 1.35, most: 4 }]],
-  sambalprawn: [['加辣虾', { burn: 1.4 }], ['火烧虾', { n: 1, most: 3 }], ['火龙虾王', { n: 2, burn: 1.4, most: 4 }]],
-  roastduck: [['脆皮鸭', { hit: 1.4 }], ['双鸭齐飞', { n: 1 }], ['火凤烧鸭', { n: 1, R: 1.3, crit: 0.15, hurt: 0.6 }]],
-  kamheongcrab: [['加料峇拉煎', { burn: 1.35 }], ['双蟹横行', { n: 1 }], ['蟹王出巡', { n: 1, burn: 1.35, most: 4 }]],
-  peachbuns: [['流沙包', { hit: 1.4, R: 1.1 }], ['连环寿包', { n: 1, hit: 1.15 }], ['蟠桃大会', { n: 2, hit: 1.3 }]],
-  butterprawn: [['多加奶油', { hit: 1.35 }], ['金丝连环', { hops: 4 }], ['金丝满天', { n: 1, hit: 1.35, hops: 2 }]],
-  yeesang: [['捞高一点', { R: 1.2, hit: 1.4 }], ['越捞越远', { lifts: 0.5, hit: 1.6 }], ['一路捞到发', { again: 1, hit: 1.6 }]],
-  bbqpork: [['蜜汁加厚', { hit: 1.6 }], ['香味四溢', { R: 1.25, long: 0.5 }], ['叉烧漩涡', { n: 1, hit: 1.8 }]],
-  roastcombo: [['三拼', { hit: 1.35 }], ['五拼', { n: 3 }], ['满天烧味', { n: 5, hit: 1.25 }]],
+  roti: [['满天飞饼', { n: 2 }], ['千层大饼', { R: 1.5, hit: 1.2 }], ['双面煎', { hit: 2 }]],
+  ckt: [['双镬连炒', { burst: 2, hit: 1.75 }], ['炒到开花', { split: 4, hit: 1.75 }], ['镬气冲天', { hit: 3.2 }]],
+  hokkien: [['双股面', { n: 1 }], ['黑酱重拳', { n: 1, hit: 1.6 }]],
+  ohchien: [['翻天蚝煎', { flips: 2, hit: 1.2 }], ['满桌蚝煎', { n: 1, hit: 1.2 }], ['大颗生蚝', { hit: 1.8 }]],
+  carrotcake: [['弹到停不下', { hops: 6, hit: 1.6, far: 2.5 }], ['越弹越狂', { rise: 1.2, hit: 1.4, far: 2.5 }], ['弹牙粿', { hit: 2.9, far: 2.5 }]],
+  wantan: [['三管云吞', { n: 1, hit: 1.2 }], ['云吞瀑布', { stay: 3, R: 1.1, hit: 1.2 }], ['皮薄馅多', { hit: 1.8 }]],
+  cham: [['满天冰砖', { n: 1, hit: 1.5 }], ['冰河连射', { burst: 1, hit: 1.5 }], ['大冰砖', { hit: 2.4, through: 2 }]],
+  kopi: [['黑到没有路', { blinds: 0.6, hit: 1.45 }], ['黑咖啡海', { n: 1, hit: 1.4 }]],
+  eggs: [['连珠蛋炮', { n: 1 }], ['满天蛋雨', { n: 2, hit: 1.4, R: 1.15 }]],
+  currymee: [['咖喱火雨', { drops: 8, burn: 1.6, hit: 1.6, far: 2.5 }], ['咖喱火海', { R: 1.5, burn: 1.8, hit: 1.6, far: 2.5 }], ['浓咖喱', { burn: 2.5, hit: 2.5, most: 4, far: 2.5 }]],
+  friedrice: [['三线炒饭', { n: 2 }], ['黄金炒饭', { n: 2, hit: 1.3, R: 1.3 }]],
+  kangkung: [['双龙卷', { n: 2, hit: 1.65, far: 2 }], ['台风过境', { long: 4, R: 1.3, hit: 2.35, far: 2 }], ['大风起', { hit: 3.9, far: 2 }]],
+  gulurou: [['停不下的肉丸', { hops: 3, hit: 1.15 }], ['巨无霸肉丸', { swell: 0.15, R: 1.2, hit: 1.15 }], ['爆汁肉丸', { hit: 1.7 }]],
+  steamfish: [['双圈鱼', { n: 1, again: 1 }], ['鱼群', { n: 2, burn: 1.35, most: 4 }]],
+  sambalprawn: [['连环雷', { hops: 6, n: 2, hit: 1.5, far: 2 }], ['雷公参巴', { jolt: 1, hit: 2, far: 2 }], ['劲辣电流', { hit: 3, crit: 0.1, hurt: 0.5, far: 2 }]],
+  roastduck: [['双鸭齐飞', { n: 1 }], ['火凤烧鸭', { n: 1, R: 1.3, crit: 0.15, hurt: 0.6 }]],
+  kamheongcrab: [['双蟹横行', { n: 1 }], ['蟹王出巡', { n: 1, burn: 1.35, most: 4 }]],
+  peachbuns: [['连环寿包', { n: 1, hit: 1.15 }], ['蟠桃大会', { n: 2, hit: 1.3 }]],
+  butterprawn: [['金丝连环', { hops: 4 }], ['金丝满天', { n: 1, hit: 1.35, hops: 2 }]],
+  yeesang: [['越捞越远', { lifts: 0.5, hit: 1.6 }], ['一路捞到发', { again: 1, hit: 1.6 }]],
+  bbqpork: [['香味四溢', { R: 1.25, long: 0.5 }], ['叉烧漩涡', { n: 1, hit: 1.8 }]],
+  roastcombo: [['五拼', { n: 3 }], ['满天烧味', { n: 5, hit: 1.25 }]],
 };
 
-/** The fourth time, only in the long runs: the same for all of a kind. */
-const LAST = { base: { n: 2, hit: 1.4 }, many: { n: 1, hit: 1.5 }, one: { n: 1, hit: 1.5 }, crit: { crit: 0.1, hurt: 1 }, burn: { burn: 1.3, most: 6 }, hold: { n: 1, hit: 1.4, stuns: 0.5 }, holds: { R: 1.15, hit: 1.8 } };
-for (const [id, list] of Object.entries(EVOLVES)) list.push([null, LAST[FOOD[id].role]]);
-/** What a dish is called when it has evolved so many times (0: once): the last one is the dish itself, made by a god. */
-export const evolvedName = (id, at) => EVOLVES[id][at][0] ?? t`神级${FOOD[id].name}`;
+/** What a dish is called when it has evolved so many times (0: once). */
+export const evolvedName = (id, at) => EVOLVES[id][at][0];
 
 /* ----------------------------------------------------------------- staff */
 
@@ -268,6 +324,12 @@ export const TALENT = {
  * What the points of the whole team do for every dish: 力量 its attack, 敏捷 how fast it cooks, 手艺 what it is best at (guard-run.js skilled), 精力 the 信誉
  * (REP), 魅力 the money. The first points do most.
  */
+/**
+ * What the level of the 头家 does here: every order is done with so much sooner. Staff and dishes are full-grown after half a year, his level
+ * goes on for a whole one, and the stages are as hard as his level when he is due there (tools/guardfit.cjs, LEVEL). It takes from what an
+ * order stands instead of adding to the hits: the numbers on the screen stay in one range.
+ */
+export const leadOf = (level) => 1.016 ** (level - 1);
 export const teamPowers = ({ strength, agility, craft, charm }) => ({
   hit: (1 + strength / 60) ** 0.5,
   fast: 1 + (0.4 * agility) / (agility + 600),
@@ -326,15 +388,37 @@ export const ULT = { every: 40, first: 20 };
 /* ------------------------------------------------------- cards in a run */
 
 export const RARE = ['普通', '稀有', '史诗', '合体'];
-export const ODDS = [6, 3.4, 1.9];                      // how often a card of each comes up, against the others
-/** What a card does to one dish: small steps, about a tenth each. add: is added, else it multiplies. */
+export const ODDS = [6, 3.4, 3.2];                      // how often a card of each comes up, against the others
+/** What a card does to one dish: small steps, about a tenth each. add: is added, else it multiplies. less: and the attack becomes so much of what it was, for what flies more often. */
 export const STEPS = {
   hit: { name: '攻击', rare: 0, by: 1.1 }, every: { name: '速度', rare: 0, by: 0.93 }, crit: { name: '暴击', rare: 0, add: 0.06 }, hurt: { name: '暴击伤害', rare: 0, add: 0.25 },
-  R: { name: '范围', rare: 1, by: 1.11 }, hops: { name: '弹跳', rare: 1, add: 1 }, burn: { name: '每层伤害', rare: 0, by: 1.12 }, long: { name: '持续时间', rare: 1, add: 0.6 }, most: { name: '最多叠层', rare: 1, add: 1 }, slows: { name: '走慢时间', rare: 1, add: 0.3 }, stuns: { name: '晕眩时间', rare: 1, add: 0.15 }, blinds: { name: '乱走时间', rare: 1, add: 0.3 }, lifts: { name: '抛多远', rare: 1, add: 0.25 }, n: { name: '数量', rare: 2, add: 1 },
+  R: { name: '范围', rare: 1, by: 1.11 }, far: { name: '射程', rare: 1, add: 1.2 }, through: { name: '穿透', rare: 1, add: 1 }, hops: { name: '弹跳', rare: 1, add: 1 }, burn: { name: '每层伤害', rare: 0, by: 1.12 }, long: { name: '持续时间', rare: 1, add: 0.6 }, most: { name: '最多叠层', rare: 1, add: 1 }, slows: { name: '走慢时间', rare: 1, add: 0.3 }, stuns: { name: '晕眩时间', rare: 1, add: 0.15 }, blinds: { name: '乱走时间', rare: 1, add: 0.3 }, lifts: { name: '抛多远', rare: 1, add: 0.25 }, n: { name: '数量', rare: 2, add: 1 },
 };
+/**
+ * 变化: every way of attacking has two of its own, and they come only out of the three cards, a step at a time (MOST steps of each).
+ * They change what the dish does and not only its numbers. What strikes more often for it strikes a little more softly (less).
+ */
+const more = (name, less, add = 1) => ({ name, rare: 2, add, less });
+export const CHANGES = {
+  roti: { n: more('多一张饼', 0.85), R: { name: '饼变大', rare: 2, by: 1.2 } },
+  ckt: { burst: more('连射', 0.8), split: more('分裂射', 0.85, 2) },
+  ohchien: { flips: more('多翻一面'), n: more('多煎一块', 0.8) },
+  carrotcake: { hops: more('多弹两单', 1, 2), rise: more('越弹越痛', 1, 0.35) },
+  cham: { n: more('多一块冰', 0.85), burst: more('连射', 0.8) },
+  currymee: { drops: more('溅射', 1, 2), R: { name: '爆炸范围', rare: 2, by: 1.2 } },
+  wantan: { n: more('多喷一条', 0.8), stay: more('喷更久', 1, 2) },
+  gulurou: { hops: more('多弹两次', 1, 2), swell: more('越滚越大', 1, 0.3) },
+  kangkung: { n: more('多一阵风', 0.8), long: more('转更久', 1, 1.5) },
+  sambalprawn: { hops: more('多电两单', 1, 2), jolt: more('电到旁边', 1, 0.3) },
+};
+export const MOST = 3;
+for (const [id, two] of Object.entries(CHANGES)) for (const stat of Object.keys(two)) FOOD[id].tops[stat] = MOST;
+/** What a card with this stat does to this dish. */
+export const stepOf = (id, stat) => CHANGES[id]?.[stat] ?? (stat === 'far' && FOOD[id].far < NEAR ? { ...STEPS.far, add: STEPS.far.add * 1.7 } : STEPS[stat]);      // who reaches only a short way gains more with 射程
+const NEAR = 11;
 /** Cards for the whole shop. */
 export const SHOP = {
-  hit: { name: '全店加料', what: '全部攻击', rare: 1, by: 1.06, most: 3 }, every: { name: '全店手快', what: '全部速度', rare: 1, by: 1.05, most: 3 },
+  hit: { name: '全店加料', what: '全部攻击', rare: 1, by: 1.06, most: 3 }, every: { name: '全店手快', what: '全部速度', rare: 1, by: 1.05, most: 3 }, crit: { name: '火眼金睛', what: '全部暴击', rare: 1, by: 0.04, most: 3 },
   thick: { name: '老字号', what: '信誉上限', rare: 1, by: 0.12, most: 2 }, mend: { name: '好评', what: '补信誉', rare: 0, by: 0.25, most: 1 }, life: { name: '金招牌', what: '信誉到 0 救一次', rare: 2, by: 0.3, most: 1 },
 };
 /** Exp for a level is what the orders of that stretch of the run bring (guard-run.js), so that the levels keep step with the rounds, however many come: about one a round. from: rounds until the first card; last: so much of the last round is over when the last one comes. A boss is none of a round's and brings no exp. */
@@ -356,8 +440,13 @@ export const FEE_ORDER = Object.keys(FEES);
 
 /* --------------------------------------------------------------- rewards */
 
-/** The first time a stage is won, and the first time with three stars. A 员工卡 is a member of staff drawn for nothing. */
-export const FIRST = { small: { staff: 1, gems: 30 }, big: { staff: 2, gems: 80 }, three: { gems: 10 }, coins: 1, joker: { 50: 1, 100: 1 } };
+/** The first time a stage is won, and the first time with three stars. */
+export const FIRST = { small: { gems: 30 }, big: { gems: 80 }, three: { gems: 10 }, coins: 1, joker: { 50: 1, 100: 1 } };
+/**
+ * 招聘券 (staff.js HIRE): 普通 with every run, more for one that was won; 高级 by luck, `top` of a run, won or lost, so that a try at a hard stage is worth as much
+ * as an easy one again. None of both for whoever closed before `from` of the rounds. And 高级 for sure when a boss is sent home for the first time.
+ */
+export const TICKETS = { won: 2, lost: 1, from: 1 / 3, top: 0.1, small: 1, big: 2 };
 
 /* ---------------------------------------------------------- how hard it is */
 
@@ -366,11 +455,11 @@ export const FIRST = { small: { staff: 1, gems: 30 }, big: { staff: 2, gems: 80 
  * tough, how much an order stands; crowd, how many come; rate, coins for one ringgit that is left. Found by tools/guardfit.cjs.
  */
 export const STAGES = {
-  power: [60, 90, 120, 150, 180, 214, 248, 282, 316, 350, 405, 460, 515, 570, 625, 680, 735, 790, 845, 900, 980, 1060, 1140, 1220, 1300, 1380, 1460, 1540, 1620, 1700, 1790, 1880, 1970, 2060, 2150, 2240, 2330, 2420, 2510, 2600, 2700, 2800, 2900, 3000, 3100, 3200, 3300, 3400, 3500, 3600, 3660, 3720, 3780, 3840, 3900, 3960, 4020, 4080, 4140, 4200, 4250, 4300, 4350, 4400, 4450, 4500, 4550, 4600, 4650, 4700, 4760, 4820, 4880, 4940, 5000, 5060, 5120, 5180, 5240, 5300, 5340, 5380, 5420, 5460, 5500, 5540, 5580, 5620, 5660, 5700, 5720, 5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880, 5900],
-  rep: [102, 103, 104, 105, 106, 106, 107, 108, 109, 110, 112, 113, 115, 116, 118, 119, 121, 122, 124, 125, 128, 130, 133, 135, 138, 140, 143, 145, 148, 150, 153, 155, 158, 160, 163, 165, 168, 170, 173, 175, 178, 181, 184, 187, 190, 193, 196, 199, 202, 205, 207, 208, 210, 211, 213, 214, 216, 217, 219, 220, 222, 224, 226, 228, 230, 232, 234, 236, 238, 240, 244, 247, 251, 254, 258, 261, 265, 268, 272, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 288, 290, 293, 295, 298, 300, 303, 305, 308, 310],
-  tough: [0.8, 0.9, 1.25, 1.3, 1.7, 1.5, 1.5, 1.85, 1.6, 2.05, 1.41, 1.88, 2.37, 2.03, 3.1, 2.1, 2.26, 3.06, 2.28, 3.57, 2.42, 2.58, 4.07, 2.93, 4.3, 3.08, 3.2, 4.87, 3.55, 5, 3.84, 4.12, 5.76, 3.94, 5.79, 4.96, 4.77, 6.63, 5.62, 5.87, 5.48, 6.24, 7.23, 6.34, 7.74, 6.84, 6.51, 7.48, 7.21, 8, 7.12, 7.53, 7.71, 7.11, 9.27, 7.96, 7.73, 8.28, 8.35, 8.44, 8.35, 8.72, 8.72, 8.7, 9.83, 9.13, 8.7, 8.75, 9.3, 8.82, 8.98, 9.41, 8.64, 8.55, 10.7, 9.34, 7.9, 8.77, 9.41, 8.63, 9.62, 9.64, 9.21, 8.21, 10.8, 10.1, 8.14, 9.75, 10.5, 9.09, 9.62, 10.9, 10.2, 8.14, 11.2, 11.3, 8.14, 10.3, 11.5, 9.61],
+  power: [130, 140, 150, 160, 170, 280, 390, 500, 600, 700, 825, 950, 1057, 1163, 1270, 1420, 1570, 1720, 1785, 1850, 2030, 2210, 2290, 2370, 2450, 2560, 2670, 2780, 2814, 2848, 2882, 2916, 2950, 3040, 3130, 3237, 3343, 3450, 3590, 3730, 3830, 3930, 4030, 4040, 4050, 4060, 4070, 4080, 4090, 4100, 4110, 4120, 4130, 4140, 4150, 4160, 4170, 4180, 4190, 4200, 4213, 4225, 4238, 4250, 4263, 4275, 4288, 4300, 4313, 4325, 4338, 4350, 4363, 4375, 4388, 4400, 4413, 4425, 4438, 4450, 4558, 4665, 4773, 4880, 4988, 5095, 5203, 5310, 5418, 5525, 5633, 5740, 5848, 5955, 6063, 6170, 6278, 6385, 6493, 6600],
+  rep: [110, 110, 111, 111, 111, 114, 118, 121, 123, 124, 129, 133, 135, 136, 138, 142, 145, 149, 159, 168, 172, 176, 179, 182, 185, 186, 187, 189, 190, 191, 200, 209, 218, 224, 229, 233, 236, 240, 243, 247, 257, 267, 277, 279, 281, 283, 284, 286, 288, 290, 292, 294, 296, 298, 300, 302, 304, 306, 308, 310, 312, 314, 316, 318, 320, 322, 324, 326, 328, 330, 332, 333, 335, 336, 338, 339, 341, 342, 344, 345, 347, 350, 352, 354, 356, 359, 361, 363, 365, 368, 370, 372, 374, 377, 379, 381, 383, 386, 388, 390],
+  tough: [0.56, 0.58, 0.79, 0.84, 1.06, 1.99, 2.19, 4.11, 6, 4.58, 3.98, 5.09, 4.97, 6.24, 5.61, 9.18, 8.38, 10.7, 8.05, 7.43, 9.17, 12.7, 15, 10.2, 9.95, 17.7, 11.9, 14, 14.2, 10.7, 16, 18.9, 17.6, 13, 16.2, 14.4, 14.7, 25.2, 37.7, 16.7, 20.7, 24.3, 27.4, 22.1, 27, 20.7, 27.4, 30, 36.3, 30.2, 30.8, 36.1, 36.7, 23.3, 37.6, 37.5, 22.5, 40, 39.4, 29.1, 31.9, 41.3, 44.8, 29.2, 37.3, 43.8, 30.8, 45.2, 44.9, 32.4, 40.5, 45.7, 44.8, 34.8, 50.7, 44.7, 37, 45.5, 44.6, 38.6, 43.7, 45.2, 47.8, 42.2, 53.7, 46.7, 42.2, 50.9, 48.1, 41, 46, 49.4, 52.8, 42.2, 55.8, 51.5, 42.2, 53.2, 52.5, 25.7],
   crowd: [0.8, 0.82, 0.83, 0.85, 0.87, 0.88, 0.9, 0.92, 0.93, 0.95, 0.95, 0.96, 0.96, 0.96, 0.97, 0.97, 0.97, 0.98, 0.98, 0.98, 0.99, 0.99, 0.99, 1, 1, 1, 1.01, 1.01, 1.01, 1.02, 1.02, 1.02, 1.03, 1.03, 1.03, 1.04, 1.04, 1.04, 1.05, 1.05, 1.05, 1.05, 1.06, 1.06, 1.06, 1.06, 1.07, 1.07, 1.07, 1.07, 1.08, 1.08, 1.08, 1.08, 1.09, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.11, 1.11, 1.11, 1.11, 1.12, 1.12, 1.12, 1.13, 1.13, 1.13, 1.13, 1.14, 1.14, 1.14, 1.14, 1.15, 1.15, 1.15, 1.15, 1.16, 1.16, 1.16, 1.16, 1.17, 1.17, 1.17, 1.17, 1.18, 1.18, 1.18, 1.18, 1.19, 1.19, 1.19, 1.19, 1.2, 1.2, 1.2],
-  rate: [0.437, 0.431, 0.79, 0.571, 0.969, 0.332, 0.525, 0.613, 0.269, 0.478, 0.119, 0.2, 0.359, 0.19, 0.342, 0.156, 0.172, 0.278, 0.144, 0.199, 0.1, 0.133, 0.246, 0.148, 0.262, 0.12, 0.144, 0.246, 0.106, 0.0921, 0.0944, 0.0954, 0.214, 0.144, 0.179, 0.0967, 0.131, 0.212, 0.0999, 0.0986, 0.0891, 0.101, 0.27, 0.12, 0.263, 0.102, 0.12, 0.278, 0.106, 0.113, 0.0981, 0.111, 0.294, 0.12, 0.191, 0.112, 0.136, 0.378, 0.114, 0.13, 0.108, 0.118, 0.36, 0.154, 0.182, 0.124, 0.154, 0.292, 0.128, 0.146, 0.115, 0.132, 0.295, 0.154, 0.181, 0.136, 0.152, 0.289, 0.136, 0.143, 0.123, 0.136, 0.288, 0.151, 0.174, 0.141, 0.151, 0.321, 0.153, 0.145, 0.123, 0.164, 0.337, 0.151, 0.194, 0.164, 0.151, 0.339, 0.161, 0.146],
+  rate: [0.0921, 0.135, 0.259, 0.229, 0.306, 0.104, 0.186, 0.387, 0.15, 0.182, 0.15, 0.131, 0.539, 0.296, 0.554, 0.287, 0.375, 0.834, 0.255, 0.415, 0.475, 0.226, 0.742, 0.44, 0.571, 0.28, 0.364, 0.952, 0.313, 0.232, 0.287, 0.196, 0.483, 0.25, 0.426, 0.232, 0.246, 1.21, 0.27, 0.698, 0.534, 0.307, 1.16, 0.269, 0.826, 0.362, 0.29, 1.23, 0.423, 0.184, 0.45, 0.498, 1.31, 0.347, 0.973, 0.522, 0.438, 1.85, 0.547, 0.445, 0.759, 0.582, 1.93, 0.639, 0.932, 0.635, 0.713, 1.45, 0.675, 0.44, 1.14, 0.716, 1.35, 0.918, 1.67, 0.734, 1.01, 1.32, 0.732, 1.12, 1.01, 0.73, 1.32, 1.31, 1.83, 0.753, 1.18, 1.47, 0.814, 0.96, 1.62, 0.87, 1.54, 0.917, 1.05, 0.87, 0.917, 1.55, 0.854, 0.304],
 };
 export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, power: STAGES.power[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
 

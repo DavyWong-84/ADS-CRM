@@ -8,7 +8,7 @@
 //   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp } from './hero.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
-import { BAG, SKILL_ORDER } from './powers.js';
+import { BAG, SKILL_ORDER, SHARD_DRAW } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
 import { cardExtras } from './cards.js';
@@ -67,15 +67,6 @@ export function buySnack(save, data, now) {
   return { ok: true, gems, stamina: gives };
 }
 
-/* ------------------------------------------------------------- lucky bags */
-
-export function buyBags(save, count, data, now, random) {
-  const price = bagCost(save, count, data), result = openBags(save, count, data, random);
-  if (!result.ok) return result;
-  note(save, data, now, { spend: price });
-  return result;
-}
-
 /* ---------------------------------------------------------------- the day */
 
 /** The player's own day: it changes at midnight where he is. */
@@ -123,14 +114,14 @@ export function takeGift(save, data, now, random) {
 
 /** What a reward would be right now, without giving it: { stamina, coins, shards, bag, gems }. `coins` of a table are counted in bags. */
 // 燕窝 is for the staff: there is none before a venue trades
-export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0, nest = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, bag, gems, nest: shopsOpen(save, data).length ? nest : 0 });
+export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0, nest = 0, draws = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, draws, bag, gems, nest: shopsOpen(save, data).length ? nest : 0 });
 
 /**
  * Gives a reward of a table and says what it was, as gifts (ui/lifeparts.js giftParts). Besides what rewardOf
  * names: skill [id, count] (shards of that skill), pieces [slot, count].
  */
 export function giveReward(save, data, now, random, reward) {
-  const { stamina, coins, shards, bag, gems, nest } = rewardOf(save, data, reward), got = [];
+  const { stamina, coins, shards, bag, gems, nest, draws } = rewardOf(save, data, reward), got = [];
   const keep = (gift) => { keepGift(save, gift); got.push(gift); };
   if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
   if (coins) keep({ kind: 'coins', amount: coins });
@@ -139,17 +130,18 @@ export function giveReward(save, data, now, random, reward) {
     const open = openSkills(save, data), growing = open.filter((id) => skillInfo(save, id).need !== null), from = growing.length ? growing : open.length ? open : [SKILL_ORDER[0]];
     keep({ kind: 'shards', skill: from[Math.min(from.length - 1, Math.floor(random() * from.length))], count: shards });
   }
+  if (draws) keep({ kind: 'stock', id: SHARD_DRAW.ticket, count: draws });
   if (nest) keep({ kind: 'stock', id: 'nest', count: nest });
   if (reward.skill) keep({ kind: 'shards', skill: reward.skill[0], count: reward.skill[1] });
   if (reward.pieces) keep({ kind: 'pieces', slot: reward.pieces[0], count: reward.pieces[1] });
-  if (bag) got.push(...openBags(save, bag, data, random, { free: true }).gifts);
+  if (bag) keep({ kind: 'stock', id: BAG.ticket, count: bag });
   return got;
 }
 
 /* -------------------------------------------------------------- the tasks */
 
 export const TASK_POINTS = 10;
-export const TASK_XP = 10;                          // experience for a task done
+export const TASK_XP = 100;                         // experience for a task done
 export const DAILY_FROM = 'hawker-6';               // the level from which on there are tasks and gifts
 // Twelve, the same every day; ten of them open all chests. `count` names what is counted (note()).
 export const TASKS = [
@@ -170,7 +162,7 @@ export const CHESTS = [
   { at: 30, stamina: 20 },
   { at: 60, shards: 2 },
   { at: 80, stamina: 30 },
-  { at: 100, shards: 4 },
+  { at: 100, draws: 1 },
 ];
 // The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day.
 export const WEEK_CHESTS = [

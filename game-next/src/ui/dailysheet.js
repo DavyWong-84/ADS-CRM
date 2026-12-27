@@ -4,7 +4,7 @@
 import { h, glyph, shake } from './dom.js';
 import { page, top, pill, gemPill, btn, main, win, heading, progress, pic, sparks } from './neat.js';
 import { shardIcon } from './skillicons.js';
-import { pieceIcon } from './lifeicons.js';
+import { pieceIcon, stockIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { LOOK_SLOTS } from '../game/powers.js';
@@ -13,9 +13,10 @@ import { levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 
 /** What a reward will be (daily.rewardOf), as [picture, how much, name]. The skill of a piece is not known before. */
-export const rewardParts = ({ stamina, coins, shards, bag, gems, pieces, nest }) => [
-  bag > 0 && [clay('fubag'), String(bag), t('福袋')],
+export const rewardParts = ({ stamina, coins, shards, bag, gems, pieces, nest, draws }) => [
+  bag > 0 && [clay('fubag'), String(bag), t('福袋券')],
   shards > 0 && [shardIcon('any'), String(shards), t('碎片')],
+  draws > 0 && [stockIcon('shardTicket'), String(draws), t('技能碎片券')],
   pieces && [pieceIcon(pieces[0]), String(pieces[1]), LOOK_SLOTS[pieces[0]].piece],
   coins > 0 && [clay('coin'), big(coins), t('金币')],
   stamina > 0 && [clay('bolt'), String(stamina), t('体力')],
@@ -89,7 +90,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   // Where a task is done. Coins go into the shop as long as they are enough for something there.
   const PLACES = {
     gift: () => take([() => on.claimGift()]), income: () => on.toHome(),
-    spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && plus.collection.bagOpen(save, data)) turnTo('draw', { kind: 'bag' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
+    spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && Object.keys(save.shops).length) turnTo('draw', { kind: 'staff' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
   };
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0]));       // both are rules of the first venue
   function task({ id, text, have, goal, done, open }) {

@@ -8,7 +8,7 @@ import { STATION_WIDTH, D } from '../art/dims.js';
 import { cameTo, computeLoadout } from './save.js';
 import { addKit } from './collection.js';
 import { incomeShare } from './hero.js';
-import { dayOf, giveReward, rewardOf } from './daily.js';
+import { dayOf, giveReward, rewardOf, today } from './daily.js';
 
 export const COURT_ID = 'foodcourt';
 
@@ -23,8 +23,9 @@ export const COURT = {
   types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
   coinShare: 0.35, packets: 30,             // of the takings
   like: 'daichow-10',                       // skills, red packets and tempers as in this level
-  every: 5, reward: { gems: 5, shards: 3 }, great: 10, greatReward: { gems: 10, nest: 1 },     // once each, see courtReward
-  today: { floor: 3, shards: 3 },           // the menu of the day, once a day
+  every: 5, reward: { gems: 5, draws: 1 }, great: 10, greatReward: { gems: 10, nest: 1 },     // once each, see courtReward
+  today: { floor: 3, draws: 1 },            // the menu of the day, once a day
+  tickets: { floor: 3, runs: 3 },           // a 技能碎片券 for each run that serves out so many floors, the first so many of a day
 };
 
 const built = (data) => data.STAGE_ORDER.map((id) => data.STAGES[id]).filter(Boolean);
@@ -111,7 +112,7 @@ function dice(text) {
 export function menuOfDay(save, data, now) {
   const day = dayOf(now), roll = dice(day), known = learnedDishes(save, data);
   const mixed = known.map((id) => [roll(), id]).sort(([a], [b]) => a - b).map(([, id]) => id);
-  return { menu: pickMenu(mixed, data, COURT.dishes), done: save.court.day >= day, floor: COURT.today.floor, shards: COURT.today.shards };
+  return { menu: pickMenu(mixed, data, COURT.dishes), done: save.court.day >= day, floor: COURT.today.floor, draws: COURT.today.draws };
 }
 
 /* --------------------------------------------------------------- the kitchen */
@@ -172,6 +173,9 @@ export function courtTrays(save, { stageDef: { trays } }) {
 /** The floors served out after so many customers were served or lost. */
 export const floorsOf = (result) => Math.floor(result.served / COURT.floor);
 
+const RUNS = 'foodcourt';                   // in save.daily.runs
+/** How many runs of today still bring a 技能碎片券. */
+export const ticketsLeft = (save, now) => Math.max(0, COURT.tickets.runs - (today(save, now).runs[RUNS] ?? 0));
 /** What a floor brings the first time it is reached, or null. */
 export const courtReward = (floor) => (floor < 1 || floor % COURT.every ? null : floor % COURT.great ? COURT.reward : COURT.greatReward);
 
@@ -199,7 +203,8 @@ export function applyCourt(save, data, now, level, result, random) {
   const day = dayOf(now);
   if (level.today && floor >= COURT.today.floor && day > court.day) {
     court.day = day;
-    bonus.push(...giveReward(save, data, now, random, { shards: COURT.today.shards }));
+    bonus.push(...giveReward(save, data, now, random, { draws: COURT.today.draws }));
   }
+  if (floor >= COURT.tickets.floor && ticketsLeft(save, now) > 0) { const { runs } = today(save, now); runs[RUNS] = (runs[RUNS] ?? 0) + 1; bonus.push(...giveReward(save, data, now, random, { draws: 1 })); }
   return { coins: base + extra, extra, floor, before, newBest: floor > before, got, today: bonus };
 }
