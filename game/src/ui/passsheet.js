@@ -24,8 +24,9 @@ const emblem = (id) => { const box = h('span', { class: 'nv-emblem', 'aria-hidde
 
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx }) {
+  const { RAGE, rageOf } = plus.guardData, share = (part) => `${Math.round(part * 100)}%`;
   const rules = plus.pass, { STAMINA } = plus.daily, { SWAP } = plus.gems;
-  const sheet = () => (GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []);
+  const sheet = () => [...(GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []), [h('img', { src: 'assets/guard/ticket.webp', alt: '', draggable: 'false' }), t('外卖加速'), '×2']];
   // what only this card can do: [icon, words, how much more]
   const OWN = {
     life: () => [[sweepIcon(), t('一键扫荡')], [clay('cash'), t('一键收钱')], [manageIcon(), t('一键派工')], ...sheet()],
@@ -37,6 +38,7 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
     [t('一键派工'), t('今天的差事，一下派完。')],
     [t('月卡'), t`每一关可以带 ${plus.powers.BRING + plus.cards.CARDS.month.skills} 个技能。体力每天可以买 ${STAMINA.snack.perDay + plus.cards.CARDS.month.snacks} 份，金币可以用钻石换 ${SWAP.more + plus.cards.CARDS.month.swaps} 次。`],
     ...(GUIDE_SHOWN ? [[t('每关小抄'), t('客人点到这道菜，要下的料就变蓝，还有 1、2、3 的先后。人人有 1 道菜，每张卡多 1 道。')]] : []),
+    [t('外卖加速'), t`人人都有 ×1.5。有一张卡开 ×2，两张都有开 ×3。同一关每输一场，攻击 +${share(RAGE.by)}：最高 ${share(rageOf(99, 0))}，一张卡 ${share(rageOf(99, 1))}，两张卡 ${share(rageOf(99, 2))}。`],
     [t('每天得'), t('每天进来，礼物就寄到邮箱。头家等级越高，金币越多。')],
   ].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))));
 

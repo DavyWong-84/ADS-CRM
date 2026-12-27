@@ -214,6 +214,24 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     assert.ok(top > 150 && top < 250, `${top} of 2000`);
   });
 
+  test('外卖守店: every run lost on the stage that comes next makes the attacks 2 % stronger, 20 % at most, 30 with one card, 40 with both; a win begins anew', () => {
+    const save = learnt(8), now = Date.parse('2027-03-01T12:00:00'), cards = (life, month) => Object.assign(save.pass, { life, month: month ? '2099-01-01' : '' });
+    const book = (over) => rules.applyGuard(save, seededRandom(3), { stage: 1, won: false, left: false, stars: 0, rep: 0, full: 100, sent: 10, best: 3, late: 9, bosses: 0, level: 3, fused: 0, rounds: 4, of: 8, seconds: 80, counter: 50, orders: 10, tips: 0, dealt: [], ...over }, now), lead = () => rules.setUp(save, data, 1, 5, now).lead / rules.leadNow(save);
+    save.guard.stage = 0; cards(false, false);
+    assert.equal(lead(), 1);
+    assert.deepEqual([book({}).rage, book({ left: true, rounds: 1 }).rage, book({ left: true, rounds: 3 }).rage, save.guard.lost], [{ from: 0, to: 0.02 }, null, { from: 0.02, to: 0.04 }, 2], 'who leaves at once has not tried');
+    for (let i = 0; i < 40; i++) book({});
+    const share = (life, month) => { cards(life, month); return Math.round((lead() - 1) * 100); };
+    assert.deepEqual([share(false, false), share(true, false), share(false, true), share(true, true), rules.rageNow(save, 2, now)], [20, 30, 30, 40, 0]);
+    assert.deepEqual([book({ won: true, stars: 1, rep: 50, rounds: 8 }).rage, save.guard.lost, save.guard.stage, book({}).rage, save.guard.lost], [null, 0, 1, null, 0], 'a stage that has been won gives nothing');
+    assert.deepEqual([tables.readGuard({ lost: 7 }).lost, tables.readGuard({ lost: 700 }).lost, tables.readGuard({ lost: -1 }).lost], [7, 20, 0]);
+  });
+
+  test('外卖守店: ×1 and ×1.5 for everybody, ×2 with one card, ×3 with both; the same run comes out whatever the pace', () => {
+    const save = learnt(8), now = Date.parse('2027-03-01T12:00:00'), open = (life, month, trial = 0) => { Object.assign(save.pass, { life, month: month ? '2099-01-01' : '', trial }); return rules.speedsOf(save, now).filter((one) => one.open).map(({ by }) => by); };
+    assert.deepEqual([open(false, false), open(true, false), open(false, true), open(true, true), open(false, false, now + 3600e3)], [[1, 1.5], [1, 1.5, 2], [1, 1.5, 2], [1, 1.5, 2, 3], [1, 1.5, 2, 3]]);
+  });
+
   test('升星: ten steps that ask for more and more, never whoever minds a shop or has stars; the gift and the 守店技能 grow, and it is kept', () => {
     const { STARS, starState, starFill, starReady, starUp, lockMember, legendOf, legendPowers } = staff, asks = STARS.steps.map(({ same, any }) => same + any);
     assert.deepEqual([asks, STARS.most], [[1, 1, 2, 2, 2, 2, 3, 3, 4, 5], 10]);

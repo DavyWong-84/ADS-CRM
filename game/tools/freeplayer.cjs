@@ -94,7 +94,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
   let lost = 0;
   function altar(day) {
     on.guardLook(); on.guardTrainAll(); on.guardBest(); save.guard.menu = [];
-    const stage = guard.nextStage(save), set = guard.setUp(save, data, stage, Math.floor(random() * 1e9)), fits = set.menu.map(({ id }) => id).filter((id) => id !== guide.BASE && guide.attacks(id)), team = guard.teamOf(save);
+    const stage = guard.nextStage(save), set = guard.setUp(save, data, stage, Math.floor(random() * 1e9), clock), fits = set.menu.map(({ id }) => id).filter((id) => id !== guide.BASE && guide.attacks(id)), team = guard.teamOf(save);
     if (!on.guardStart().ok) return 0;
     const due = hero.heroLevel(save).level >= between(PACE, stage), result = held ? { stage, won: due, rep: due ? set.rep / 2 : 0, full: set.rep, stars: due ? 2 : 0, rounds: due ? 1 : 0.7, of: 1, seconds: 300, sent: 300, best: 60, bosses: guide.bossOf(stage) && due ? 1 : 0, late: 9, counter: 900, orders: 300, tips: 0 }
       : playGuard({ run }, { ...set, focus: fits[lost % Math.min(3, fits.length)], aims: 1 });

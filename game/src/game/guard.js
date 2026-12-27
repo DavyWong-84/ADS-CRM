@@ -1,7 +1,7 @@
 // 外卖守店 and the save: which stages are open, who is on duty with what he has learned, the three 守店技能 that go along,
 // the fees and their goals, and what a run leaves behind. Pure functions on the Save object. The run itself is guard-run.js,
 // every number guard-data.js; tickets, the day it opens and the prices of the dishes are those of delivery.js.
-//   save.guard { stage: the highest one won, stars: { 5: 3 }, fed, best, clean, bosses: what the fees go by, take: [face] the
+//   save.guard { stage: the highest one won, lost: runs lost on the next one, stars: { 5: 3 }, fed, best, clean, bosses: what the fees go by, take: [face] the
 //                skills the player chose, menu: [id] the dishes he chose, team: [id] whom he put on duty (0: whoever is best), posts: { hawker: { id, at } } }
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
@@ -9,9 +9,10 @@ import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
 import { whereabouts, addStock, STARS, starPlus } from './staff.js';
 import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, daysPlayed, DELIVERY } from './delivery.js';
+import { CARD_IDS, canUse } from './cards.js';
 import { TRIAL } from '../flags.js';
 import {
-  GUARD, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, placesAt, stageAt, bossOf, isFirm, traitAt,
+  GUARD, RAGE, rageOf, SPEEDS, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, placesAt, stageAt, bossOf, isFirm, traitAt,
 } from './guard-data.js';
 
 export { createGuard } from './guard-run.js';
@@ -117,6 +118,12 @@ export function teamOf(save) {
 }
 /** What the level of the 头家 does in a run: every attack so many times as strong. */
 export const leadNow = (save) => leadOf(heroLevel(save).level);
+/** How many of the two cards he can use now: none, one, both. */
+export const cardsHeld = (save, now) => CARD_IDS.filter((id) => canUse(save, id, now)).length;
+/** 越输越强: how much stronger the attacks are on this stage by now, as a share; only on the one that comes next. */
+export const rageNow = (save, stage, now) => (stage === save.guard.stage + 1 ? rageOf(save.guard.lost, cardsHeld(save, now)) : 0);
+/** [{ by, open }]: ×1 and ×1.5 for everybody, ×2 with one of the cards, ×3 with both. */
+export const speedsOf = (save, now) => { const top = 1 + cardsHeld(save, now); return SPEEDS.map((by, i) => ({ by, open: i <= top })); };
 /** 信誉 at the start of a run, always as things are now. */
 export const repOf = (save, energy) => Math.round(REP.base + energy * REP.energy + REP.shop * Object.values(save.shops).reduce((sum, { lv }) => sum + lv, 0));
 /** Puts somebody on a place (null: whoever is best). Who stands on another place changes with the one who was here. */
@@ -200,11 +207,11 @@ export function gradeOf(save, data, id) {
 /* -------------------------------------------------------------- a run */
 
 /** Everything createGuard (guard-run.js) wants to know. */
-export function setUp(save, data, stage, seed) {
+export function setUp(save, data, stage, seed, now = 0) {
   const team = teamOf(save), prices = new Map(dishesFor(save, data).map(({ id, price }) => [id, price]));
   return {
     stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? FOOD[id].price, grade: gradeOf(save, data, id) })),
-    team: { sums: team.sums, good: team.good }, rep: team.rep, skills: takenSkills(save, stage).map(({ id, grade, more }) => ({ id, grade, more })), hero: save.hero.who, lead: leadNow(save),
+    team: { sums: team.sums, good: team.good }, rep: team.rep, skills: takenSkills(save, stage).map(({ id, grade, more }) => ({ id, grade, more })), hero: save.hero.who, lead: leadNow(save) * (1 + rageNow(save, stage, now)),
   };
 }
 
@@ -235,14 +242,17 @@ export function billOf({ counter, orders, tips }, steps, more = 1) {
 /**
  * Books a run that is over.
  * @returns {{ bill, coins, extra, stars, starsBefore, record: boolean, first: boolean, gifts: [{ what, count, list? }], staff: [{ one, exp, from, to }], places: { from, to }, fees: [id] }}
- *   first: won for the first time; fees: what has come down by a step
+ *   rage: { from, to } when a run was lost on the stage that comes next (rageNow); first: won for the first time; fees: what has come down by a step
  */
-export function applyGuard(save, random, result) {
+export function applyGuard(save, random, result, now = 0) {
   const own = save.guard, { stage } = result, before = starsAt(save, stage), steps = feeSteps(save), places = placesAt(own.stage), first = result.won && stage > own.stage, whole = teamOf(save), team = whole.list.filter((one) => one && !one.temp);
   const bill = billOf(result, steps, teamPowers(whole.sums).price), record = result.best > own.best, base = Math.round(bill.net * stageAt(stage).rate), more = first ? Math.round(base * FIRST.coins) : 0, extra = Math.round((base + more) * incomeShare(save)), gifts = [];
   save.coins += base + more + extra;
   own.fed += result.sent; own.best = Math.max(own.best, result.best); own.bosses += result.bosses;
   if (result.won && result.late === 0) own.clean++;
+  // 越输越强; who closed at once has not tried
+  const tried = !result.won && stage === own.stage + 1 && (!result.left || result.rounds / result.of >= TICKETS.from), cards = cardsHeld(save, now), rage = tried ? { from: rageOf(own.lost, cards), to: rageOf(own.lost + 1, cards) } : null;
+  if (first) own.lost = 0; else if (tried) own.lost = Math.min(RAGE.most.at(-1), own.lost + 1);
   if (result.won) own.stage = Math.max(own.stage, stage);
   if (result.stars > before) own.stars[stage] = result.stars;
   // what everybody on duty has learned: less when the shop had to close early
@@ -254,6 +264,6 @@ export function applyGuard(save, random, result) {
   for (const [what, count] of [['hireTop', top], ['hire', plain]]) if (count) { addStock(save, what, count); gifts.push({ what, count }); }
   const card = first ? FIRST.joker[stage] ?? 0 : 0;
   if (card) { addStock(save, STARS.joker, card); gifts.push({ what: STARS.joker, count: card }); }
-  const now = feeSteps(save);
-  return { bill, coins: base + more + extra, bonus: more, extra, stars: result.stars, starsBefore: before, record, first, gifts, staff, exp, places: { from: places, to: placesAt(own.stage) }, fees: FEE_ORDER.filter((id) => now[id] > steps[id]) };
+  const after = feeSteps(save);
+  return { bill, coins: base + more + extra, bonus: more, extra, stars: result.stars, starsBefore: before, record, first, rage, gifts, staff, exp, places: { from: places, to: placesAt(own.stage) }, fees: FEE_ORDER.filter((id) => after[id] > steps[id]) };
 }

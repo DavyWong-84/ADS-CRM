@@ -8,7 +8,7 @@ import { incomeShare, CHARACTER_ORDER, heroLevel, keepLevel } from './hero.js';
 import { STAFF_ATTRS } from './staff.js';
 import { levelsIn, levelsBefore, levelsOpen, opensAt } from './balance.js';
 import { SKILL_WAS } from './powers.js';
-import { freshGuard, readGuard, readLearned } from './guard-data.js';
+import { freshGuard, readGuard, readLearned, SPEEDS } from './guard-data.js';
 
 const SAVE_KEY = 'towkay.save.v1';
 export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
@@ -28,7 +28,7 @@ export function defaultSave() {
     stars: {},
     best: {},
     upgrades: {},
-    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, lang: '' },     // effects: 特效 (guard.js); lang: '' = the phone's
+    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' },     // effects, guardSpeed: 特效 and how fast a run goes (guard.js); lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
@@ -99,6 +99,7 @@ function readSave(text) {
   save.best = cleanMap(raw.best, amount);
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
+  save.settings.guardSpeed = isRecord(raw.settings) && SPEEDS.includes(raw.settings.guardSpeed) ? raw.settings.guardSpeed : 1;
   save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
   save.seen = cleanMap(raw.seen, flag);
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));

@@ -3,7 +3,7 @@
 // at the state of game/guard-run.js and hears its events; sparks, numbers and trails are its own. The orders are painted in
 // green and dyed when a run is loaded: only the colours that stage needs.
 import { camera, ground, UP, POST, REACH } from '../game/guard-run.js';
-import { GUARD, KINDS, SKILLS } from '../game/guard-data.js';
+import { GUARD, KINDS, SKILLS, EVOLVES } from '../game/guard-data.js';
 import { t } from '../lang/lang.js';
 
 const { PI, sin, cos, min, max, abs, floor, hypot, atan2 } = Math, PI2 = PI * 2, LIE = 0.72;       // LIE: how flat a circle on the ground looks
@@ -341,8 +341,13 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
       list.forEach((o, i) => { if (i === list.length - 1) return; c.globalAlpha = 0.07 + 0.05 * i; c.fillStyle = st.crazy > 0 ? '#FF9A1E' : '#FFB52E'; c.beginPath(); c.ellipse(o.x, o.y, w * (0.6 + i * 0.06), w * (0.6 + i * 0.06) * LIE, 0, 0, PI2); c.fill(); });
       c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
       c.save(); c.translate(p.x, p.y); c.scale(1, 0.74);
+      // what it has become (加强版): one more layer under it, an egg in the middle, a ring of light for the many
+      const made = h.d.strong ?? [], [many, layers, egg] = EVOLVES.roti.map(([name]) => made.filter((one) => one === name).length);
+      for (let k = layers * 2; k > 0; k--) { c.fillStyle = k % 2 ? '#8E4A12' : '#F0C064'; c.beginPath(); c.arc(0, (0.13 + 0.15 * k) * w, w * (0.9 + 0.02 * k), 0, PI2); c.fill(); }
       c.fillStyle = '#A85A17'; c.beginPath(); c.arc(0, 0.13 * w, w * 0.9, 0, PI2); c.fill();
       stamp('roti', 0, 0, w * 2, h.spin);
+      if (egg) for (let k = 0; k < egg; k++) { const a = h.spin + k * PI, r = egg > 1 ? w * 0.34 : 0, x = cos(a) * r, y = sin(a) * r; c.fillStyle = '#FFFDF4'; c.beginPath(); for (let i = 0; i <= 14; i++) { const b = (i / 14) * PI2, q = w * (0.36 + 0.05 * sin(b * 3 + 1)); c[i ? 'lineTo' : 'moveTo'](x + cos(b + a) * q, y + sin(b + a) * q); } c.fill(); c.fillStyle = '#FFA516'; c.beginPath(); c.arc(x, y, w * 0.17, 0, PI2); c.fill(); c.fillStyle = 'rgba(255,240,190,.9)'; c.beginPath(); c.arc(x - w * 0.05, y - w * 0.06, w * 0.05, 0, PI2); c.fill(); }
+      if (many) { c.strokeStyle = '#FFE27A'; c.lineWidth = 2 + many; c.beginPath(); c.arc(0, 0, w * 1.02, 0, PI2); c.stroke(); }
       c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
       for (let i = 0; i < 3; i++) { const a = -h.spin * 0.5 + (i * PI2) / 3; c.strokeStyle = `rgba(255,236,170,${0.75 - i * 0.12})`; c.lineWidth = 2.6 - i * 0.6; c.beginPath(); c.arc(0, 0, w * (1.12 + i * 0.1), a, a + 1.25); c.stroke(); }
       c.restore();

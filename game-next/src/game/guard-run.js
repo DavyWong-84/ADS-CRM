@@ -761,10 +761,10 @@ export function createGuard({ stage, menu, team, rep, skills = [], hero = null, 
     aim(x, y, tap = false) { state.aim = { x, y, t: state.t }; state.aim.hits = !!marked(); if (tap) flick(); if (tap && kings.some((k) => k.count > 0 && hypot(k.x - x, k.y - y) < BOSS.ring)) for (const d of main) d.cook = min(1, d.cook + 0.18); },
     give: (n) => { state.exp += n; },
     /** The player goes: what was sent counts. */
-    close() { finish(false); },
+    close() { if (!state.over) state.quit = true; finish(false); },
     result() {
       const { over, rep: left, full, sent, best, late, bosses, level, wave, fused } = state, total = main.reduce((sum, d) => sum + d.dealt, 0) || 1;
-      return { stage, won: !!over?.won, stars: over?.stars ?? 0, rep: round(left), full: round(full), sent, best, late, bosses, level, fused, rounds: over?.won ? waves : max(0, wave - 1), of: waves, seconds: round(state.t), counter: sold.counter, orders: sold.orders, tips: sold.tips, dealt: main.map((d) => ({ id: d.id, share: d.dealt / total, cards: d.cards, called: d.called ?? null, sent: d.sent })) };
+      return { stage, won: !!over?.won, left: !!state.quit, stars: over?.stars ?? 0, rep: round(left), full: round(full), sent, best, late, bosses, level, fused, rounds: over?.won ? waves : max(0, wave - 1), of: waves, seconds: round(state.t), counter: sold.counter, orders: sold.orders, tips: sold.tips, dealt: main.map((d) => ({ id: d.id, share: d.dealt / total, cards: d.cards, called: d.called ?? null, sent: d.sent })) };
     },
   };
 }

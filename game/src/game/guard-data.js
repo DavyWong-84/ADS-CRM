@@ -223,7 +223,7 @@ export const FEATS = {
  * with what it is: hot ones burn, ice is a drink, black coffee takes the sight, belacan smokes.
  */
 export const FOOD = {
-  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '店里一直丢，飞出去再转回来，来回都算', hex: '#FFB01F', far: 13, hit: 24, n: 1, R: 1.15, tops: { hit: 7, every: 5, far: 2 } },
+  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '头家自己丢的，飞出去再转回来，来回都算', hex: '#FFB01F', far: 13, hit: 24, n: 1, R: 1.15, tops: { hit: 7, every: 5, far: 2 } },
   // 路边炒档
   ckt: { name: '炒粿条', type: 'noodle', role: 'one', way: '单体', mode: 'fling', feat: 'chase', does: '一镬甩过去，一单一单打', hex: '#FF4B2E', far: 15.6, hit: 100, chase: 0.15, n: 1, R: 0.6, good: ['thick', 'quick'], tops: { hit: 7, every: 5, far: 2 } },
   hokkien: { name: '福建面', later: true, type: 'noodle', role: 'one', every: 5, mode: 'shot', feat: 'punch', does: '一大团黑面直直打过去，慢，但是最重', hex: '#8A4A28', hit: 151, fresh: 1, n: 1, R: 0.5, good: ['thick'], tops: { hit: 5, every: 4, n: 3 } },
@@ -281,7 +281,7 @@ export const GRADED = { hit: [1, 1.15, 1.32], R: [1, 1.05, 1.1] };        // hit
  * grows: hit, R and burn multiply, the others are added.
  */
 export const EVOLVES = {
-  roti: [['满天飞饼', { n: 2 }], ['千层大饼', { R: 1.5, hit: 1.2 }], ['双面煎', { hit: 2 }]],
+  roti: [['满天飞饼', { n: 1 }], ['千层大饼', { R: 1.35, hit: 1.1 }], ['加蛋飞饼', { hit: 1.45 }]],      // the attack of the 头家 himself: it grows too, but stays the weak one on purpose; the dishes have to win a run
   ckt: [['双镬连炒', { burst: 2, hit: 1.75 }], ['炒到开花', { split: 4, hit: 1.75 }], ['镬气冲天', { hit: 3.2 }]],
   hokkien: [['双股面', { n: 1 }], ['黑酱重拳', { n: 1, hit: 1.6 }]],
   ohchien: [['翻天蚝煎', { flips: 2, hit: 1.2 }], ['满桌蚝煎', { n: 1, hit: 1.2 }], ['大颗生蚝', { hit: 1.8 }]],
@@ -329,6 +329,11 @@ export const TALENT = {
  * goes on for a whole one, and the stages are as hard as his level when he is due there (tools/guardfit.cjs, LEVEL). It takes from what an
  * order stands instead of adding to the hits: the numbers on the screen stay in one range.
  */
+/** 越输越强: every run that is lost on the stage that comes next makes the attacks so much stronger, up to so many times by how many of the two cards (cards.js) he has: none, one, both. Whoever gets through begins anew. */
+export const RAGE = { by: 0.02, most: [10, 15, 20] };
+export const rageOf = (lost = 0, cards = 0) => RAGE.by * Math.min(RAGE.most[cards], lost);
+/** How fast a run can go: the first two for everybody, the third with one of the two cards (cards.js), the last with both. */
+export const SPEEDS = [1, 1.5, 2, 3];
 export const leadOf = (level) => 1.016 ** (level - 1);
 export const teamPowers = ({ strength, agility, craft, charm }) => ({
   hit: (1 + strength / 60) ** 0.5,
@@ -467,13 +472,14 @@ export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n))
 
 const plainRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value, most = Infinity) => (Number.isFinite(value) && value >= 0 ? Math.min(most, Math.floor(value)) : 0);
-export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, take: [], menu: [], team: [], posts: {} });
+export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} });
 /** save.guard (guard.js) out of what was stored, whatever that is. */
 export function readGuard(raw) {
   const own = freshGuard();
   if (!plainRecord(raw)) return own;
   own.stage = whole(raw.stage, GUARD.stages);
   for (const key of ['fed', 'best', 'clean', 'bosses']) own[key] = whole(raw[key]);
+  own.lost = whole(raw.lost, RAGE.most.at(-1));
   if (plainRecord(raw.stars)) for (const [n, stars] of Object.entries(raw.stars)) if (Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= own.stage && whole(stars, 3) > 0) own.stars[Number(n)] = whole(stars, 3);
   own.take = [...new Set((Array.isArray(raw.take) ? raw.take : []).filter((id) => Number.isInteger(id) && SKILLS[id]))].slice(0, GUARD.take);
   own.menu = [...new Set((Array.isArray(raw.menu) ? raw.menu : []).filter((id) => typeof id === 'string' && Object.hasOwn(FOOD, id)))].slice(0, GUARD.attack + GUARD.aid);

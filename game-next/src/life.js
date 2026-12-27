@@ -112,7 +112,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // 外卖守店 (game/guard.js): a run is paid with a ticket; whoever minds a shop learns while the player is away
     guardLook: () => { if (guard.settlePosts(getSave(), now())) keep(); },
     guardStart: () => run((save) => takeTicket(save, now())),
-    guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result) })),
+    guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result, now()) })),
     guardDish: (id, instead, stage) => run((save) => guard.chooseDish(save, data, id, instead, stage)),
     guardSkill: (id, stage) => run((save) => guard.chooseSkill(save, id, stage)),
     guardBest: () => run((save) => guard.placeBest(save)),
@@ -149,7 +149,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
     ama: (save) => { if (save.seen.amaCome) { delete save.seen.amaCome; delete save.seen.ama; } else save.seen.amaCome = true; },
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
-    delivery: (save) => { save.guard.stage = Math.min(99, save.guard.stage + 10); save.delivery.tickets += 5; for (const one of save.staff.list) if (guard.canGuard(one)) one.gx = (one.gx ?? 0) + 1500; },
+    delivery: (save) => { save.guard.stage = Math.min(99, save.guard.stage + 10); save.guard.lost = 0; save.delivery.tickets += 5; for (const one of save.staff.list) if (guard.canGuard(one)) one.gx = (one.gx ?? 0) + 1500; },
   };
   callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
 
@@ -171,9 +171,10 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
     const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
     // the testers' code was used before the cards were in it
-    if (save.seen['code:tester1'] && !save.pass.life) { for (const id of CARD_IDS) turnOn(save, now(), id); keep(); }
+    const carded = !!save.seen['code:tester1'] && !save.pass.life;      // (nothing is drawn yet: main.js keeps the save)
+    if (carded) for (const id of CARD_IDS) turnOn(save, now(), id);
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
