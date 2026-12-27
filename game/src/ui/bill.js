@@ -3,6 +3,7 @@
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
 import { page, btn, main, progress, pic } from './neat.js';
 import { giftTile } from './got.js';
+import { clay } from './lifeparts.js';
 import { mergeGifts } from '../game/codes.js';
 import { stageOfLevel } from './venues.js';
 import { packetIcon } from './skillicons.js';
@@ -79,6 +80,8 @@ export function createBill(ctx, of) {
     return h('div', { class: 'nx-boss' + (won ? '' : ' is-gone') }, bossPic(who, won ? 'joy' : 'mad'), h('div', null, h('b', null, BOSSES[who].name), h('span', null, won ? t`吃得满意 ${Math.round(left * 100)}%` : t('等不及，走了'))),
       won ? card && h('p', null, h('i', null, card[0]), h('b', null, card[1]), h('small', null, gift.kind === 'card' ? t`${card[2]}卡` : t`${card[2]}碎片`)) : taken > 0 && h('em', null, `−${rm(taken, 0)}`));
   }
+  /** A page of 阿嬷's recipe book (game/grandma.js). */
+  const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
   const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`))];
 
@@ -120,8 +123,8 @@ export function createBill(ctx, of) {
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,
       bar: goal !== undefined && [run.money, goal], near: goal !== undefined && [t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就一颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就两颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就三颗星`][run.stars],
       facts: [[run.served, t('上菜')], [run.lost, t('跑掉'), run.lost > 0], [run.burnt, t('烧焦'), run.burnt > 0]],
-      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), decorTile(news?.decor), giftTiles(gifts, gained)], notes: notes(gained),
-      tip: goal === undefined ? null : { stageId }, foot: [(canGoOn || moveOn) && again(), main(onward.label, go)] });
+      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: notes(gained),
+      tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
   }
   function ofEndless({ level, result: run, reward, gifts, gained }) {
     const stageId = level.id.replace(/-endless$/, ''), time = Math.round(run.time), before = reward.before.money;

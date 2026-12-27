@@ -343,7 +343,7 @@ function guoOn(body, lift, y0) {
 
 // Each outfit: draw(ctx, person) = its print (noSkin: the same picture for everybody); build(f) dresses
 // the body f.body of person f.p: f.printed collects geometry that wears the print, f.add(...) takes the
-// rest, f.sleeves(rows) puts a sleeve on both arms; foot(person) makes one foot. Sizes are 陈叔's: the
+// rest, f.sleeves(rows) puts a sleeve on both arms; foot(person) makes one foot. Sizes are 光头叔's: the
 // tools of figure.js fit them to the others. Slot 'singlet' is what each one starts in: persons.js.
 const OUTFITS = {
   // 红围裙: red apron with a yellow 锅 over a blue shirt, sleeves rolled up, spatula in hand
@@ -604,7 +604,7 @@ function animate(root, rig) {
 }
 
 /**
- * The 头家: one of the four people (`who`: 'chen' | 'lin' | 'mei' | 'hui', anybody else is 陈叔) in one of
+ * The 头家: one of the four people (`who`: 'chen' | 'lin' | 'mei' | 'hui', anybody else is 光头叔) in one of
  * the outfits 'singlet' (the clothes that person starts in) | 'apron' | 'batik' | 'fortune'. Stands on
  * y = 0, faces +Z, about as tall as a customer, and has a customer's userData: setMood(mood),
  * update(t, dt), cheer(), wave(), walk, height, mood; also who and outfit. Happy unless told otherwise,

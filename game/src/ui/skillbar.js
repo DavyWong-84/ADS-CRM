@@ -2,6 +2,7 @@
 // on the counter, the look of a running skill and the temper badge on an order slip.
 // hud.js calls into it at four points (frame, event, anchorOf, dressSlip) and works
 // unchanged when it is absent.
+import { mateFace } from './mate.js';
 import { h, prefersLessMotion } from './dom.js';
 import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS, picture, disc, line, dot, INK } from './skillicons.js';
 import { t, localize } from '../lang/lang.js';
@@ -194,8 +195,8 @@ export function createSkillBar({ data, on, powers }) {
       const rec = buttons.get(evt.id);
       if (rec) pop(rec.el);
     } else if (evt.type === 'helped') {
-      show.float('slot:' + evt.slotId, anchor, 'tks-call tks-call--help', skillIcon('helper'), t('这份我来！'));
-      const rec = buttons.get('helper');
+      show.float('slot:' + evt.slotId, anchor, 'tks-call tks-call--help', evt.mate ? mateFace() : skillIcon('helper'), t('这份我来！'));
+      const rec = !evt.mate && buttons.get('helper');
       if (rec) pop(rec.el);
     } else if (evt.type === 'packetTaken') {
       show.float('packet:' + evt.pos, anchor, 'tks-float', ...giftLabel(evt.gift));

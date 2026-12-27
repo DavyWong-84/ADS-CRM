@@ -5,7 +5,7 @@
 //   node tools/heroshots.cjs mei lin/figure-batik gold   only these (a person, one picture, the id of a look)
 //     -> assets/hero/<who>/figure-<outfit>.webp   420x560, transparent, at most 45 KB, one of the four
 //        people (src/art/persons.js) full length, all to the same scale
-//     (assets/hero/figure-<outfit>.webp are the pictures from when there was only 陈叔: nothing makes them any more)
+//     (assets/hero/figure-<outfit>.webp are the pictures from when there was only 光头叔: nothing makes them any more)
 //     -> assets/hero/<look>.webp            256x256, transparent, at most 16 KB, a wok or clothes alone
 //   Drawn at twice the size and scaled down, saved with the highest quality that fits.
 //   --out dir   somewhere else; --png  as PNG, to look at

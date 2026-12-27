@@ -28,13 +28,13 @@ let createSim, levelVariants, variantSequences, dishIngredients;
 let saves;
 let growth;
 let createTutorial;
-let comingOf, powersOf, collection, bosses, guestbook;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
+let comingOf, powersOf, collection, bosses, guestbook, happens;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
 let gemsOf, mailOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
 let codesOf;                  // 礼包码 (codes.js)
 let courtOf;                  // 美食中心 (foodcourt.js)
 let deliveryOf;               // 外卖中心 (delivery.js)
 let layouts, dims;            // how the counter is set out (layouts.js), its measures (art/dims.js)
-let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
+let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf, grandmaOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
 let dishesOf;                      // which order the screen speaks of (ui/dishes.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
@@ -1765,6 +1765,73 @@ function powerTests() {
     assert.equal(run.of('helped').length, 0);
   });
 
+  test('Ah Boy: from 1-10 on he does two portions of every level of the first venue, before 帮手 does, and stays there as its first 帮厨', () => {
+    const { MATE } = staffOf, save = saves.defaultSave(), mates = allLevels().filter(({ level }) => collection.levelPowers(save, level, data)?.mate).map(({ level }) => level.id);
+    assert.deepEqual([mates.length, mates[0], mates.at(-1)], [31, MATE.from, 'hawker-40']);
+    const { passive } = powersOf.SKILLS.helper, run = start({ customers: 4, maxWaiting: 3, arrive: [1, 1], recipes: ['ckt', 'hokkien'], patience: 300 }, { loadout: { slots: { wok: 3 } }, powers: { ...skillPack({ helper: { uses: 1, value: 1, passive } }), mate: { portions: 2, wait: MATE.wait, every: MATE.every } } });
+    const { at: came } = run.untilEvent('customerArrive', 1), first = run.untilEvent('helped', 1), second = run.untilEvent('helped', 2);
+    assert.ok(first.at - came >= MATE.wait - 0.05 && second.at - first.at >= MATE.every - 0.05);
+    assert.equal(run.state.slots.find(({ id }) => id === second.slotId).helped, 'mate');
+    assert.deepEqual([first.mate, second.mate, run.state.mate.left, run.state.skills.uses.helper], [true, true, 0, 1]);
+    assert.equal(run.untilEvent('helped', 3).mate, false, 'then the skill');
+    const { face, grade } = staffOf.welcome(save, 'hawker');
+    assert.deepEqual([face, grade, staffOf.staffName({ face, grade })], [MATE.face, 1, 'Ah Boy']);
+  });
+
+  test('阿嬷: a page from every big guest who ends a round, the first time only; with ten pages she comes, and only when taken along', () => {
+    const { AMA, pagesOf, hasAma, amaIn, takeAma, leavesPage } = grandmaOf, save = saves.defaultSave(), ends = allLevels().map(({ level }) => level).filter((level) => level.boss?.big);
+    assert.ok(ends.length >= AMA.pages, `${ends.length} pages in the game`);
+    assert.equal(ends.filter((level) => leavesPage(save, level)).length, ends.length);
+    allLevels().filter(({ level }) => level.boss && !level.boss.big).forEach(({ level }) => { save.kit.guests[level.id] = 90; });
+    assert.equal(pagesOf(save, data), 0, 'the ones in the middle of a round have none');
+    ends.slice(0, AMA.pages - 1).forEach((level) => { save.kit.guests[level.id] = 1; });
+    assert.deepEqual([pagesOf(save, data), hasAma(save, data), takeAma(save, data, true).ok, leavesPage(save, ends[0])], [AMA.pages - 1, false, false, false]);
+    save.kit.guests[ends[AMA.pages - 1].id] = 50;
+    const later = ends[0], powers = () => collection.levelPowers(save, later, data)?.ama ?? null;
+    assert.deepEqual([hasAma(save, data), powers()], [true, null], 'she stays at home until she is asked');
+    assert.equal(takeAma(save, data, true).ok, true);
+    assert.deepEqual(powers(), { earn: AMA.earn });
+    assert.deepEqual(collection.levelPowers(save, data.STAGES.hawker.levels[0], data).ama, { earn: AMA.earn }, 'in the first levels as well');
+    assert.equal(amaIn(save, { ...later, like: later.id }, data), false, 'not in the food court');
+  });
+
+  test('阿嬷 at the stove: every order of the ingredients makes the dish, nothing else goes in, and it brings in a fifth less', () => {
+    const orders = (ids) => (ids.length < 2 ? [ids] : ids.flatMap((id, i) => orders([...ids.slice(0, i), ...ids.slice(i + 1)]).map((rest) => [id, ...rest])));
+    const paid = (powers, ids) => {
+      const run = start({ customers: 1, recipes: ['ckt'] }, { powers });
+      run.untilEvent('customerArrive', 1);
+      ids.forEach((id) => { const res = run.sim.tapIngredient(id); assert.ok(res.ok, `${ids.join(' ')}: ${id} ${res.reason ?? ''}`); });
+      run.wait(2);
+      const [slot] = run.state.slots;
+      assert.equal(slot.match?.recipe, 'ckt', ids.join(' '));
+      return run;
+    };
+    const steps = data.RECIPES.ckt.steps, along = { ...skillPack({}), ama: { earn: 0.8 } }, all = orders(steps);
+    all.slice(0, 120).forEach((ids) => paid(along, ids));
+    assert.equal(start({ customers: 1, recipes: ['ckt'] }).sim.tapIngredient(steps.at(-1)).ok, false, 'without her the order counts');
+    const income = (powers) => { const run = start({ customers: 1, recipes: ['ckt'] }, { powers }); return run.serveOne().amount; }, plain = income(skillPack({})), less = income(along);
+    assert.ok(Math.abs(less - plain * 0.8) < 0.11, `${less} of ${plain}`);
+  });
+
+  test('阿嬷: every level of the game can be cooked with her, in any order', () => {
+    for (const { level, stage } of allLevels()) {
+      const sim = createSim({ level, stage, data, loadout: baseLoadout(), seed: 5, powers: { ...skillPack({}), ama: { earn: 0.8 } } });
+      for (let i = 0; i < 4000 && sim.state.phase !== 'ended' && sim.state.served < 6; i++) {
+        if (i % 4 === 0) {
+          const hint = sim.hint();
+          if (hint?.kind === 'ingredient') {
+            // the furthest ingredient of the dish first, not the next one
+            const order = sim.state.customers.flatMap((c) => (c && c.state !== 'leaving' ? c.items.filter((item) => !item.served) : [])), slot = sim.state.slots.find((s) => s.state === 'building' && !s.dish);
+            const wish = order.map((item) => [...data.RECIPES[item.recipe].steps].reverse()).flat().find((id) => slot?.next.includes(id));
+            if (!(wish && sim.tapIngredient(wish).ok)) assert.ok(sim.tapIngredient(hint.id).ok, `${level.id}: ${hint.id}`);
+          } else if (hint?.kind === 'slot') sim.tapSlot(hint.id); else if (hint?.kind === 'hold') sim.tapHold(hint.id);
+        }
+        sim.update(0.05);
+      }
+      assert.ok(sim.state.served >= Math.min(6, level.customers) || sim.state.phase === 'ended', `${level.id}: ${sim.state.served} served`);
+    }
+  });
+
   test('temper 赶时间: waits shorter and tips three times when served in time', () => {
     const { rush } = powersOf.TEMPERS;
     const served = (tempers, later) => {
@@ -2080,6 +2147,11 @@ function powerTests() {
     assert.equal(heroOf.gear(save, data)[0].level, 20);
     save.kit.wear.wok = 'batik';
     assert.equal(collection.worn(save, 'wok'), 'gold', 'a value that makes no sense falls back to the best look');
+    // 财神装 is kept back: the clothes still grow to 传说, in the best look there is, and a save that wore it wears that
+    save.kit.gear.outfit = 19; save.kit.pieces.outfit = 9999; save.hero = { who: 'chen', xp: xpFor(100), spent: { charm: 90 } }; save.kit.wear.outfit = 'fortune';
+    assert.ok(!powersOf.LOOKS.fortune && collection.worn(save, 'outfit') === 'batik');
+    const { ok, level, look, newLook } = heroOf.raiseGear(save, 'outfit');
+    assert.deepEqual([ok, level, look, newLook, heroOf.gearState(save, 'outfit').rarity], [true, 20, 'batik', true, 3]);
   });
 }
 
@@ -3214,7 +3286,7 @@ function shopTests() {
     const save = finish(saveAt(1), 'hawker', 1), random = seededRandom(5);
     businessOf.openShops(save, data, NOON);
     const plain = businessOf.shopState(save, 'hawker', NOON);
-    assert.deepEqual([plain.hour, plain.plain, plain.hours], [Math.round(plain.plain * 1.01), businessOf.SHOPS.hawker.hour, 9]);      // the 学徒 who came with it keeps the till
+    assert.deepEqual([plain.hour, plain.plain, plain.hours], [Math.round(plain.plain * 1.02), businessOf.SHOPS.hawker.hour, 10]);      // Ah Boy, the 帮厨 who came with it, keeps the till
     // one seat at first: nobody else gets in
     const chef = hired(save, 4, 'buyer'), charm = heroOf.attributes(save, data).charm.gearAll;
     assert.equal(staffOf.post(save, 'hawker', chef.id, 1).reason, 'seats');
@@ -3907,6 +3979,61 @@ function laterRuns(day, player, seeds) {
   });
 }
 
+// What comes by (happenings.js): the takings of ordinary hands with one, compared with the same runs without.
+const HAPPEN_LEVELS = ['hawker-14', 'hawker-24', 'kopitiam-30', 'daichow-40', 'restaurant-41'];
+function happeningTests(money = true) {
+  const { HAPPENINGS, TOLD, HAPPENS, happeningIn, whatHappens } = happens, rows = allLevels().filter(({ level }) => HAPPEN_LEVELS.includes(level.id));
+  const levelOf = (id) => allLevels().find(({ level }) => level.id === id).level;
+  if (money) test('突发小事: every one is to the good for ordinary hands, none by much', () => {
+    for (const id of Object.keys(HAPPENINGS)) {
+      const shares = rows.map(({ stageId, stage: venue, level }) => {
+        const save = saves.defaultSave(), loadout = saves.computeLoadout(save, stageId, data), powers = collection.levelPowers(save, level, data);
+        const run = (happening) => SEEDS.slice(0, 12).map((seed) => playLevel({ level, stage: venue, loadout, seed, delay: 0.7, mistakes: 0.05, powers: happening ? { ...powers, happening } : powers, plain: true }));
+        const [without, with_] = [run(null), run(happeningIn(id, level, data))];
+        return { money: mean(with_.map((one) => one.money)) / mean(without.map((one) => one.money)), lost: mean(with_.map((one) => one.lost)) - mean(without.map((one) => one.lost)) };
+      });
+      const all = mean(shares.map(({ money }) => money));
+      if (process.argv.includes('--happen')) console.log(`  ${id.padEnd(7)} x${all.toFixed(3)}   ${shares.map(({ money, lost }) => `${money.toFixed(2)} (${lost.toFixed(1)})`).join('  ')}`);
+      assert.ok(all > 1.0 && all < 1.16, `${id}: x${all.toFixed(3)}`);
+      assert.ok(Math.min(...shares.map(({ money }) => money)) > 0.96, `${id}: ${shares.map(({ money }) => money.toFixed(2)).join(' ')}`);
+    }
+  });
+  test('突发小事: once in a level, for its time, and the guests it brings are served as well', () => {
+    const { stage: venue, level } = rows[0], loadout = saves.computeLoadout(saves.defaultSave(), 'hawker', data), powers = collection.levelPowers(saves.defaultSave(), level, data);
+    for (const id of Object.keys(HAPPENINGS)) {
+      const happening = happeningIn(id, level, data), sim = createSim({ level, stage: venue, data, loadout, seed: 4, powers: { ...powers, happening } }), seen = [];
+      for (let t = 0; t < 400 && sim.state.phase === 'running'; t += 0.05) { sim.update(0.05); for (const evt of sim.drainEvents()) if (/^happening/.test(evt.type)) seen.push([evt.type, evt.id, t]); }
+      assert.deepEqual(seen.map(([type, what]) => `${type} ${what}`), [`happening ${id}`, `happeningEnd ${id}`]);
+      assert.ok(Math.abs(seen[1][2] - seen[0][2] - happening.seconds) < 0.2, id);
+      assert.equal(sim.state.customersDone, level.customers + (happening.guests ?? 0), id);
+      assert.equal(sim.state.customersTotal, level.customers + (happening.guests ?? 0), id);
+    }
+    // time that stands still holds it as well
+    const sim = createSim({ level, stage: venue, data, loadout, seed: 4, powers: { ...powers, skills: { freeze: { uses: 1, value: 5 } }, happening: happeningIn('rain', level, data) } });
+    while (!sim.state.happening) sim.update(0.05);
+    const { left } = sim.state.happening;
+    sim.useSkill('freeze'); for (let i = 0; i < 40; i++) sim.update(0.05);
+    assert.equal(sim.state.happening.left, left);
+  });
+  test('突发小事: where the story speaks of one it comes, elsewhere about one level in three, never where somebody learns or a big guest comes', () => {
+    const save = saves.defaultSave(), dice = seededRandom(5), often = {};
+    for (const [id, what] of Object.entries(TOLD)) { assert.equal(whatHappens(save, levelOf(id), data, dice)?.id, what, id); }
+    let came = 0, asked = 0;
+    for (const { level } of allLevels()) {
+      const got = Array.from({ length: 30 }, () => whatHappens(save, level, data, dice));
+      if (level.boss || level.tutorial || !collection.reached(level.id, HAPPENS.from, data)) { assert.ok(got.every((one) => one === null), level.id); continue; }
+      if (TOLD[level.id]) continue;
+      asked += 30; for (const one of got) if (one) { came++; often[one.id] = (often[one.id] ?? 0) + 1; }
+    }
+    assert.ok(Math.abs(came / asked - HAPPENS.chance) < 0.03, `${came} of ${asked}`);
+    assert.ok(Object.keys(HAPPENINGS).every((id) => often[id] > came / 25), JSON.stringify(often));
+    save.seen.happened = 'rain';
+    assert.ok(Array.from({ length: 300 }, () => whatHappens(save, levelOf('hawker-14'), data, dice)?.id).every((id) => id !== 'rain'), 'not the same twice');
+    assert.equal(happeningIn('dark', levelOf('hawker-32'), data).patience, undefined);
+    assert.ok(happeningIn('dark', levelOf('daichow-12'), data).patience > 1, 'harder from the third venue on');
+  });
+}
+
 // The big guests played by the three players with what they own when they first come to each of them.
 function bossTable(tune = process.argv.includes('tune'), seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
   const table = {};
@@ -4499,12 +4626,14 @@ async function loadAll() {
   collection = await load('collection.js');
   bosses = await load('boss.js');
   guestbook = await load('guestbook.js');
+  happens = await load('happenings.js');
   heroOf = await load('hero.js');
   dishesOf = await load('../ui/dishes.js');
   balance = await load('balance.js');
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');
   staffOf = await load('staff.js');
+  grandmaOf = await load('grandma.js');
   lifeOf = await load('../life.js');
   gemsOf = await load('gems.js');
   mailOf = await load('mail.js');
@@ -4563,6 +4692,11 @@ async function main() {
     console.log(outcome.failed.length ? 'failed' : 'passed');
     return;
   }
+  if (process.argv.includes('--happen')) {    // only what comes by, for tuning it
+    happeningTests();
+    console.log(outcome.failed.length ? 'failed' : 'passed');
+    return;
+  }
   if (process.argv.includes('--boss')) {      // only the big guests, for tuning them: won, how content at the end, lost customers, seconds
     lifeTest();
     bossTable();
@@ -4573,6 +4707,11 @@ async function main() {
     courtBalance();
     console.log(outcome.failed.length ? 'failed' : 'passed');
     return;
+  }
+  if (process.argv.includes('--rhythm')) {    // only what the average player buys after which level, for tuning prices: S three or more, 1 some, 0 nothing
+    const [rows] = await runJobs([{ career: 1 }]);
+    for (const stageId of builtStages()) console.log(stageId.padEnd(11), rows.filter((row) => row.stageId === stageId).map((row) => (row.bought.length > 2 ? 'S' : row.bought.length > 0 || row.soldOut ? '1' : '0')).join(''));
+    process.exit(0);
   }
   // the long ones start first; the rule tests run meanwhile
   const JOBS = [{ career: 0 }, { career: 1 }, { career: 2 }, { career: 3 }, { later: LATER[1], who: 0, seeds: 3 }, { later: LATER[2], who: 1, seeds: 3 }, { later: LATER.at(-1), who: 4, seeds: 3 }];
@@ -4589,6 +4728,7 @@ async function main() {
   heroTests();
   dailyTests();
   bossTests();
+  happeningTests(!quick);
   codeTests();
   shopTests();
   lifeTest();

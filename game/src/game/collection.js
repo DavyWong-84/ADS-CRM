@@ -17,9 +17,10 @@ import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
 import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
-import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS } from './staff.js';
+import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
+import { AMA, amaIn } from './grandma.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -387,7 +388,8 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
   const skills = levelSkills(rulesId(level), data);
   const tempers = levelTempers(rulesId(level));
   const packets = reached(rulesId(level), PACKET.from, data);
-  if (!skills.length && !tempers.length && !packets) return null;
+  const ama = amaIn(save, level, data) ? { earn: AMA.earn } : null;
+  if (!skills.length && !tempers.length && !packets && !ama) return null;
   return {
     skills: Object.fromEntries(broughtSkills(save, level, data, now).map((id) => {
       const { uses, value } = skillInfo(save, id);
@@ -395,6 +397,8 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
     })),
     tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
     nerve: tempers.length ? NERVE : 0,
+    ama,
+    mate: level.id.startsWith(MATE.stage + '-') && !level.endless && reached(level.id, MATE.from, data) ? { portions: MATE.portions, wait: MATE.wait, every: MATE.every } : null,
     greet: reached(rulesId(level), GREET.from, data) ? GREET.patience : 0,
     regulars: reached(rulesId(level), REGULARS.from, data) ? { perLevel: REGULARS.perLevel, among: level.endless?.regularsAmong, tellAt: REGULARS.tellAt, packetTimes: REGULARS.packetTimes, people: levelRegulars(save, level) } : null,
     packet: packets ? {

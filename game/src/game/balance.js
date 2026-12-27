@@ -161,7 +161,7 @@ export const doublesAt = (n) => (n < DOUBLES.from ? 0 : Math.min(DOUBLES.most, M
  * first: what the first step costs in the venues there are; each further one `more` of that on top.
  * cost: for a venue not in that list, the first step as a share of what three stars ask in its tenth level.
  */
-export const SECRET = { steps: 12, share: 0.02, first: { hawker: 250, kopitiam: 310, daichow: 1200, restaurant: 2450 }, cost: 0.75, more: 0.1 };
+export const SECRET = { steps: 12, share: 0.02, first: { hawker: 250, kopitiam: 310, daichow: 1180, restaurant: 2450 }, cost: 0.75, more: 0.1 };
 
 // Measured on the fourth venue, the last one built; each one after it takes a little more.
 const LAST_BUILT = { n: 4, price: 30, tenth: 3600, hour: 300, cost: 3000 };

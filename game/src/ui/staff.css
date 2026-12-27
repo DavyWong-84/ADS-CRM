@@ -25,6 +25,10 @@
 .ns-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 11px 0; }
 .ns-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 14px; min-width: 0; }
 .ns-cell small { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; }
+/* 阿嬷, of no grade: wine red with a star; a shadow as long as pages of her book are missing */
+.nt-ama { --g: #8C2F4E; --gs: #F6DCE2; } .ns-ama .nt-face > em svg { width: 11px; height: 11px; display: block; margin: 3px auto 0; } .ns-ama small { color: #8C2F4E; font-weight: 700; }
+.is-shadow .nt-face, .ns-one__face.is-shadow { --g: #B9A999; --gs: #E9DFD2; } .is-shadow .nt-face > i > img, .ns-one__face.is-shadow > img { filter: brightness(0) opacity(.42); } .ns-ama.is-shadow small { color: var(--n-sub); }
+.ns-pages .tkl-clay { width: 30px; height: 30px; flex: none; } .nt-down { color: var(--n-red); }
 .ns-cell.is-hire i { width: 48px; height: 48px; padding: 9px; border-radius: 50%; background: var(--n-red-s); }
 .ns-cell.is-hire small { color: var(--n-red); font-weight: 700; }
 .ns-rise { height: 44px; border-radius: 12px; background: var(--n-bg); display: flex; align-items: center; gap: 7px; padding: 0 8px 0 12px; margin-top: 9px; }

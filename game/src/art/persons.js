@@ -2,9 +2,9 @@
 // clothes and the thing in the hand they start with. The clothes they all can put on later (红围裙,
 // 峇迪衫, 财神装) are in looks.js; the tools and the default face in figure.js.
 //
-// The silhouette does the work, because the figure is often no more than 100 px high: a round man with a
-// moustache, a narrow one with glasses and a parting, a sturdy woman with a bun, a slim one whose
-// ponytail swings.
+// The silhouette does the work, because the figure is often no more than 100 px high: a round bald man with a
+// moustache, one with a tall quiff and a mug of tea, a sturdy woman under a cloud of curls, a slim one in a
+// rider's cap whose ponytail swings. They are the same four as in the clay pictures (assets/hero).
 import { THREE, C, rng, lerp, clamp, TAU, part, group, dynamic, lathe, sweep, sph, cyl, rbox, box, torus, paintFn, darken, lighten } from './kit.js';
 import { D } from './dims.js';
 import { TEX, css, stroke, dot, leaf } from './prints.js';
@@ -16,7 +16,7 @@ const pointed = (r, root = 0.75) => (t) => r * lerp(root, 1, smoothstep(t * 2.5)
 
 const sharp = (r) => (t) => r * lerp(0.7, 1, smoothstep(t * 2.5)) * Math.max(0, 1 - t ** 2.4) ** 0.8;
 
-/* ------------------------------------------------------ 陈叔: start clothes */
+/* ------------------------------------------------------ 光头叔: start clothes */
 
 const everywhere = (ctx, y0, y1, color) => { ctx.fillStyle = color; ctx.fillRect(0, Y(y1), TEX, Y(y0) - Y(y1)); };
 
@@ -66,58 +66,47 @@ function palmFan() {
   return g;
 }
 
-/* ---------------------------------------------------- 林经理: start clothes */
+/* ---------------------------------------------------- 拉茶哥: start clothes */
 
-const NAVY = 0x323a55, TIE = 0xd0353f;
+const NAVY = 0x26305c, POLO = 0xf3b52c, SLACKS = 0x4b4247;
 
-// White shirt with a pale stripe, half of it out of the trousers; the tie that lies on it is painted here too.
-function drawOffice(ctx, p) {
-  ctx.fillStyle = '#f7f9fd'; ctx.fillRect(0, 0, TEX, 164);
-  ctx.fillStyle = 'rgba(110,145,205,0.26)';
-  for (let x = 3; x < TEX; x += 9) ctx.fillRect(x, 0, 2, 164);
-  ctx.fillStyle = css(p.skin); ctx.beginPath(); ctx.moveTo(X(-0.6), 0); ctx.lineTo(X(0), Y(0.82)); ctx.lineTo(X(0.6), 0); ctx.fill();
-  const fold = '#c3cfe3', hem = Y(0.455);
-  stroke(ctx, [[X(0.5), Y(0.79)], [X(0.92), Y(0.79)], [X(0.92), Y(0.69)], [X(0.71), Y(0.67)], [X(0.5), Y(0.69)], [X(0.5), Y(0.79)]], 2.2, fold); // pocket
-  for (const a of [-1.1, -0.5, 0.42, 1.05]) stroke(ctx, [[X(a), hem], [X(a * 0.94), hem - 13]], 2, fold);
-  everywhere(ctx, 0.3, 0.455, css(NAVY));
-  ctx.fillStyle = '#6b3f26'; ctx.fillRect(0, hem, TEX, 9);
-  ctx.fillStyle = '#ffd98a'; ctx.fillRect(X(0) - 7, hem - 1.5, 14, 12); ctx.fillStyle = '#6b3f26'; ctx.fillRect(X(0) - 3.5, hem + 2, 7, 5);
-  // the shirt tail that came out
-  ctx.beginPath(); ctx.moveTo(X(0.24), hem - 2); ctx.quadraticCurveTo(X(0.4), Y(0.385), X(0.8), Y(0.385)); ctx.quadraticCurveTo(X(1.4), Y(0.39), X(1.95), hem - 2); ctx.closePath();
-  ctx.fillStyle = '#f7f9fd'; ctx.fill(); stroke(ctx, [[X(0.24), hem], [X(0.4), Y(0.41)], [X(0.62), Y(0.39)], [X(0.95), Y(0.388)], [X(1.4), Y(0.405)], [X(1.95), hem]], 2.2, fold);
-  for (const s of [-1, 1]) stroke(ctx, [[X(s * 0.46), Y(0.895)], [X(s * 0.3), Y(0.852)], [X(0), Y(0.785)]], 10, css(darken(TIE, 0.12))); // the loose loop of the tie
-  // the tie itself, striped, with room around it
-  ctx.save(); ctx.beginPath(); ctx.rect(X(-0.3), Y(0.785), X(0.34) - X(-0.3), Y(0.475) - Y(0.785)); ctx.clip();
-  ctx.fillStyle = css(TIE); ctx.fillRect(X(-0.3), 0, 60, 164);
-  for (let y = -20; y < 164; y += 17) stroke(ctx, [[X(-0.34), y + 22], [X(0.36), y]], 4.2, '#ffd98a');
-  ctx.restore();
+// Yellow shirt with an open collar and a pocket, a navy apron tied round the hips.
+function drawTeaMan(ctx, p) {
+  const fold = css(darken(POLO, 0.2));
+  ctx.fillStyle = css(POLO); ctx.fillRect(0, 0, TEX, 164);
+  ctx.fillStyle = css(p.skin); ctx.beginPath(); ctx.moveTo(X(-0.55), 0); ctx.lineTo(X(0), Y(0.83)); ctx.lineTo(X(0.55), 0); ctx.fill();
+  ctx.fillStyle = fold; ctx.fillRect(X(0) - 1.5, Y(0.83), 3, Y(0.5) - Y(0.83));
+  for (const y of [0.76, 0.66, 0.57]) dot(ctx, X(0), Y(y), 3.4, '#fff6dd');
+  stroke(ctx, [[X(0.45), Y(0.76)], [X(0.86), Y(0.76)], [X(0.86), Y(0.67)], [X(0.655), Y(0.64)], [X(0.45), Y(0.67)], [X(0.45), Y(0.76)]], 2.4, fold); // pocket
+  everywhere(ctx, 0.3, 0.52, css(NAVY));
+  ctx.fillStyle = css(lighten(NAVY, 0.16)); ctx.fillRect(0, Y(0.52), TEX, 8);
 }
 
-function officeShirt(f) {
-  const { body, p } = f;
+function teaMan(f) {
+  const { body, p } = f, dark = darken(NAVY, 0.15), S = darken(POLO, 0.12);
   for (const s of [-1, 1]) {
-    f.printed.push(thigh(p, s, 0.112, 0.075, NAVY));
-    f.add(part(body.cloth([[0.8, 0.05], [0.86, 0.27], [0.915, 0.34], [0.965, 0.4]], 0.03, 3, s * 0.66), 0xeef2fb, 'soft')); // collar
+    f.printed.push(thigh(p, s, 0.112, 0.075, SLACKS));
+    f.add(part(body.cloth([[0.8, 0.05], [0.86, 0.27], [0.915, 0.34], [0.965, 0.4]], 0.03, 3, s * 0.66), lighten(POLO, 0.1), 'soft')); // collar
   }
-  // the tie hangs open: its loop is painted on the shirt, the knot is a hand too low, the blade askew
-  f.add(part(body.cloth([[0.755, 0.105], [0.78, 0.15], [0.83, 0.2]], 0.034, 2), darken(TIE, 0.06), 'soft'));
-  f.printed.push(printedCloth(body, [[0.48, 0.015, 0.012], [0.525, 0.165, 0.01], [0.64, 0.15, 0.002], [0.79, 0.085]], 0.016, 2, (y) => (0.8 - y) * 0.3));
-  const W = 0xf6f8fd, S = 0xd3dcec; // sleeves rolled up over the elbow
-  f.sleeves([[0.05, -0.155, S], [0.074, -0.165, S], [0.08, -0.155, W], [0.08, -0.105, W], [0.072, -0.1, S], [0.077, -0.03, W], [0.072, 0.02, W], [0.05, 0.053, W], [0, 0.068, W]]);
-  f.onArmB.push(part(cyl(0.05, 0.05, 0.028, 9, true), 0x3a2f35, 'soft', { p: [0, -0.24, 0] }), part(cyl(0.025, 0.025, 0.012, 9), 0xe8edf2, 'soft', { p: [0.05, -0.24, 0], r: [0, 0, Math.PI / 2] })); // his good watch
+  f.printed.push(printedCloth(body, [[0.305, 0.95, 0.05], [0.36, 0.95, 0.04], [0.45, 0.96, 0.024], [0.518, 0.96, 0.01]], 0.018, 8)); // the apron hangs over the thighs
+  f.sleeves([[0.06, -0.135, S], [0.088, -0.142, S], [0.092, -0.115, S], [0.092, -0.115, POLO], [0.088, -0.03, POLO], [0.07, 0.045, POLO], [0, 0.068, POLO]]);
+  f.add(part(sph(0.03, 8, 5), dark, 'soft', { p: [body.hip * 2.2, 0.5, -0.02] }));
 }
 
-// The manager's thermos cup: steel, a blue sleeve, its lid.
-function thermos() {
-  const S = 0xd5dde4, B = 0x2f6fb4, L = 0x27405f;
-  return group([part(lathe([[0, -0.075, S], [0.043, -0.072, S], [0.046, -0.05, S], [0.046, -0.05, B], [0.048, 0.115, B], [0.048, 0.115, S], [0.046, 0.13, S], [0.046, 0.13, L], [0.05, 0.136, L], [0.05, 0.185, L], [0.04, 0.198, L], [0, 0.2, L]], 14), null, 'soft')], { p: [0, 0.035, 0.03] });
+// A steel mug with a handle, full of milk tea with froth on it.
+function mug() {
+  const S = 0xc9d1d8, D = 0x98a3ad;
+  return group([
+    part(lathe([[0, -0.07, D], [0.068, -0.068, S], [0.072, 0.1, S], [0.078, 0.106, D], [0.07, 0.11, D], [0.068, 0.096, 0xfff0d6], [0, 0.112, 0xfff0d6]], 14), null, 'soft'),
+    part(sweep([[0.07, 0.075, 0], [0.125, 0.07, 0], [0.13, -0.02, 0], [0.07, -0.03, 0]], { rx: 0.012, radial: 5, tubular: 9 }), D, 'soft'),
+  ], { p: [0, 0.02, 0.02] });
 }
 
-/* ---------------------------------------------------- 美玲姐: start clothes */
+/* ---------------------------------------------------- 大力婶: start clothes */
 
-const ROSE = 0xe4576f, INDIGO = 0x3d4a80, CREAM = 0xfff2da;
+const ROSE = 0xd8262e, GREEN = 0x2f7a49, CREAM = 0xfff2da;
 
-// 花布衫: cream and pink blossoms with round petals, and small leaves, on rose.
+// 花布衫: white hibiscus with round petals, and small leaves, on red.
 function flowery(ctx, x0, y0, w, h, seed) {
   const R = rng(seed), px = 38, py = 27;
   ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
@@ -126,29 +115,28 @@ function flowery(ctx, x0, y0, w, h, seed) {
   for (let row = 0; row * py < h + py; row++) for (let c = -1; c * px < w + px; c++, n++) {
     const x = x0 + (c + (row % 2) * 0.5) * px + 4 + R() * 5, y = y0 + row * py + R() * 5, a = R() * TAU, big = n % 2 === 0, r = big ? 7.6 : 5;
     for (const b of [a, a + 2.4]) leaf(ctx, x + Math.cos(b) * r, y + Math.sin(b) * r, r * 1.5, b, '#2c7d68');
-    for (let i = 0; i < 5; i++) dot(ctx, x + Math.cos(a + (i / 5) * TAU) * r * 0.8, y + Math.sin(a + (i / 5) * TAU) * r * 0.8, r * 0.62, big ? '#fff2da' : '#ffb9c0');
-    dot(ctx, x, y, r * 0.48, big ? '#ffb52e' : '#fff2da');
-    dot(ctx, x + px * 0.5, y + 1, 1.8, '#ffd3d3');
+    for (let i = 0; i < 5; i++) dot(ctx, x + Math.cos(a + (i / 5) * TAU) * r * 0.8, y + Math.sin(a + (i / 5) * TAU) * r * 0.8, r * 0.62, '#fff6ea');
+    dot(ctx, x, y, r * 0.48, '#ffb52e');
+    
   }
   ctx.restore();
 }
 
 function drawBlouse(ctx, p) {
   flowery(ctx, 0, 0, TEX, 164, 11);
-  everywhere(ctx, 0.3, 0.385, css(INDIGO));
+  everywhere(ctx, 0.3, 0.385, css(GREEN));
   ctx.fillStyle = css(CREAM); ctx.fillRect(0, Y(0.4), TEX, 4);
   ctx.fillStyle = css(darken(ROSE, 0.22)); ctx.fillRect(X(0) - 1.5, Y(0.86), 3, Y(0.4) - Y(0.86));
   for (const y of [0.79, 0.69, 0.59, 0.49]) { dot(ctx, X(0), Y(y), 3.6, css(CREAM)); dot(ctx, X(0), Y(y), 1, '#b98a4a'); }
   ctx.fillStyle = css(p.skin); ctx.beginPath(); ctx.moveTo(X(-0.7), 0); ctx.quadraticCurveTo(X(-0.3), Y(0.87), X(0), Y(0.865)); ctx.quadraticCurveTo(X(0.3), Y(0.87), X(0.7), 0); ctx.fill();
   flowery(ctx, SLEEVE.x - 4, SLEEVE.y - 6, SLEEVE.w + 8, SLEEVE.h + 12, 23);
-  ctx.fillStyle = css(CREAM); ctx.fillRect(SLEEVE.x - 4, SLEEVE.y - 6, SLEEVE.w + 8, 22);
 }
 
 function blouse(f) {
   const { body, p } = f, W = 0xffffff;
   for (const s of [-1, 1]) {
-    f.printed.push(thigh(p, s, 0.12, 0.205, INDIGO));
-    f.add(shin(p, s), part(body.cloth([[0.822, 0.1], [0.832, 0.22], [0.856, 0.32], [0.895, 0.38], [0.96, 0.42]], 0.02, 6, s * 0.46), CREAM, 'soft')); // round collar
+    f.printed.push(thigh(p, s, 0.12, 0.205, GREEN));
+    f.add(shin(p, s), part(body.cloth([[0.822, 0.1], [0.832, 0.22], [0.856, 0.32], [0.895, 0.38], [0.96, 0.42]], 0.02, 6, s * 0.46), ROSE, 'soft')); // collar
   }
   f.sleeves([[0.06, -0.145, W], [0.086, -0.152, W], [0.1, -0.1, W], [0.094, -0.025, W], [0.07, 0.045, W], [0, 0.068, W]], turnedAt(SLEEVE)); // a little puffed
 }
@@ -164,35 +152,25 @@ function basket() {
   return g;
 }
 
-/* ------------------------------------------------------ 小慧: start clothes */
+/* ------------------------------------------------------ 闪电姐: start clothes */
 
-const SUN = 0xffcf2e, WIND = 0x16b3a4, DENIM = 0x3f6bb0, CORAL = 0xff6a3d, BAND = 0xf4f8f6;
+const WIND = 0x159a86, DENIM = 0x2e3552, CORAL = 0xf07a22, BAND = 0xf7f5ee;
 
-// Yellow T-shirt with a lightning bolt over jeans; the open windbreaker is a cloth of its own.
-function drawSports(ctx, p) {
-  ctx.fillStyle = css(SUN); ctx.fillRect(0, 0, TEX, 164);
-  const bolt = [[0.1, 0.8], [-0.24, 0.655], [-0.03, 0.655], [-0.12, 0.53], [0.25, 0.69], [0.04, 0.69], [0.1, 0.8]].map(([a, y]) => [X(a), Y(y)]);
-  ctx.beginPath(); bolt.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
-  ctx.fillStyle = css(CORAL); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+// White zipped jacket with chevrons in orange and teal across the chest, dark trousers.
+function drawRider(ctx, p) {
+  ctx.fillStyle = css(BAND); ctx.fillRect(0, 0, TEX, 164);
+  for (const [y, c] of [[0.8, WIND], [0.735, CORAL], [0.67, WIND]]) stroke(ctx, [[X(-1.5), Y(y + 0.04)], [X(-0.75), Y(y + 0.02)], [X(0), Y(y - 0.09)], [X(0.75), Y(y + 0.02)], [X(1.5), Y(y + 0.04)]], 9, css(c));
+  ctx.fillStyle = '#b9c0c6'; ctx.fillRect(X(0) - 2, 0, 4, Y(0.42));
+  for (const s of [-1, 1]) stroke(ctx, [[X(s * 0.42), Y(0.56)], [X(s * 0.72), Y(0.5)]], 6, css(WIND));
   everywhere(ctx, 0.3, 0.42, css(DENIM));
-  ctx.fillStyle = css(darken(DENIM, 0.25)); ctx.fillRect(0, Y(0.42), TEX, 3);
-  ctx.strokeStyle = css(darken(SUN, 0.16)); ctx.lineWidth = 6;
-  ctx.fillStyle = css(p.skin); ctx.beginPath(); ctx.ellipse(X(0), -3, X(0.66) - X(0), Y(0.885) + 3, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = css(WIND); ctx.fillRect(0, Y(0.445), TEX, 7); ctx.fillRect(0, 0, TEX, Y(0.93));
 }
 
-function windbreaker(f) {
-  const { body, p } = f, dark = darken(WIND, 0.24), wide = (y) => Math.PI - lerp(0.62, 0.42, clamp((y - 0.4) / 0.5));
-  for (const s of [-1, 1]) {
-    f.printed.push(thigh(p, s, 0.112, 0.105, DENIM));
-    f.add(part(lathe([[0.1, 0.125], [0.119, 0.125], [0.121, 0.085], [0.1, 0.085]].map(([r, y]) => [r * body.leg, y]).reverse(), 12), lighten(DENIM, 0.42), 'soft', { p: [s * body.hip, 0, 0] })); // turned-up hems
-  }
-  // [height, lift, colour] from the hem to the stand-up collar, a reflecting band round the chest
-  const rows = [[0.375, 0.022, dark], [0.41, 0.026, dark], [0.41, 0.026, WIND], [0.6, 0.006, WIND], [0.6, 0.006, BAND], [0.655, 0.004, BAND], [0.655, 0.004, WIND], [0.8, 0, WIND], [0.92, 0.004, WIND], [0.985, 0.04, WIND]];
-  const lift = 0.02, cols = 12, jacket = body.cloth(rows.map(([y, extra]) => [y, wide(y), extra]), lift, cols, Math.PI), perRow = cols + 3;
-  const colour = [rows[0][2], ...rows.map((r) => r[2]), WIND];
-  f.add(part(paintFn(jacket, (x, y, z, i) => colour[Math.floor(i / perRow)]), null, 'soft'));
-  for (const s of [-1, 1]) f.add(part(sweep(rows.filter((_, i) => ![2, 4, 6].includes(i)).map(([y, extra]) => body.on(s * (Math.PI - wide(y)), y, lift * 0.7 + extra)), { rx: 0.011, radial: 4, tubular: 8 }), dark, 'soft')); // the zip
-  f.sleeves([[0.045, -0.235, dark], [0.062, -0.245, dark], [0.068, -0.215, dark], [0.068, -0.215, WIND], [0.084, -0.12, WIND], [0.084, -0.12, BAND], [0.086, -0.08, BAND], [0.086, -0.08, WIND], [0.086, -0.02, WIND], [0.07, 0.045, WIND], [0, 0.068, WIND]]);
+function rider(f) {
+  const { p } = f, dark = darken(WIND, 0.2);
+  for (const s of [-1, 1]) f.printed.push(thigh(p, s, 0.112, 0.085, DENIM));
+  f.add(part(torus(0.092, 0.03, 6, 14).rotateX(Math.PI / 2), WIND, 'soft', { p: [0, 0.955, 0.004] }));   // stand-up collar
+  f.sleeves([[0.045, -0.235, dark], [0.062, -0.245, dark], [0.07, -0.215, dark], [0.07, -0.215, WIND], [0.086, -0.12, WIND], [0.086, -0.085, WIND], [0.086, -0.085, BAND], [0.086, -0.02, BAND], [0.07, 0.045, BAND], [0, 0.068, BAND]]);
 }
 
 // Her insulated delivery bag, hanging from the hand: orange, a reflecting band, a steaming bowl on it.
@@ -209,7 +187,7 @@ function deliveryBag() {
   return g;
 }
 
-/* ------------------------------------------------------------- 林经理: glasses */
+/* ------------------------------------------------------------- 大力婶: glasses */
 
 // Two rounded rectangles, flatter than the face behind them, resting on the nose; the temples go to the ears.
 function glasses({ head, face }, colour) {
@@ -231,27 +209,22 @@ function glasses({ head, face }, colour) {
  * Each person: tall = height to the crown of the hair, head and body = measurements (figure.js), colours,
  * face = what differs from the default face, hairdo(p, skull, hat) = everything on the head that never
  * changes (under the God of Fortune's hat only what shows below its brim), bent = mouth and cheeks follow the
- * curve of the face (陈叔's lie flat on it), kebaya = the batik shirt in
+ * curve of the face (光头叔's lie flat on it), kebaya = the batik shirt in
  * the women's cut, start = the clothes of slot 'singlet', in the form of an outfit of looks.js.
  */
 export const PERSONS = {
-  // 陈叔: ten years a street hawker; grey crew cut, moustache, a comfortable belly
+  // 光头叔: ten years a street hawker; bald, grey moustache and brows, a comfortable belly
   chen: {
     tall: D.customerH - 0.02, head: headOf(), body: bodyOf(),
-    skin: 0xefb78c, hair: 0xa9a8ae, brow: 0x5d5a62, ears: 1, blush: 0.6, nose: [0.042, 0.034, 0.034],
-    face: {},
-    hairdo(p, skull, hat) {
-      const { head } = p, dark = 0x77757d;
+    skin: 0xf3b98e, hair: 0x8c8892, brow: 0x6e6a74, ears: 1.05, blush: 0.6, nose: [0.042, 0.034, 0.034],
+    face: { brow: [0.021, 0.014] },
+    hairdo(p, skull) {
+      const { head } = p, dark = 0x85818c;
       for (const s of [-1, 1]) {
-        // moustache: two thick commas with the ends turned up; laugh lines; sideburns
+        // moustache: two thick commas with the ends turned up; laugh lines
         skull.add(part(head.line([[s * 0.015, -0.035], [s * 0.14, -0.08], [s * 0.3, -0.085], [s * 0.42, -0.005]], (t) => 0.031 * Math.sqrt(Math.sin(Math.PI * clamp(0.3 + t * 0.66))), 0.006, 5), dark, 'soft'));
         for (const dv of [0.06, -0.03]) skull.add(part(head.line([[s * 0.6, 0.16 + dv * 0.7], [s * 0.7, 0.16 + dv * 1.7]], 0.005, 0.001, 3), darken(p.skin, 0.3), 'soft'));
-        skull.add(head.lump(dark, s * 1.4, 0.16, [0.05, 0.085, 0.03], { roll: s * -0.15, ws: 7, hs: 4 }));
       }
-      if (hat) { skull.add(part(head.cap({ tilt: 0.95, reach: 1.5, rings: 2 }), dark, 'soft')); return; }
-      // dark at the back and sides, a silver brush cut on top
-      skull.add(part(head.cap({ tilt: 0.86, reach: 1.56, seg: 18 }), dark, 'soft'));
-      skull.add(part(head.cap({ tilt: 0.3, reach: 1.0, pad: 0.12, seg: 24, rings: 3, jag: 0.24 }), p.hair, 'soft'));
     },
     // 白背心: singlet, chequered shorts, slippers, and a palm fan against the heat
     start: {
@@ -265,82 +238,73 @@ export const PERSONS = {
     },
   },
 
-  // 林经理: his company went bankrupt; glasses, a parting that no longer holds, a crooked smile
+  // 拉茶哥: pulls tea at a mamak stall; a tall quiff, a black moustache, always in good spirits
   lin: {
-    tall: D.customerH + 0.025, bent: true,
-    head: headOf({ r: 0.288, wide: 0.98, tall: 1.0, deep: 0.99, jaw: 0.08 }),
-    body: bodyOf({ torso: [[0.33, 0.135], [0.38, 0.182], [0.5, 0.2], [0.6, 0.206], [0.7, 0.212], [0.8, 0.205], [0.88, 0.182], [0.94, 0.138], [0.98, 0.092], [1.0, 0.07]], deep: 0.78, shoulder: 0.222, hip: 0.094, arm: 0.86, hand: 0.94, leg: 0.84, foot: 0.96 }),
-    skin: 0xf9d0a8, hair: 0x25222b, brow: 0x25222b, ears: 0.92, blush: 0.34, nose: [0.029, 0.033, 0.034], noseV: 0.03,
-    face: { eyeU: 0.37, eyeV: 0.14, eye: [0.038, 0.05], glint: 0.02, brow: [0.016, 0.012], browUp: 0.05, raise: 0.05, crooked: 0.17, mouthV: -0.28, smile: 0.92, sweat: 0.055 },
+    tall: D.customerH + 0.05, bent: true,
+    head: headOf({ r: 0.294, wide: 1.02, tall: 0.97, deep: 0.99, jaw: 0.1 }),
+    body: bodyOf({ torso: [[0.33, 0.17], [0.4, 0.21], [0.5, 0.22], [0.6, 0.224], [0.7, 0.224], [0.8, 0.214], [0.88, 0.188], [0.94, 0.14], [0.98, 0.092], [1.0, 0.07]], deep: 0.84, shoulder: 0.228, hip: 0.1, arm: 0.92, hand: 0.98, leg: 0.9, foot: 0.98 }),
+    skin: 0xa9683f, hair: 0x262026, brow: 0x201a20, ears: 0.98, blush: 0.4, nose: [0.04, 0.034, 0.034], noseV: 0.03,
+    face: { eyeU: 0.38, eyeV: 0.14, eye: [0.045, 0.061], glint: 0.024, brow: [0.02, 0.013], browUp: 0.03, mouthV: -0.27, smile: 1.0, wide: 1.1, sweat: 0.055 },
     hairdo(p, skull, hat) {
       const { head } = p, hair = p.hair, lock = (pts, w, h, steps) => skull.add(part(head.lock(pts, w, h, steps), hair, 'soft'));
-      skull.add(glasses(p, 0x343a4c));
       for (const s of [-1, 1]) skull.add(head.lump(hair, s * 1.36, 0.2, [0.04, 0.1, 0.026], { roll: s * -0.12, ws: 7, hs: 4 }));
-      // the strand that came loose
-      lock(hat ? [[0.2, 0.7, 0.03], [0.1, 0.6, 0.034], [0.09, 0.5, 0.026], [0.18, 0.4, 0.02]] : [[0.5, 1.1, 0.012], [0.3, 0.92, 0.075], [0.13, 0.68, 0.066], [0.2, 0.46, 0.028]], pointed(0.02), pointed(0.014), 6);
+      for (const s of [-1, 1]) skull.add(part(head.line([[s * 0.015, -0.045], [s * 0.15, -0.095], [s * 0.32, -0.085], [s * 0.46, 0.02]], (t) => 0.034 * Math.sqrt(Math.sin(Math.PI * clamp(0.3 + t * 0.66))), 0.007, 6), hair, 'soft')); // moustache
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.8, reach: hat ? 1.5 : 1.56, seg: 18, pad: 0.055, soft: true }), hair, 'soft'));
       if (hat) return;
-      // combed over from a parting on his left: three broad locks one way, one the other
-      const full = (r, root = 0.4) => (t) => r * lerp(root, 1, smoothstep(t * 3)) * (1 - 0.96 * smoothstep(t * 1.7 - 0.7));
-      lock([[0.54, 0.8, 0.0], [0.15, 0.9, 0.028], [-0.42, 0.82, 0.026], [-0.95, 0.58, 0.01], [-1.3, 0.26, 0.0]], full(0.085), full(0.068), 8);
-      lock([[0.64, 1.02, 0.004], [0.0, 1.16, 0.014], [-0.8, 0.98, 0.012], [-1.3, 0.62, 0.006], [-1.52, 0.26, 0.0]], full(0.105), full(0.06, 0.2), 8);
-      lock([[0.9, 1.18, 0.0], [-0.4, 1.48, 0.004], [-1.6, 1.12, 0.004], [-1.85, 0.55, 0.0]], full(0.125, 0.12), full(0.046, 0.05), 7);
-      lock([[0.58, 0.82, 0.0], [0.86, 0.66, 0.012], [1.16, 0.4, 0.006], [1.36, 0.12, 0.0]], full(0.075), full(0.045), 6);
+      // combed up from the brow into a quiff that rolls back over itself, the sides swept behind the ears
+      const full = (r, root = 0.4) => (t) => r * lerp(root, 1, smoothstep(t * 3)) * (1 - 0.9 * smoothstep(t * 1.7 - 0.7));
+      for (const s of [-1, 1]) lock([[s * 0.6, 0.72, 0.0], [s * 1.0, 0.6, 0.02], [s * 1.36, 0.36, 0.02], [s * 1.75, 0.1, 0.0]], full(0.09, 0.6), full(0.06, 0.5), 7);
+      lock([[0.55, 0.72, 0.0], [0.24, 0.78, 0.05], [-0.16, 0.84, 0.06], [-0.6, 0.92, 0.04], [-1.0, 0.9, 0.01]], full(0.1, 0.7), full(0.085, 0.6), 9);
+      lock([[-0.7, 0.86, 0.01], [-0.34, 1.0, 0.05], [0.16, 1.08, 0.07], [0.8, 1.1, 0.04], [1.3, 0.86, 0.01]], full(0.1, 0.7), full(0.085, 0.6), 9);
+      lock([[-0.9, 1.1, 0.01], [-0.2, 1.36, 0.04], [0.9, 1.4, 0.04], [1.8, 1.0, 0.01]], full(0.12, 0.7), full(0.07, 0.6), 8);
     },
-    // 白衬衫: white shirt, sleeves rolled up, the tie loosened, his good trousers, and a thermos cup
-    start: { draw: drawOffice, foot: () => shoe(0x4a2f24, 0x2a1d1a), prop: thermos, armA: { up: 0.42, fwd: -1.05 }, towel: null, build: officeShirt },
+    // 黄衬衫: yellow shirt, navy waist apron, dark trousers, and a mug of pulled tea
+    start: { draw: drawTeaMan, foot: () => shoe(0x6e3a24, 0x2a1d1a), prop: mug, armA: { up: 0.42, fwd: -1.05 }, towel: null, build: teaMan },
   },
 
-  // 美玲姐: gave up her job for a stall of her own, a mother; a bun, small earrings, rosy cheeks
+  // 大力婶: at the market every morning, two full baskets on one arm; a cloud of curls, pink glasses, gold earrings
   mei: {
     tall: D.customerH - 0.035, bent: true, kebaya: true,
     head: headOf({ r: 0.297, wide: 1.04, tall: 0.95, deep: 0.99, jaw: 0.1 }),
     body: bodyOf({ torso: [[0.33, 0.21], [0.4, 0.24], [0.5, 0.238], [0.6, 0.226], [0.7, 0.222], [0.8, 0.205], [0.88, 0.176], [0.94, 0.132], [0.98, 0.09], [1.0, 0.07]], shoulder: 0.222, hip: 0.112, arm: 0.92, hand: 0.88, leg: 0.95, foot: 0.9 }),
-    skin: 0xf4c096, hair: 0x54301f, brow: 0x54301f, ears: 0.86, blush: 0.78, nose: [0.026, 0.021, 0.024], noseV: 0.03,
+    skin: 0xf5be95, hair: 0x4b302b, brow: 0x4b302b, ears: 0.86, blush: 0.78, nose: [0.026, 0.021, 0.024], noseV: 0.03,
     face: { eyeU: 0.38, eyeV: 0.13, eye: [0.042, 0.057], glint: 0.023, lashes: true, brow: [0.0145, 0.009], browSpan: [0.23, 0.55], lips: 0xe2545f, smile: 0.86, sweat: 0.065, mouthV: -0.25 },
     hairdo(p, skull, hat) {
       const { head } = p, hair = p.hair, lock = (pts, w, h, steps) => skull.add(part(head.lock(pts, w, h, steps), hair, 'soft'));
-      for (const s of [-1, 1]) skull.add(part(sph(0.021, 7, 5), 0xffc93a, 'soft', { p: [s * head.x * 1.06, -0.105, 0.015] })); // earrings
+      for (const s of [-1, 1]) skull.add(part(sph(0.034, 8, 6), 0xffc93a, 'soft', { p: [s * head.x * 1.04, -0.15, 0.05] })); // earrings
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.72, reach: hat ? 1.52 : 1.62, seg: 18, pad: 0.06, rings: hat ? 3 : 4, soft: true }), hair, 'soft'));
-      // a round bun with one thick lock wound over it; under the hat it sits in the nape
-      const [v, r] = hat ? [-0.12, 0.1] : [1.25, 0.13], ball = [[0.5, 0], [0.84, 0.2], [1.03, 0.6], [0.99, 0.95], [0.78, 1.3], [0.42, 1.52], [0, 1.58]];
-      const wound = [[1.02, 0.1, 0.45], [0.66, 0.6, 0.98], [0.05, 0.74, 1.3], [-0.6, 0.35, 1.36], [-0.9, -0.3, 1.0], [-0.72, -0.72, 0.62]].map(([x, y, z]) => [x * r, y * r, z * r]);
-      const knot = group([
-        part(lathe(ball.map(([q, y]) => [q * r, y * r]), 13).rotateX(Math.PI / 2), hair, 'soft'),
-        part(strand(wound, (t) => r * 0.34 * Math.sin(Math.PI * clamp(0.12 + t * 0.84)), r * 0.13, { steps: 8, out: (q) => new THREE.Vector3(q.x, q.y, q.z - r * 0.75) }), hair, 'soft'),
-        part(torus(r * 0.8, r * 0.25, 5, 12), 0xff6f61, 'soft', { p: [0, 0, r * 0.08] }),
-      ]);
-      skull.add(head.stick(knot, Math.PI, v, 0.012));
-      const swept = (w) => (t) => w * (0.35 + 0.65 * smoothstep(t * 2.6)) * (1 - 0.72 * smoothstep(t * 1.7 - 0.7));
-      for (const s of [-1, 1]) {
-        // hair drawn back from a parting, and one wisp in front of each ear
-        if (hat) lock([[s * 0.72, 0.62, 0.0], [s * 1.0, 0.36, 0.006], [s * 1.32, 0.02, 0.0]], swept(0.06), swept(0.04), 5);
-        else {
-          const off = s > 0 ? 0 : 0.14;
-          lock([[-0.2 + s * 0.02, 1.0, 0.0], [s * (0.22 + off * 0.4), 0.88, 0.022], [s * (0.7 + off * 0.2), 0.58, 0.024], [s * 1.12, 0.2, 0.014], [s * 1.36, -0.08, 0.0]], swept(0.1), swept(0.056), 8);
+      skull.add(glasses(p, 0xf2557f));
+      // round curls in rings from the crown down to the nape, none over the face
+      const R = rng(8);
+      for (const [v, n, w, lift] of [[1.45, 1, 0.12, 0.07], [1.02, 6, 0.115, 0.06], [0.58, 9, 0.11, 0.05], [0.12, 10, 0.105, 0.04], [-0.32, 9, 0.1, 0.03]]) {
+        if (hat && v > 0.2) continue;
+        for (let i = 0; i < n; i++) {
+          const u = ((i + 0.5) / n) * TAU - Math.PI + (R() - 0.5) * 0.1, k = w * (0.92 + R() * 0.16);
+          if (Math.abs(u) < (v > 0.9 ? 0 : v > 0.5 ? 0.42 : v > 0 ? 1.05 : 1.2)) continue;
+          skull.add(head.lump(hair, u, v, [k, k, k], { lift, ws: 9, hs: 6 }));
         }
-        lock([[s * 1.12, 0.22, 0.006], [s * 1.16, -0.02, 0.012], [s * 1.08, -0.22, 0.012], [s * 1.0, -0.3, 0.02]], pointed(0.018), pointed(0.013), 5);
       }
+      if (!hat) for (const u of [-0.52, -0.18, 0.18, 0.52]) skull.add(head.lump(hair, u, 0.78, [0.08, 0.075, 0.075], { lift: 0.03, ws: 8, hs: 6 }));
     },
     // 花布衫: a flowery blouse over 3/4 trousers, cloth shoes, and the market basket
-    start: { draw: drawBlouse, cloth: true, hem: () => 0.022, foot: () => shoe(0xb8443f, 0xf3e3c6), prop: basket, armA: { up: 0.62, fwd: -0.5 }, towel: null, build: blouse },
+    start: { draw: drawBlouse, cloth: true, hem: () => 0.022, foot: () => shoe(0xd8262e, 0xb81f27), prop: basket, armA: { up: 0.62, fwd: -0.5 }, towel: null, build: blouse },
   },
 
-  // 小慧: saved up delivering food on a motorbike; a high ponytail, a fringe, a tan, a wide grin
+  // 闪电姐: saved up delivering food on a motorbike; a teal cap with a bolt on it, a high ponytail, a wide grin
   hui: {
     tall: D.customerH - 0.02,
     head: headOf({ r: 0.292, wide: 1.0, tall: 0.96, deep: 0.99, jaw: 0.16 }),
     body: bodyOf({ torso: [[0.33, 0.14], [0.38, 0.186], [0.5, 0.186], [0.6, 0.18], [0.7, 0.187], [0.8, 0.183], [0.88, 0.162], [0.94, 0.124], [0.98, 0.086], [1.0, 0.066]], deep: 0.8, shoulder: 0.2, hip: 0.096, arm: 0.8, hand: 0.84, leg: 0.84, foot: 0.92 }),
-    bent: true, kebaya: true, skin: 0xdb9b68, hair: 0x33211f, brow: 0x33211f, ears: 0.84, blush: 0.5, nose: [0.024, 0.02, 0.024], noseV: 0.02,
+    bent: true, kebaya: true, skin: 0xe3a878, hair: 0x33262a, brow: 0x33211f, ears: 0.84, blush: 0.5, nose: [0.024, 0.02, 0.024], noseV: 0.02,
     face: { eyeU: 0.38, eyeV: 0.12, eye: [0.047, 0.064], glint: 0.026, lashes: true, brow: [0.015, 0.0095], browSpan: [0.22, 0.56], browUp: -0.015, sweat: 0.055, lips: 0xb84d3f, smile: 0.98, wide: 1.14, mouthV: -0.265 },
     hairdo(p, skull, hat) {
       const { head } = p, hair = p.hair, lock = (pts, w, h, steps) => skull.add(part(head.lock(pts, w, h, steps), hair, 'soft'));
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.76, reach: hat ? 1.52 : 1.62, seg: 18, pad: 0.055, rings: hat ? 3 : 4, soft: true }), hair, 'soft'));
-      // fringe: pointed locks swept to one side; the hat takes the middle ones up
-      const top = hat ? 0.72 : 1.12;
+      // fringe: pointed locks swept to one side, from under the cap; the hat takes the middle ones up
+      const top = 0.72;
       for (const [u0, u1, v1, w, middle] of [[0.66, 0.98, 0.34, 0.056], [0.4, 0.62, 0.47, 0.06], [0.12, 0.26, 0.54, 0.06, true], [-0.1, -0.12, 0.56, 0.062, true], [-0.3, -0.52, 0.5, 0.066], [-0.5, -0.92, 0.34, 0.066]])
-        if (!hat || !middle) lock([[u0 * 0.6, top, 0.0], [lerp(u0, u1, 0.3), lerp(top, v1, 0.4), hat ? 0.004 : 0.026], [lerp(u0, u1, 0.7), lerp(top, v1, 0.75), 0.02], [u1, v1, 0.01]], sharp(w), sharp(0.036), hat ? 4 : 5);
-      for (const s of [-1, 1]) lock([[s * 0.98, hat ? 0.5 : 0.8, 0.0], [s * 1.18, 0.36, 0.012], [s * 1.2, 0.0, 0.008], [s * 1.08, -0.34, 0.004]], sharp(0.046), sharp(0.03), 5);
+        if (!hat || !middle) lock([[u0 * 0.6, top, 0.0], [lerp(u0, u1, 0.3), lerp(top, v1, 0.4), 0.004], [lerp(u0, u1, 0.7), lerp(top, v1, 0.75), 0.02], [u1, v1, 0.01]], sharp(w), sharp(0.036), 4);
+      for (const s of [-1, 1]) lock([[s * 0.98, 0.5, 0.0], [s * 1.18, 0.36, 0.012], [s * 1.2, 0.0, 0.008], [s * 1.08, -0.34, 0.004]], sharp(0.046), sharp(0.03), 5);
       // the ponytail hangs on a joint of its own at the band that holds it; the rig lets it swing. To her right,
       // clear of the hand that waves
       const tail = dynamic(head.stick(group([]), hat ? Math.PI : -2.45, hat ? -0.02 : 1.2, 0.02), 'tail');
@@ -351,8 +315,24 @@ export const PERSONS = {
       tail.add(part(sweep(path, { rx: (t) => bush(t), ry: (t) => bush(t) * 0.82, radial: 7, tubular: 12 }), hair, 'soft'));
       tail.add(part(torus(0.05, 0.022, 5, 10), CORAL, 'soft', { p: hat ? [0, -0.005, -0.03] : [-0.004, 0.03, -0.008], r: hat ? [0.1, 0, 0] : [Math.PI / 2 - 0.5, 0.45, 0] }));
       skull.add(tail);
+      if (hat) return;
+      // the cap: a dome down to the brow, its peak to the front, a yellow bolt
+      skull.add(part(head.cap({ tilt: 0.42, reach: 1.42, seg: 20, pad: 0.17, rings: 5, soft: true }).scale(1, 1.2, 1), WIND, 'soft'));
+      const root = [], rim = [];
+      for (let i = 0; i <= 10; i++) {
+        const a = (i / 10 - 0.5) * 2.2, q = head.at(a, 0.6, 0.03), far = 0.02 + 0.13 * Math.max(0, Math.cos(a * 1.36)) ** 0.7, l = Math.hypot(q.x, q.z);
+        root.push(q); rim.push(new THREE.Vector3(q.x * (1 + far / l), q.y - 0.02 - far * 0.12, q.z * (1 + far / l)));
+      }
+      const peak = new THREE.BufferGeometry(), at = [], idx = [];
+      for (const dy of [0, 0.022]) for (const row of [root, rim]) for (const q of row) at.push(q.x, q.y + dy, q.z);
+      const quad = (a, b, c, d) => idx.push(a, b, c, b, d, c);
+      for (let i = 0; i < 10; i++) { quad(22 + i, 33 + i, 23 + i, 34 + i); quad(1 + i, 12 + i, i, 11 + i); quad(11 + i, 12 + i, 33 + i, 34 + i); }
+      peak.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); peak.setIndex(idx); peak.computeVertexNormals();
+      skull.add(part(peak, darken(WIND, 0.1), 'soft'));
+      const bolt = flat([[0.02, 0.06], [-0.032, -0.006], [-0.004, -0.006], [-0.02, -0.06], [0.032, 0.012], [0.004, 0.012]], 0.014);
+      skull.add(head.stick(part(bolt, 0xffd42e, 'soft'), 0, 0.86, 0.1));
     },
-    // 风衣: T-shirt under an open windbreaker, jeans, sneakers, and the bag of the last delivery
-    start: { draw: drawSports, foot: () => shoe(0xfafcff, CORAL), prop: deliveryBag, armA: { up: 0.6, fwd: -0.5 }, towel: null, build: windbreaker },
+    // 骑手外套: white zipped jacket, dark trousers, sneakers, and the bag of the last delivery
+    start: { draw: drawRider, foot: () => shoe(0xfafcff, CORAL), prop: deliveryBag, armA: { up: 0.6, fwd: -0.5 }, towel: null, build: rider },
   },
 };

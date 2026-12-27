@@ -15,13 +15,13 @@ export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM } from './
 // Who the player is. Chosen once, before the first level (a save from before there was a choice: at the next
 // visit). Everybody begins with 50 points, each with another strong side; the looks are in art/looks.js.
 export const CHARACTERS = {
-  chen: { name: '陈叔', was: '摆摊十年的小贩', line: '闭着眼睛，我都炒得出镬气。', base: { strength: 12, agility: 10, craft: 16, energy: 7, charm: 5 } },
-  lin: { name: '林经理', was: '破产的经理', line: '公司没了，人缘还在。', base: { strength: 6, agility: 8, craft: 8, energy: 12, charm: 16 } },
-  mei: { name: '美玲姐', was: '辞工创业的妈妈', line: '天还没亮就起身，早就习惯了。', base: { strength: 6, agility: 7, craft: 12, energy: 16, charm: 9 } },
-  hui: { name: '小慧', was: '送外卖存够本钱的女生', line: '要快？你找对人了。', base: { strength: 13, agility: 16, craft: 4, energy: 10, charm: 7 } },
+  chen: { name: '光头叔', nick: 'Uncle Botak', was: '摆摊十年的小贩', line: '闭着眼睛，我都炒得出镬气。', base: { strength: 12, agility: 10, craft: 16, energy: 7, charm: 5 } },
+  lin: { name: '拉茶哥', nick: 'Boss Ravi', was: '嘛嘛档拉茶的老板', line: '茶拉得越高，朋友越多。', base: { strength: 6, agility: 8, craft: 8, energy: 12, charm: 16 } },
+  mei: { name: '大力婶', nick: 'Aunty Power', was: '天天走巴刹的妈妈', line: '两篮菜？一只手就够了。', base: { strength: 16, agility: 6, craft: 10, energy: 12, charm: 6 } },
+  hui: { name: '闪电姐', nick: 'Kak Laju', was: '送外卖存够本钱的骑手', line: '要快？你找对人了。', base: { strength: 7, agility: 16, craft: 5, energy: 14, charm: 8 } },
 };
 export const CHARACTER_ORDER = ['chen', 'lin', 'mei', 'hui'];
-const NOBODY = { name: '头家', was: '', line: '', base: { strength: 10, agility: 10, craft: 10, energy: 10, charm: 10 } };   // nobody chosen yet
+const NOBODY = { name: '头家', nick: '', was: '', line: '', base: { strength: 10, agility: 10, craft: 10, energy: 10, charm: 10 } };   // nobody chosen yet
 
 export const ATTRS = {
   strength: { name: '力量', does: '有时一镬炒出两份', line: ({ twice }) => t`${share(twice)} 机会多出一份` },
@@ -150,7 +150,8 @@ export function retrain(save) {
 export const gearLevel = (save, slot) => Math.min(GEAR_MAX_LEVEL, save.kit.gear[slot] ?? 0);
 /** { rarity, step }: 稀有 3 级 is { rarity: 2, step: 3 }. */
 export const gearKind = (level) => (level === 0 ? { rarity: 0, step: 0 } : level < 10 ? { rarity: 1, step: level } : level < 20 ? { rarity: 2, step: level - 10 } : { rarity: 3, step: level - 20 });
-const lookOf = (slot, rarity) => Object.keys(LOOKS).find((id) => LOOKS[id].slot === slot && LOOKS[id].rarity === rarity);
+/** The best look there is for a slot up to a kind. */
+const lookOf = (slot, rarity) => Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot && LOOKS[id].rarity <= rarity).at(-1);
 
 /** What a slot's gear adds at a level: { points: { strength: 2 }, income: 0.04 } (only what it really adds). */
 export function gearGives(slot, level) {

@@ -312,9 +312,16 @@ export function partTwins(save, stageId) {
   return { ok: true };
 }
 
-/** A venue begins to trade: its first 学徒 stands in it. (Materials are not given: they come from crates, errands and chests.) */
+/**
+ * The first one who works with the player, long before there is staff: Ah Boy helps after school. From `from` on he
+ * does so many portions of a level of his venue by himself (sim.js: puts on the fire what nobody has begun for `wait`
+ * seconds, `every` so often), and when that venue begins to trade he is the 帮厨 who stands in it.
+ */
+export const MATE = { face: 6, grade: 1, stage: 'hawker', from: 'hawker-10', portions: 2, wait: 3, every: 8, line: '放学来帮忙：没人顾的单，他先下锅。' };
+
+/** A venue begins to trade: its first 学徒 stands in it, in the first one Ah Boy. (Materials are not given: they come from crates, errands and chests.) */
 export function welcome(save, stageId) {
-  const one = addMember(save, 0, 'keeper', save.staff.list.length % STAFF_NAMES.length);
+  const { grade, face } = stageId === MATE.stage ? MATE : { grade: 0, face: save.staff.list.length % STAFF_NAMES.length }, one = addMember(save, grade, 'keeper', face);
   save.staff.posts[stageId] = [...(save.staff.posts[stageId] ?? []), one.id];
   return one;
 }

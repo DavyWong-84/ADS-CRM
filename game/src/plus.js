@@ -9,6 +9,8 @@ export * as coming from './game/coming.js';
 export * as rounds from './game/rounds.js';
 export * as balance from './game/balance.js';
 export * as boss from './game/boss.js';
+export * as happenings from './game/happenings.js';
+export * as grandma from './game/grandma.js';
 export * as guestbook from './game/guestbook.js';
 export * as staff from './game/staff.js';
 export * as gems from './game/gems.js';

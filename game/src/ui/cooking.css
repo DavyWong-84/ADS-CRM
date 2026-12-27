@@ -40,7 +40,7 @@
 
 /* names on the trays, what the wok asks for */
 .is-flat .tk-traytag .tk-tag.tk-tag { min-width: 0; padding: 0 8px; border: 0; border-radius: 8px; font: 700 12.5px/19px var(--n-font); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); } .is-flat .tk-traytag .tk-tag.is-long { font-size: 12px; padding: 0 5px; } .is-flat .tk-traytag.is-marked .tk-tag.tk-tag { box-shadow: 0 0 0 2px #FFC942; } .is-flat .tk-traytag.is-marked.is-guide .tk-tag.tk-tag { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #1E78E6; }
-.is-flat .tk-traytag__mark { min-width: 18px; height: 18px; font: 700 11px/1 var(--n-font); border-color: #fff; }
+.is-flat .tk-traytag__mark { min-width: 18px; height: 18px; font: 700 11px/1 var(--n-font); border-color: #fff; } .is-flat .tk-traytag__mark:empty { min-width: 13px; width: 13px; height: 13px; }
 .is-flat .tk-ring__build { min-height: 22px; gap: 5px; padding: 1px 5px 1px 7px; border: 0; background: rgba(27, 20, 40, .85); } .is-flat .tk-pip { width: 6px; height: 6px; }
 .is-flat .tk-ring__prompt, .is-flat .tk-ring__dump, .is-flat .tk-hold__serve { padding: 0 12px; border: 2px solid #fff; border-radius: 13px; font: 700 13px/22px var(--n-font); box-shadow: 0 3px 6px rgba(0, 0, 0, .35); } .is-flat [data-view="ready"] .tk-ring__prompt { background: #FFC942; color: #5A3500; } .is-flat [data-view="done"] .tk-ring__prompt, .is-flat .tk-hold__serve { background: #16A05A; color: #fff; } .is-flat [data-view="done"][data-phase="late"] .tk-ring__prompt { background: #F2A02B; color: #4A2800; } .is-flat [data-view="done"][data-phase="danger"] .tk-ring__prompt { background: #E03E2F; color: #fff; }
 .is-flat .tk-ring__inner[data-call] .tk-ring__prompt { border-width: 2px; } .is-flat .tk-ring__inner[data-call="short"] .tk-ring__prompt, .is-flat .tk-ring__inner[data-call="idle"] .tk-ring__prompt { padding: 1px 8px; font: 700 12px/16px var(--n-font); }
@@ -74,3 +74,19 @@
 .is-flat .tk-banner--glad { background: linear-gradient(#5CCB7E, #1F9A55); color: #fff; box-shadow: 0 0 0 2px #fff, 0 0 26px 4px rgba(90, 220, 130, .5); animation: tk-banner 1.8s both; }
 .is-flat .tk-banner--gone { background: linear-gradient(#F0604A, #C22C1E); color: #fff; box-shadow: 0 0 0 2px #fff, 0 6px 16px rgba(40, 10, 10, .45); animation: tk-banner 1.8s both; } .tk-banner--gone b { margin-left: 10px; font-weight: 700; }
 .is-flat .tk-banner-box.is-high.is-high:not(:has(.tk-banner--end)) { inset: 0; place-items: start center; }
+
+/* what comes by: called out over the customers; afterwards a small clock at the edge of the counter */
+.tk-hp { display: inline-block; aspect-ratio: 4 / 3; background-size: 400% 200%; background-repeat: no-repeat; }
+.is-flat .tk-banner--happen { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100vw; max-width: none; box-sizing: border-box; padding: 9px 12px; border-radius: 0; background: linear-gradient(90deg, rgba(38, 14, 62, 0), rgba(38, 14, 62, .92) 16%, rgba(38, 14, 62, .92) 84%, rgba(38, 14, 62, 0)); color: #fff; box-shadow: none; animation: tk-happen-in 2.3s both; }
+.tk-banner--happen .tk-hp { width: 104px; flex: none; margin: -18px 0; animation: tk-happen-pic .5s .08s ease-out both; } .tk-banner--happen span { display: grid; justify-items: start; text-align: left; }
+.tk-banner--happen b { font: 700 23px/1.3 var(--n-font); color: #FFDF7E; } .tk-banner--happen small { font: 500 14px/20px var(--n-font); }
+@keyframes tk-happen-in { 0% { opacity: 0; transform: scaleY(.2); } 9% { opacity: 1; transform: none; } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scaleY(.6); } } @keyframes tk-happen-pic { from { transform: scale(.3) rotate(-14deg); } 60% { transform: scale(1.14) rotate(4deg); } }
+.is-flat .tk-happen { position: absolute; top: 0; left: 0; display: flex; align-items: center; pointer-events: none; font: 700 13px/20px var(--n-font); } .tk-happen[hidden] { display: none; }
+.tk-happen u { position: relative; width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; padding: 3px; background: conic-gradient(#FFC93C var(--left, 360deg), rgba(20, 10, 34, .55) 0); box-shadow: 0 2px 5px rgba(20, 10, 34, .45); text-decoration: none; z-index: 1; } .tk-happen.is-late u { background: conic-gradient(#FF6A3D var(--left, 360deg), rgba(20, 10, 34, .55) 0); }
+.tk-happen u::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #FFF6E4; } .tk-happen u .tk-hp { position: absolute; left: 2px; top: 6px; width: 34px; }
+.tk-happen b { margin-left: -12px; padding: 0 9px 0 16px; border-radius: 0 10px 10px 0; background: rgba(38, 14, 62, .86); color: #FFE9B0; font-weight: 700; white-space: nowrap; }
+/* Ah Boy at the other end of the counter: a dot for every portion he still does */
+.is-flat .tk-mate { position: absolute; top: 0; right: 6px; display: grid; justify-items: center; pointer-events: none; transition: opacity .5s .6s; } .tk-mate[hidden] { display: none; } .tk-mate.is-gone { opacity: 0; }
+.tk-mate u { display: block; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; box-sizing: border-box; border: 2px solid #fff; background: #BFE3C6; box-shadow: 0 2px 5px rgba(20, 10, 34, .4); text-decoration: none; } .tk-mate img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.12); }
+.tk-mate b { display: flex; gap: 3px; margin-top: -5px; padding: 2px 4px; border-radius: 6px; background: rgba(38, 14, 62, .86); z-index: 1; } .tk-mate b:empty { display: none; } .tk-mate b i { width: 6px; height: 6px; border-radius: 50%; background: #7BE08A; }
+.tk-mate.is-ama u { background: #F3D3DA; } .is-flat .tk-mate.is-second { right: 46px; }

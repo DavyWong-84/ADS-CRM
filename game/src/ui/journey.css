@@ -15,7 +15,7 @@
 .nj-town > img { position: absolute; left: 7px; top: -4px; width: 60px; height: 60px; object-fit: contain; }
 .nj-town > b { position: absolute; left: 50%; bottom: -2px; translate: -50% 0; padding: 0 8px; border-radius: 8px; background: var(--n-red); color: #fff; font-size: 11px; line-height: 17px; white-space: nowrap; }
 .nj-me { position: absolute; left: -2px; top: -2px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: #FFF3DC; box-shadow: 0 0 0 2px var(--n-red); }
-.nj-me img { position: absolute; left: 50%; top: 1px; width: 34px; max-width: none; height: auto; translate: -50% 0; }
+.nj-me img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .nj-city { position: absolute; left: 51%; top: 4.5%; padding: 0 7px; border-radius: 8px; background: #fff; font-size: 11px; line-height: 17px; font-weight: 700; color: #5B5146; }
 
 .nj-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

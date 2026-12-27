@@ -147,17 +147,17 @@ export const GRADES = [
 // What the 头家 cooks with and wears. Each slot is one road of GEAR_MAX_LEVEL levels, paid with pieces:
 // 普通 1 to 9, then 稀有 0 to 9, then 传说 0 to 10 (ten levels of one kind make the next kind). What
 // it gives grows with every level; its look changes with the kind (LOOKS). Nothing worn makes the
-// cooking faster.
+// cooking faster. The clothes have no look of their own for 传说: 财神装 is kept back (kept/new-year-outfit), to come as a
+// limited one that is sold.
 export const LOOKS = {
   // `rarity` 1 普通, 2 稀有, 3 传说
   iron: { slot: 'wok', name: '老铁镬', rarity: 0, line: '一开档就跟着你的镬。' },
   enamel: { slot: 'wok', name: '红珐琅镬', rarity: 1 },
   porcelain: { slot: 'wok', name: '青花镬', rarity: 2 },
   gold: { slot: 'wok', name: '黄金镬', rarity: 3 },
-  singlet: { slot: 'outfit', name: '白背心', rarity: 0, line: '头家的老行头，凉快。' },
+  singlet: { slot: 'outfit', name: '家常便服', rarity: 0, line: '自己的衣服，最自在。' },
   apron: { slot: 'outfit', name: '红围裙', rarity: 1 },
   batik: { slot: 'outfit', name: '峇迪衫', rarity: 2 },
-  fortune: { slot: 'outfit', name: '财神装', rarity: 3 },
 };
 export const RARITY_NAMES = ['', '普通', '稀有', '传说'];
 export const LOOK_SLOTS = {
