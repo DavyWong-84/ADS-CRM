@@ -40,7 +40,7 @@ const CODES = [
     id: 'tester1', hash: '1j0g12u4rai',
     reward: { gems: 30000, stamina: 500 },
     coins: 1000000,
-    everySkill: 13100,
+    everySkill: 23900,
     everyCard: 40,
     pieces: { wok: 800, outfit: 800 },
     stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50 },

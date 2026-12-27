@@ -21,8 +21,8 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
 (async () => {
   let clock = MONDAY + 8 * HOUR;
   Date.now = () => clock;
-  globalThis.location ??= { search: '' };
-  const data = await sims.ready(), [saves, growth, hero, daily, collection, staff, business, guard, guide, run, delivery, lifeOf, mail, guests, cards, pass, court] = await Promise.all(['game/save.js', 'game/growth.js', 'game/hero.js', 'game/daily.js', 'game/collection.js', 'game/staff.js', 'game/business.js', 'game/guard.js', 'game/guard-data.js', 'game/guard-run.js', 'game/delivery.js', 'life.js', 'game/mail.js', 'game/guestbook.js', 'game/cards.js', 'game/pass.js', 'game/foodcourt.js'].map(load));
+  globalThis.location ??= { search: '?debug=1&show=court,guide,fests' };
+  const data = await sims.ready(), [saves, growth, hero, daily, collection, staff, business, guard, guide, run, delivery, lifeOf, mail, guests, cards, pass, court, fests, fit] = await Promise.all(['game/save.js', 'game/growth.js', 'game/hero.js', 'game/daily.js', 'game/collection.js', 'game/staff.js', 'game/business.js', 'game/guard.js', 'game/guard-data.js', 'game/guard-run.js', 'game/delivery.js', 'life.js', 'game/mail.js', 'game/guestbook.js', 'game/cards.js', 'game/pass.js', 'game/foodcourt.js', 'game/fests.js', 'game/fitout.js'].map(load));
   const random = dice(Number(seedOf) * 977), save = saves.defaultSave(), life = lifeOf.createLife({ data, getSave: () => save, keep() {}, random }), on = life.callbacks;
   const road = data.STAGE_ORDER.filter((id) => data.STAGES[id]?.levels?.length).flatMap((stageId) => data.STAGES[stageId].levels.map((level, i) => ({ stageId, level, code: `${data.STAGE_ORDER.indexOf(stageId) + 1}-${i + 1}` })));
   life.begin(save);
@@ -30,13 +30,20 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
   if (FULL) cards.openCard(save, data, clock, 'life');
   if (MONTH) cards.openCard(save, data, clock, 'month');
 
+  // all the coins that came in, day by day
+  let coins = save.coins, earned = 0;
+  Object.defineProperty(save, 'coins', { enumerable: true, get: () => coins, set: (value) => { if (value > coins) earned += value - coins; coins = value; } });
+  /** He saves up what an event will ask for, once he has seen the first one. */
+  const turn = () => { const at = fests.festAt(save, clock); return at?.begun ? fests.FESTS[at.at].id : fests.festShown(save, clock) ? 'soon' : null; };
+
   /** Everything there is to take, to spend and to arrange. */
   function tidy(all) {
     life.begin(save);
     if (daily.dailyOpen(save, data)) { on.claimGift(); for (let i = 0; i < 4; i++) on.openChest(i); for (let i = 0; i < 5; i++) on.openWeekChest(i); }
     on.takeOpening(); on.takeStarter(); on.startTrial();
     if (!all) return;
-    if (mail.mailState(save, data, clock).stamina > 0) on.takeMail();
+    if (mail.mailState(save, data, clock).letters.length) on.takeMail();
+    const event = turn(), now = (id) => event === null || event === id;
     for (let i = 0; i < 3; i++) on.swapCoins(-1);
     if (MONTH && !cards.cardOn(save, 'month', clock)) cards.openCard(save, data, clock, 'month');
     if (FULL) {
@@ -54,10 +61,17 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
     for (const id of open) on.collectShop(id);
     for (const job of staff.jobsState(save, clock).slice().reverse()) if (job.ready) on.collectErrand(job.index);
     // 钻石 go into the better kind of draw, coins into the shops, then into staff and bags
-    while (save.gems >= 300 + 30 && on.hireStaff(1, 'gems').ok);
-    for (const id of [...open].reverse()) while (on.improveShop(id).ok);
-    const price = collection.drawPrice(save, data), waiting = open.map((id) => business.shopState(save, id, clock).next).filter((next) => next?.ready).map(({ cost }) => cost), keep = (waiting.length ? Math.min(...waiting) : 0) + Math.min(0, 0);
-    for (const [id, draw] of [['hireTop', () => on.hireStaff(1, 'gems')], ['hire', () => on.hireStaff(1)], ['shardTicket', () => on.drawShards(1)], ['bagTicket', () => on.openBags(1)]]) while (staff.stockOf(save, id) > 0 && draw().ok);
+    while (now('hire') && save.gems >= 300 + 30 && on.hireStaff(1, 'gems').ok);
+    if (event !== 'skill') for (const id of [...open].reverse()) while (on.improveShop(id).ok);          // in the week before 建筑节 the coins wait for it
+    // level after level into the shop that is furthest behind
+    const filled = (id) => { const own = save.shops[id].fit, need = (k) => fit.needsOf(own.lv + k); let k = 1; const left = { ...own.in }; while (k < 99 && need(k).every(({ id: what, need: n }) => (left[what] = (left[what] ?? 0) - n) >= 0)) k++; return own.lv + k; };
+    if (now('build')) for (let more = true; more;) { more = false; for (const id of [...open].sort((a, b) => filled(a) - filled(b))) if (on.fitPut(id).ok) { more = true; break; } }
+    for (const id of open) while (on.fitDone(id).ok);
+    while (save.fest.stars > 0 && on.festStar(save.fest.n % 12).ok);
+    const price = collection.drawPrice(save, data), waiting = [...open.map((id) => business.shopState(save, id, clock).next).filter((next) => next?.ready).map(({ cost }) => cost), ...open.map((id) => fit.fitState(save, id, clock)).filter(({ full }) => full).map(({ coins: price }) => price)], keep = (waiting.length ? Math.min(...waiting) : 0) + Math.min(0, 0);
+    for (const [id, draw] of [now('hire') && ['hireTop', () => on.hireStaff(1, 'gems')], now('hire') && ['hire', () => on.hireStaff(1)], now('skill') && ['shardTicket', () => on.drawShards(1)], ['bagTicket', () => on.openBags(1)]].filter(Boolean)) while (staff.stockOf(save, id) > 0 && draw().ok);
+    on.festTake();
+    while (on.festBuy('hireTop').ok);
     if (open.length) for (let i = 0; i < 30 && save.coins - keep > price * 14 && on.hireStaff(10).ok; i++);
     // the 燕窝 are kept for an S as soon as there are people enough for one
     while (on.mergeStaff(3).ok);
@@ -125,7 +139,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       tidy(true);
     });
     const passed = road.filter(({ level }) => save.stars[level.id] > 0), full = road.findIndex(({ level }) => save.stars[level.id] !== 3), team = guard.teamOf(save);
-    rows.push({ day, level: hero.heroLevel(save).level, passed: passed.at(-1)?.code ?? '-', count: passed.length, full: full < 0 ? road.at(-1).code : full ? road[full - 1].code : '-', three: road.filter(({ level }) => save.stars[level.id] === 3).length, stage: save.guard.stage, power: team.power, rep: team.rep, staff: staff.GRADES.map((_, grade) => save.staff.list.filter((one) => one.grade === grade).length).join('/'), shops: Object.values(save.shops).map(({ lv }) => lv).join('/'), plays, swept, xp: save.hero.xp, gear: [save.kit.gear.wok ?? 0, save.kit.gear.outfit ?? 0], ups: save.staff.list.filter(({ grade }) => grade === 4).map(({ up = 0 }) => up).sort((a, b) => b - a), food: Object.values(save.kit.grades).reduce((sum, grade) => { sum[grade]++; return sum; }, [0, 0, 0]), skills: Object.values(save.kit.skillLv), talent: save.hero.talent, points: Object.fromEntries(Object.entries(hero.attributes(save, data)).map(([id, { total }]) => [id, total])), runs, minutes: Math.round(time / 60), coins: save.coins, gems: save.gems });
+    rows.push({ day, level: hero.heroLevel(save).level, passed: passed.at(-1)?.code ?? '-', count: passed.length, full: full < 0 ? road.at(-1).code : full ? road[full - 1].code : '-', three: road.filter(({ level }) => save.stars[level.id] === 3).length, stage: save.guard.stage, power: team.power, rep: team.rep, staff: staff.GRADES.map((_, grade) => save.staff.list.filter((one) => one.grade === grade).length).join('/'), shops: Object.values(save.shops).map(({ lv }) => lv).join('/'), plays, swept, xp: save.hero.xp, gear: [save.kit.gear.wok ?? 0, save.kit.gear.outfit ?? 0], ups: save.staff.list.filter(({ grade }) => grade === 4).map(({ up = 0 }) => up).sort((a, b) => b - a), food: Object.values(save.kit.grades).reduce((sum, grade) => { sum[grade]++; return sum; }, [0, 0, 0]), skills: Object.values(save.kit.skillLv), talent: save.hero.talent, attributes: Object.fromEntries(Object.entries(hero.attributes(save, data)).map(([id, { total }]) => [id, total])), runs, minutes: Math.round(time / 60), coins: save.coins, gems: save.gems, earned, fit: Object.values(save.shops).map(({ fit: own }) => own?.lv ?? 0), event: turn(), points: save.fest.points, rounds: save.fest.rounds, stock: { ...save.stock } });
   }
   if (how === 'save') { save.delivery.tickets = 6; save.delivery.day = ''; console.log(JSON.stringify(save)); return; }      // for looking at the game with what he has
   if (how) { console.log(JSON.stringify({ hours: Number(hours), seed: Number(seedOf), rows, got })); return; }

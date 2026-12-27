@@ -7,7 +7,8 @@ import { openSkills, shardGift, keepGift, findPieces } from './collection.js';
 import { sweepsLeft, wonOver, sweptLevel } from './guestbook.js';
 import { levelXp, addXp, incomeShare } from './hero.js';
 import { shopState, collect } from './business.js';
-import { errandsToday, freeStaff, sendOut, findMaterials, PERKS } from './staff.js';
+import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
+import { findMaterials } from './fitout.js';
 import { PACKET } from './powers.js';
 import { cameTo } from './save.js';
 

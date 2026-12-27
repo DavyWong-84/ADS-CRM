@@ -90,14 +90,14 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   // Only dishes of venues the player can enter are shown.
   const known = (id) => stageIds.some((stage) => access(stage).open && data.STAGES[stage].recipes.includes(id));
   const dearer = (gain) => h('ul', { class: 'nt-card nk-dearer' }, gain.filter(({ recipe }) => known(recipe)).slice(0, 6).map(({ recipe, from, to }) => h('li', null, h('i', null, dish(recipe)), h('b', null, dishName(recipe)), h('span', null, then(rm(from), rm(to))))));
-  /** The big guests who leave its cards: the furthest ones the player can reach first, then the next one along the road. */
+  /** The big guests who leave its cards: the furthest ones the player can reach first, then the next one along the road. They are visited from 闯关 (road.js). */
   function sources(id) {
     const all = sourcesOf(id, data).map((level) => { const { stage, stageId, index } = stageOfLevel(data, level.id); return { level, number: numberOf(level.id), open: access(stageId).open && levelOpen(getSave(), !!getSettings().unlockAll, stage, index, data) }; });
     const reached = all.filter(({ open }) => open), next = all.filter(({ open }) => !open);
     const rows = [...reached.slice(-2).reverse(), ...next].slice(0, 2);
     return h('ul', { class: 'nt-card nt-rows nk-from' }, rows.map(({ level, number, open }) => {
       const { left, most } = plus.guestbook.guestState(getSave(), on.now(), level), { name } = BOSSES[level.boss.who];
-      return h('li', { class: open ? '' : 'is-shut' }, bossPic(level.boss.who, 'ok'), h('b', null, name), h('small', null, open && left <= most ? t`今天还来 ${left} 次` : ''), open ? btn(number, { kind: 'red', name: t`去第 ${number} 关`, go: () => show('intro', { level }) }) : h('span', { class: 'nk-shut' }, glyph('lock'), number));
+      return h('li', { class: open ? '' : 'is-shut' }, bossPic(level.boss.who, 'ok'), h('b', null, name), h('small', null, open && left <= most ? t`今天还来 ${left} 次` : ''), h('span', { class: 'nk-shut' }, !open && glyph('lock'), number));
     }));
   }
   function foodWindow(id) {
@@ -137,7 +137,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
       return h('button', { class: 'tk-on' + (hearts ? '' : ' is-new'), type: 'button', onclick: () => open({ guest: id }) }, h('i', null, guestPicture(person)), h('b', null, hearts ? person.name : '？'), h('span', { class: 'nk-hearts', role: 'img', 'aria-label': `${hearts}/${REGULARS.maxHearts}` }, Array.from({ length: REGULARS.maxHearts }, (_, i) => h('i', { class: i < hearts ? 'is-on' : '' }))));
     }));
   }
-  const guestPicture = ({ type }) => h('img', { src: `assets/kitchen/guest-${type}-a-joy.webp`, alt: '', draggable: 'false' });
+  const guestPicture = ({ type }) => h('img', { src: `assets/kitchen/guest-${type}-a.webp`, alt: '', draggable: 'false' });
   function recipesPage(save) {
     const id = placeOf(), ids = only ?? data.STAGES[id].recipes, have = ids.filter((one) => !learned(one)), later = ids.filter(learned);
     return [

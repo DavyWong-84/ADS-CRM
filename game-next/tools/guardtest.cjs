@@ -237,7 +237,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     assert.deepEqual([asks, STARS.most], [[1, 1, 2, 2, 2, 2, 3, 3, 4, 5], 10]);
     assert.ok(STARS.plus.every((plus, i) => !i || plus > STARS.plus[i - 1]) && STARS.plus[10] === 0.5);
     const save = crewed([[0, 4], ...Array.from({ length: 8 }, () => [0, 4]), ...Array.from({ length: 33 }, (_, i) => [1 + (i % 11), 4]), [3, 3], [5, 4, { up: 2 }]]);
-    save.staff.posts = { hawker: [10] };
+    save.staff.posts = { hawker: [10] }; save.coins = 1e9;
     const plain = legendPowers(save).perfect, skill = () => rules.takenSkills(save, 1).find(({ id }) => id === 0);
     let used = 0;
     for (let star = 1; star <= 10; star++) {
@@ -255,13 +255,15 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     // whole things grow by whole ones
     assert.deepEqual([0, 5, 10].map((up) => [4, 7, 9, 11].map((face) => legendOf({ grade: 4, face, up }).by)), [[20, 4, 1, 1], [24, 4, 1, 1], [30, 6, 2, 2]]);
     // the card goes for one of them each time, for himself first
-    const poor = crewed([[0, 4, { up: 5 }], [1, 4]]);
+    const poor = crewed([[0, 4, { up: 5 }], [1, 4]]); poor.coins = 1e7;
     assert.deepEqual([starFill(poor, 1), starReady(poor, 1), starUp(poor, 1, starFill(poor, 1)).reason], [[null, null], false, 'few'], 'the last one of a person never goes by himself');
     poor.stock.jokerS = 1;
     assert.deepEqual([starFill(poor, 1), starState(poor, 1, ['card', 'card']).full, starState(poor, 1, [2, 'card']).seats[0].who], [[null, null], false, null], 'nor the card; one card at most; only he himself in his own place');
     assert.deepEqual([starUp(poor, 1, ['card', 2]).ok, poor.stock.jokerS, poor.staff.list.length], [true, 0, 1]);
     // whoever there are most of goes first, he himself last, and nobody with a padlock, there or in a merging
     const many = crewed([[0, 4], [0, 4], [1, 4], [2, 4], [2, 4], [2, 4], [3, 4], [3, 4]]);
+    assert.deepEqual([starUp(many, 1, starFill(many, 1)).reason, starReady(many, 1)], ['coins', false]);
+    many.coins = 1e7;
     assert.deepEqual([starFill(many, 1), lockMember(many, 4, true).ok, starFill(many, 1), starState(many, 1).others.find(({ one }) => one.id === 4).why], [[4], true, [5], 'lock']);
     for (const id of [5, 6, 7, 8]) lockMember(many, id, true);
     assert.deepEqual([starFill(many, 1), starUp(many, 1, [4]).ok, starState(many, 1, [2]).full], [[null], false, true], 'he himself is kept for the stars above');

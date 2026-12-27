@@ -6,7 +6,10 @@ import * as daily from './game/daily.js';
 import { collect, improveShop, openShops, closeUnfinished, shopState } from './game/business.js';
 import { roundChest, shardGift, keepGift, drawPrice, drawShards, bringSkill, sureLook, openBags, findPieces } from './game/collection.js';
 import * as staff from './game/staff.js';
+import { findMaterials, putIn, finishFit, wearShopLook } from './game/fitout.js';
 import { countOver, takeMail } from './game/mail.js';
+import * as fests from './game/fests.js';
+import { FESTS_SHOWN } from './upcoming.js';
 import { remember } from './game/records.js';
 import { buyGood, swapCoins } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
@@ -42,6 +45,10 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
   };
 
+  // 活动 (game/fests.js): the page turns before anything is counted; points(res) = what the rule brought, by kind
+  const settle = (save) => FESTS_SHOWN && fests.settleFest(save, data, now());
+  const pointed = (rule, points) => (save) => { settle(save); const res = rule(save); return res.ok && FESTS_SHOWN ? { ...res, fest: fests.festCount(save, now(), points(res)) } : res; };
+
   // A change of the team of a shop: what its till holds was earned with the team that stood there, so it
   // goes to the purse first, and only the time from now on counts with the new team.
   const banked = (save, stageId, before, change) => {
@@ -67,8 +74,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     buySnack: () => run((save) => daily.buySnack(save, data, now())),
     swapCoins: () => run((save) => swapCoins(save, now())),
     takeMail: () => run((save) => takeMail(save, data, now())),
-    drawShards: (count) => run((save) => drawShards(save, count, data, random)),
-    openBags: (count) => run((save) => openBags(save, count, data, random)),
+    drawShards: (count) => run(pointed((save) => drawShards(save, count, data, random), () => ({ draw: count }))),
+    openBags: (count) => run((save) => openBags(save, count, data, random, { lucky: FESTS_SHOWN ? fests.luckyGift : null })),
+    festTake: () => run((save) => fests.takeFest(save, data, now(), random)),
+    festStar: (face) => run((save) => fests.chooseStar(save, random, face)),
+    festBuy: (id) => run((save) => fests.buyScore(save, now(), id)),
     bringSkill: (id) => run((save) => bringSkill(save, id)),
     // 终身卡 (game/pass.js)
     sweep: (levelId, times, card = false) => {
@@ -80,7 +90,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     collectAll: () => run((save) => collectAll(save, data, now()), ({ shops }) => ({ income: shops.length })),
     sendAll: () => run((save) => sendAll(save, now())),
     collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
-    improveShop: (id) => run((save) => improveShop(save, id, now()), ({ price }) => ({ spend: price })),
+    improveShop: (id) => run(pointed((save) => improveShop(save, id, now()), () => ({ level: 1 })), ({ price }) => ({ spend: price })),
+    // 装修 (game/fitout.js): what the till holds was earned before the shop brought in more
+    fitPut: (id) => run(pointed((save) => putIn(save, id, now()), ({ put }) => put)),
+    fitDone: (id) => run((save) => banked(save, id, shopState(save, id, now()), () => finishFit(save, id, now())), ({ price }) => ({ spend: price })),
+    shopLook: (id, look) => run((save) => wearShopLook(save, id, look)),
     chooseWho: (who) => run((save) => { const res = hero.choose(save, who); if (res.ok) beginStarter(save, now()); return res; }),
     takeStarter: () => run((save) => takeStarter(save, data, now(), random)),
     startTrial: () => run((save) => startTrial(save, now())),
@@ -90,9 +104,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
     raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
     // staff (game/staff.js)
-    hireStaff: (count, how = 'coins') => run((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'coins' && price ? { spend: price } : {})),
-    mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead)),
-    starStaff: (id, picks) => run((save) => staff.starUp(save, id, picks)),
+    hireStaff: (count, how = 'coins') => run(pointed((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'gems' ? { hireTop: count } : price ? {} : { hire: count })), ({ price }) => (how === 'coins' && price ? { spend: price } : {})),
+    mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead), ({ price }) => ({ spend: price })),
+    starStaff: (id, picks) => run((save) => staff.starUp(save, id, picks), ({ price }) => ({ spend: price })),
     lockStaff: (id, lock) => run((save) => staff.lockMember(save, id, lock)),
     postStaff: (stageId, id) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.post(save, stageId, id, shop.level)) : { ok: false, reason: 'closed' }; }),
     arrangeStaff: (stageId) => run((save) => { const shop = shopState(save, stageId, now()); return shop ? banked(save, stageId, shop, () => staff.arrange(save, stageId, shop.level)) : { ok: false, reason: 'closed' }; }),
@@ -139,9 +153,10 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.hero.xp = hero.xpFor(Math.min(hero.topLevel(save), hero.heroLevel(save).level + 10));
     },
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
-    coins: (save) => { save.coins += 10000; },
+    coins: (save) => { save.coins += 1000000; },
     gems: (save) => { save.gems += 3000; },
-    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, 20); },
+    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, { brick: 100, wood: 40, tile: 60, neon: 15 }[id]); },
+    fest: (save) => { settle(save); save.fest.from = fests.shift(save.fest.from, -(fests.FEST.days - fests.dayIn(save, now()))); settle(save); },      // on to the next event
     tickets: (save) => { for (const id of ['hire', 'hireTop', 'shardTicket', 'bagTicket']) staff.addStock(save, id, 10); },
     who: (save) => { save.hero.who = null; },
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
@@ -167,6 +182,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
+    const turned = settle(save);
     const opened = openShops(save, data, now()).length > 0, begun = beginStarter(save, now());
     // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
     const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
@@ -174,7 +190,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     const carded = !!save.seen['code:tester1'] && !save.pass.life;      // (nothing is drawn yet: main.js keeps the save)
     if (carded) for (const id of CARD_IDS) turnOn(save, now(), id);
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || turned || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
@@ -190,7 +206,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
     const before = pagesOf(getSave(), data), leaves = leavesPage(getSave(), level);
-    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...staff.findMaterials(save, stageId, random), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
+    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...findMaterials(save, stageId, random), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,

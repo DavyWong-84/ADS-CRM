@@ -1,13 +1,14 @@
 // 邮箱: what waits for the player until he takes it. Three kinds of letters: the stamina that would have come
 // back while it was full, counted by the day and posted the next day, so many at most ('over'); what the
 // cards of a member bring every day ('life', 'month': cards.js); and what two of the 厨神 send (staff.js
-// LEGENDS): stamina every day ('stamina'), 燕窝 every week ('nest').
+// LEGENDS): stamina every day ('stamina'), 燕窝 every week ('nest'); and what was reached in an event and not taken ('fest': fests.js).
 //   save.mail = { day: '2026-12-26', at: 0, over: 12, box: [{ id: 'over', day: '2026-12-25', stamina: 60, gems?, coins?, nest? }] }
 //     day, over: the day that is being counted and what it has so far; at: up to when it is counted
 // Pure functions on the save; the stamina itself is daily.js.
 import { staminaState, dayOf, weekOf, addStamina } from './daily.js';
 import { cardLetters } from './cards.js';
 import { legendPowers, addStock } from './staff.js';
+import { giveGifts } from './fests.js';
 
 export const MAIL = { perDay: 60, keep: 7 };          // twelve levels' worth a day; of each kind the letters of a week, newer ones throw away older ones
 
@@ -50,10 +51,11 @@ export function takeMail(save, data, now) {
   const { box } = save.mail, sum = (what) => box.reduce((all, letter) => all + (letter[what] ?? 0), 0);
   if (!box.length) return { ok: false, reason: 'empty' };
   const stamina = sum('stamina'), gems = sum('gems'), coins = sum('coins'), nest = sum('nest');
+  const gifts = box.flatMap((letter) => letter.gifts ?? []);
   save.mail.box = [];
   addStamina(save, data, now, stamina);
   save.gems += gems;
   save.coins += coins;
   if (nest) addStock(save, 'nest', nest);
-  return { ok: true, stamina, gems, coins, nest };
+  return { ok: true, stamina, gems, coins, nest, gifts: giveGifts(save, gifts) };
 }

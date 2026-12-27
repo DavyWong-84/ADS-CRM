@@ -54,9 +54,9 @@ export const SKILLS = {
   },
 };
 export const SKILL_ORDER = ['freeze', 'boost', 'tea', 'double', 'helper'];
-// Shards to go from level 1 to 2, 2 to 3, ... 79 to 80: about 13000 in all. Whoever plays and sweeps all his stamina has five skills at 20 after a week, at 40
+// Shards to go from level 1 to 2, 2 to 3, ... 79 to 80: about 24000 in all, from level 40 on more and more on top. Whoever plays and sweeps all his stamina has five skills at 20 after a week, at 40
 // after six, at 60 after five months, at 80 after a year; without the cards it is 40 after four months and 60 after a year (tools/freeplayer.cjs).
-export const SHARDS_FOR_LEVEL = Array.from({ length: SKILL_TOP - 1 }, (_, i) => Math.round(3 + 0.0339 * (i + 1) ** 2.2));
+export const SHARDS_FOR_LEVEL = Array.from({ length: SKILL_TOP - 1 }, (_, i) => Math.round((3 + 0.0339 * (i + 1) ** 2.2) * (1 + (1.5 * Math.max(0, i - 39)) / 39)));
 export const FREE_USES = [1, 20, 60];             // the levels at which a skill comes along once, twice, three times
 export const ONCE_MORE = () => t('每关多带 1 次');
 // The level of a save from when 15 was the top: the one that does as much.
@@ -170,6 +170,13 @@ export const LOOKS = {
   singlet: { slot: 'outfit', name: '家常便服', rarity: 0, line: '自己的衣服，最自在。' },
   apron: { slot: 'outfit', name: '红围裙', rarity: 1 },
   batik: { slot: 'outfit', name: '峇迪衫', rarity: 2 },
+  // Limited ones (`from`): no level of the gear brings them, they are given once and stay (save.kit.fancy). `income`: share of coins that comes with owning it, worn or not.
+  chefgold: { slot: 'outfit', name: '厨神袍', rarity: 3, from: 'fest', income: 0.05 },
+  // the 老板 of each shop, at level 15 of its 装修 (fitout.js; what they bring is counted there)
+  'owner-hawker': { slot: 'outfit', name: '夜市炒王装', rarity: 3, from: 'hawker' },
+  'owner-kopitiam': { slot: 'outfit', name: '老茶室头手装', rarity: 3, from: 'kopitiam' },
+  'owner-daichow': { slot: 'outfit', name: '大炒掌门装', rarity: 3, from: 'daichow' },
+  'owner-restaurant': { slot: 'outfit', name: '酒楼东家装', rarity: 3, from: 'restaurant' },
 };
 export const RARITY_NAMES = ['', '普通', '稀有', '传说'];
 export const LOOK_SLOTS = {

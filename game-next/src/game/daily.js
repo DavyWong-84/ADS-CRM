@@ -6,9 +6,10 @@
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
 //   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
-import { heroEffects, addXp } from './hero.js';
+import { heroEffects, addXp, gearLevel } from './hero.js';
+import { FESTS_SHOWN } from '../upcoming.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
-import { BAG, SKILL_ORDER, SHARD_DRAW } from './powers.js';
+import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
 import { cardExtras } from './cards.js';
@@ -88,6 +89,8 @@ export function today(save, now) {
 
 /* --------------------------------------------------------------- the gift */
 
+// 福袋券 come from the events (fests.js); before there are any, from these gifts. In their place: pieces of the wok or the clothes, whichever lies behind.
+const bagsOr = (n) => (FESTS_SHOWN ? { gear: 1 + 2 * n } : { bag: n });
 // Seven days in a row, then from the start. A day that was missed is not lost: the next gift waits.
 export const GIFTS = [
   { stamina: 30 },
@@ -96,7 +99,7 @@ export const GIFTS = [
   { stamina: 40, coins: 2 },
   { stamina: 40, shards: 3 },
   { stamina: 40, coins: 3 },
-  { stamina: 60, bag: 1, gems: 10 },
+  { stamina: 60, ...bagsOr(1), gems: 10 },
 ];
 
 /** { day: 0..6, ready }: the gift that comes next, and whether it can be taken today. */
@@ -114,14 +117,14 @@ export function takeGift(save, data, now, random) {
 
 /** What a reward would be right now, without giving it: { stamina, coins, shards, bag, gems }. `coins` of a table are counted in bags. */
 // 燕窝 is for the staff: there is none before a venue trades
-export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0, nest = 0, draws = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, draws, bag, gems, nest: shopsOpen(save, data).length ? nest : 0 });
+export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag = 0, gems = 0, nest = 0, draws = 0, gear = 0 }) => ({ stamina, coins: coins * bagCost(save, 1, data), shards, draws, bag, gems, gear, nest: shopsOpen(save, data).length ? nest : 0 });
 
 /**
  * Gives a reward of a table and says what it was, as gifts (ui/lifeparts.js giftParts). Besides what rewardOf
  * names: skill [id, count] (shards of that skill), pieces [slot, count].
  */
 export function giveReward(save, data, now, random, reward) {
-  const { stamina, coins, shards, bag, gems, nest, draws } = rewardOf(save, data, reward), got = [];
+  const { stamina, coins, shards, bag, gems, nest, draws, gear } = rewardOf(save, data, reward), got = [];
   const keep = (gift) => { keepGift(save, gift); got.push(gift); };
   if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
   if (coins) keep({ kind: 'coins', amount: coins });
@@ -134,6 +137,7 @@ export function giveReward(save, data, now, random, reward) {
   if (nest) keep({ kind: 'stock', id: 'nest', count: nest });
   if (reward.skill) keep({ kind: 'shards', skill: reward.skill[0], count: reward.skill[1] });
   if (reward.pieces) keep({ kind: 'pieces', slot: reward.pieces[0], count: reward.pieces[1] });
+  if (gear) { const slots = Object.keys(LOOK_SLOTS), least = Math.min(...slots.map((slot) => gearLevel(save, slot))); keep({ kind: 'pieces', slot: slots.find((slot) => gearLevel(save, slot) === least), count: gear }); }
   if (bag) keep({ kind: 'stock', id: BAG.ticket, count: bag });
   return got;
 }
@@ -168,9 +172,9 @@ export const CHESTS = [
 export const WEEK_CHESTS = [
   { at: 100, stamina: 30, gems: 10 },
   { at: 200, shards: 4, gems: 15 },
-  { at: 300, bag: 2, gems: 25 },
+  { at: 300, ...bagsOr(2), gems: 25 },
   { at: 450, shards: 6, gems: 40 },
-  { at: 600, bag: 5, gems: 60, nest: 3 },
+  { at: 600, ...bagsOr(5), gems: 60, nest: 3 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);

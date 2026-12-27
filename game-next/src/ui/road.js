@@ -3,10 +3,13 @@
 // lost in the haze: how long it is stays open. The street is one picture per venue (assets/road/<venue>.webp, four
 // stops long) that joins on to itself.
 import { h, glyph, prefersLessMotion } from './dom.js';
-import { goBack, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
+import { page, win, btn, goBack, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { roundStart, bossLevels } from '../game/balance.js';
+import { BOSSES, dropsOf } from '../game/boss.js';
+import { bossPic } from './bosspic.js';
+import { ingredientIcon, ingredientName } from './dishes.js';
 import { shopPicture } from './townplan.js';
 import { levelGate } from './venues.js';
 import { t } from '../lang/lang.js';
@@ -20,10 +23,10 @@ const img = (src, cls = '') => h('img', { class: cls, src, alt: '', draggable: '
 
 /**
  * @param {object} ctx as for createMenus
- * @param {object} of  what the menus know: starsOf, isLevelOpen, nextIn, accessOf, knownStage, stageIds, canBuy, chestOf, endless
+ * @param {object} of  what the menus know: starsOf, isLevelOpen, nextIn, accessOf, knownStage, stageIds, chestOf, endless
  */
 export function createRoad(ctx, of) {
-  const { data, on, sfx, show, toast, getSave } = ctx, { STAMINA, staminaState } = ctx.plus.daily;
+  const { data, icons, on, sfx, show, toast, getSave, closeSheet } = ctx, { STAMINA, staminaState } = ctx.plus.daily;
   const scroller = h('div', { class: 'nw-scroll' }), column = h('div', { class: 'nt-in' }), el = h('section', { class: 'nt nw-road', hidden: true }, scroller, h('i', { class: 'nw-fog' }), column);
   let frame = 0, timer = 0, stop = null, view = null;       // the walk that is going on; what the page shows
 
@@ -49,7 +52,7 @@ export function createRoad(ctx, of) {
     if (decor) {
       const state = decorState(getSave(), slot); got = state.version !== null; label = DECOR_NAMES[slot.id].kind;
       picture = img(`assets/decor/${slot.id}-${shownVersion(getSave(), slot) ?? 0}.webp`);
-      go = () => show('myshop', { stageId, slotId: slot.id });
+      go = () => { sfx('tap'); toast(got ? t`${label}：已经拿到，在「建筑」里换` : t`${label}：过了这里就拿到`); };      // hung up on the page 建筑
     } else { const card = of.chestOf(slot); got = card.got > 0; label = t('宝箱'); picture = img(`assets/ui/${got ? 'chest-open' : 'chest'}.webp`); go = card.go; }
     return place(h('button', { class: `nw-gift tk-on${got ? ' is-got' : ''}${decor ? ' is-decor' : ''}`, type: 'button', 'aria-label': label, onclick: () => { if (!walking()) go(); } }, picture, got && h('u', null, glyph('check'))), last + 0.5, 1, (last % 2 ? 1 : -1) * 0.07);
   }
@@ -99,7 +102,24 @@ export function createRoad(ctx, of) {
 
   const tool = (icon, label, go, dot = null) => h('button', { class: 'nh-side__one tk-on', type: 'button', onclick: go }, pic(icon, null), h('span', null, label), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
 
+  /* ------------------------------------------------- the big guests of a venue */
+  // Those the player has come to: whom they are, the cards they leave, how often they still come today.
+  const guestsOf = (stageId) => { const { levels } = data.STAGES[stageId], stage = data.STAGES[stageId]; return bossLevels(stageId).map(([number]) => levels[number - 1]).filter((level) => of.isLevelOpen(stage, levels.indexOf(level))); };
+  const list = page('is-over nw-guests');
+  const guests = {
+    el: list.el,
+    render({ stageId } = {}) {
+      list.put([], null, win(t('大客人'), closeSheet, h('ul', { class: 'nt-card nt-rows' }, guestsOf(stageId).reverse().map((level) => {
+        const { left, most } = ctx.plus.guestbook.guestState(getSave(), on.now(), level), number = levelNumber(data, stageId, data.STAGES[stageId].levels.indexOf(level));
+        return h('li', null, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', null, left <= most ? t`今天还来 ${left} 次` : t('还没请到'))),
+          h('span', { class: 'nw-leaves' }, dropsOf(level, data).slice(0, 4).map((id) => h('i', { role: 'img', 'aria-label': ingredientName(data, id) }, ingredientIcon(data, icons, id)))),
+          btn(number, { kind: left > 0 && 'red', off: left <= 0 && 'soft', name: t`去第 ${number} 关`, go: () => { if (left > 0) show('intro', { level }); else { sfx('error'); toast(t('今天不来了，明天再请')); } } }));
+      })), { wide: 340, about: () => h('p', null, t('大客人吃得满意，会留下食材卡。每位一天来 3 次。')) }));
+    },
+  };
+
   return {
+    guests,
     el,
     /** walk: a level has just been passed and the one with this index comes next: he walks on to it; then: what opens when he has arrived. */
     render({ stageId, walk: to = 0, then = null } = {}) {
@@ -125,10 +145,10 @@ export function createRoad(ctx, of) {
         !access.open && h('div', { class: 'nt-card nw-shut' }, img(shopPicture(id, null, true)), h('b', null, t`「${access.need.name}」` + t`${access.need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`), progress(access.need.have, access.need.levels, 'is-green'), h('small', null, `${access.need.have}/${access.need.levels}`)),
         !access.open && h('i', { class: 'nt-gap' }),
         h('div', { class: 'nt-foot nw-foot' },
-          access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && tool('clock', endless.name, () => start(endless)), tool('shop', t('装饰'), () => show('myshop', { stageId: id }))),
+          access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && tool('clock', endless.name, () => start(endless))),
           !access.open ? main(t`回${access.need.name}`, () => show('map', { stageId: access.need.stageId }))
             : next >= 0 || wait > 0 ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
-          access.open && h('nav', { class: 'nh-side nw-tools is-right' }, tool('map', t('地图'), () => show('journey')), tool('e_learn', t('菜谱'), () => on.openRecipes(id)), tool('kitchen', t('厨具'), () => on.openShop(id), of.canBuy(id) ? t('金币够买新的升级') : null))),
+          access.open && h('nav', { class: 'nh-side nw-tools is-right' }, guestsOf(id).length > 0 && tool(bossPic('dato'), t('大客人'), () => show('guests', { stageId: id })), tool('map', t('地图'), () => show('journey')))),
         goBack(() => on.toHome(), { label: t('回主页') }),
       ].filter(Boolean));
       view.walk = to ? () => walk(to - 1, to, then) : null;

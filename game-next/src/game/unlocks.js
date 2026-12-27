@@ -4,6 +4,8 @@
 import { SKILLS, SKILL_ORDER, LOOKS } from './powers.js';
 import { keepGift } from './collection.js';
 import { gearLevel } from './hero.js';
+import { festAt } from './fests.js';
+import { FESTS_SHOWN } from '../upcoming.js';
 import { DAILY_FROM, giveReward } from './daily.js';
 import { cameTo } from './save.js';
 import { addStock } from './staff.js';
@@ -14,7 +16,7 @@ const SKILL_SHARDS = 4;          // enough for its first level up
 /** Three stars in each level of a venue. */
 export const allStars = (save, stage) => stage.levels.every(({ id }) => save.stars[id] === 3);
 
-/** [{ id, reward }] of everything that can be open; `when(save, data)` says whether it is. */
+/** [{ id, reward }] of everything that can be open; `when(save, data, now)` says whether it is. */
 export function presents(data) {
   const reached = (from) => (save) => cameTo(save, from, data);
   const venues = data.STAGE_ORDER.filter((id) => data.STAGES[id]);
@@ -24,7 +26,9 @@ export function presents(data) {
     // a new venue: 钻石, and with the second one the first building materials (staff.js MATERIALS)
     ...venues.slice(1).map((id, i) => ({ id: 'venue:' + id, when: reached(data.STAGES[id].levels[0].id), reward: { gems: 20, ...(i === 0 ? { stock: [['brick', 3], ['wood', 3]] } : {}) } })),
     // the first wok and the first clothes of their own kind: from here on pieces count (hero.js raiseGear)
-    ...FIRST_GEAR.map(({ after, slot }) => ({ id: 'gear:' + slot, when: (save) => (save.stars[after] ?? 0) > 0 || save.settings.unlockAll === true, reward: { gear: slot } })),
+    ...FIRST_GEAR.map(({ after, slot }) => ({ id: 'gear:' + slot, when: (save) => (save.stars[after] ?? 0) > 0 || save.settings.unlockAll === true, reward: { first: slot } })),
+    // the first of the events: enough tickets to come through its first round
+    ...(FESTS_SHOWN ? [{ id: 'fest', when: (save, _, now) => festAt(save, now)?.begun === true, reward: { stock: [['hire', 6], ['hireTop', 2]] } }] : []),
     // a venue that begins to trade (its first 学徒 comes with it, business.js openShops)
     // every star of a venue: the only 小丑卡 it has to give
     ...venues.map((id) => ({ id: 'stars:' + id, when: (save) => allStars(save, data.STAGES[id]), reward: { stock: [['jokerA', 1]] } })),
@@ -36,10 +40,10 @@ export function presents(data) {
 export function takePresents(save, data, now, random) {
   const got = [];
   for (const { id, when, reward } of presents(data)) {
-    if (save.seen['gift:' + id] || !when(save, data)) continue;
+    if (save.seen['gift:' + id] || !when(save, data, now)) continue;
     save.seen['gift:' + id] = true;
     got.push(...giveReward(save, data, now, random, reward));
-    if (reward.gear) { const gift = gearLevel(save, reward.gear) ? { kind: 'pieces', slot: reward.gear, count: INSTEAD } : { kind: 'look', look: Object.keys(LOOKS).find((look) => LOOKS[look].slot === reward.gear && LOOKS[look].rarity === 1) }; keepGift(save, gift); got.push(gift); }
+    if (reward.first) { const gift = gearLevel(save, reward.first) ? { kind: 'pieces', slot: reward.first, count: INSTEAD } : { kind: 'look', look: Object.keys(LOOKS).find((look) => LOOKS[look].slot === reward.first && LOOKS[look].rarity === 1) }; keepGift(save, gift); got.push(gift); }
     for (const [stock, count] of reward.stock ?? []) { addStock(save, stock, count); got.push({ kind: 'stock', id: stock, count }); }
   }
   return got;

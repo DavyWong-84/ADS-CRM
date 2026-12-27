@@ -197,3 +197,12 @@ export function venuePlan(n) {
     hour: nice(LAST_BUILT.hour * 1.22 ** (n - LAST_BUILT.n)), cost: nice(LAST_BUILT.cost * 1.3 ** (n - LAST_BUILT.n)),
   };
 }
+
+/**
+ * What coins are for besides kitchens, shops and draws, so that nobody sits on a heap of them: a skill from level 20 on, making an A or an S, and every
+ * star of an S. skill: coins times the square of the levels above 19; merge: by the grade that is given; star: times the star it becomes.
+ */
+export const PRICES = { skillFrom: 20, skill: 60, merge: [0, 0, 20000, 100000], star: 100000 };
+const roughly = (n) => { const step = 10 ** Math.max(1, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / step) * step; };       // two figures that count
+/** Coins for the step up FROM `level` of a skill. */
+export const skillCoins = (level) => (level < PRICES.skillFrom ? 0 : roughly(PRICES.skill * (level - PRICES.skillFrom + 1) ** 2));

@@ -13,6 +13,9 @@ import { ticketIcon } from './guard.js';
 import { lookPicture } from './heropanel.js';
 import { t } from '../lang/lang.js';
 
+/** Something of the stock as a picture; the two 小丑卡 look alike, so they carry their letter. */
+export const giftIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? h('span', { class: 'nt-tagged is-' + id }, stockIcon(id), h('em', null, id.at(-1))) : stockIcon(id));
+
 /** One thing: [picture, how much, its name]. */
 export function giftTile(data, icons, gift) {
   switch (gift.kind) {
@@ -24,10 +27,10 @@ export function giftTile(data, icons, gift) {
     case 'card': return [ingredientIcon(data, icons, gift.ingredient), `×${gift.count}`, ingredientName(data, gift.ingredient)];
     case 'cards': return [clay('baskets'), `×${gift.count}`, t('食材卡')];
     case 'pieces': return [pieceIcon(gift.slot), `×${gift.count}`, LOOK_SLOTS[gift.slot].piece];
-    case 'look': return [h('img', { src: lookPicture(gift.look), alt: '', draggable: 'false' }), '', LOOKS[gift.look].name];
+    case 'look': return [h('img', { src: lookPicture(gift.look), alt: '', draggable: 'false' }), LOOKS[gift.look].from ? t`收入 +${LOOKS[gift.look].income * 100}%` : '', LOOKS[gift.look].name];
     case 'bag': return [clay('fubag'), `×${gift.count}`, t('福袋券')];
     case 'staff': return [staffIcon({ grade: gift.grade, face: gift.face ?? gift.grade }), `×${gift.count}`, t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}`];
-    case 'stock': return [stockIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
+    case 'stock': return [giftIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
     case 'sweeps': return [sweepIcon(), `×${gift.count}`, t('扫荡卡')];
     case 'ticket': return [ticketIcon(), `×${gift.count}`, t('外卖券')];
     case 'trial': return [clay('pass'), `×${gift.count}`, t`VIP ${TRIAL_CARD.hours} 小时卡`];

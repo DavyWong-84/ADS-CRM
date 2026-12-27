@@ -151,7 +151,7 @@ export const gearLevel = (save, slot) => Math.min(GEAR_MAX_LEVEL, save.kit.gear[
 /** { rarity, step }: 稀有 3 级 is { rarity: 2, step: 3 }. */
 export const gearKind = (level) => (level === 0 ? { rarity: 0, step: 0 } : level < 10 ? { rarity: 1, step: level } : level < 20 ? { rarity: 2, step: level - 10 } : { rarity: 3, step: level - 20 });
 /** The best look there is for a slot up to a kind. */
-const lookOf = (slot, rarity) => Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot && LOOKS[id].rarity <= rarity).at(-1);
+const lookOf = (slot, rarity) => Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot && !LOOKS[id].from && LOOKS[id].rarity <= rarity).at(-1);
 
 /** What a slot's gear adds at a level: { points: { strength: 2 }, income: 0.04 } (only what it really adds). */
 export function gearGives(slot, level) {
@@ -159,8 +159,8 @@ export function gearGives(slot, level) {
   return { points: Object.fromEntries(Object.entries(points).filter(([, n]) => n > 0)), income: Math.round(income * 1000) / 1000 };
 }
 
-/** A look can be put on once the gear has come as far as its kind. */
-export const ownsLook = (save, id) => LOOKS[id].rarity <= gearKind(gearLevel(save, LOOKS[id].slot)).rarity;
+/** A look can be put on once the gear has come as far as its kind, a limited one once it was given. */
+export const ownsLook = (save, id) => (LOOKS[id].from ? save.kit.fancy[id] === true : LOOKS[id].rarity <= gearKind(gearLevel(save, LOOKS[id].slot)).rarity);
 /** The look worn in a slot: the one the player chose, else the best one. What the gear gives does not depend on it. */
 export function wornLook(save, slot) {
   const chosen = save.kit.wear[slot];
@@ -168,7 +168,7 @@ export function wornLook(save, slot) {
 }
 
 /** The share of coins that come on top because of what the 头家 wears, e.g. 0.06. */
-export const incomeShare = (save) => gearGives('outfit', gearLevel(save, 'outfit')).income;
+export const incomeShare = (save) => Math.round((gearGives('outfit', gearLevel(save, 'outfit')).income + Object.keys(save.kit.fancy).reduce((sum, id) => sum + (LOOKS[id]?.income ?? 0), 0)) * 1000) / 1000;
 
 /**
  * A slot's gear and its next level:

@@ -127,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings, { FESTS: plus.fests.FESTS, LOOK_NAMES: plus.fitout.LOOK_NAMES, FIT_STEPS: plus.fitout.FIT_STEPS });
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -536,8 +536,6 @@ const callbacks = {
   },
   // one of the player's own is chosen, and stays
   hangDecor: (id, version) => { if (hangDecor(G.save, data, id, version)) { keep(null); callbacks.tryDecor(id, version); } },
-  openShop: (stageId) => ui.show('shop', { stageId: stageId || G.venue }),
-  openRecipes: (stageId) => ui.show('recipes', { stageId: stageId || G.venue }),
   buy: (stageId, upgradeId) => {
     const { nextCost } = upgradeState(G.save, stageId, upgradeId, data), res = buyUpgrade(G.save, stageId, upgradeId, data);
     audio.play(res.ok ? 'buy' : 'error');

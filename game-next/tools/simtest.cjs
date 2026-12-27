@@ -29,6 +29,7 @@ let saves;
 let growth;
 let createTutorial;
 let comingOf, powersOf, collection, bosses, guestbook, happens;   // skills, bags and the rest: their tables (powers.js), what is owned (collection.js)
+let fitOf, festsOf;            // 装修 of the shops (fitout.js), the events (fests.js)
 let gemsOf, mailOf, unlocksOf;        // 钻石 (gems.js), the presents of what opens (unlocks.js)
 let codesOf;                  // 礼包码 (codes.js)
 let courtOf;                  // 美食中心 (foodcourt.js)
@@ -1189,6 +1190,7 @@ const EMPTY_LIFE = {
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 90, pace: 2, ahead: 0,
   since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },
+  fest: { from: '', n: 0, points: 0, stages: 0, rounds: 0, score: 0, stars: 0, lap: 0, bought: {} },
 };
 
 function saveTests() {
@@ -1200,7 +1202,7 @@ function saveTests() {
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
       v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, seen: {}, trays: {}, layouts: {}, opened: [],
-      kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+      kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       ...EMPTY_LIFE,
     });
     assert.notEqual(saves.defaultSave().stars, saves.defaultSave().stars, 'every call gives a fresh object');
@@ -1259,9 +1261,9 @@ function saveTests() {
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
       settings: { sfx: true, music: false, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, pace: 1, ahead: 0, decor: {}, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
-      kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+      kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1, face: null }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0, runs: {} }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
-      gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
+      gifts: 3, fest: EMPTY_LIFE.fest, shops: { hawker: { lv: 2, at: 5, fit: { lv: 0, in: {}, look: null } } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
       since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },
     });
@@ -2029,7 +2031,7 @@ function powerTests() {
   test('collection: shards raise a skill, cards make a better ingredient, dishes get dearer', () => {
     const save = saves.defaultSave();
     collection.keepGift(save, { kind: 'shards', skill: 'freeze', count: powersOf.SHARDS_FOR_LEVEL[0] + 1 });
-    assert.deepEqual(collection.upgradeSkill(save, 'freeze'), { ok: true, level: 2 });
+    assert.deepEqual(collection.upgradeSkill(save, 'freeze'), { ok: true, level: 2, price: 0 });
     assert.equal(save.kit.shards.freeze, 1);
     assert.equal(collection.skillInfo(save, 'freeze').value, powersOf.SKILLS.freeze.values[1]);
     assert.equal(collection.upgradeSkill(save, 'freeze').reason, 'shards');
@@ -2040,6 +2042,13 @@ function powerTests() {
     const plain = saves.computeLoadout(save, 'hawker', data);
     const better = collection.addKit(saves.computeLoadout(save, 'hawker', data), save, 'hawker', data);
     near(better.priceAdd.ckt - (plain.priceAdd.ckt ?? 0), gain.to - gain.from, EXACT);
+    // from level 20 on it asks for coins besides, more every time
+    const from = balance.PRICES.skillFrom, price = balance.skillCoins(from);
+    assert.ok(balance.skillCoins(from - 1) === 0 && price > 0 && Array.from({ length: 59 }, (_, i) => from + i).every((level) => balance.skillCoins(level + 1) >= balance.skillCoins(level)));
+    save.kit.skillLv.freeze = from; save.kit.shards.freeze = 1e6; save.coins = price - 1;
+    assert.deepEqual(collection.upgradeSkill(save, 'freeze'), { ok: false, reason: 'coins', missing: 1 });
+    save.coins = price;
+    assert.deepEqual([collection.upgradeSkill(save, 'freeze'), save.coins], [{ ok: true, level: from + 1, price }, 0]);
     save.kit.skillLv.freeze = powersOf.SKILL_TOP;
     assert.equal(collection.upgradeSkill(save, 'freeze').reason, 'max');
   });
@@ -2063,7 +2072,7 @@ function powerTests() {
   test('skill levels: eighty for each, every one better than the one before and never cheaper; at 20, 40, 60 and 80 something more', () => {
     const { SKILLS, SHARDS_FOR_LEVEL, SKILL_ORDER, MAX_EXTRA_USES, SKILL_TOP, SKILL_WAS, skillGrade } = powersOf, all = SHARDS_FOR_LEVEL.reduce((sum, n) => sum + n, 0);
     assert.deepEqual([SKILL_TOP, SHARDS_FOR_LEVEL.length], [80, 79]);
-    assert.ok(all > 12800 && all < 13100, `${all} shards`);
+    assert.ok(all > 23400 && all < 23900, `${all} shards`);
     SHARDS_FOR_LEVEL.forEach((need, i) => assert.ok(i === 0 || need >= SHARDS_FOR_LEVEL[i - 1], `level ${i + 2}`));
     const save = saves.defaultSave(), at = (id, lv) => { save.kit.skillLv[id] = lv; return collection.skillInfo(save, id); };
     for (const id of SKILL_ORDER) {
@@ -2143,7 +2152,7 @@ function powerTests() {
     }
   });
 
-  test('技能碎片: a draw of their own, for tickets or 钻石, for skills that can still grow; whole cards, white and green, turn into shards; closed when none can', () => {
+  test('技能碎片: a draw of their own, for tickets or 钻石, for skills that can still grow; whole cards, white and green, turn into shards; coins when none can', () => {
     const { SHARD_DRAW, SHARDS_FOR_LEVEL, SKILL_TOP } = powersOf, save = saves.defaultSave(), random = seededRandom(7), open = () => collection.openSkills(save, data);
     save.settings.unlockAll = true; save.coins = 1e6;
     assert.deepEqual([collection.drawShards(save, 1, data, random), SHARD_DRAW.sizes.reduce((sum, { weight }) => sum + weight, 0)], [{ ok: false, reason: 'gems', missing: 60 }, 100]);
@@ -2160,8 +2169,8 @@ function powerTests() {
     assert.deepEqual(collection.skillsGrowing(save, data).map(({ id, missing }) => [id, missing]), [['tea', SHARDS_FOR_LEVEL[0] - 1]]);
     assert.ok(collection.drawShards(save, 10, data, random).gifts.every(({ skill }) => skill === 'tea'));
     save.kit.skillLv.tea = SKILL_TOP;
-    const had = save.gems;
-    assert.deepEqual([collection.drawShards(save, 1, data, random).reason, save.gems], ['max', had]);
+    const had = save.gems, rich = save.coins, last = collection.drawShards(save, 1, data, random);
+    assert.ok(last.ok && save.gems === had - 60 && last.gifts[0].kind === 'coins' && save.coins === rich + last.gifts[0].amount && last.gifts[0].amount >= collection.drawPrice(save, data));
     let sum = 0;
     save.kit.skillLv = {}; save.gems = 1e9;
     for (let i = 0; i < 400; i++) for (const { count } of collection.drawShards(save, 10, data, random).gifts) sum += count;
@@ -2897,7 +2906,7 @@ function dailyTests() {
 
 function codeTests() {
   const CODE = 'VIP888888';        // the testers' code; the game's source holds its hash only
-  const PACK = { gems: 30000, coins: 1000000, stamina: 500, shards: 13100, cards: 40, pieces: 800, stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50 }, staff: [4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0, 3, 3, 3], level: 60 };
+  const PACK = { gems: 30000, coins: 1000000, stamina: 500, shards: 23900, cards: 40, pieces: 800, stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50 }, staff: [4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0, 3, 3, 3], level: 60 };
   const everyFood = [...new Set(data.STAGE_ORDER.flatMap((id) => data.STAGES[id].recipes.flatMap((recipe) => data.RECIPES[recipe].steps)))], venues = data.STAGE_ORDER;
   const { SKILL_ORDER, LOOK_SLOTS } = powersOf, { MATERIAL_IDS } = staffOf;
   // in the second round of the stall, as a player is after a week or two
@@ -3069,6 +3078,7 @@ function codeTests() {
       assert.deepEqual([res.ok, res.level, res.unlocked, save.gems, heroOf.freePoints(save)], [true, { from: 1, to: PACK.level }, true, PACK.gems, (PACK.level - 1) * heroOf.POINTS_PER_LEVEL]);
       assert.equal(dailyOf.staminaState(save, data, NOON).have, full + PACK.stamina);
       // what the pages read
+      save.coins = 1e9;             // what the last levels of a skill cost besides the shards
       for (const id of SKILL_ORDER) assert.ok(collection.skillInfo(save, id).ready && collection.upgradeSkill(save, id).ok, id);
       for (const id of collection.openIngredients(save, data)) assert.ok(collection.materialInfo(save, id).cards >= 0);
       for (const slot of Object.keys(LOOK_SLOTS)) {
@@ -3160,17 +3170,16 @@ function shopTests() {
   const hired = (save, grade, perk = 'keeper', face = 0) => { const one = { id: save.staff.next++, grade, perk, face, attr: 'charm' }; save.staff.list.push(one); return one; };
   const stocked = (save, count = 999) => { for (const id of staffOf.MATERIAL_IDS) save.stock[id] = count; };
 
-  test('buildings go up for coins and materials, with the 头家 and with staff; what is in the till stays', () => {
+  test('buildings go up for coins, with the 头家 and with staff; what is in the till stays', () => {
     const save = finish(saveAt(1), 'hawker', 1);
     businessOf.openShops(save, data, NOON);
-    save.coins = 1e7;
+    save.coins = 1e9;
     assert.deepEqual(businessOf.improveShop(save, 'hawker', NOON), { ok: false, reason: 'hero', level: 5 });
     save.hero.xp = xpFor(100);
-    assert.deepEqual(businessOf.improveShop(save, 'hawker', NOON), { ok: false, reason: 'stock', missing: [{ id: 'brick', count: 3 }, { id: 'wood', count: 1 }] });
     stocked(save, 10);
     const { till } = businessOf.shopState(save, 'hawker', NOON + 3 * HOUR);
     assert.ok(businessOf.improveShop(save, 'hawker', NOON + 3 * HOUR).ok);
-    assert.deepEqual(save.stock, { brick: 7, wood: 9, tile: 10, neon: 10 });
+    assert.deepEqual([save.stock, save.shops.hawker.fit], [{ brick: 10, wood: 10, tile: 10, neon: 10 }, fitOf.freshFit()], 'materials are for the 装修');
     near(businessOf.shopState(save, 'hawker', NOON + 3 * HOUR).till, till, 1);
     stocked(save);
     let before = 0;
@@ -3397,7 +3406,9 @@ function shopTests() {
       person(grade, 5);
       save.stock.nest = 4;
       assert.deepEqual([staffOf.merge(save, grade).reason, staffOf.mergeable(save).includes(grade)], ['nest', false]);
-      save.stock.nest = 5;
+      save.stock.nest = 5; save.coins = step().coins - 1;
+      assert.deepEqual([staffOf.merge(save, grade), staffOf.mergeable(save).includes(grade)], [{ ok: false, reason: 'coins', missing: 1 }, false]);
+      save.coins = 1e6;
       assert.ok(staffOf.mergeable(save).includes(grade));
       assert.equal(staffOf.merge(save, grade, 1).reason, 'same');          // there is only one of that person
       // the others: those there are fewest of go first, unless somebody else was picked
@@ -3507,21 +3518,18 @@ function shopTests() {
   test('materials are found in the levels of a venue, for its own shop, and brought from errands; each errand once a day, a 跑腿 brings more', () => {
     const save = finish(saveAt(1), 'hawker', 1), random = seededRandom(9);
     save.shops = {};
-    assert.deepEqual(staffOf.findMaterials(save, 'hawker', random, 500), [], 'nothing before a shop trades');
+    assert.deepEqual(fitOf.findMaterials(save, 'hawker', random, 500), [], 'nothing before a shop trades');
     businessOf.openShops(save, data, NOON);
     const minding = save.staff.posts.hawker[0];
     save.staff.posts = {}; save.stock = {};      // nobody there who buys well
-    const found = staffOf.findMaterials(save, 'hawker', random, 4000), count = found.reduce((sum, one) => sum + one.count, 0);
-    assert.deepEqual([found.map(({ id }) => id).sort(), found.every(({ kind, id, count: n }) => kind === 'stock' && save.stock[id] === n)], [['brick', 'wood'], true]);
-    assert.ok(Math.abs(count / 4000 - staffOf.FOUND.chance) < 0.02, `${count} of 4000`);
-    // whose step asks for a 霓虹灯 finds some, and as much of each as it asks for
-    save.shops.hawker.lv = 12; save.stock = {};
-    const steps = staffOf.needsOf(13), many = staffOf.findMaterials(save, 'hawker', random, 6000), share = steps.map(({ id, need }) => (many.find((one) => one.id === id)?.count ?? 0) / need);
+    const found = fitOf.findMaterials(save, 'hawker', random, 4000), count = found.reduce((sum, one) => sum + one.count, 0);
+    assert.deepEqual([found.map(({ id }) => id).sort(), found.every(({ kind, id, count: n }) => kind === 'stock' && save.stock[id] === n)], [['brick', 'neon', 'tile', 'wood'], true]);
+    assert.ok(Math.abs(count / 4000 - fitOf.FOUND.chance) < 0.02, `${count} of 4000`);
+    // as much of each as the next level of the 装修 asks for, what lies in it already counted
+    save.shops.hawker.fit = { lv: 12, in: { brick: 9 }, look: null }; save.stock = {};
+    const steps = fitOf.needsOf(13), many = fitOf.findMaterials(save, 'hawker', random, 6000), share = steps.map(({ id, need }) => ((many.find((one) => one.id === id)?.count ?? 0) + (id === 'brick' ? 9 : 0)) / need);
     assert.ok(Math.max(...share) - Math.min(...share) <= 1.01, JSON.stringify([steps, many]));
-    save.stock = {}; save.shops.hawker.lv = 1;
-    const all = Array.from({ length: 19 }, (_, i) => staffOf.needsOf(i + 2)).flat().reduce((sum, { need }) => sum + need, 0);
-    assert.ok(all > 190 && all < 240, `${all} for one building`);
-    assert.deepEqual(staffOf.needsOf(2).map(({ id }) => id), ['brick', 'wood']);
+    save.stock = {}; save.shops.hawker.fit = fitOf.freshFit();
     // errands
     save.staff.posts = { hawker: [minding] };
     const today = staffOf.errandsToday(save, NOON, 1000), runner = { id: save.staff.next++, grade: 2, perk: 'runner', face: 1, attr: 'craft' };
@@ -3538,6 +3546,154 @@ function shopTests() {
     // eight days: every errand comes up three times
     const week = Array.from({ length: 8 }, (_, d) => staffOf.errandsToday(save, NOON + (d + 1) * DAY).map(({ id }) => id)).flat();
     for (const { id } of staffOf.ERRANDS) assert.equal(week.filter((other) => other === id).length, 3, id);
+  });
+
+  test('装修: materials go in at any time, coins when a level is done; new looks at 5, 10 and 20, the clothes of the 老板 at 15, and no end', () => {
+    const { FIT, SHOP_LOOKS, OWNER_LOOKS, needsOf, coinsFor, fitState, putIn, finishFit, wearShopLook, lookOfShop, looksOf } = fitOf;
+    // it opens on the thirtieth day, and each level asks for more than the one before
+    const save = finish(saveAt(1), 'hawker', 1);
+    assert.equal(fitState(save, 'hawker', NOON), null, 'no shop yet');
+    businessOf.openShops(save, data, NOON);
+    save.since = '2026-01-01';
+    const day = (n) => new Date(2026, 0, n, 12).getTime(), now = day(FIT.from);
+    stocked(save); save.coins = 1e9;
+    assert.deepEqual([fitState(save, 'hawker', day(FIT.from - 1)).opens, putIn(save, 'hawker', day(FIT.from - 1)), finishFit(save, 'hawker', day(FIT.from - 1)).reason], [FIT.from, { ok: false, reason: 'day', day: FIT.from }, 'day']);
+    for (let level = 1; level < 40; level++) for (const [i, { need }] of needsOf(level).entries()) assert.ok(needsOf(level + 1)[i].need >= need && coinsFor('hawker', level + 1) >= coinsFor('hawker', level));
+    // a few of one kind: they are in, some steps are done, the level is not
+    save.stock = { brick: 3 };
+    const put = putIn(save, 'hawker', now);
+    assert.deepEqual([put.ok, put.put, save.stock, finishFit(save, 'hawker', now).reason, putIn(save, 'hawker', now).reason], [true, { brick: 3 }, { brick: 0 }, 'stock', 'stock']);
+    // all of it, with the coins short: the next levels can be filled already, many of them
+    stocked(save); save.coins = 0;
+    stocked(save, 1e6);
+    let filled = 0;
+    while (putIn(save, 'hawker', now).ok) filled++;
+    const sums = Array.from({ length: FIT.ahead }, (_, i) => needsOf(i + 1)).flat().reduce((sum, { id, need }) => ({ ...sum, [id]: (sum[id] ?? 0) + need }), {});
+    assert.deepEqual([filled, save.shops.hawker.fit.in, putIn(save, 'hawker', now).reason], [FIT.ahead, sums, 'full']);
+    assert.deepEqual([fitState(save, 'hawker', now).step, finishFit(save, 'hawker', now)], [5, { ok: false, reason: 'coins', missing: coinsFor('hawker', 1) }]);
+    // no level of the 头家 is asked for; what each level brings
+    save.coins = 1e12; stocked(save, 1e6);
+    const plain = businessOf.shopState(save, 'hawker', NOON).hour, got = [];
+    assert.deepEqual([heroOf.heroLevel(save).level, lookOfShop(save, 'hawker')], [1, 'open']);
+    for (let level = 1; level <= 24; level++) {
+      while (!fitState(save, 'hawker', now).full) assert.ok(putIn(save, 'hawker', now).ok);
+      const hour = businessOf.shopState(save, 'hawker', NOON).hour, res = finishFit(save, 'hawker', now);
+      assert.deepEqual([res.ok, res.level, businessOf.shopState(save, 'hawker', NOON).hour > hour], [true, level, true]);
+      if (res.look || res.outfit) got.push([level, res.look ?? res.outfit]);
+      if (res.look) assert.equal(lookOfShop(save, 'hawker'), res.look, 'the new one is put on at once');
+    }
+    assert.deepEqual(got, [[5, 'grand'], [10, 'rich'], [15, OWNER_LOOKS.hawker], [20, 'royal']]);
+    assert.ok(heroOf.ownsLook(save, OWNER_LOOKS.hawker) && !heroOf.ownsLook(save, OWNER_LOOKS.kopitiam));
+    near(businessOf.shopState(save, 'hawker', NOON).hour / plain, (1.02 + 24 * FIT.share + FIT.wear) / 1.02, 0.02);
+    // any look he has, also the old ones; kept by the save
+    assert.ok(wearShopLook(save, 'hawker', 'grand').ok && !wearShopLook(save, 'kopitiam', 'open').ok && !wearShopLook(save, 'hawker', 'x').ok);
+    const items = new Map(), storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } }, store = saves.createStore(storage);
+    store.save(save);
+    const kept = (shops) => [shops.hawker.lv, shops.hawker.fit.lv, shops.hawker.fit.look, Object.entries(shops.hawker.fit.in).filter(([, n]) => n > 0)];
+    assert.deepEqual([kept(store.load().shops), lookOfShop(store.load(), 'hawker')], [kept(save.shops), 'grand']);
+    // the regular level stays beside it, and a shop from before keeps the look it had
+    assert.deepEqual([businessOf.shopState(save, 'hawker', NOON).level, fitOf.readFit(undefined, 12).lv, fitOf.readFit(undefined, 10).lv, looksOf(5), SHOP_LOOKS.length], [1, 5, 0, ['open', 'grand'], 4]);
+  });
+
+  /* ------------------------------------------------ the events (fests.js) */
+
+  const memory = () => { const items = new Map(); return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, String(value)); }, removeItem: (key) => { items.delete(key); } }; };
+  const midSave = () => { const save = finish(saveAt(20), 'hawker', 2); businessOf.openShops(save, data, NOON); save.coins = 5000; stocked(save, 40); save.stock.jokerS = 0; return save; };
+  const festive = (at = 0, day = 0) => {        // the event at place `at` has run for `day` days; { save, now }
+    const { FEST } = festsOf, save = midSave(), now = new Date(2026, 4, 20, 12).getTime();
+    save.fest = { ...festsOf.freshFest(), from: festsOf.shift(dailyOf.dayOf(now), -(at * FEST.days + day)), n: at };
+    return { save, now };
+  };
+  const DAY_LATER = (now, days) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 12).getTime(); };
+
+  test('活动: the first begins on the eighth day of a player, a week each, 招聘 before 技能 before 建筑, round and round', () => {
+    const { FEST, FESTS, festAt, settleFest, festShown, festState } = festsOf, start = new Date(2026, 2, 3, 12).getTime(), save = saves.defaultSave(), names = [];
+    save.since = dailyOf.dayOf(start);
+    assert.equal(festAt(save, start), null);
+    assert.ok(settleFest(save, data, start));
+    for (let day = 1; day <= 50; day++) {
+      const now = DAY_LATER(start, day - 1); settleFest(save, data, now);
+      const at = festAt(save, now);
+      names.push(at.begun ? FESTS[at.at].id : null);
+      assert.equal(festShown(save, now), day >= FEST.first - FEST.soon, `day ${day}`);
+      assert.ok(at.left > 0 && at.left <= FEST.days * 86400, `day ${day}`);
+    }
+    const week = (id) => Array(7).fill(id);
+    assert.deepEqual(names, [...week(null), ...week('hire'), ...week('skill'), ...week('build'), ...week('hire'), ...week('skill'), ...week('build'), 'hire']);
+    // who has played for longer begins at once; a clock that is put back changes nothing
+    const old = saves.defaultSave(); old.since = '2025-12-01'; settleFest(old, data, start);
+    assert.deepEqual([festAt(old, start).begun, festAt(old, start).at], [true, 0]);
+    settleFest(old, data, DAY_LATER(start, 8)); old.fest.points = 100;
+    settleFest(old, data, start);
+    assert.deepEqual([festState(old, start).at, festState(old, start).points], [1, 100]);
+  });
+
+  test('活动: only what the running event is about counts, and what is taken is what was reached, once', () => {
+    const { STAGES, FESTS, festCount, takeFest, festState, stageGives, roundGives } = festsOf, { save, now } = festive(0), random = seededRandom(3);
+    assert.deepEqual([festCount(save, now, { hire: 3, hireTop: 2, draw: 10, brick: 50, level: 1 }), save.fest.points], [65, 65]);
+    assert.deepEqual([festState(save, now).reached, festState(save, now).waiting, festState(save, now).next], [1, 1, 90]);
+    const had = { hire: save.stock.hire ?? 0, coins: save.coins }, first = takeFest(save, data, now, random);
+    assert.ok(first.ok && save.stock.hire === had.hire + stageGives(0, 0).hire && save.coins > had.coins);
+    assert.equal(takeFest(save, data, now, random).reason, 'none');
+    // a whole round: its five stages and the round itself; of what the NEXT event uses, 福袋券 and the prize
+    save.fest.points = STAGES[0][4];
+    const before = { ...save.stock }, nest = roundGives(0, 0);
+    assert.deepEqual([nest.shardTicket, nest.bagTicket, nest.nest], [50, 5, 5]);
+    assert.equal(festState(save, now).waiting, 5);
+    assert.ok(takeFest(save, data, now, random).ok);
+    for (const id of ['shardTicket', 'bagTicket', 'nest']) assert.equal(save.stock[id] - (before[id] ?? 0), nest[id], id);
+    // all five rounds: one 厨神 to choose, the limited look owned and worn, and twelve of twelve can be had
+    save.fest.points = 5000;
+    const all = takeFest(save, data, now, random);
+    assert.deepEqual([all.ok, all.stars, festState(save, now).waiting, festState(save, now).next, heroOf.ownsLook(save, festsOf.FEST.look)], [true, 1, 0, null, true]);
+    assert.ok(all.gifts.every((gift) => Number.isFinite(gift.count ?? gift.amount ?? 1)));
+    const { one } = festsOf.chooseStar(save, random, 7);
+    assert.deepEqual([one.grade, one.face, save.fest.stars, festsOf.chooseStar(save, random, 7).reason], [4, 7, 0, 'none']);
+    // every stage asks for more, every event gives in each stage and each round what the table promises, in goods the game has
+    STAGES.flat().forEach((need, i, list) => assert.ok(!i || need > list[i - 1]));
+    for (const at of [0, 1, 2]) {
+      for (let i = 0; i < 25; i++) assert.ok(stageGives(at, i).coins > 0 && Object.keys(FESTS[at].stages[Math.floor(i / 5)][i % 5]).every((id) => staffOf.MATERIALS[id]), `${at} ${i}`);
+      for (let i = 0; i < 5; i++) assert.ok(Object.keys(FESTS[at].rounds[i]).every((id) => (FESTS[(at + 1) % 3].counts[id === 'shardTicket' ? 'draw' : id] ?? 0) > 0), 'what the next event uses');
+    }
+  });
+
+  test('活动: what was reached and not taken comes by letter when the event is over; the 积分 stay', () => {
+    const { STAGES, settleFest, giftsIn, stageGives, takeFest, FEST } = festsOf, { save, now } = festive(0, 6), random = seededRandom(3), later = DAY_LATER(now, 1);
+    save.fest.points = STAGES[1][4]; save.fest.score = 130; save.mail.box = [];
+    assert.equal(settleFest(save, data, now), false);
+    assert.ok(settleFest(save, data, later));
+    assert.deepEqual([save.fest.points, save.fest.stages, save.fest.n, save.fest.score, takeFest(save, data, later, random).reason], [0, 0, 1, 130, 'none']);
+    const letter = save.mail.box.find(({ id }) => id === 'fest'), before = { ...save.stock }, coins = save.coins;
+    assert.ok(letter && letter.coins > 0 && letter.gifts.some(({ id, count }) => id === 'jokerA' && count === 1));
+    const store = saves.createStore(memory()); store.save(save);
+    assert.deepEqual([store.load().mail.box, store.load().fest], [save.mail.box, save.fest]);
+    const took = mailOf.takeMail(save, data, later);
+    assert.ok(took.ok !== false && save.stock.shardTicket - (before.shardTicket ?? 0) === 110 && save.stock.jokerA - (before.jokerA ?? 0) === 1 && save.coins - coins >= letter.coins);
+    // a week later nothing is due: no empty letters
+    settleFest(save, data, DAY_LATER(later, 7));
+    assert.equal(save.mail.box.filter(({ id }) => id === 'fest').length, 0);
+    // for the page: every reward can be shown, coins and all
+    assert.deepEqual(giftsIn(save, data, stageGives(0, 0)).map(({ kind }) => kind), ['stock', 'coins', 'stamina']);
+    assert.ok(FEST.days === 7);
+  });
+
+  test('福袋: opened for a 福袋券 it brings 10 积分 for sure, a rare thing now and then; the shop for 积分 counts what it sells', () => {
+    const { LUCK, GOODS, FEST, luckyGift, buyScore, scoreShop } = festsOf, { save, now } = festive(0), random = seededRandom(11), got = {};
+    for (let i = 0; i < 4000; i++) { const gift = luckyGift(save, random), id = gift ? gift.id ?? gift.look ?? 'pieces' : 'none'; got[id] = (got[id] ?? 0) + 1; }
+    assert.equal(save.fest.score, 4000 * LUCK.score);
+    assert.ok(Math.abs(got.none / 4000 - 0.94) < 0.015 && got.jokerA > got.jokerS && got.neon && got.hireTop && got[FEST.look] === 1 && got.pieces, JSON.stringify(got));
+    save.fest.score = 1000;
+    const had = save.stock.jokerS;
+    assert.deepEqual([buyScore(save, now, 'jokerS').ok, save.stock.jokerS, save.fest.score, buyScore(save, now, 'jokerS').reason], [true, had + 1, 0, 'limit']);
+    save.fest.score = 1e6;
+    for (const { id, per } of GOODS) for (let i = id === 'jokerS' ? 1 : 0; i < (per ?? 15); i++) assert.ok(buyScore(save, now, id).ok, id);
+    assert.deepEqual(scoreShop(save, now).filter(({ left }) => left === 0).map(({ id }) => id).sort(), ['jokerS', 'look', 'ticket']);
+    // the next time round it is all there again
+    assert.ok(scoreShop(save, DAY_LATER(now, 3 * FEST.days)).every(({ left }) => left !== 0));
+    // the free bags of the first days bring none
+    const free = midSave(); free.fest = { ...festsOf.freshFest(), from: '2026-01-01' }; free.stock.bagTicket = 0;
+    collection.openBags(free, 10, data, random, { free: true });
+    assert.equal(free.fest.score, 0);
   });
 
   test('a shop that traded before all its levels were done closes again, and its staff are free', () => {
@@ -3604,6 +3760,7 @@ function liveFor(days) {
       for (let id = seat(); id; id = seat()) { const best = staffOf.freeStaff(save).filter((one) => !staffOf.twinIn(save, id, one.face)).sort((a, b) => b.grade - a.grade)[0]; if (!best || !staffOf.post(save, id, best.id, businessOf.shopState(save, id, evening).level).ok) break; }
     }
     for (const id of [...data.STAGE_ORDER].reverse()) while (businessOf.improveShop(save, id, evening).ok);
+    for (const id of open) { while (fitOf.putIn(save, id, evening).ok); while (fitOf.finishFit(save, id, evening).ok); }
     // the bags he has tickets for; what is left goes into staff, but for the next step of a building that only waits for coins
     const waiting = open.map((id) => businessOf.shopState(save, id, evening).next).filter((next) => next?.ready).map(({ cost }) => cost), keep = waiting.length ? Math.min(...waiting) : 0;
     let bags = 0, hires = 0;
@@ -4623,7 +4780,7 @@ function calibrationTests(careers, later) {
 /* -------------------------------------------------------------------- main */
 
 async function loadAll() {
-  globalThis.location ??= { search: '?debug=1&show=court,guide' };     // what waits for its day (upcoming.js) is tested too
+  globalThis.location ??= { search: '?debug=1&show=court,guide,fests' };     // what waits for its day (upcoming.js) is tested too
   data = await load('data.js');
   ({ createSim, levelVariants, variantSequences, dishIngredients } = await load('sim.js'));
   saves = await load('save.js');
@@ -4641,6 +4798,8 @@ async function loadAll() {
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');
   staffOf = await load('staff.js');
+  fitOf = await load('fitout.js');
+  festsOf = await load('fests.js');
   grandmaOf = await load('grandma.js');
   lifeOf = await load('../life.js');
   gemsOf = await load('gems.js');

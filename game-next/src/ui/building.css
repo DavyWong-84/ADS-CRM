@@ -1,0 +1,40 @@
+/* 建筑 (building.js): the shop on its ground above, what can be done with it below */
+.nb .nt-chips { padding: 0 12px; margin-bottom: 0; position: relative; z-index: 3; justify-content: center; }
+.nb > .nt-in > .nt-top h1 { color: #fff; text-shadow: var(--ink); }
+.nt.nb .nt-chips button:not(.is-on) { background: #fff; }
+.nb-stage { flex: 1; min-height: 0; position: relative; }
+.nb-stage > .nh-street { top: 50%; }
+.nb-stage__hit { position: absolute; inset: 0; width: 100%; cursor: default; }
+.nb-stage__pic { position: absolute; inset: 2px 0 0; }
+.nb-stage__pic > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 78%; filter: drop-shadow(0 8px 7px rgba(50, 60, 50, .28)); }
+.nb-hour { position: absolute; left: 12px; top: 8px; z-index: 2; display: flex; align-items: center; gap: 3px; font-size: 12px; color: #fff; text-shadow: var(--ink); }
+.nb-hour > i { width: 22px; height: 22px; } .nb-hour b { font-size: 16px; }
+.nb .nb-decor { position: absolute; right: 8px; top: 2px; z-index: 2; }
+.nb-tried { position: absolute; left: 50%; bottom: 6px; z-index: 2; translate: -50% 0; font-size: 17px; white-space: nowrap; color: #fff; text-shadow: var(--ink); }
+.nb-looks { flex: none; position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 12px 8px; }
+.nt .nb-looks button { background: #fff; height: 70px; padding: 2px 1px 3px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; box-shadow: 0 0 0 1px var(--n-line), 0 2px 6px rgba(90, 60, 30, .14); }
+.nb-looks img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.nb-looks small { display: flex; align-items: center; gap: 1px; height: 15px; line-height: 15px; white-space: nowrap; color: #6E6052; }
+.nb-looks .is-on { box-shadow: 0 0 0 2px var(--n-red), 0 2px 6px rgba(90, 60, 30, .14); } .nb-looks .is-on small { color: var(--n-red); font-weight: 700; }
+.nt .nb-looks .is-shut { background: #F5EEE1; } .nb-looks .is-shut img { opacity: .55; }
+.nb-rows { flex: none; position: relative; z-index: 2; width: auto; margin: 0 12px 14px; }
+.nb-rows > li:not(.nb-fit) { height: 54px; }
+.nb-rows .nt-text .nt-bar { flex: none; margin: 3px 0 2px; }
+.nb-rows .nt-text > b small { display: inline-flex; gap: 4px; }
+.nb-rows .nt-btn { min-width: 84px; }
+.nb-rows .is-shut .nt-pic { filter: grayscale(1); opacity: .6; }
+.nt-rows > .nb-fit { display: block; padding-bottom: 8px; }
+.nb-fit__top { display: flex; align-items: center; gap: 10px; height: 44px; }
+.nb-steps { display: grid; grid-template-columns: repeat(5, 1fr); margin: 5px 0 6px; list-style: none; }
+.nb-steps li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; line-height: 13px; color: var(--n-faint); }
+.nb-steps li + li::before { content: ''; position: absolute; right: calc(50% + 11px); left: calc(-50% + 11px); top: 9px; height: 3px; border-radius: 2px; background: #E9DFCD; }
+.nb-steps i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #EDE4D4; color: #A3957F; font: 700 11px/1 var(--n-font); }
+.nb-steps i svg, .nb-steps i .tk-glyph { width: 13px; height: 13px; }
+.nb-steps .is-done { color: var(--n-green); } .nb-steps .is-done i { background: linear-gradient(#53C78F, #2FA36D); color: #fff; } .nb-steps .is-done + li::before { background: #53C78F !important; }
+.nb-steps .is-now { color: var(--n-ink); font-weight: 700; } .nb-steps .is-now i { background: linear-gradient(#FFCF55, #F5B21E); color: #5A3214; }
+.nb-mats { display: flex; align-items: center; gap: 6px; }
+.nb-mats > span { flex: 1; height: 28px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 9px; background: var(--n-bg); font-size: 12px; }
+.nb-mats > span > i { width: 22px; height: 22px; } .nb-mats > .is-full b { color: var(--n-green); }
+.nb-soon { flex: none; position: relative; z-index: 2; margin: 0 12px 16px; padding: 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+.nb-soon .nt-bar { flex: none; width: 100%; }
+@media (max-height: 640px) { .nt .nb-looks button { height: 56px; } .nb-rows > li:not(.nb-fit) { height: 46px; min-height: 46px; } .nb-fit__top { height: 38px; } .nb-rows { margin-bottom: 12px; } }

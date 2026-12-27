@@ -30,7 +30,7 @@ export function createMyShop(ctx) {
       const place = (one) => { const { version } = decorState(save, one); return h('button', { class: 'nq-place tk-on' + (one === slot ? ' is-on' : '') + (version === null ? ' is-shut' : ''), type: 'button', onclick: () => show('myshop', { stageId: id, slotId: one === slot ? null : one.id }) }, picture(one.id, shownVersion(save, one) ?? 0), h('span', null, DECOR_NAMES[one.id].kind)); };
       const got = slots.filter((one) => decorState(save, one).version !== null).length;
       shop.put([
-        top(t('装饰'), { back: () => on.toMap(id), about: () => [h('p', null, t('第一轮每过 3 关，店里多一样东西。')), h('p', null, t('这 3 关的星星越多，能用的款式越好。')), h('p', null, t('拿到的款式都是你的，随时换。'))], right: h('span', { class: 'nt-tag' }, `${got}/${slots.length}`) }),
+        top(t('装饰'), { back: () => ctx.turnTo('building', { stageId: id }), about: () => [h('p', null, t('第一轮每过 3 关，店里多一样东西。')), h('p', null, t('这 3 关的星星越多，能用的款式越好。')), h('p', null, t('拿到的款式都是你的，随时换。'))], right: h('span', { class: 'nt-tag' }, `${got}/${slots.length}`) }),
         ids.length > 1 && chips(ids.map((one) => ({ id: one, name: data.STAGES[one].name })), id, (one) => show('myshop', { stageId: one })),
         front,
         h('div', { class: 'nt-card nq-places' }, slots.map(place)),
@@ -47,7 +47,7 @@ export function createMyShop(ctx) {
           h('div', { class: 'nq-versions' }, [0, 1, 2].map((version) => h('button', { class: `nt-card nt-g${[1, 2, 4][version]} tk-on` + (version === tried ? ' is-on' : '') + (mine(version) ? '' : ' is-shut'), type: 'button', onclick: () => { if (tried === version) return; tried = version; on.tryDecor(one.id, version); shop.el.classList.add('nt-still'); myshop.render({ stageId: id, slotId: one.id }); } },
             picture(one.id, version), h('b', null, nameOf(one.id, version)), version === hung ? h('small', { class: 'is-now' }, t('现在用的')) : mine(version) ? h('small', null, VERSION_NAMES[version]) : stars(VERSION_STARS[version])))),
           h('div', { class: 'nq-act' }, tried !== null && tried !== hung && mine(tried) ? main(t('换上'), () => on.hangDecor(one.id, tried))
-            : target && (state.version === null || state.next !== null) ? [h('span', null, `${first}～${last}　`, glyph('star'), `${state.stars}/9`), btn(t('去拿星星'), { icon: 'shop', cls: 'is-big', go: () => show('intro', { level: target }) })] : h('span', null, t('最好的一款'))));
+            : target && (state.version === null || state.next !== null) ? h('span', { class: 'nq-need' }, t`第 ${first}～${last} 关的星星`, ' ', glyph('star'), `${state.stars}/9`) : h('span', null, t('最好的一款'))));
       }
     },
     leave() { where = null; front = null; },

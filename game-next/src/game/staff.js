@@ -1,4 +1,4 @@
-// What a venue that trades needs besides coins: building materials (建材) for every step up, and staff
+// What a venue that trades needs besides coins: building materials (建材) for its 装修 (fitout.js), and staff
 // (员工) who mind it. Staff come in five grades, are drawn for coins, can be sent on errands, and ten
 // of one grade become one of the next (the two highest steps also ask for 燕窝). Materials and staff begin with the first venue that
 // trades, that is after the 30 levels of the first venue: nothing of this shows before. Pure functions on
@@ -9,7 +9,7 @@
 //                  sent: { day: '', week: '' } }      sent: the last letters of the 厨神 who send something (mail.js)
 // Nothing here costs real money; every price is in coins.
 import { meet } from './portrait.js';
-import { LEGEND } from './balance.js';
+import { LEGEND, PRICES } from './balance.js';
 import { t } from '../lang/lang.js';
 import { CREW_SHOWN } from '../upcoming.js';
 
@@ -24,12 +24,12 @@ function byWeight(entries, random) {
 
 /* -------------------------------------------------------------- materials */
 
-/** In the order they come into use: `from` is the building level whose step first asks for it. */
+/** `from` null: no building asks for it. What they are for: fitout.js. */
 export const MATERIALS = {
-  brick: { name: '砖头', from: 2 },
-  wood: { name: '木料', from: 2 },
-  tile: { name: '瓦片', from: 6 },
-  neon: { name: '霓虹灯', from: 11 },
+  brick: { name: '砖头', from: 1 },
+  wood: { name: '木料', from: 1 },
+  tile: { name: '瓦片', from: 1 },
+  neon: { name: '霓虹灯', from: 1 },
   // 升级食材: no building asks for it. It is what the ten 师傅 (名厨) need besides themselves to become one
   // 名厨 (厨神), and comes from two places only: one of the errands, and the last chest of the week.
   nest: { name: '燕窝', from: null },
@@ -43,28 +43,12 @@ export const MATERIALS = {
   bagTicket: { name: '福袋券', from: null },                    // powers.js BAG; from the chests of the day and the week
   shardTicket: { name: '技能碎片券', from: null },               // powers.js SHARD_DRAW; from the last chest of a day and 美食中心
 };
-const SHOP_TOP = 20;                                             // business.js SHOP_MAX
 export const MATERIAL_IDS = Object.keys(MATERIALS).filter((id) => MATERIALS[id].from !== null);
+/** Points of a building material: how much it does for a level of 装修, and what it is worth in 建筑节 (fests.js). */
+export const WORTH = { brick: 1, wood: 2, tile: 4, neon: 20 };
 /** Ten in one go cost a tenth less, whatever is drawn: bags, staff or materials. */
 export const MANY = 10;
 export const dealOf = (price, count) => (count >= MANY / 2 ? Math.round(price * count * 0.9) : price * count);
-
-/** What the step up TO `level` (2 to 20) asks for, whatever the venue: 216 things for all 19 steps of one building. */
-export function needsOf(level) {
-  const needs = {
-    brick: 2 + Math.round(level * 0.4),
-    wood: 1 + Math.round(level * 0.18),
-    tile: level >= 6 ? 1 + Math.round((level - 6) * 0.15) : 0,
-    neon: [11, 13, 15, 16, 18, 20].includes(level) ? 1 : 0,
-  };
-  return MATERIAL_IDS.filter((id) => needs[id] > 0).map((id) => ({ id, need: needs[id] }));
-}
-
-/**
- * Materials are found in the levels of a venue, whoever plays them, the player or a sweep: `chance` for each time a level is won. It is what the shop
- * of that same venue lacks most for its next step, so who wants to build a shop goes to its levels. The rest comes from errands and chests.
- */
-export const FOUND = { chance: 0.08 };
 
 export const stockOf = (save, id) => save.stock[id] ?? 0;
 export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) + count; }
@@ -271,7 +255,8 @@ export function mergeState(save) {
   return MERGE.nest.map((need, grade) => {
     const have = free.filter((one) => one.grade === grade).length, people = MERGE.people[grade], alike = MERGE.same[grade], most = risers(save, grade)[0]?.ones.length ?? 0;
     const joker = MERGE.joker[grade] ? stockOf(save, MERGE.joker[grade]) : null, help = joker > 0 && most > 0 ? 1 : 0;
-    return { grade, have, need: people, same: alike ? { have: most, need: alike } : null, nest: need ? { have: nest, need } : null, joker, ready: have + help >= people && most + help >= alike && nest >= need };
+    const coins = PRICES.merge[grade];
+    return { grade, have, need: people, same: alike ? { have: most, need: alike } : null, nest: need ? { have: nest, need } : null, coins, joker, ready: have + help >= people && most + help >= alike && nest >= need && save.coins >= coins };
   });
 }
 export const mergeable = (save) => mergeState(save).filter(({ ready }) => ready).map(({ grade }) => grade);
@@ -305,6 +290,8 @@ export function merge(save, grade, face, picked, card = false, lead = null) {
   const given = [...alike, ...any];
   if (!full) return { ok: false, reason: 'same' };
   if (step.nest && step.nest.have < step.nest.need) return { ok: false, reason: 'nest' };
+  if (save.coins < step.coins) return { ok: false, reason: 'coins', missing: step.coins - save.coins };
+  save.coins -= step.coins;
   save.staff.list = save.staff.list.filter((one) => !given.includes(one));
   if (step.nest) addStock(save, 'nest', -step.nest.need);
   if (card) addStock(save, MERGE.joker[grade], -1);
@@ -312,7 +299,7 @@ export function merge(save, grade, face, picked, card = false, lead = null) {
   // what he has learned for 外卖守店 (guard.js) stays, and what the best of them had learned is never lost
   if (most > 0) one.gx = most;
   if (given[0].gp) one.gp = given[0].gp;
-  return { ok: true, one };
+  return { ok: true, one, price: step.coins };
 }
 
 /**
@@ -324,7 +311,7 @@ export function merge(save, grade, face, picked, card = false, lead = null) {
 export function starState(save, id, picks = []) {
   const one = member(save, id);
   if (!one || one.grade < LEGEND_FROM) return null;
-  const up = one.up ?? 0, need = STARS.steps[up] ?? null, cards = stockOf(save, STARS.joker), base = { up, most: STARS.most, need, cards };
+  const up = one.up ?? 0, need = STARS.steps[up] ?? null, cards = stockOf(save, STARS.joker), base = { up, most: STARS.most, need, cards, coins: need ? PRICES.star * (up + 1) : 0 };
   if (!need) return { ...base, seats: [], others: [], full: false };
   const why = (other) => { const at = whereabouts(save, other.id); return at ? (at.post ? 'post' : 'job') : other.up ? 'up' : other.lock ? 'lock' : null; };
   const others = save.staff.list.filter((other) => other.id !== id && other.grade === one.grade).map((other) => ({ one: other, why: why(other) }));
@@ -354,18 +341,20 @@ export function starFill(save, id, picks = []) {
   return out;
 }
 /** Whether one tap would do for the next star. */
-export const starReady = (save, id) => !!starState(save, id, starFill(save, id))?.full;
+export const starReady = (save, id) => { const state = starState(save, id, starFill(save, id)); return !!state?.full && save.coins >= state.coins; };
 /** One star more, for sure. What the best of those who go had learned for 外卖守店 is never lost. */
 export function starUp(save, id, picks) {
   const one = member(save, id), state = starState(save, id, picks);
   if (!state?.need) return { ok: false, reason: state ? 'most' : 'grade' };
   if (!state.full) return { ok: false, reason: 'few' };
+  if (save.coins < state.coins) return { ok: false, reason: 'coins', missing: state.coins - save.coins };
+  save.coins -= state.coins;
   const given = state.seats.map(({ who }) => who).filter(Boolean), most = Math.max(0, ...given.map(({ gx = 0 }) => gx));
   if (state.seats.some(({ card }) => card)) addStock(save, STARS.joker, -1);
   save.staff.list = save.staff.list.filter((other) => !given.includes(other));
   if (most > (one.gx ?? 0)) one.gx = most;
   one.up = state.up + 1;
-  return { ok: true, one, from: state.up };
+  return { ok: true, one, from: state.up, price: state.coins };
 }
 /** The padlock on somebody: as long as it is on, nobody rises by him. */
 export function lockMember(save, id, on) {
@@ -432,19 +421,6 @@ export function welcome(save, stageId) {
 export function sendHome(save, stageId) { delete save.staff.posts[stageId]; }
 
 /* ------------------------------------------------------- found in a level */
-
-/** What `times` won levels of a venue hold: [{ kind: 'stock', id, count }], booked. Nothing before the first shop trades. A 采购 may find one more. */
-export function findMaterials(save, stageId, random, times = 1) {
-  if (!Object.keys(save.shops).length) return [];
-  const found = {};
-  for (let i = 0; i < times; i++) {
-    if (random() >= FOUND.chance) continue;
-    const level = save.shops[stageId]?.lv ?? 1, needs = needsOf(Math.min(SHOP_TOP, level + 1)), { id } = needs.reduce((best, one) => (stockOf(save, one.id) / one.need < stockOf(save, best.id) / best.need ? one : best)), count = random() < buyerLuck(save) ? 2 : 1;
-    addStock(save, id, count);
-    found[id] = (found[id] ?? 0) + count;
-  }
-  return Object.entries(found).map(([id, count]) => ({ kind: 'stock', id, count }));
-}
 
 /* ---------------------------------------------------------------- errands */
 

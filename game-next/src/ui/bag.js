@@ -18,7 +18,7 @@ export function createBag({ data, icons, plus, show, turnTo }) {
   const things = (save) => [
     ...[['hireTop', 'fine'], ['hire', 'staff'], ['shardTicket', 'skill'], ['bagTicket', 'bag']].map(([id, kind]) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id), use: kind === 'bag' ? t('抽 1 个福袋，存多久都可以') : kind === 'skill' ? t('抽 1 次技能碎片，存多久都可以') : t('抽 1 位员工，存多久都可以'), go: ['draw', { kind }] })),
     ...[...MATERIAL_IDS, 'nest', 'jokerA', 'jokerS'].map((id) => ({ id, icon: () => stockIcon(id), name: MATERIALS[id].name, count: stockOf(save, id),
-      ...(MATERIAL_IDS.includes(id) ? { use: t('升级店面用的'), go: ['home', {}] } : { use: id === 'jokerS' ? t('S 级升星时顶 1 张') : t('员工升 A 级、S 级用的'), go: ['staff', { tab: 'merge' }] }) })),
+      ...(MATERIAL_IDS.includes(id) ? { use: t('装修店铺用的'), go: ['building', {}] } : { use: id === 'jokerS' ? t('S 级升星时顶 1 张') : t('员工升 A 级、S 级用的'), go: ['staff', { tab: 'merge' }] }) })),
     ...SKILL_ORDER.map((id) => ({ id, icon: () => shardIcon(id), name: t`${SKILLS[id].short}碎片`, count: save.kit.shards[id] ?? 0, use: t`升级技能「${SKILLS[id].name}」用的`, go: ['hero', { skill: id }] })),
     ...Object.keys(LOOK_SLOTS).map((slot) => ({ id: slot, icon: () => pieceIcon(slot), name: LOOK_SLOTS[slot].piece, count: save.kit.pieces[slot] ?? 0, use: slot === 'wok' ? t('升级镬用的') : t('升级衣服用的'), go: ['hero', { slot }] })),
     ...Object.entries(save.kit.cards).map(([id, count]) => ({ id: 'card:' + id, icon: () => ingredientIcon(data, icons, id), name: t`${ingredientName(data, id)}卡`, count, use: t('大客人留下的，合成更好的食材用'), go: ['kitchen', { tab: 'food' }] })),

@@ -612,9 +612,8 @@ function animate(root, rig) {
  */
 export function boss(outfit = 'singlet', who = 'chen') {
   const id = Object.hasOwn(PERSONS, who) ? who : 'chen', p = { id, ...PERSONS[id] };
-  const look = outfit === 'singlet' ? p.start : OUTFITS[outfit];
-  if (!look) throw new Error('looks: unknown outfit ' + outfit);
-  const rig = buildBoss(outfit, look, p);
+  const known = outfit === 'singlet' || Object.hasOwn(OUTFITS, outfit) ? outfit : 'apron', look = known === 'singlet' ? p.start : OUTFITS[known];      // the limited clothes are pictures only (assets/hero)
+  const rig = buildBoss(known, look, p);
   const root = bake(group([rig.fig], null, `boss-${id}-${outfit}`));
   root.userData.type = 'boss';
   root.userData.outfit = outfit;
