@@ -1187,7 +1187,7 @@ const EMPTY_LIFE = {
   decor: {},
   hero: { who: null, xp: 0, spent: {}, talent: 1, face: null }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} }, mail: { day: '', at: 0, over: 0, box: [] },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 90,
-  since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+  since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, pace: 2, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [] },
 };
 
@@ -1262,7 +1262,7 @@ function saveTests() {
       kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1, face: null }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0, runs: {} }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
       gifts: 3, shops: { hawker: { lv: 2, at: 5 } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
-      since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+      since: '', delivery: { tickets: 0, day: '', done: 0, best: 0, pace: 2, cooks: [], riders: [], promo: {}, rating: 4.5 }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' }, met: [] },
     });
   });
@@ -4329,6 +4329,25 @@ function deliveryRun({ level, seed, grade = Math.min(4, Math.floor((level - 1) /
   return { ...shift.result(), ...seen, centre, shift };
 }
 
+// Hands of a certain speed: whatever can be done next is done `react` seconds after it could be.
+function handsRun({ level, seed, react }) {
+  const { createShift, centreOf, promoFor, RANKS, DELIVERY } = deliveryOf, centre = centreOf({ delivery: { done: RANKS[level - 1].from } }), grade = Math.min(4, Math.floor((level - 1) / 2.5));
+  const one = (i) => ({ id: i + 1, grade, perk: null, face: i }), team = { cooks: Array.from({ length: centre.cooks }, (_, i) => one(i)), riders: Array.from({ length: centre.riders }, (_, i) => one(i + 5)) };
+  const dishes = ['ckt', 'hokkien', 'ohchien', 'carrotcake'].map((id) => ({ id, price: data.RECIPES[id].price, time: DELIVERY.cook.base + DELIVERY.cook.step * data.RECIPES[id].steps.length }));
+  const shift = createShift({ dishes, team, centre, seed: seed * 7919, promo: promoFor(level, null) }), { state } = shift, events = [], dt = 0.05;
+  let due = react, taps = 0, idle = 0, since = 0;
+  while (!state.over) {
+    events.push(...shift.step(dt));
+    const inside = state.orders.filter((order) => order.state !== 'out'), ready = inside.filter((order) => order.state === 'ready').length, rider = state.riders.findIndex(({ trip, away }) => !trip && !away), home = ready > 2 ? state.riders.findIndex(({ away }) => away) : -1;
+    const room = state.offers.length > 0 && inside.length < DELIVERY.shelf;
+    if (!room && !(ready && rider >= 0) && home < 0) { since += dt; if (state.time < DELIVERY.seconds - DELIVERY.last) idle = Math.max(idle, since); continue; }
+    since = 0;
+    if ((due -= dt) > 0) continue;
+    due = react; taps++;
+    if (ready && rider >= 0) shift.send(rider); else if (room) shift.accept([...state.offers].sort((a, b) => b.pay / b.limit - a.pay / a.limit)[0].id); else shift.call(home);
+  }
+  return { ...shift.result(), events, idle, every: state.time / taps };
+}
 function deliveryTests() {
   const { DELIVERY, PAY, PROMOS, PROMO_ORDER, RANKS, OPENS, COSTS, WEATHER } = deliveryOf, sum = (bill, keys) => keys.reduce((all, key) => all + bill[key], 0);
 
@@ -4384,7 +4403,7 @@ function deliveryTests() {
 
   test('外卖中心: places are filled by the best, nobody twice, nobody who is on an errand, helpers for the rest', () => {
     const save = saves.defaultSave();
-    save.delivery.done = 1400;
+    save.delivery.done = 2800;
     assert.ok(Object.values(deliveryOf.teamOf(save)).flat().every(({ temp }) => temp));
     save.staff.list = [0, 1, 2, 3, 4].map((i) => ({ id: i + 1, face: i, grade: i, perk: 'keeper', attr: 'craft' }));
     const ids = () => Object.values(deliveryOf.teamOf(save)).flat().filter(({ temp }) => !temp).map(({ id }) => id);
@@ -4406,7 +4425,7 @@ function deliveryTests() {
     for (let level = 1; level <= RANKS.length; level++) {
       const run = deliveryRun({ level, seed: level }), again = deliveryRun({ level, seed: level });
       assert.deepEqual(run.events, again.events);
-      near(run.net, Math.max(0, run.food - sum(run, COSTS) - run.refund - run.called), 0.03, `level ${level}`);
+      near(run.net, Math.max(0, run.food - sum(run, COSTS) - run.refund - run.called + run.bonus), 0.03, `level ${level}`);
       assert.ok(run.net < run.counter, `level ${level}`);
       assert.equal(run.orders, run.events.filter(({ type }) => type === 'brought' || type === 'lost').length);
       assert.ok(run.offers <= run.centre.offers && run.most <= DELIVERY.shelf);
@@ -4423,9 +4442,32 @@ function deliveryTests() {
     });
     if (process.argv.includes('--suggest')) rows.forEach((row, i) => console.log(`  外卖中心 ${i + 1}: ${row.orders.toFixed(1)} orders, ${(row.late * 100).toFixed(1)} % late, RM ${row.net.toFixed(0)} = ${(row.part * 100).toFixed(0)} % of the counter`));
     assert.ok(rows[0].late < 0.02 && rows[1].late < 0.04, 'the first two levels');
-    rows.forEach(({ late, part }, i) => { assert.ok(late < 0.16, `level ${i + 1}: ${late}`); assert.ok(part > 0.45 && part < 0.9, `level ${i + 1}: ${part}`); });
+    rows.forEach(({ late, part }, i) => { assert.ok(late < 0.16, `level ${i + 1}: ${late}`); assert.ok(part > 0.45 && part < 0.95, `level ${i + 1}: ${part}`); });
     assert.ok(mean(rows.slice(5).map(({ late }) => late)) > mean(rows.slice(0, 3).map(({ late }) => late)));
-    assert.ok(rows.at(-1).net > rows[0].net * 2, 'a big centre earns more than a new one');
+    assert.ok(rows.at(-1).net > rows[0].net * 1.6, 'a big centre earns more than a new one');
+  });
+
+  // quick hands are worth something at every level, and nobody stands about: a tap at least every three seconds
+  test('外卖中心: quick hands earn much more than slow ones, and there is always something to do', () => {
+    for (const level of [1, 3, 6, 10]) {
+      const [fast, slow] = [0.8, 3.2].map((react) => { const runs = Array.from({ length: 10 }, (_, k) => handsRun({ level, seed: k + 1, react })); return { net: mean(runs.map(({ net }) => net)), every: mean(runs.map(({ every }) => every)), idle: Math.max(...runs.map(({ idle }) => idle)), quick: mean(runs.map(({ quick }) => quick)), golds: mean(runs.map(({ golds }) => golds)) }; });
+      assert.ok(fast.net > slow.net * 1.35, `level ${level}: ${fast.net} ${slow.net}`);
+      assert.ok(fast.every < 2.6 && fast.quick > slow.quick * 0.9 && fast.golds >= 1, `level ${level}: ${JSON.stringify(fast)}`);
+      assert.ok(fast.idle < 18, `level ${level}: ${fast.idle} s of nothing`);
+    }
+  });
+
+  test('外卖中心: a 金单 comes after six quick ones, the two of a pair stand in one street, rush hour is announced', () => {
+    let golds = 0, rows = 0, pairs = 0, rushes = 0;
+    for (let seed = 1; seed <= 20; seed++) for (const level of [1, 3, 7]) {
+      const { events } = handsRun({ level, seed, react: 0.8 }), kinds = events.filter(({ type }) => type === 'offer').map(({ kind }) => kind);
+      golds += kinds.filter((kind) => kind === 'gold').length; rows += events.filter(({ type }) => type === 'row').length;
+      if (level === 1) assert.ok(kinds.every((kind) => !kind || kind === 'gold'), 'a new centre has ordinary orders only');
+      assert.equal(kinds.filter((kind) => kind === 'pair').length % 2, 0); pairs += kinds.filter((kind) => kind === 'pair').length;
+      const own = events.filter(({ type }) => type === 'rush').length; assert.ok(own >= 1 && own <= 2, `${own}`); rushes += own;
+    }
+    assert.ok(golds > 20 && rows >= golds && rows - golds <= 60, `${golds} of ${rows}`);
+    assert.ok(pairs > 20 && rushes >= 60);
   });
 
   test('外卖中心: rain keeps riders at home, never all of them; a subsidy or RM3 brings them', () => {
@@ -4700,6 +4742,11 @@ async function main() {
   if (process.argv.includes('--boss')) {      // only the big guests, for tuning them: won, how content at the end, lost customers, seconds
     lifeTest();
     bossTable();
+    return;
+  }
+  if (process.argv.includes('--delivery')) {  // only 外卖中心
+    deliveryTests();
+    console.log(`${outcome.passed ?? '?'} passed, ${outcome.failed.length} failed`, outcome.failed.map((one) => one.stack ?? one.error?.stack ?? JSON.stringify(one)).join('\n'));
     return;
   }
   if (process.argv.includes('--court')) {     // only 美食中心, for tuning it

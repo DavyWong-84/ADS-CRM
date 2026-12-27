@@ -24,7 +24,7 @@ const percent = (share) => `${Math.round(share * 1000) / 10}%`;
 
 /** @param {object} ctx as for createMenus, */
 export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSave, plus }) {
-  const rules = plus.delivery, { DELIVERY, PAY, PROMOS, PROMO_ORDER, WEATHER, EVENTS, OPENS, COOKS, RIDERS, BOX, CALL_RM, MAP, SHOP } = rules;
+  const rules = plus.delivery, { DELIVERY, KINDS, PAY, PROMOS, PROMO_ORDER, WEATHER, EVENTS, OPENS, COOKS, RIDERS, BOX, CALL_RM, MAP, SHOP } = rules;
   const { GRADES } = plus.staff, nameOf = (one) => (one.temp ? t('临时工') : plus.staff.staffName(one));
   const pictureOf = (id) => dishIcon(data, icons, plainDish(id));
   const image = (name, cls = '') => h('img', { class: cls, src: `${PIC}${name}.webp`, alt: '', draggable: 'false' });
@@ -36,7 +36,9 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
   /* ----------------------------------------------------------------- lobby */
 
   const about = () => [
-    t('接单 → 厨房煮好 → 点骑手送出去。越早送到，骑手小费越多；迟到赔一半。'),
+    t('接单 → 厨房煮好 → 点骑手送出去。手脚越快，单子来得越多；迟到赔一半。'),
+    t`「神速」多拿 ${percent(DELIVERY.quick.more)}；中间没有迟到，每 ${DELIVERY.quick.row} 个神速就来一张金单。`,
+    t`准时送到：金单多拿 ${percent(KINDS.gold.more)}，急单多拿 ${percent(KINDS.hurry.more)}；顺路单两袋一起送，多拿 ${percent(KINDS.pair.more)}。`,
     t`外卖价比店里贵 ${percent(PAY.markup - 1)}，平台抽成、税、广告、补贴都从里面扣，所以到手常常比店里卖还少。`,
     t`每天送 ${rules.ticketState(getSave(), on.now()).day} 张外卖券，开一档用 1 张。`,
     t('外卖中心每升一级，开放一样新东西。'),
@@ -127,19 +129,20 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
     svg.setAttribute('class', 'dlv-ways');
     el = {
       time: h('b'), money: h('b'), sky: h('div', { class: 'dlv-sky' }), ways: svg, pins: h('div', { class: 'dlv-pins' }), pops: h('div', { class: 'dlv-pops', 'aria-hidden': 'true' }),
+      row: h('div', { class: 'dlv-row', 'aria-hidden': 'true' }, h('span', null, t('神速')), Array.from({ length: DELIVERY.quick.row }, () => h('i')), sign('bag')),
       jam: h('div', { class: 'dlv-jam', hidden: true }), banner: h('div', { class: 'dlv-banner', hidden: true }), hand: h('i', { class: 'dlv-hand', hidden: true }, glyph('hand')),
       offers: h('div', { class: 'dlv-offers', style: { '--most': run.centre.offers } }), bags: h('div', { class: 'dlv-bags', style: { '--bags': DELIVERY.shelf } }), riders: h('div', { class: 'dlv-riders', style: { '--riders': state.riders.length } }),
       movers: state.riders.map((_, i) => h('i', { class: 'dlv-mover', style: { 'background-image': `url("${PIC}riders.webp")` } })),
     };
     el.town = h('div', { class: 'dlv-town' }, image('map', 'dlv-town__pic'), el.jam, el.ways, h('div', { class: 'dlv-movers' }, el.movers), el.pins, el.pops);
-    el.map = h('div', { class: 'dlv-map' }, h('div', { class: 'dlv-map__back', style: { 'background-image': `url("${PIC}map.webp")` } }), el.town, h('i', { class: 'dlv-rain' }), h('i', { class: 'dlv-dark' }), el.banner);
+    el.map = h('div', { class: 'dlv-map' }, h('div', { class: 'dlv-map__back', style: { 'background-image': `url("${PIC}map.webp")` } }), el.town, h('i', { class: 'dlv-rain' }), h('i', { class: 'dlv-dark' }), el.row, el.banner);
     windowed(null);
     page.el.className = 'nt dlv is-run';
     inside.className = 'dlv-in';
     inside.replaceChildren(
       el.map,
       h('header', { class: 'dlv-top' }, h('div', { class: 'dlv-time' }, glyph('clock'), el.time), h('div', { class: 'dlv-money' }, h('small', null, 'RM'), el.money), el.sky, h('button', { class: 'dlv-stop tk-on', type: 'button', 'aria-label': t('暂停'), onclick: pause }, glyph('pause'))),
-      h('div', { class: 'dlv-desk' + (state.riders.length > 2 ? ' has-crew' : '') }, el.offers, el.bags, el.riders, el.hand));
+      el.desk = h('div', { class: 'dlv-desk' + (state.riders.length > 2 ? ' has-crew' : '') }, el.offers, el.bags, el.riders, el.hand));
     run.keyed = { pins: new Map(), offers: new Map(), bags: new Map(), riders: [] };
     el.offers.replaceChildren(...Array.from({ length: run.centre.offers }, () => h('div', { class: 'dlv-slot' })));
     el.riders.replaceChildren(...state.riders.map((rider, i) => {
@@ -203,12 +206,15 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
     set(el.time, clock(shift.left()));
     el.time.classList.toggle('is-soon', shift.left() < 20 && !state.waiting);
     set(el.money, ringgit(Math.max(0, state.money)));
+    el.time.parentElement.classList.toggle('is-rush', state.rush);
+    el.desk.classList.toggle('is-rush', state.rush);
+    [...el.row.children].forEach((pip, i) => { if (pip.localName === 'i' && i <= DELIVERY.quick.row) pip.classList.toggle('is-on', i <= state.row); });
     const next = shift.skies()[1];
     if (next) set(run.skyLeft, String(Math.ceil(state.sky.left)));
 
     // new orders keep their place on the counter until they are taken or gone
     const slots = [...el.offers.children];
-    for (const [id, card] of keyed.offers) if (!state.offers.some((one) => one.id === id)) { keyed.offers.delete(id); card.slot.replaceChildren(); card.slot.classList.remove('is-full', 'is-big', 'is-poor'); }
+    for (const [id, card] of keyed.offers) if (!state.offers.some((one) => one.id === id)) { keyed.offers.delete(id); card.slot.replaceChildren(); card.slot.className = 'dlv-slot'; }
     for (const order of state.offers) {
       let card = keyed.offers.get(order.id);
       if (!card) {
@@ -218,8 +224,9 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
         slot.classList.add('is-full');
         slot.classList.toggle('is-big', order.big);
         slot.classList.toggle('is-poor', order.pay < 1);
+        if (order.kind) slot.classList.add(`is-${order.kind}`);
         slot.replaceChildren(h('button', { class: 'dlv-offer tk-on', type: 'button', 'aria-label': t`接单：${order.spot.name}`, onclick: () => take(order.id) },
-          h('span', { class: 'dlv-offer__wait' }, card.bar), h('i', { class: 'dlv-no' }, String(order.no)), h('span', { class: 'dlv-offer__pic' }, pictureOf(order.dishes[0].id), order.dishes.length > 1 && h('b', null, `×${order.dishes.length}`)),
+          h('span', { class: 'dlv-offer__wait' }, card.bar), h('i', { class: 'dlv-no' }, String(order.no)), order.kind && h('i', { class: 'dlv-kind' }, KINDS[order.kind].name), h('span', { class: 'dlv-offer__pic' }, pictureOf(order.dishes[0].id), order.dishes.length > 1 && h('b', null, `×${order.dishes.length}`)),
           h('span', { class: 'dlv-offer__spot', style: fitted(order.spot.name) }, order.spot.name), h('span', { class: 'dlv-offer__pay' }, h('small', null, 'RM'), order.pay.toFixed(1)), h('em', null, t('接单'))));
         keyed.offers.set(order.id, card);
       }
@@ -244,6 +251,7 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
       const cook = jobs[0]?.who ?? null;
       if (bag.cook !== cook) { bag.cook = cook; bag.who.replaceChildren(...(cook ? [face(cook, 22)] : [])); }
       set(bag.left, order.left >= 0 ? `${Math.ceil(order.left)}"` : t('迟了'));
+      if (order.kind) bag.el.classList.add(`is-${order.kind}`);
       bag.el.classList.toggle('is-ready', order.state === 'ready');
       bag.el.classList.toggle('is-picked', order.state === 'ready' && go.includes(order.id));
       bag.el.classList.toggle('is-soon', order.left < LATE_SOON);
@@ -251,9 +259,10 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
     el.offers.classList.toggle('is-shut', inside_.length >= DELIVERY.shelf);
 
     // riders
+    const stuck = free < 0 && inside_.filter((one) => one.state === 'ready').length > 2;      // nobody to send: the button that calls one lights up
     state.riders.forEach((rider, i) => {
       const node = keyed.riders[i], count = rider.trip || rider.away ? 0 : pickedFor(i).length, open = rider.trip ? rider.trip.legs.filter(({ order }) => order !== null).length : 0;
-      const look = rider.away ? 'away' : rider.trip ? 'out' : count ? 'go' : 'free';
+      const look = rider.away ? (stuck ? 'away is-wanted' : 'away') : rider.trip ? 'out' : count ? 'go' : 'free';
       if (node.look !== look) { node.look = look; node.el.className = `dlv-rider tk-on is-${look}`; }
       set(node.status, rider.away ? t('下雨没来') : rider.trip ? (open ? t`还有 ${open} 单` : t('回来中')) : t`一趟 ${rider.box} 袋`);
       set(node.act, rider.away ? t`请他 RM${CALL_RM}` : rider.trip ? (open ? t('配送中') : t('回店')) : count ? t`送 ${count} 单` : t('空闲'));
@@ -274,7 +283,7 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
         pins.set(order.id, pin);
         el.pins.append(pin);
       }
-      const look = `dlv-pin is-${order.state}` + (order.big ? ' is-big' : '') + (order.state !== 'offer' && order.left < LATE_SOON ? ' is-soon' : '') + (go.includes(order.id) ? ' is-picked' : '');
+      const look = `dlv-pin is-${order.state}` + (order.big ? ' is-big' : '') + (order.kind ? ` is-${order.kind}` : '') + (order.state !== 'offer' && order.left < LATE_SOON ? ' is-soon' : '') + (go.includes(order.id) ? ' is-picked' : '');
       if (pin.className !== look) pin.className = look;
       if (order.state === 'out') pin.style.setProperty('--own', RIDER_COLOURS[order.rider]);
     }
@@ -342,7 +351,7 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
   /* ----------------------------------------------------------- what happens */
   const WORDS = () => [t('好吃！'), t('还热的！'), t('真快！'), t('下次再叫！'), t('谢谢骑手！'), t('份量很足！')];
   function pop(spot, cls, ...inner) {
-    const node = h('div', { class: `dlv-pop ${cls}`, style: { left: `${Math.min(88, Math.max(12, spot.x / MAP.w * 100))}%`, top: `${Math.max(spot.y, run.cut + 96 / run.scale) / MAP.h * 100}%` } }, inner);
+    const node = h('div', { class: `dlv-pop ${cls}`, style: { left: `${Math.min(88, Math.max(12, spot.x / MAP.w * 100))}%`, top: `${Math.max(spot.y, run.cut + 116 / run.scale) / MAP.h * 100}%` } }, inner);
     el.pops.append(node);
     setTimeout(() => node.remove(), POP_MS);
   }
@@ -358,13 +367,16 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
   function happen(event) {
     const { state } = run.shift;
     switch (event.type) {
-      case 'offer': if (state.time > 1 || state.waiting) sfx('arrive'); break;
+      // many orders, few bells: one in a while, and always for a 金单
+      case 'offer': if (event.kind === 'gold') { sfx('star'); banner('bag', t('金单来了！')); } else if (state.waiting || state.time - (run.rang ?? -9) > 2.4) { run.rang = state.time; sfx('arrive'); } break;
+      case 'rush': banner('bag', t('饭点到了，单子加倍！')); sfx('happy'); break;
+      case 'row': el.row.classList.remove('is-full'); void el.row.offsetWidth; el.row.classList.add('is-full'); sfx('levelup'); break;
       case 'ready': sfx('clink'); break;
       case 'sent': if (run.lesson) on.firstTime('delivery'); break;
       case 'brought':
         sfx(event.late ? 'reject' : 'coin');
         if (!event.late) on.knock(12);
-        pop(event.spot, event.late ? 'is-late' : 'is-good', h('b', null, `+${ringgit(event.paid)}`), h('small', null, event.late ? t('迟到，赔一半') : [event.tip > 0 ? t`小费 ${event.tip.toFixed(1)}` : WORDS()[event.note % 6]]));
+        pop(event.spot, event.late ? 'is-late' : event.quick ? 'is-quick' : 'is-good', h('b', null, `+${ringgit(event.paid)}`), h('small', null, event.late ? t('迟到，赔一半') : event.quick ? t('神速！') : event.together ? t('顺路一起到！') : WORDS()[event.note % 6]));
         break;
       case 'lost': sfx('angry'); on.knock(45); pop(event.spot, 'is-lost', h('b', null, t('取消了'))); break;
       case 'sky': showSky(); banner(event.id, { sun: t('天晴了！骑手跑得快'), drizzle: t('下雨了，路滑，运费贵一点'), storm: t('大雨！单多，骑手难找') }[event.id], event.id !== 'sun'); sfx(event.id === 'sun' ? 'happy' : 'arrive'); break;
@@ -393,7 +405,7 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
       run.said = say;
       if (say) { banner('bag', say); clearTimeout(bannerTimer); } else { el.banner.hidden = true; }
     }
-    if (state.trips && !run.told && state.riders.every(({ trip }) => !trip)) { run.told = true; banner('helmet', t('越快送到，小费越多')); }
+    if (state.trips && !run.told && state.riders.every(({ trip }) => !trip)) { run.told = true; banner('helmet', t('送得越快，单子越多')); }
   }
 
   function pause() {
@@ -435,23 +447,25 @@ export function createDelivery({ data, icons, on, sfx, toast, closeSheet, getSav
   ];
   function showBill() {
     const { result, booked } = bill, save = getSave(), centre = rules.centreOf(save), { have } = rules.ticketState(save, on.now());
+    const long = ['deal', 'kept', 'tax', 'ads', 'rank', 'ride', 'boxes', 'refund', 'called', 'bonus'].filter((id) => result[id] > 0.004).length > 7;
     const minus = (name, rm) => rm > 0.004 && h('div', { class: 'dlv-line' }, h('span', null, name), h('i', { class: 'nt-gap' }), h('b', null, `−${ringgit(rm)}`));
     const coins = h('b', null, '+0'), up = booked.to > booked.from, news = up ? Object.keys(OPENS).filter((id) => OPENS[id] > booked.from && OPENS[id] <= booked.to) : [];
-    const nameOfNew = (id) => PROMOS[id]?.name ?? WEATHER[id]?.name ?? { jam: t('塞车'), big: t('公司大单'), match: t('球赛夜') }[id];
+    const nameOfNew = (id) => PROMOS[id]?.name ?? WEATHER[id]?.name ?? KINDS[id]?.name ?? { jam: t('塞车'), big: t('公司大单'), match: t('球赛夜') }[id];
     const lobbyAgain = () => { bill = null; page.render(); }, news_ = up && [centre.level > 1 && rules.RANKS[booked.to - 1].gives ? rules.GIVES[rules.RANKS[booked.to - 1].gives]() : null, ...news.map(nameOfNew)].filter(Boolean).join(' · ');
     page.el.className = 'nt dlv is-bill';
     page.el.style.setProperty('--behind', `url("${new URL(PIC + 'shift.webp', document.baseURI).href}")`);
     inside.replaceChildren();
     const over = win(null, lobbyAgain, [
       h('div', { class: 'dlv-bill__head' }, h('small', null, t('收档啦')), h('strong', null, `RM ${ringgit(result.net)}`), h('span', null, t('净收入'), result.orders > 0 && h('b', null, glyph('star'), result.rating.toFixed(1)))),
-      h('div', { class: 'nt-card dlv-counts' }, [[result.onTime + result.late, t('送到')], [result.onTime, t('准时')], [result.late + result.lost, t('迟到／取消'), result.late + result.lost > 0]].map(([n, name, bad]) => h('p', { class: bad ? 'is-bad' : '' }, h('b', null, String(n)), h('small', null, name)))),
-      h('div', { class: 'nt-card dlv-lines' }, h('div', { class: 'dlv-line is-sum' }, h('span', null, t('外卖营业额')), info(t('账单'), () => billAbout().map((line) => h('p', null, line))), h('i', { class: 'nt-gap' }), h('b', null, ringgit(result.food))),
+      h('div', { class: 'nt-card dlv-counts' }, [[result.onTime + result.late, t('送到')], [result.quick, t('神速')], [result.late + result.lost, t('迟到／取消'), result.late + result.lost > 0]].map(([n, name, bad]) => h('p', { class: bad ? 'is-bad' : '' }, h('b', null, String(n)), h('small', null, name)))),
+      h('div', { class: 'nt-card dlv-lines' + (long ? ' is-long' : '') }, h('div', { class: 'dlv-line is-sum' }, h('span', null, t('外卖营业额')), info(t('账单'), () => billAbout().map((line) => h('p', null, line))), h('i', { class: 'nt-gap' }), h('b', null, ringgit(result.food))),
         minus(t('优惠'), result.deal), minus(t('平台抽成'), result.kept), minus(t('服务税'), result.tax), minus(t('广告'), result.ads), minus(t('排名'), result.rank), minus(t('骑手补贴'), result.ride), minus(t('包装盒'), result.boxes), minus(t('迟到赔偿'), result.refund), minus(t('加钱请骑手'), result.called),
+        result.bonus > 0.004 && h('div', { class: 'dlv-line is-plus' }, h('span', null, t('快送奖金')), h('i', { class: 'nt-gap' }), h('b', null, `+${ringgit(result.bonus)}`)),
         h('div', { class: 'dlv-line is-net' }, h('span', null, t('到手')), h('i', { class: 'nt-gap' }), h('b', null, ringgit(result.net))), h('small', { class: 'dlv-beside' }, t`同样的菜在店里卖：RM ${ringgit(result.counter)}`)),
       h('div', { class: 'dlv-got' }, h('div', { class: 'nt-card dlv-got__coins' }, pic('coin'), coins), h('div', { class: 'nt-card dlv-got__rank' }, rankLine(centre))),
       up && h('div', { class: 'dlv-up' }, h('b', null, t`外卖中心 ${booked.to} 级！`), news_ && h('span', null, news_)),
     ], { wide: 320, cls: 'dlv-bill', foot: [btn(t('排班'), { cls: 'is-big', go: lobbyAgain }), main(have > 0 ? t('再开一档') : t('明天再来'), () => { if (have > 0) { bill = null; begin(); } else closeSheet(); }, { cost: have > 0 && ticketMark() })] });
-    over.querySelector('.nt-win').prepend(image('cheer', 'dlv-cheer'));
+    over.querySelector('.nt-win').prepend(image('cheer', 'dlv-cheer' + (long ? ' is-low' : '')));
     windowed(over);
     setTimeout(() => { if (coins.isConnected) { if (booked.coins > 0) sfx('coin'); countUp(coins, booked.coins); } if (up) sfx('levelup'); }, 500);
   }

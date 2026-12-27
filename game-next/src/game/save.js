@@ -47,7 +47,7 @@ export function defaultSave() {
     sheets: [],                                                         // 小抄 (cheatsheet.js)
     court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
     since: '',                                                          // the day the player began (life.js begin)
-    delivery: { tickets: 0, day: '', done: 0, best: 0, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
+    delivery: { tickets: 0, day: '', done: 0, best: 0, pace: 2, cooks: [], riders: [], promo: {}, rating: 4.5 },     // 外卖中心 (delivery.js)
     shops: {},                                                          // business.js
     stock: {},                                                          // building materials (staff.js)
     staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [] },      // staff.js, portrait.js
@@ -133,8 +133,8 @@ function readSave(text) {
   }
   save.since = word(raw.since) ?? '';
   if (isRecord(raw.delivery)) {
-    const { tickets, day, done, best, cooks, riders, promo, rating } = raw.delivery, steps = isRecord(promo) ? promo : {}, ids = (list) => (Array.isArray(list) ? list : []).slice(0, 4).map((id) => count(id) ?? 0);
-    save.delivery = { tickets: count(tickets) ?? 0, day: word(day) ?? '', done: count(done) ?? 0, best: count(best) ?? 0, cooks: ids(cooks), riders: ids(riders),
+    const { tickets, day, done, best, pace, cooks, riders, promo, rating } = raw.delivery, steps = isRecord(promo) ? promo : {}, ids = (list) => (Array.isArray(list) ? list : []).slice(0, 4).map((id) => count(id) ?? 0);
+    save.delivery = { tickets: count(tickets) ?? 0, day: word(day) ?? '', done: (count(done) ?? 0) * (pace === 2 ? 1 : 2), best: count(best) ?? 0, pace: 2, cooks: ids(cooks), riders: ids(riders),
       promo: Object.fromEntries(['ads', 'rank', 'ride', 'deal'].filter((id) => [0, 1, 2, 3].includes(steps[id])).map((id) => [id, steps[id]])), rating: Number.isFinite(rating) ? Math.min(5, Math.max(1, rating)) : 4.5 };
   }
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
