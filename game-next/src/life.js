@@ -137,6 +137,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
     month: (save) => buyCard(save, 'month'),
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
+    happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
     delivery: (save) => { save.delivery.done = centreOf(save).next?.from ?? save.delivery.done; save.delivery.tickets += 5; },
   };
   callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };

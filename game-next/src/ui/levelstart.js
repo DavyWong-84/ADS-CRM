@@ -3,7 +3,7 @@
 import { h, glyph, rm } from './dom.js';
 import { page, win, btn, main, cost, heading, pic } from './neat.js';
 import { skillIcon, temperIcon } from './skillicons.js';
-import { sheetIcon } from './lifeicons.js';
+import { sheetIcon, staffIcon } from './lifeicons.js';
 import { clay } from './lifeparts.js';
 import { stageOfLevel, priceBonus } from './venues.js';
 import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish, nameTag } from './dishes.js';
@@ -13,6 +13,7 @@ import { levelNumber } from '../game/growth.js';
 import { BOSSES, dropsOf } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
+import { MATE } from '../game/staff.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
 import { t } from '../lang/lang.js';
 
@@ -57,6 +58,7 @@ export function createLevelStart(ctx) {
   }
   function newThing() {
     const fresh = newIn(level.id), say = (text) => h('span', { class: 'nl-say' }, text), layout = layoutFrom(level.id);
+    if (level.id === MATE.from) return news(t('新帮手'), staffIcon(MATE), plus.staff.staffName(MATE), say(MATE.line));
     if (fresh.skill) return news(t('新技能'), skillIcon(fresh.skill), SKILLS[fresh.skill].name, say(SKILLS[fresh.skill].line(skillInfo(getSave(), fresh.skill).value)));
     if (fresh.temper) return news(t('新客人'), temperIcon(fresh.temper), TEMPERS[fresh.temper].name, say(TEMPERS[fresh.temper].line));
     if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t`在「抽卡」里，${bagSize(getSave(), data).price} 金币抽一包`));

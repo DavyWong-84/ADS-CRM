@@ -268,6 +268,11 @@ const BOSS_COMES = 1.7, BOSS_AGAIN = 0.7, BOSS_GOES = 1.4;       // seconds: wal
 
 const CLOSING_SECONDS = 1.2;
 
+// The customers something that comes by brings along: they are not among those the level counts on.
+function planGuests(level, data, { guests, type }, random) {
+  return dealDishes(level, data, guests, random).map((dish) => ({ gap: 0.6, hurry: 1, type, dishes: [dish], seatRoll: random(), temperRoll: 1, nerve: 0 }));
+}
+
 /** `powers` (see types.js Powers): skills, tempers and red packets; null = the plain game. */
 export function createSim({ level, stage, data, loadout, seed, powers = null }) {
   const variants = levelVariants(level, data);
@@ -277,6 +282,8 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   const arrivals = planCustomers(level, data, seededRandom(seed));
   const moods = seededRandom(seed * 31 + 9);          // whose temper it is, and how much longer or shorter each one waits
   for (const plan of arrivals) { plan.temperRoll = moods(); plan.nerve = moods() * 2 - 1; }
+  const happening = powers?.happening ? { ...powers.happening, after: Math.max(2, Math.round(arrivals.length * powers.happening.at)) } : null;
+  if (happening?.guests) happening.plans = planGuests(level, data, happening, seededRandom(seed * 61 + 23));
   if (powers?.regulars) seatRegulars(arrivals, powers.regulars, variantByKey, seededRandom(seed * 17 + 5));
   let closing = 0;                  // seconds since 不打烊 was lost
   const boss = level.boss ? { ...BOSS, ...BOSSES[level.boss.who].rules, orders: planBoss(level, data, seededRandom(seed * 53 + 17)), timer: 0, eaten: 0, changed: false, since: 0 } : null;
@@ -313,16 +320,19 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     // the big guest: phase null until the others are gone, then 'comes', 'here' and at the end 'glad' or 'gone'; left: how content he is;
     // round: 0 .. rounds - 1; stake: RM his leaving would cost now; taken: RM it did cost
     boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, stake: 0, taken: 0, greeted: false } : null,
+    happening: null,       // what comes by (happenings.js) while it lasts: { id, left, total }
+    mate: powers?.mate ? { left: powers.mate.portions } : null,      // the portions Ah Boy (staff.js MATE) still does by himself
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
   const packetDice = seededRandom(seed * 31 + 7);
   const twiceDice = seededRandom(seed * 47 + 11);
-  let helperRest = 0;         // seconds until 帮手 begins another portion
+  let helperRest = 0;         // seconds until 帮手 or the mate begins another portion
   const openWaits = new Map(); // how long an order was seen that nobody has begun: { item: seconds }
   let packetsLeft = powers?.packet?.perLevel ?? 0;
   let packetsMissed = 0;      // customers in a row who could have left one and did not
   const isOn = (skill) => state.skills !== null && state.skills.on[skill] > 0;
+  const times = (what) => (state.happening && happening[what]) || 1;      // what comes by changes this, so many times
   for (const station of stage.stations) {
     const count = loadout.slots[station.type] ?? station.base;
     for (let index = 0; index < count; index++) {
@@ -419,7 +429,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   function losePatience(customer, seat, seconds) {
     if (customer.boss) return;                 // he has a bar of his own
     if (state.flags.noPatience || isOn('freeze')) return;
-    customer.patience -= seconds / seat.patienceMax;
+    customer.patience -= seconds * times('patience') / seat.patienceMax;
     if (customer.secret && customer.patience < powers.regulars.tellAt) reveal(customer);
     if (customer.patience > 0) return;
     customer.patience = 0;
@@ -596,9 +606,9 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const seat = seats[customer.pos];
     const price = dishPrice(dish);
     const mul = isOn('double') ? 2 : 1;
-    seat.bill += price * mul;
+    seat.bill += price * mul * times('price') * (perfect ? times('perfect') : 1);
     seat.tips += price * TIP_RATE * customer.patience * (customer.boss ? boss.tip : data.CUSTOMER_TYPES[customer.type].tip) * loadout.tipMul
-      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * tipByTemper(customer, dish, perfect);
+      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * mul * times('tip') * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
     dishes[dish.recipe] = (dishes[dish.recipe] ?? 0) + 1;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
@@ -633,7 +643,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       please(perfect ? boss.perfect : stationOf(dish).heat ? boss.plain : (Math.max(0, boss.plain) + boss.perfect) / 2);
       if (guestIn()) bossServed();
     }
-    addHeat((perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE) * (loadout.heatMul ?? 1));
+    addHeat((perfect ? HEAT_PERFECT_SERVE : HEAT_SERVE) * (loadout.heatMul ?? 1) * times('heat'));
   }
 
   // A customer in a hurry pays well for not being kept waiting. A picky one tips for the right
@@ -705,6 +715,28 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     }
   }
 
+  /* -------------------------------------------------- what comes by */
+
+  function tickHappening(dt) {
+    if (!happening || isOn('freeze')) return;
+    if (state.happening) {
+      state.happening.left = Math.max(0, state.happening.left - dt);
+      if (state.happening.left > 0) return;
+      emit('happeningEnd', { id: happening.id });
+      state.happening = null;
+    } else if (!happening.over && arrived >= happening.after && state.customers.some((customer) => customer?.state === 'waiting')) {
+      happening.over = true;
+      state.happening = { id: happening.id, left: happening.seconds, total: happening.seconds };
+      emit('happening', { id: happening.id });
+      if (happening.calm) for (const customer of state.customers) if (customer?.state === 'waiting') customer.patience = Math.min(1, customer.patience + happening.calm);
+      if (happening.plans) {
+        arrivals.splice(arrived, 0, ...happening.plans);
+        state.customersTotal += happening.plans.length;
+        nextArrivalAt = Math.min(nextArrivalAt, state.time + 1.2);       // the bus has to stop first
+      }
+    }
+  }
+
   /* ------------------------------------------------------------- skills */
 
   function tickSkills(dt) {
@@ -714,14 +746,19 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       state.skills.on[id] = Math.max(0, state.skills.on[id] - dt);
       if (state.skills.on[id] === 0) emit('skillEnd', { id });
     }
-    if (!(state.skills.uses.helper > 0) || state.flags.noActions || state.flags.noHelp) return;
+    if (state.flags.noActions || state.flags.noHelp) return;
+    const mate = state.mate?.left > 0;                  // first he, then the skill
+    if (!mate && !(state.skills.uses.helper > 0)) return;
+    const { wait, every } = mate ? powers.mate : powers.skills.helper.passive;
     helperRest = Math.max(0, helperRest - dt);
-    if (helpOnce(dt)) { state.skills.uses.helper--; helperRest = powers.skills.helper.passive.every; }
+    if (!helpOnce(dt, wait, mate)) return;
+    if (mate) state.mate.left--; else state.skills.uses.helper--;
+    helperRest = every;
   }
 
-  // 帮手, by himself: takes an empty station and puts an order on the fire that nobody has begun for a while,
+  // 帮手 (or Ah Boy: `mate`), by himself: takes an empty station and puts an order on the fire that nobody has begun for a while,
   // the most urgent one there is a station for. What the player has begun is left alone. False when he did nothing.
-  function helpOnce(dt) {
+  function helpOnce(dt, wait, mate) {
     const { items, uncovered } = planKitchen();
     for (const item of openWaits.keys()) if (!uncovered.has(item)) openWaits.delete(item);
     // 老样子 that was not told yet is the player's to remember
@@ -729,19 +766,19 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     for (const item of uncovered) openWaits.set(item, (openWaits.get(item) ?? 0) + dt);
     if (helperRest > 0) return false;
     for (const item of items) {
-      if (!uncovered.has(item) || openWaits.get(item) < powers.skills.helper.passive.wait) continue;
+      if (!uncovered.has(item) || openWaits.get(item) < wait) continue;
       const { station } = variantByKey.get(item.key), { heat } = data.STATIONS[station];
       const slot = state.slots.find((s) => s.state === 'empty' && s.station === station);
       if (!slot || (!heat && !findOutlet(item.key))) continue;
       const steps = stepsToward(slot, item.key);
       if (!steps.length) continue;
-      slot.helped = true;
+      slot.helped = mate ? 'mate' : true;
       for (const id of steps) {
         if (slot.state === 'building' && !isSettled(slot)) slot.pending.push(id);
         else enter(slot, id);
       }
       refresh(slot);
-      emit('helped', { slotId: slot.id });
+      emit('helped', { slotId: slot.id, mate });
       slot.dish = slot.match;
       refresh(slot);
       if (isSettled(slot)) fire(slot);
@@ -1226,6 +1263,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     tickCustomers(dt);
     tickArrivals();
     tickBoss(dt);
+    tickHappening(dt);
     tickPackets(dt);
     for (const slot of state.slots) tickSlot(slot, dt);
     tickSkills(dt);

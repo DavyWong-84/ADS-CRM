@@ -3,6 +3,7 @@
 // and its overlay do not know the difference; createKitchen() below hands every call to the right one.
 //   where everything stands: flatplan.js     what it looks like: flat.css     steam, sparks, drops: flatfx.js
 import { bossSheet } from '../ui/bosspic.js';
+import { happenPic, HAPPEN_SHEET } from '../ui/happening.js';
 import { flatPlan, WOK, TRAY_RATIO } from './flatplan.js';
 import { createFx } from './flatfx.js';
 import { customerSpots } from './people2d.js';
@@ -39,19 +40,20 @@ const nameOf = (dish) => lookOf(dish.recipe, dish.mods);
 const plateOf = (dish) => `./assets/food/${nameOf(dish)}.webp`;
 
 export function createFlatKitchen({ host, before, calm = () => false }) {
-  const street = div('fk-street'), people = div('fk-people'), awning = div('fk-awning'), counter = div('fk-counter'), shelf = div('fk-layer'), stoves = div('fk-layer'), trayBox = div('fk-layer'), flying = div('fk-layer');
+  const street = div('fk-street'), scene = div('fk-scene'), veil = div('fk-veil'), people = div('fk-people'), awning = div('fk-awning'), counter = div('fk-counter'), shelf = div('fk-layer'), stoves = div('fk-layer'), trayBox = div('fk-layer'), flying = div('fk-layer');
   const fxCanvas = document.createElement('canvas'); fxCanvas.className = 'fk-fx';
-  const root = div('fk', street, people, counter, shelf, stoves, trayBox, flying, fxCanvas, awning);
+  const root = div('fk', street, scene, people, veil, counter, shelf, stoves, trayBox, flying, fxCanvas, awning);
   root.hidden = true;
   host.insertBefore(root, before);
   const fx = createFx(fxCanvas);
   const view = { w: 1, h: 1, top: 0, bottom: 0 };
   let b = null, plan = null, time = 0, hinted = null;
+  let passing = null;  // what comes by: { id, el, pic }
   let big = null;      // the big guest: { who, el, face, mood, greet, leaving, sway }
 
   /* ---------------------------------------------------------------- building */
 
-  function load({ stageId, stageDef, level, loadout, data, wok = 'iron', greets = false, trayOrder = stageDef.trays, layout = 'rows' }) {
+  function load({ stageId, stageDef, level, loadout, data, wok = 'iron', greets = false, trayOrder = stageDef.trays, layout = 'rows', happening = false }) {
     clear();
     const art = DRAWN[stageId], used = new Set();
     for (const id of level.recipes) {
@@ -73,6 +75,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     }
     const kept = clamp(loadout.holds || 0, 0, 3);
     for (let i = 0; i < kept; i++) { const el = div('fk-hold', pic(DIR + 'shelf.webp', 'fk-hold__stand')); shelf.append(el); b.holds.push({ el, plate: null }); }
+    if (happening) { const one = new Image(); one.src = HAPPEN_SHEET; b.soon.push(one); }
     if (level.boss) { const one = new Image(); one.src = bossSheet(level.boss.who); one.decode?.().catch(() => {}); b.soon.push(one); }
     // everything this level can show is fetched now, so that nothing appears late in the pan
     for (const id of level.recipes) {
@@ -95,10 +98,10 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   }
 
   function clear() {
-    for (const layer of [people, shelf, stoves, trayBox, flying]) layer.replaceChildren();
+    for (const layer of [scene, people, shelf, stoves, trayBox, flying]) layer.replaceChildren();
     fx.clear();
-    b = null; plan = null; hinted = null; big = null;
-    root.classList.remove('is-boss');
+    b = null; plan = null; hinted = null; big = null; passing = null;
+    root.classList.remove('is-boss', 'is-rain', 'is-dark');
   }
 
   // Puts everything where the plan says; again whenever the screen or the layout changes.
@@ -107,7 +110,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     const ids = b.order.filter((id) => b.used.has(id));
     plan = flatPlan({ ...view, trays: ids.length, woks: b.slots.length, layout: b.layout, people: b.people, holds: b.holds.length });
     root.style.setProperty('--fk-s', plan.s.toFixed(3));
-    street.style.height = `${plan.counterY + 24}px`;
+    for (const el of [street, scene, veil]) el.style.height = `${plan.counterY + 24}px`;
     awning.style.top = `${view.top - plan.awning * 0.34}px`;
     awning.style.height = `${plan.awning}px`;
     counter.style.top = `${plan.counterY}px`;
@@ -126,6 +129,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     b.holds.forEach((hold, i) => { Object.assign(hold, plan.holds[i]); box(hold.el, hold.x, hold.y, hold.r * 2, hold.r * 1.44); });
     for (const guest of b.guests.values()) stand(guest);
     standBig();
+    standPassing();
   }
 
   function resize(w, h, safe = {}) {
@@ -216,6 +220,48 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     { duration: happy ? 1500 : 1300, easing: 'ease-in', fill: 'forwards' });
   }
 
+  /* ---------------------------------------------------- what comes by */
+  // A picture between the street and the customers. In the open a bus and a lorry stop in front of the stall; indoors
+  // they are only spoken of. The others stay for as long as they last (game/happenings.js).
+  //   wide: share of the width of the people's half    from: where it comes from (-1 left, 1 right, 0 pops up)    stay: it stays until its time is over
+  const OPEN_AIR = ['hawker', 'daichow'];
+  const PASSING = {
+    bus: { wide: 0.68, from: -1, open: true }, durian: { wide: 0.6, from: -1, open: true }, lion: { wide: 0.5, from: 1, stay: true, hops: true },
+    match: { wide: 0.42, from: 0, stay: true }, live: { wide: 0.36, from: 0, stay: true, dots: 'star' }, payday: { wide: 0.4, from: 0, dots: 'star' }, dark: { wide: 0.3, from: 0, stay: true },
+  };
+
+  function standPassing() {
+    if (!passing?.el) return;
+    const w = Math.min(plan.head * 9.2, view.w) * PASSING[passing.id].wide;
+    box(passing.el, view.w / 2, plan.counterY - plan.head * 0.62 - w * 0.375, w, w * 0.75);
+  }
+
+  function comesBy(id) {
+    const open = OPEN_AIR.includes(b.stageId), how = PASSING[id];
+    root.classList.toggle('is-rain', id === 'rain' && open);
+    root.classList.toggle('is-dark', id === 'dark');
+    passing = { id, el: null };
+    if (!how || (how.open && !open)) return;
+    const picture = happenPic(id), el = div('fk-passing' + (how.hops ? ' is-hopping' : how.stay ? ' is-still' : ''), picture);
+    scene.append(el);
+    passing.el = el;
+    standPassing();
+    if (how.dots) setTimeout(() => { if (passing?.el === el) fx.burst(how.dots, view.w / 2, plan.counterY - plan.head * 2.4, 22, plan.head * 2.2); }, 500);
+    if (calm()) return;
+    const away = how.from * (view.w / 2 / el.offsetWidth + 0.6) * 100;
+    if (!how.from) el.animate([{ transform: 'translateY(34%) scale(0.3)', opacity: 0 }, { transform: 'translateY(-6%) scale(1.1)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 520, easing: 'ease-out' });
+    else el.animate([{ transform: `translateX(${away}%)` }, { transform: 'translateX(0) rotate(0deg)', offset: 0.8 }, { transform: `rotate(${how.from * -2.5}deg)`, offset: 0.88 }, { transform: 'none' }], { duration: how.hops ? 1500 : 1150, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
+    if (!how.stay) setTimeout(() => goesOn(el, how), how.from ? 3300 : 2600);
+  }
+
+  function goesOn(el = passing?.el, how = PASSING[passing?.id]) {
+    if (!el?.isConnected) return;
+    if (passing?.el === el) passing.el = null;
+    if (calm()) { el.remove(); return; }
+    const away = -how.from * (view.w / 2 / el.offsetWidth + 0.6) * 100;
+    el.animate(how.from ? [{ transform: 'none' }, { transform: `translateX(${away}%)` }] : [{ transform: 'none', opacity: 1 }, { transform: 'scale(0.4)', opacity: 0 }], { duration: how.from ? 1100 : 320, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove();
+  }
+
   /* ----------------------------------------------------------------- flights */
 
   // A picture on its way: from and to are { x, y, w }, up = how high above the straight line it goes.
@@ -244,6 +290,8 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     switch (evt.type) {
       case 'customerArrive': if (evt.customer.boss) big && (big.greet = 1); else arrive(evt.customer); break;
       case 'bossCome': bigComes(evt.who); break;
+      case 'happening': comesBy(evt.id); break;
+      case 'happeningEnd': root.classList.remove('is-rain', 'is-dark'); goesOn(); passing = null; break;
       case 'bossRound': if (big) { big.greet = 1.6; press(big.el, 0.94); } break;
       case 'bossGlad': bigLeaves(true); break;
       case 'bossLeft': bigLeaves(false); break;
@@ -435,6 +483,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function anchor(key) {
     if (!b || !plan) return HIDDEN;
     const [kind, id, part] = key.split(':'), at = (x, y, s = plan.s, more = null) => ({ x, y, s, visible: true, ...more });
+    if (kind === 'edge') return at(0, b.holds.length ? b.holds[0].y : plan.counterY);
     if (kind === 'boss') return big ? at(plan.boss.x, plan.boss.y - plan.boss.w * 0.86, plan.s, plan.boss) : HIDDEN;
     if (kind === 'customer' && big) return part === 'body' ? at(plan.boss.x, plan.counterY + 6) : at(plan.boss.x, plan.boss.y - plan.boss.w * 0.5);
     if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1); }

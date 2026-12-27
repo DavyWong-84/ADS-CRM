@@ -8,6 +8,8 @@ import { variantIngredients, modLabels, ingredientName, nameTag, recipesTaking, 
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
 import { BOSS, BOSSES } from '../game/boss.js';
+import { createHappenClock, happenBanner, HAPPEN_MS } from './happening.js';
+import { createMate } from './mate.js';
 import { t } from '../lang/lang.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
@@ -147,9 +149,12 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const bossFill = h('i'), bossName = h('b'), bossRounds = h('em'), bossStake = h('small');
   const bossBar = h('div', { class: 'tk-boss', hidden: true }, h('u', null, bossFill), bossStake, bossName, bossRounds);
   let bossShown = '';
+  const mate = createMate();                      // who helps in the first venue
+  const happenClock = createHappenClock();       // what comes by, and for how long
+  let happens = null;                             // its rule (powers.happening)
   const root = h('div', { class: 'tk-hud', hidden: true },
     // station pills over the name tags of kept dishes: the tag hangs into their band
-    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), slipLayer, extras && extras.layers, topbar, bossBar, floatLayer, bannerBox);
+    feverEdge, tagLayer, holdLayer, ringLayer, h('div', { class: 'tk-layer' }, press.el), happenClock.el, mate.el, slipLayer, extras && extras.layers, topbar, bossBar, floatLayer, bannerBox);
 
   /* ------------------------------------------------------------------ state */
   let flat = false;              // the picture kitchen (stage/flatstage.js) is behind the overlay
@@ -341,10 +346,10 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     }
   }
 
-  function showBanner(text, cls, lifeMs, style = null) {
-    const banner = h('div', { class: `tk-banner ${cls}`, style }, text), his = /--(boss|round|glad|gone)/.test(cls);
+  function showBanner(text, cls, lifeMs, style = null, top = size ? size.top + 36 : 0) {
+    const banner = h('div', { class: `tk-banner ${cls}`, style }, text), his = /--(boss|round|glad|gone|happen)/.test(cls);
     bannerBox.classList.toggle('is-high', his);      // what is said of the big guest stands over his head, not on his face
-    bannerBox.style.paddingTop = his && size ? `${size.top + 36}px` : '';
+    bannerBox.style.paddingTop = his && size ? `${top}px` : '';
     bannerBox.replaceChildren(banner);          // one at a time: two on top of each other cannot be read
     if (lifeMs) setTimeout(() => banner.remove(), lifeMs);
   }
@@ -598,8 +603,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       ring.sawPerfect = false;
       if (view !== 'done') setPhase(ring, '');
     }
-    const helped = slot.helped === true;
-    if (helped !== ring.helped) { ring.helped = helped; ring.inner.dataset.helped = helped ? '1' : '0'; }
+    const helped = slot.helped === 'mate' ? 'mate' : slot.helped ? '1' : '0';
+    if (helped !== ring.helped) { ring.helped = helped; ring.inner.dataset.helped = helped; }
     // a burnt dish already says 倒掉
     const dumping = dump && (slot.state === 'building' || slot.state === 'cooking' || slot.state === 'done');
     if (dumping !== ring.dumping) { ring.dumping = dumping; ring.inner.dataset.dump = dumping ? '1' : '0'; }
@@ -837,6 +842,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       case 'itemServed':
         if (evt.perfect) praise(/^hold:/.test(evt.from ?? '') ? evt.from : 'slot:' + evt.from, anchor, lastState?.combo ?? 0);
         break;
+      case 'happening':
+        if (happens) showBanner(happenBanner(happens), 'tk-banner--happen', HAPPEN_MS, null, Math.max(size.top + 60, anchor('edge').y - 112));      // over the customers, under their cards
+        break;
       case 'bossCome': {
         const { name, line } = BOSSES[evt.who];
         showBanner([h('small', null, t('大客人来了')), h('b', null, name), h('span', null, line)], 'tk-banner--boss', BOSS_BANNER_MS);
@@ -906,6 +914,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
     frameBoss(state);
+    if (happens) happenClock.frame(state, happens, anchor('edge'));
+    mate.frame(state, anchor('edge'));
     framePress(extra?.press ?? null, anchor);
     if (extras) extras.frame(state, anchor);
     if (state.phase === 'ended' && !ended) {
@@ -946,6 +956,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     stage = stageDef;
     flat = pictures;
     level = levelDef;
+    happens = play?.happening ?? null;
+    happenClock.el.hidden = true;
+    mate.start();
     lastState = null;
     hudAnchors = null;
     size = null;

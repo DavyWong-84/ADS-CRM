@@ -127,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery, plus.boss);
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.delivery, plus.boss, plus.happenings);
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -325,6 +325,7 @@ function startLevel(levelId, paidUses = {}) {
   G.paidUses = paidUses;
   G.lesson = lessonOf(level);
   const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true, now: life.callbacks.now() });
+  if (powers && !court && !G.lesson) powers.happening = params.get('happen') && !level.boss ? plus.happenings.happeningIn(params.get('happen'), level, data) : plus.happenings.whatHappens(G.save, level, data, Math.random);
   if (level.endless) level.record = court ? 0 : kit.endlessRecord(G.save, stageId).money;
   G.gifts = [];
   G.skillsUsed = 0;
@@ -341,7 +342,7 @@ function startLevel(levelId, paidUses = {}) {
   audio.music(true, court ? COURT_TUNE : stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data), wok: plus.collection.worn(G.save, 'wok') });
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data), wok: plus.collection.worn(G.save, 'wok'), happening: !!powers?.happening });
   app.classList.toggle('is-flat', !!stage.flat);
   stage.setView('play');
   G.mode = 'play';
@@ -764,7 +765,7 @@ const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
   skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect',
-  bossCome: 'fever', bossRound: 'arrive', bossChange: 'arrive', bossGlad: 'win', bossLeft: 'angry',
+  happening: 'arrive', bossCome: 'fever', bossRound: 'arrive', bossChange: 'arrive', bossGlad: 'win', bossLeft: 'angry',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
 const stationOfSlot = (slotId) => (G.sim.state.slots.find((s) => s.id === slotId) || {}).station;
@@ -785,7 +786,7 @@ function handle(evt) {
   if (evt.type === 'itemServed') audio.play(evt.perfect ? 'perfect' : soundOf(stationOfSlot(evt.from)).serve || 'serve');
   else if (evt.type === 'add') audio.play(soundOf(stationOfSlot(evt.slotId)).add || 'add');
   else if (SOUND_FOR[evt.type]) audio.play(SOUND_FOR[evt.type]);
-  if (evt.type === 'helped' && !G.helped) { G.helped = true; G.skillsUsed++; }     // a skill that works by itself was used as well
+  if (evt.type === 'helped' && !evt.mate && !G.helped) { G.helped = true; G.skillsUsed++; }     // a skill that works by itself was used as well
   if (evt.type === 'customerPaid') audio.play('happy');
   if (evt.type === 'regularServed') {
     plus.collection.befriend(G.save, evt.id);
@@ -796,6 +797,7 @@ function handle(evt) {
     plus.collection.keepGift(G.save, evt.gift);
     store.save(G.save);
   }
+  if (evt.type === 'happening') G.save.seen.happened = evt.id;          // the next one is another
   if (evt.type === 'skill') G.skillsUsed++;
   if (evt.type === 'toHold') tipOnce('holdTip', t('先放上保温架。有客人点这道菜时，点一下它就能上菜'));
   if (evt.type === 'feverStart') audio.setLoop('fever', 'main', true);

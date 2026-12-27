@@ -3,8 +3,8 @@
 // about; the wording takes the station's name and verbs from the data tables, so it reads right in every venue.
 import { h, glyph } from './dom.js';
 import { page, win, top, btn } from './neat.js';
-import { dishIcon, plainDish } from './dishes.js';
-import { slipPaper, ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
+import { dishIcon, plainDish, ingredientName } from './dishes.js';
+import { ringNode, ringOffset, holdTag, flameMeter, burnText } from './hudparts.js';
 import { t } from '../lang/lang.js';
 
 const picture = (name) => h('img', { src: `assets/ui/${name}.webp`, alt: '', draggable: 'false' });
@@ -21,14 +21,8 @@ export const helpWindow = (step, close) => win(step.title, close, h('p', { class
 export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () => [] }) {
   const { el, put } = page('no-help');
 
-  // An order chit halfway through: the first ingredient is in, the second is the one to tap.
-  function slipPicture(dish, guide) {
-    const slip = slipPaper(data, icons, [{ ...dish, served: false }], 1, guide), [first, second] = slip.items[0].hints;
-    first.el.classList.add('is-in');
-    if (second) { second.el.classList.add('is-next'); slip.items[0].showNext(second.id); slip.items[0].el.classList.add('is-now'); }
-    slip.patienceFill.style.transform = 'scaleX(0.7)';
-    return slip.paper;
-  }
+  // An order as it hangs over a customer: the dish and what goes in next.
+  const slipPicture = (dish, steps) => h('div', { class: 'no-slip' }, dishIcon(data, icons, dish), h('div', null, steps.slice(0, 2).map((id, i) => h('span', { class: i ? '' : 'is-on' }, ingredientName(data, id)))));
   // The dish in its pan with the cooking ring over it, in one of the ring's views.
   function ringPicture(station, dish, view, { phase = '', fraction = 0, pips = 0 } = {}) {
     const ring = ringNode(station);
@@ -55,7 +49,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
     const recipeId = stage.recipes.find((id) => data.RECIPES[id].station === cooker.type), recipe = data.RECIPES[recipeId], dish = plainDish(recipeId), flame = flameMeter('help');
     flame.fillTo(0.8);
     return [
-      { picture: slipPicture(dish, !!stage.nameTags), title: t('照单子下料'), text: stage.nameTags
+      { picture: slipPicture(dish, recipe.steps), title: t('照单子下料'), text: stage.nameTags
         ? t('单子上写着客人要吃什么。亮着的那一样，就是现在要放的：点下面同一个名字、同一个颜色的那一盘。')
         : t('客人头上的单子写着要吃什么。照上面的顺序，一样一样点食材。') },
       { picture: ringPicture(cooker, dish, 'ready', { pips: recipe.steps.length }), title: t`料齐了，点${cooker.name}`,

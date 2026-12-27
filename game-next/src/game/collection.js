@@ -17,7 +17,7 @@ import { SKILLS, SKILL_ORDER, SHARDS_FOR_LEVEL, FREE_USES, BRING, NERVE, TEMPERS
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
 import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
-import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS } from './staff.js';
+import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 
@@ -395,6 +395,7 @@ export function levelPowers(save, level, data, bought = {}, { packetSure = false
     })),
     tempers: Object.fromEntries(tempers.map(({ id, told }) => { const { news, quickTipMul, ...rule } = TEMPERS[id]; return [id, told ? { ...rule, quickTipMul } : rule]; })),
     nerve: tempers.length ? NERVE : 0,
+    mate: level.id.startsWith(MATE.stage + '-') && !level.endless && reached(level.id, MATE.from, data) ? { portions: MATE.portions, wait: MATE.wait, every: MATE.every } : null,
     greet: reached(rulesId(level), GREET.from, data) ? GREET.patience : 0,
     regulars: reached(rulesId(level), REGULARS.from, data) ? { perLevel: REGULARS.perLevel, among: level.endless?.regularsAmong, tellAt: REGULARS.tellAt, packetTimes: REGULARS.packetTimes, people: levelRegulars(save, level) } : null,
     packet: packets ? {

@@ -7,6 +7,17 @@
 .fk-awning { position: absolute; left: 0; right: 0; background: url('../../assets/kitchen/awning.webp') 50% 100% / auto 100% repeat-x; filter: drop-shadow(0 5px 5px rgba(30, 14, 30, 0.4)); }
 .fk-counter { position: absolute; left: 0; right: 0; bottom: 0; background: #8E8C99 url('../../assets/kitchen/counter.webp') 50% 0 / 100% 100% no-repeat; box-shadow: 0 -5px 12px rgba(30, 14, 30, 0.45); }
 .fk-people, .fk-layer { position: absolute; inset: 0; }
+/* what comes by (game/happenings.js): behind the customers, in front of the street */
+.fk-scene, .fk-veil { position: absolute; top: 0; left: 0; right: 0; overflow: hidden; }
+.fk-passing { position: absolute; filter: drop-shadow(0 6px 5px rgba(20, 10, 30, 0.45)); will-change: transform; } .fk-passing .tk-hp { display: block; width: 100%; transform-origin: 50% 100%; }
+.fk-passing.is-hopping .tk-hp { animation: fk-lion 0.62s ease-in-out infinite alternate; } @keyframes fk-lion { from { transform: rotate(-5deg) translateY(0) scale(1.03, 0.97); } to { transform: rotate(5deg) translateY(-11%) scale(0.98, 1.03); } }
+.fk-passing.is-still .tk-hp { animation: fk-still 1.1s ease-in-out infinite alternate; } @keyframes fk-still { from { transform: scale(1, 0.985); } to { transform: scale(0.99, 1.015); } }
+.fk-scene::before { content: ''; position: absolute; left: -20%; right: -20%; top: -220px; bottom: 0; opacity: 0; transition: opacity 0.6s; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='220'%3E%3Cg stroke='%23CFE6FF' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M20 10l-5 26M66 40l-6 30M38 96l-5 24M82 128l-5 26M12 150l-6 30M54 176l-5 26' opacity='.75'/%3E%3Cpath d='M44 22l-3 16M8 74l-3 16M74 84l-3 16M30 136l-3 16M66 206l-2 12' opacity='.45'/%3E%3C/g%3E%3C/svg%3E"); }
+.fk.is-rain .fk-scene::before { opacity: 1; animation: fk-rain 0.42s linear infinite; } @keyframes fk-rain { to { transform: translate(-45px, 220px); } }
+.fk.is-rain .fk-street { filter: brightness(0.66) saturate(0.8); }
+.fk-street { transition: filter 0.6s; }
+.fk-veil { opacity: 0; transition: opacity 0.35s; background: radial-gradient(ellipse 62% 74% at 50% 82%, rgba(255, 168, 66, 0.1) 0, rgba(28, 14, 44, 0.42) 52%, rgba(12, 6, 26, 0.86) 100%); }
+.fk.is-dark .fk-veil { opacity: 1; animation: fk-dark 0.5s steps(1) 1; } @keyframes fk-dark { 0% { opacity: 0.9; } 25% { opacity: 0.1; } 45% { opacity: 1; } 65% { opacity: 0.35; } 80% { opacity: 1; } }
 .fk-fx { position: absolute; top: 0; left: 0; }
 
 /* what moves by itself has a layer of its own: otherwise the whole kitchen is painted anew with every step it takes */
