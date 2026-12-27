@@ -4,11 +4,11 @@
 // actually changed, and anything that follows a 3D anchor moves with a transform (no
 // layout work per frame).
 import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
-import { variantIngredients, modLabels, ingredientName, nameTag, ingredientIcon, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
+import { variantIngredients, modLabels, ingredientName, nameTag, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
 import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
 import { shiftWord } from './venues.js';
 import { BOSS, BOSSES } from '../game/boss.js';
-import { t, nameWidth } from '../lang/lang.js';
+import { t } from '../lang/lang.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
 const FLOAT_LIFE_MS = 1500;                   // matches the tk-float-rise animation
@@ -29,10 +29,6 @@ const SLIP_TAIL_INSET = 14;                   // the corner pointing at the cust
 const BOSS_BANNER_MS = 1800, ROUND_BANNER_MS = 1100;
 const SLIP_CLEAR = 10;                        // px between the top bar and the top of a chit
 // The pill over a slot that is being filled: fixed parts and per-icon width, in px at scale 1.
-const PILL_FIXED = 25, PILL_PIP = 10, PILL_ICON = 24, MAX_NEXT_ICONS = 3;
-const TAG_CHAR = 13, TAG_FIXED = 16;           // width of a name tag in that pill: per character, and its padding
-const ROW_APART = 60;                         // px between two slots, up and down, from which they stand in different rows
-const NOTE_GAP = 6;                           // px kept free between the "还差…" notes of two neighbouring slots
 
 // The top bar is laid out for a 390 x 760 px phone and grows with larger screens, so on a
 // tablet it keeps its size next to the scene. Also used for the camera insets (ui.js).
@@ -167,7 +163,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let feverOn = false, feverMax = 0, ended = false;
   let rolled = 0, holdMoney = 0, lastFrame = 0;     // the sum the board shows while coins fly there, and until when it waits for them
   let hintsShown = null;
-  let guided = [], guideSig = '', guideKey = '';     // 小抄 (frameGuide)
+  let guided = [], guideSig = '', focusKey = '', numbered = false;     // the one order the screen speaks of (frameGuide)
   let kitchen = null, kitchenSig = '';   // which order each slot and kept dish is for (dishes.js kitchenPlan)
   let tickedFor = null;          // the kitchen plan the chits' ticks were last worked out from
   const slips = [];              // per counter position
@@ -226,18 +222,23 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     }
   }
 
-  // 小抄: for the dishes the player has one for. The most urgent order of them that can be worked on turns blue at
-  // the counter, and so do its trays, each with the number of its step; what is in already loses its number.
+  // One thing at a time: only one order is spoken of, the one that the station touched last is being filled for (dishes.js
+  // focus). It is blue at the counter. With a 小抄 for the dish its trays carry the numbers of their steps, and what is in
+  // already loses its number; without one the card says what goes in next. The stations say no names of their own.
   function frameGuide(state, plan) {
-    const item = guided.length ? plan.toMake.find((one) => guided.includes(one.recipe) && plan.now.has(plan.keys.get(one)) && !secretOf(state, one)) : null;
-    const key = item ? plan.keys.get(item) : '', sig = item ? key + ':' + (plan.have.get(key) ?? []).join() : '';
+    const { focus } = plan, sheet = !!focus && guided.includes(focus.item.recipe) && !secretOf(state, focus.item);
+    const sig = focus ? focus.key + ':' + (sheet ? focus.missing.join() : '-') : '';
     if (sig === guideSig) return;
     guideSig = sig;
-    guideKey = key;
-    if (!item) { markTrays(null); return; }
-    const left = [...(plan.have.get(key) ?? [])];
-    const steps = variantIngredients(data, item).map(({ id }, i) => ({ id, mark: String(i + 1) })).filter(({ id }) => { const at = left.indexOf(id); if (at >= 0) left.splice(at, 1); return at < 0; });
-    markTrays(steps, true);
+    focusKey = focus?.key ?? '';
+    const steps = [], rest = sheet ? [...focus.missing] : [];
+    if (sheet) variantIngredients(data, focus.item).forEach(({ id }, i, all) => {
+      // the same thing twice in one dish: the later step is the one still open
+      const at = rest.indexOf(id), later = all.slice(i + 1).filter((one) => one.id === id).length;
+      if (at >= 0 && rest.filter((one) => one === id).length > later) { rest.splice(at, 1); steps.push({ id, mark: String(i + 1) }); }
+    });
+    if (steps.length) markTrays(steps, true); else if (numbered) markTrays(null);
+    numbered = steps.length > 0;
   }
   const secretOf = (state, item) => state.customers.some((customer) => customer?.secret && customer.items.includes(item));
 
@@ -349,15 +350,23 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   /* ------------------------------------------------------------ order chits */
-  // The dish's name stands on the card in the first levels of a stall; later its picture is known. Special wishes take that line.
-  const NAMED_LEVELS = 5;
-  const namesOn = (customer) => Number(level?.id?.match(/-(\d+)$/)?.[1] ?? 99) <= NAMED_LEVELS && customer.items.every((item) => !modLabels(data, item).length);
+  // A name that is too long for its card is set smaller; measured once for each.
+  const nameSizes = new Map();
+  function fitNames(paper) {
+    for (const name of paper.querySelectorAll('.tk-item__name')) {
+      const text = name.textContent;
+      if (!nameSizes.has(text)) nameSizes.set(text, name.scrollWidth > name.clientWidth + 1 ? Math.max(8.5, Math.floor(24 * name.clientWidth / name.scrollWidth) / 2) : 0);
+      if (nameSizes.get(text)) name.style.setProperty('font-size', nameSizes.get(text) + 'px', 'important');
+    }
+  }
+  // cards are numbered only for the big guest who wants them in turn (game/boss.js rules.steps)
+  const inTurn = () => flat && !!lastState?.boss && !!BOSSES[lastState.boss.who]?.rules.steps;
   function buildSlip(customer) {
-    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, flat ? customer.pos + 1 : 0);
+    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, inTurn() ? customer.pos + 1 : 0, flat);
     if (extras) extras.dressSlip(paper, customer);
-    paper.classList.toggle('is-named', namesOn(customer));
     const el = h('div', { class: 'tk-slip' + (customer.boss ? ' is-boss' : '') }, paper);
     slipLayer.append(el);
+    if (flat) fitNames(paper);
     return { el, paper, items, patienceFill, width, uid: customer.uid, height: 0, patience: -1, mood: '', gone: false, shown: true, dx: 0 };
   }
 
@@ -396,9 +405,18 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         if (progress) {
           const key = `${customer.uid}:${index}`;
           tickHints(rec, item, progress.get(key) ?? []);
-          rec.el.classList.toggle('is-now', plan.now.has(key));   // the chit to work on now
         }
-        if (guided.length) { const mine = guideKey === `${customer.uid}:${index}`; if (mine !== rec.guided) { rec.guided = mine; rec.el.classList.toggle('is-guided', mine); slip.paper.classList.toggle('is-guided', slip.items.some((one) => one.guided)); } }
+        // what a dish says of itself: the one in hand its next ingredient, or only its name while the trays carry the
+        // numbers; all others nothing but their names
+        const key = `${customer.uid}:${index}`, mine = focusKey === key;
+        const mode = item.served ? '' : (plan.have.get(key)?.length ?? 0) >= rec.hints.length ? 'in' : mine ? (numbered || !hints ? 'numbers' : 'next') : 'wait';
+        if (mode !== rec.mode || mine !== rec.focus) {
+          rec.mode = mode;
+          rec.focus = mine;
+          rec.el.dataset.mode = mode;
+          rec.el.classList.toggle('is-focus', mine);
+          slip.paper.classList.toggle('is-focus', slip.items.some((one) => one.focus));
+        }
       });
 
       const leaving = customer.state === 'leaving';
@@ -436,21 +454,20 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     }
   }
 
-  // His three cards stand on both sides of him: 1 and 2 on the left, one under the other, 3 on the right.
+  // His cards stand on both sides of him: of three 1 and 2 on the left, one under the other, 3 on the right; of two one on each side.
   const BOSS_BAR = 30, CARD_GAP = 9;        // px the bar takes under the top bar; between his cards
   function placeBossSlips(his, anchor) {
     const { visible, left, right, bottom } = anchor('boss:body');
     if (!visible) return;
-    const wide = right - left, top = size.top + BOSS_BAR + 8, column = Math.max((his[0]?.height ?? 0) + (his[1]?.height ?? 0), bossColumn);
+    const wide = right - left, top = size.top + BOSS_BAR + 8, pair = lastState.boss.cards === 2, column = Math.max((his[0]?.height ?? 0) + (pair ? 0 : his[1]?.height ?? 0), bossColumn);
     bossColumn = column;                     // a card that is done does not make the others jump
     const width = his.find(Boolean).width, scale = Math.round(Math.min(1.25, Math.max(wide * 0.3, 106) / width, (bottom - top - CARD_GAP - 4) / column) * 1000) / 1000, half = width * scale / 2;
-    let y = top;
     his.forEach((slip, pos) => {
-      if (pos === 2) y = top;
-      if (pos < 2 && his[pos].height) bossTops[pos] = slip.height * scale + CARD_GAP;
-      const from = pos === 1 ? top + (bossTops[0] ?? 0) : top;
+      const onRight = pos === 2 || (pair && pos === 1);
+      if (!onRight && slip.height) bossTops[pos] = slip.height * scale + CARD_GAP;
+      const from = pos === 1 && !pair ? top + (bossTops[0] ?? 0) : top;
       setShown(slip, true);
-      place(slip, pos === 2 ? right - 8 - half : left + 8 + half, from + slip.height * scale, scale);
+      place(slip, onRight ? right - 8 - half : left + 8 + half, from + slip.height * scale, scale);
     });
   }
   let bossColumn = 0, bossTops = [];
@@ -496,7 +513,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // Everything the matching of orders and kitchen depends on, as one cheap string:
   // recomputing the matching only when this changes keeps the per-frame cost flat.
   function kitchenSignature(state) {
-    let sig = '';
+    let sig = `${state.touched}|`;
     for (const slot of state.slots) {
       sig += slot.state + ':' + slot.contents.join() + '+' + slot.pending.join()
         + (slot.match ? '~' + slot.match.key : '') + (slot.dish ? '=' + slot.dish.key : '') + '|';
@@ -529,8 +546,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     ringLayer.append(el);
     return {
       ...parts, el, shown: true, heat: station.heat,
-      view: '', pipSig: '', nextSig: '', offset: -1, phase: '',
-      call: '', say: '', kitchen: null, dumping: false, noteRoom: 0,
+      view: '', offset: -1, phase: '',
+      call: '', say: '', kitchen: null, dumping: false,
       // Share of the done window that still counts as perfect. Starts from the data table and
       // is corrected the first time the sim's own `perfect` flag drops (upgrades stretch the window).
       perfectShare: station.heat ? Math.min(0.9, (station.perfectWindow * (lastState?.perfectMul ?? 1)) / station.doneWindow) : 1,
@@ -545,13 +562,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   // What the pill under a slot says, as [call, text]. Usually it is the station's verb for
   // the view (call ''). Two calls tell the player that a tap is not what is needed:
-  //   short  the dish is complete, but the order it is for wants something more in it
+  //   short  the dish is complete, but the order it is for wants something more in it: nothing to tap here yet
   //   idle   a finished dish (or a mixed drink) nobody is here for, and no free 保温架 place
   function promptOf(ring, slot, view, plan) {
     const canLeave = (dish) => plan.wanted.has(dish.key) || plan.freeHold;
     if (view === 'ready' && slot.match) {
       const extras = extrasWanted(plan, slot);
-      if (extras.length) return ['short', t`还差 ${extras.map((id) => ingredientName(data, id)).join(t('、'))}`];
+      if (extras.length) return ['short', ''];
       if (!ring.heat && !canLeave(slot.match)) return ['idle', t('没人点')];
     } else if (view === 'done' && slot.dish && !canLeave(slot.dish)) {
       return ['idle', t('没人点')];
@@ -564,9 +581,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (text !== ring.say) { ring.say = text; ring.prompt.textContent = text; }
   }
 
-  // `room`: px (at scale 1) to the nearest neighbouring slot, which the pill must not exceed.
   // `dump`: main.js says that nobody can use what is in this slot.
-  function frameRing(ring, slot, room, plan, dump) {
+  function frameRing(ring, slot, plan, dump) {
     // A station that does not cook only ever asks for its finished drink to be served,
     // also in the moment between the tap and the last ingredient settling.
     const ready = slot.state === 'building' && (slot.match != null || (!ring.heat && slot.dish != null));
@@ -582,41 +598,14 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       ring.sawPerfect = false;
       if (view !== 'done') setPhase(ring, '');
     }
-    // the "还差…" note may be as wide as the gap to the next slot (CSS wraps it between the names)
-    const noteRoom = ring.call === 'short' && room < Infinity ? Math.floor(room) - NOTE_GAP : 0;
-    if (noteRoom !== ring.noteRoom) {
-      ring.noteRoom = noteRoom;
-      if (noteRoom) ring.prompt.style.setProperty('--tk-room', noteRoom + 'px'); else ring.prompt.style.removeProperty('--tk-room');
-    }
     const helped = slot.helped === true;
     if (helped !== ring.helped) { ring.helped = helped; ring.inner.dataset.helped = helped ? '1' : '0'; }
-    // 长按倒掉 takes the place of the next-ingredient pill; a burnt dish already says 倒掉
+    // a burnt dish already says 倒掉
     const dumping = dump && (slot.state === 'building' || slot.state === 'cooking' || slot.state === 'done');
     if (dumping !== ring.dumping) { ring.dumping = dumping; ring.inner.dataset.dump = dumping ? '1' : '0'; }
 
-    if (slot.state === 'building') {
-      const pipCount = slot.contents.length + slot.pending.length;
-      const pipSig = slot.contents.length + '+' + slot.pending.length;
-      if (pipSig !== ring.pipSig) {
-        ring.pipSig = pipSig;
-        ring.pips.replaceChildren(
-          ...slot.contents.map(() => h('i', { class: 'tk-pip' })),
-          ...slot.pending.map(() => h('i', { class: 'tk-pip is-pending' })));
-      }
-      const pillRoom = room - PILL_FIXED - pipCount * PILL_PIP;
-      // what this station is being filled for comes first; the rest only while there is room
-      const wanted = plan.targets.get(slot.id)?.missing.filter((id) => slot.next.includes(id)) ?? [];
-      const next = stage?.nameTags
-        ? wanted.concat(slot.next.filter((id) => !wanted.includes(id))).slice(0, wanted.length ? 1 : namesThatFit(slot.next, pillRoom))
-        : slot.next.slice(0, clamp(Math.floor(pillRoom / PILL_ICON), 1, MAX_NEXT_ICONS));
-      const nextSig = next.join();
-      if (nextSig !== ring.nextSig) {
-        ring.nextSig = nextSig;
-        ring.nextBox.replaceChildren(...next.map((id) => (stage?.nameTags ? nameTag(data, id) : ingredientIcon(data, icons, id))));
-      }
-    } else if (!ring.heat) {
-      return;                      // nothing to time
-    } else if (slot.state === 'cooking') {
+    if (slot.state === 'building' || !ring.heat) return;      // the card and the trays say what goes in; nothing to time
+    if (slot.state === 'cooking') {
       setArc(ring, slot.cookT);
     } else if (slot.state === 'done') {
       if (slot.perfect) {
@@ -632,13 +621,6 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     }
   }
 
-  // How many name tags fit into the pill over a station (at least one).
-  function namesThatFit(ids, room) {
-    let n = 0, used = 0;
-    for (const id of ids) { used += nameWidth(ingredientName(data, id), TAG_CHAR) + TAG_FIXED; if (used > room) break; n++; }
-    return clamp(n, 1, MAX_NEXT_ICONS);
-  }
-
   function setPhase(ring, phase) {
     if (phase === ring.phase) return;
     ring.phase = phase;
@@ -652,14 +634,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (!ring) rings.set(slot.id, ring = buildRing(slot));
       const a = spots[i];
       const s = scaleOf(a);
-      let room = Infinity;
-      for (const other of spots) {
-        // (one in the row above or below, as the flat kitchens have them, is not in the way)
-        if (other !== a && other.visible && Math.abs(other.y - a.y) < ROW_APART * s) room = Math.min(room, Math.abs(other.x - a.x) / s);
-      }
-      frameRing(ring, slot, room, plan, slot.id === dumpId);
+      frameRing(ring, slot, plan, slot.id === dumpId);
       setShown(ring, a.visible && slot.state !== 'empty');
-      if (flat) { const pos = plan.serves.get(slot.id), no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
+      if (flat) { const pos = inTurn() ? plan.serves.get(slot.id) : null, no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
       if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); }
       if (ring.shown) place(ring, a.x, a.y, s);
     });
@@ -925,7 +902,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     frameHeat(state);
     frameRings(state, anchor, plan, extra?.dump ?? null);
     frameHolds(state, anchor, plan);
-    if (guided.length) frameGuide(state, plan);
+    frameGuide(state, plan);
     frameTrayTags(anchor);
     frameSlips(state, anchor, plan);
     frameBoss(state);
@@ -963,7 +940,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
    */
   function start(stageDef, levelDef, play = null, sheets = [], pictures = false) {
     guided = sheets;
-    guideSig = guideKey = '';
+    guideSig = focusKey = '';
+    numbered = false;
     if (extras) extras.start(play, root);
     stage = stageDef;
     flat = pictures;
@@ -973,5 +951,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     size = null;
   }
 
-  return { el: root, start, frame, event, anchorOf, markTrays };
+  // the arranging board marks trays of its own: afterwards the numbers are put back
+  const markForBoard = (steps) => { markTrays(steps); guideSig = null; numbered = false; };
+  return { el: root, start, frame, event, anchorOf, markTrays: markForBoard, get numbered() { return numbered; } };
 }

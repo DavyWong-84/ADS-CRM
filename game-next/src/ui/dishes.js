@@ -101,21 +101,22 @@ export function stillNeeded(contents, ingredients) {
  *   targets    slot id -> the order an open slot is being filled for, and what it still needs
  *   toMake     order items no finished or committed dish exists for yet, most urgent first
  *   uncovered  those of them that no slot is being filled for either
- *   now        '<customer uid>:<item index>' of the order items to put ingredients in for right now:
- *              those a slot is being filled for and, for every empty slot, the most urgent uncovered one
  *   wanted     keys of the dishes somebody at the counter, or walking up to it, still waits for
  *   servable   keys of those a customer can take right now (walking up does not count)
  *   serves     slot id -> the place at the counter it is cooking for
  *   freeHold   a 保温架 place is empty
+ *   focus      the one order the screen speaks of, { key: '<customer uid>:<item index>', item, missing }, or null: the one
+ *              the station touched last is being filled for, else the most urgent one that can be worked on
  */
 export function kitchenPlan(data, state) {
   const present = state.customers.filter((c) => c && c.state !== 'leaving');
   present.sort((a, b) => a.patience - b.patience || a.uid - b.uid);
   const usedHolds = new Set(), usedSlots = new Set();
   const plan = {
-    have: new Map(), keys: new Map(), targets: new Map(), toMake: [], uncovered: [], now: new Set(),
-    serves: new Map(), wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null),
+    have: new Map(), keys: new Map(), targets: new Map(), toMake: [], uncovered: [],
+    serves: new Map(), wanted: new Set(), servable: new Set(), freeHold: state.holds.includes(null), focus: null,
   };
+  let urgent = null;
 
   const free = state.slots.filter((slot) => slot.state === 'empty').map((slot) => slot.station);
 
@@ -138,8 +139,7 @@ export function kitchenPlan(data, state) {
       if (committed) {
         usedSlots.add(committed.id);
         plan.serves.set(committed.id, customer.pos);
-        // a committed dish whose last ingredients are still settling shows what is really in
-        plan.have.set(key, committed.state === 'building' ? committed.contents : everything());
+        plan.have.set(key, everything());
         continue;
       }
 
@@ -155,16 +155,19 @@ export function kitchenPlan(data, state) {
       if (!best) {
         plan.uncovered.push(item);
         const at = free.indexOf(data.RECIPES[item.recipe].station);
-        if (at >= 0) { free.splice(at, 1); plan.now.add(key); }
+        if (at >= 0) { free.splice(at, 1); urgent ??= { key, item, missing: everything() }; }
         continue;
       }
-      plan.now.add(key);
       usedSlots.add(best.slot.id);
       plan.serves.set(best.slot.id, customer.pos);
-      plan.have.set(key, best.slot.contents);
+      plan.have.set(key, best.slot.contents.concat(best.slot.pending));
       plan.targets.set(best.slot.id, { key: item.key, missing: best.missing });
+      const here = { key, item, missing: best.missing };
+      if (best.slot.id === state.touched) plan.focus = here;
+      else if (best.missing.length) urgent ??= here;
     }
   }
+  plan.focus ??= urgent;
   return plan;
 }
 

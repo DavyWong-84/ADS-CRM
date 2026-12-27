@@ -1,6 +1,6 @@
 # a copy of the game with the trial switch on: S/trialsite (made by this script, rebuilt each time)
 set -e
-S=/tmp/claude-0/s/131350770848/scratchpad; G=$S/next/game; T=$S/trialsite
+S=/tmp/claude-0/s/131350770848/scratchpad; G=${GAME:-$S/next/game}; T=$S/trialsite
 rm -rf "$S/trialsite"; mkdir -p $T/tools; cp -r $G/src $G/assets $G/vendor $G/index.html $T/; cp $G/tools/pubcheck.cjs $T/tools/
 printf '// 试玩版: the same game with every level open and its own save.\nexport const TRIAL = true;\n' > $T/src/flags.js
 sed -i 's#<title>[^<]*</title>#<title>头家来一碟 · 试玩版</title>#' $T/index.html

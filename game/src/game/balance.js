@@ -148,8 +148,14 @@ const LONG = 40, HARDER = 0.12;
 export function laterLevel(stageId, index) {
   const count = levelsIn(stageId), top = 1 + HARDER * Math.min(1, (count - LONG) / (levelsIn() - LONG));
   const swell = ((index % CHAPTER) / (CHAPTER - 1) - 0.5) * 0.16, way = Math.max(0, ((index - CHAPTER) / (count - 1 - CHAPTER)) * top + swell * (index === count - 1 ? 0 : 1));
-  return { customers: 0.72 + 0.28 * way, arrive: 1.05 - 0.25 * way, patience: 1.06 - 0.16 * way, twoItems: 0.8 + 0.5 * way, mods: 0.8 + 0.4 * way };
+  return { customers: 0.72 + 0.28 * way, arrive: 1.05 - 0.25 * way, patience: 1.06 - 0.16 * way, mods: 0.8 + 0.4 * way };
 }
+/**
+ * Orders of two dishes: none in the first two venues, one in ten in the third, and with every further venue one in twenty
+ * more, never above half of them (Davy). The same share in all levels of a venue.
+ */
+export const DOUBLES = { from: 3, first: 0.1, more: 0.05, most: 0.5 };
+export const doublesAt = (n) => (n < DOUBLES.from ? 0 : Math.min(DOUBLES.most, Math.round((DOUBLES.first + DOUBLES.more * (n - DOUBLES.from)) * 100) / 100));
 /**
  * 祖传秘方, the upgrade that carries a venue on after its tenth level: every step makes all its dishes a little dearer.
  * first: what the first step costs in the venues there are; each further one `more` of that on top.

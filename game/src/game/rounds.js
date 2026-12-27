@@ -9,10 +9,10 @@ export const THEMES = {
   school: { name: '学生潮', tip: '学生和小朋友多，一来就是一群。', arrive: 0.9, types: ['student', 'kid', 'student', 'auntie', 'kid'] },
   rush: { name: '赶时间', tip: '骑手和上班族多，等得短：先做他们的。', customers: 1.05, arrive: 0.95, types: ['rider', 'office', 'rider', 'office', 'uncle'] },
   wishes: { name: '要求多', tip: '几乎每张单都有要求，看清楚才下料。', mods: 1.5, arrive: 1.05, types: ['auntie', 'office', 'tourist', 'uncle', 'student'] },
-  family: { name: '一家大小', tip: '很多客人一次点两样，两样都上齐才收钱。', customers: 0.9, twoItems: 1.4, patience: 1.05, types: ['grandma', 'kid', 'auntie', 'uncle'] },
+  family: { name: '一家大小', tip: '一家人一起来，单子差不多同时到，不过都肯等。', arrive: 0.92, patience: 1.12, types: ['grandma', 'kid', 'auntie', 'uncle'] },
   tour: { name: '游客团', tip: '游客小费给得多，但是要做得刚刚好。', customers: 0.95, types: ['tourist', 'tourist', 'grandma', 'office', 'kid'] },
   crowd: { name: '人潮', tip: '一个接一个来，手不要停。', customers: 1.15, arrive: 0.85 },
-  feast: { name: '大日子', tip: '这一轮的最后一关：什么人都来，什么都点。', customers: 1.1, arrive: 0.9, twoItems: 1.15, mods: 1.1 },
+  feast: { name: '大日子', tip: '这一轮的最后一关：什么人都来，什么都点。', customers: 1.1, arrive: 0.9, mods: 1.1 },
 };
 
 const share = (value) => Math.round(value * 100) / 100, tenth = (value) => Math.round(value * 10) / 10;
@@ -23,7 +23,7 @@ const share = (value) => Math.round(value * 100) / 100, tenth = (value) => Math.
  * @param {[string, string[], number[]][]} rows  theme, dishes (balance.js DISHES_AT_ONCE), stars
  */
 export function laterLevels(stageId, first, rows) {
-  const base = first[CHAPTER - 1];
+  const last = first[CHAPTER - 1], base = { ...last, ...last.later };      // `later`: where it is gentler than the way after it
   const mods = [...new Set(first.flatMap((level) => level.mods))];
   return rows.map(([theme, recipes, stars], i) => {
     const step = laterLevel(stageId, CHAPTER + i), { tip, types = base.types, ...times } = THEMES[theme];
@@ -33,7 +33,7 @@ export function laterLevels(stageId, first, rows) {
       arrive: base.arrive.map((gap) => tenth(gap * step.arrive * (times.arrive ?? 1))),
       maxWaiting: base.maxWaiting,
       patience: Math.round(base.patience * step.patience * (times.patience ?? 1)),
-      twoItems: share(Math.min(0.85, Math.max(0.25, base.twoItems) * step.twoItems * (times.twoItems ?? 1))),
+      twoItems: base.twoItems,
       modChance: share(Math.min(0.8, base.modChance * step.mods * (times.mods ?? 1))),
       intro: { tip },
     };

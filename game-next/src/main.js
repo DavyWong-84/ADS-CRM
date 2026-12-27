@@ -691,6 +691,7 @@ function bindInput() {
       return;
     }
     const res = act(hit);
+    for (const evt of G.sim.drainEvents()) handle(evt);          // shown at once, not one picture later
     if (res.ok) {
       const station = hit.kind === 'slot' && res.action === 'cook' ? G.sim.state.slots.find((s) => s.id === hit.id).station : null;
       audio.play(station ? soundOf(station).start || 'tap' : 'tap');
@@ -880,7 +881,8 @@ function frame(now) {
     G.stuck = stuck;
     // once the level is over the kitchen falls silent, whatever was still on the fire
     cookingLoops(!G.ended);
-    stage.setHint(G.hintOn && !G.ended ? G.sim.hint() : null);
+    const hint = G.hintOn && !G.ended ? G.sim.hint() : null;
+    stage.setHint(hint?.kind === 'ingredient' && ui.hud.numbered ? null : hint);      // the numbers on the trays say it already
   }
   G.swallowTap = false;
   if (stage.atFront) {

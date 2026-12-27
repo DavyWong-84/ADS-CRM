@@ -31,7 +31,7 @@ const shortWish = (label) => (LEAVE.test(label) ? [h('i', { class: 'tk-stamp__no
  * @returns {{paper: HTMLElement, width: number, patienceFill: HTMLElement,
  *            items: {el: HTMLElement, hints: {id: string, el: HTMLElement, ticked: boolean, next: boolean}[], showNext: (id: string|null) => void, served: boolean, tickSig: string|null}[]}}
  */
-export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no = 0) {
+export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no = 0, board = no > 0) {
   const duo = orderItems.length === 2;
   const items = orderItems.map((item) => {
     const hints = variantIngredients(data, item).map((ing) => ({
@@ -68,7 +68,7 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no =
     no > 0 && h('i', { class: 'tk-slip__no' }, String(no)),
     h('div', { class: 'tk-slip__items' }, items.map((it) => it.el)),
     h('div', { class: 'tk-patience' }, patienceFill));
-  const widths = no ? BOARD_WIDTH : guide ? GUIDE_WIDTH : SLIP_WIDTH;
+  const widths = board ? BOARD_WIDTH : guide ? GUIDE_WIDTH : SLIP_WIDTH;
   return { paper, items, patienceFill, width: duo ? widths.duo : widths.single };
 }
 
@@ -96,22 +96,21 @@ export function ringNode(station) {
     svg.append(svgEl('circle', { class: 'tk-ring__track', cx: 50, cy: 50, r: RING_RADIUS }), arc);
   }
   const pips = h('div', { class: 'tk-ring__pips' });
-  const nextBox = h('div', { class: 'tk-ring__next' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
   const no = h('i', { class: 'tk-ring__no' });                               // whose order this is (picture kitchen)
   const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
   const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'));        // 帮手 has done this one
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
-    svg, hat, h('div', { class: 'tk-ring__build' }, pips, nextBox), dump, prompt, no, h('i', { class: 'tk-ring__spin' }));
+    svg, hat, h('div', { class: 'tk-ring__build' }, pips), dump, prompt, no, h('i', { class: 'tk-ring__spin' }));
   return {
-    inner, arc, pips, nextBox, prompt, dump, no,
+    inner, arc, pips, prompt, dump, no,
     prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: t('倒掉') },
   };
 }
 
-/** Dash offset that shows `fraction` (0..1) of the ring, rounded so tiny changes write nothing. */
+/** Dash offset that shows `fraction` (0..1) of the ring, rounded so tiny changes write (and paint) nothing. */
 export function ringOffset(fraction) {
-  return Math.round(RING_LENGTH * (1 - clamp(fraction, 0, 1)) * 2) / 2;
+  return Math.round(RING_LENGTH * (1 - clamp(fraction, 0, 1)) / 1.5) * 1.5;
 }
 
 /* ------------------------------------------------------------- 保温架 tag */

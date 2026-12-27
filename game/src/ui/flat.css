@@ -9,6 +9,8 @@
 .fk-people, .fk-layer { position: absolute; inset: 0; }
 .fk-fx { position: absolute; top: 0; left: 0; }
 
+/* what moves by itself has a layer of its own: otherwise the whole kitchen is painted anew with every step it takes */
+.fk-guest, .fk-boss, .fk-tray { will-change: transform; }
 .fk-guest { position: absolute; transform-origin: 50% 100%; }
 .fk-guest__pic { width: 100%; height: 100%; transform-origin: 50% 100%; }
 .fk-guest__plate { position: absolute; left: 21%; bottom: -3%; width: 58%; height: 58%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4)); }
@@ -19,12 +21,12 @@
 .fk-hold.is-hint .fk-hold__plate { filter: drop-shadow(0 0 3px #FFD23C) drop-shadow(0 0 7px #FFC832); }
 
 .fk-stove { position: absolute; }
-.fk-stove > img, .fk-pan, .fk-pan > img, .fk-food, .fk-food img, .fk-cooked { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fk-stove > img, .fk-pan, .fk-pan > img, .fk-food, .fk-food img, .fk-raw, .fk-cooked { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fk-pan { transform-origin: 50% 62%; will-change: transform; }
 .fk-food { will-change: transform; }
 .fk-fire { transform-origin: 50% 72%; opacity: 0; will-change: transform, opacity; }
-.fk-cooked { z-index: 6; }
-.fk-embers { position: absolute; left: 14%; right: 14%; top: 14%; height: 54%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 168, 48, 0.85), rgba(255, 96, 20, 0.5) 55%, rgba(255, 80, 10, 0)); mix-blend-mode: screen; opacity: 0.25; }
+.fk-raw, .fk-cooked { will-change: opacity; } .fk-cooked { z-index: 6; }
+.fk-embers { position: absolute; left: 14%; right: 14%; top: 14%; height: 54%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 168, 48, 0.85), rgba(255, 96, 20, 0.5) 55%, rgba(255, 80, 10, 0)); opacity: 0.25; will-change: opacity; }
 .fk-cooked.is-burnt { filter: brightness(0.3) saturate(0.35); }
 .fk.is-fever .fk-pan > img { filter: drop-shadow(0 0 calc(var(--u, 50px) * 0.16) rgba(255, 150, 30, 0.9)); }
 .fk.is-frozen .fk-street, .fk.is-frozen .fk-people { filter: saturate(0.45) brightness(1.08) hue-rotate(12deg); }
@@ -32,7 +34,7 @@
 .fk-tray { position: absolute; }
 .fk-tray img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fk-tray__pic { filter: drop-shadow(0 calc(3px * var(--fk-s)) calc(3px * var(--fk-s)) rgba(30, 20, 40, 0.5)); }
-.fk-tray__glow { opacity: 0; filter: drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 7px #FFC832); }
+.fk-tray__glow { position: absolute; inset: 0; opacity: 0; } .fk-tray__glow img { filter: drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 2px #FFD23C) drop-shadow(0 0 7px #FFC832); }
 .fk-tray.is-hint .fk-tray__glow { opacity: 1; animation: fk-glow 0.55s ease-in-out infinite alternate; }
 .fk-tray.is-lifted { z-index: 5; }
 .fk-tray.is-lifted .fk-tray__pic { filter: drop-shadow(0 12px 9px rgba(20, 12, 30, 0.55)); scale: 1.06; }
@@ -46,7 +48,7 @@
 .is-flat .tk-ring__svg circle { transform: rotate(-90deg); transform-origin: 50px 50px; }
 .is-flat .tk-ring__track { stroke: rgba(20, 12, 10, 0.55); stroke-width: 6.5; }
 .is-flat .tk-ring__arc { stroke-width: 5; }
-.is-flat [data-phase="perfect"] .tk-ring__arc { stroke: #58E04A; filter: drop-shadow(0 0 5px #58E04A); }
+.is-flat [data-phase="perfect"] .tk-ring__arc { stroke: #58E04A; stroke-width: 7; }
 .is-flat .tk-ring__build { top: calc(33px - 28.6px * var(--wok, 1)); }
 .is-flat .tk-ring__dump { top: calc(32px - 28.6px * var(--wok, 1)); }
 .is-flat .tk-ring__prompt { top: calc(33px + 28.6px * var(--wok, 1)); bottom: auto; padding: 1px 15px; font-size: 19px; border-color: #FFF6E2; box-shadow: 0 3px 6px rgba(20, 12, 30, 0.5); }

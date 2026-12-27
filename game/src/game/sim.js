@@ -247,13 +247,13 @@ function seatRegulars(arrivals, { people, perLevel, among = Infinity }, variantB
 // The orders of a big guest (boss.js): rounds of cards of dishes. Dealt like those of the others, so that every
 // run of a level asks for the same.
 function planBoss(level, data, random) {
-  const { double = 0, same = false, wishes = false } = BOSSES[level.boss.who].rules, rounds = level.boss.big ? BOSS.rounds.big : BOSS.rounds.small, a = BOSS.cards + Math.min(double, BOSS.cards);
+  const { double = 0, same = false, wishes = false } = BOSSES[level.boss.who].rules, { rounds, cards } = level.boss, a = cards + Math.min(double, cards);
   const pile = dealDishes({ ...level, modChance: wishes ? 0 : level.modChance }, data, same ? rounds : a * rounds, random);
   if (wishes) pile.forEach((dish, i) => { const mods = modsAllowed(level, dish.recipe, data); if (mods.length) pile[i] = makeDish(dish.recipe, [mods[Math.floor(random() * mods.length)]]); });
   return Array.from({ length: rounds }, (_, round) => {
-    if (same) return Array.from({ length: BOSS.cards }, () => [copyDish(pile[round])]);
+    if (same) return Array.from({ length: cards }, () => [copyDish(pile[round])]);
     const dishes = pile.slice(round * a, (round + 1) * a);
-    return Array.from({ length: BOSS.cards }, (_, card) => {
+    return Array.from({ length: cards }, (_, card) => {
       const first = dishes.shift();
       if (card >= double) return [first];
       const other = dishes.findIndex((dish) => dish.key !== first.key);      // two different ones on a card, if there are
@@ -299,6 +299,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     combo: 0,
     customers: new Array(stage.counterSlots).fill(null),
     slots: [],
+    touched: null,         // the station an ingredient went into last
     holds: new Array(loadout.holds).fill(null),
     // noActions is not in types.js: the tutorial sets it while its next bubble is still to
     // come, so that nothing the player does then can get ahead of the guided steps.
@@ -311,7 +312,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     } : null,
     // the big guest: phase null until the others are gone, then 'comes', 'here' and at the end 'glad' or 'gone'; left: how content he is;
     // round: 0 .. rounds - 1; stake: RM his leaving would cost now; taken: RM it did cost
-    boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, rounds: boss.orders.length, stake: 0, taken: 0, greeted: false } : null,
+    boss: boss ? { ...level.boss, phase: null, left: BOSS.start, round: 0, stake: 0, taken: 0, greeted: false } : null,
     packets: [],           // red packets on the counter: { uid, pos, gift, left }
   };
   // Packets have dice of their own, so that they do not change who comes and what is ordered.
@@ -471,7 +472,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const { who, round, left } = state.boss;
     boss.orders[round].forEach((dishes, pos) => {
       const customer = {
-        uid: arrivals.length + 1 + round * BOSS.cards + pos, type: level.types[0], boss: who, pos, state: 'arriving', angry: false, patience: left,
+        uid: arrivals.length + 1 + round * level.boss.cards + pos, type: level.types[0], boss: who, pos, state: 'arriving', angry: false, patience: left,
         items: dishes.map((dish) => ({ ...copyDish(dish), served: false })), paid: 0, temper: null, regular: null, secret: false, greeted: false,
       };
       state.customers[pos] = customer;
@@ -1071,6 +1072,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     if (queued) slot.pending.push(id);
     else enter(slot, id);
     refresh(slot);
+    state.touched = slot.id;
     return { ok: true, slotId: slot.id, queued };
   }
 
@@ -1161,8 +1163,9 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       const complete = slot.match && slot.match.key === item.key;
       if (complete && (data.STATIONS[slot.station].heat || servable.has(item.key))) return { kind: 'slot', id: slot.id };
     }
-    // 4. keep building, most urgent order first
-    for (const item of items) {
+    // 4. keep building: what the player has in hand, then the most urgent order
+    const inHand = items.find((item) => builds.get(item)?.id === state.touched);
+    for (const item of inHand ? [inHand, ...items.filter((one) => one !== inHand)] : items) {
       const slot = builds.get(item);
       if (slot) {
         const [next] = stepsToward(slot, item.key);

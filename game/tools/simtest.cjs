@@ -35,6 +35,7 @@ let courtOf;                  // 美食中心 (foodcourt.js)
 let deliveryOf;               // 外卖中心 (delivery.js)
 let layouts, dims;            // how the counter is set out (layouts.js), its measures (art/dims.js)
 let sheetOf, passOf, cardsOf, heroOf, dailyOf, businessOf, staffOf, lifeOf;   // the 头家 (hero.js), stamina and tasks (daily.js), shops that trade (business.js), their staff and materials (staff.js)
+let dishesOf;                      // which order the screen speaks of (ui/dishes.js)
 let balance;                       // the numbers everything is measured by (balance.js)
 let stage;   // the hawker stall: the stage the rule tests run on
 
@@ -629,9 +630,9 @@ function customerTests() {
   });
 
   test('orders: recipes, mods and second dishes follow the level odds', () => {
-    const level = data.STAGES.hawker.levels.find((l) => l.twoItems > 0 && l.modChance > 0 && !l.boss);
+    const level = data.STAGES.daichow.levels.find((l) => l.twoItems > 0 && l.modChance > 0 && !l.boss);
     const fast = { ...level, customers: 60, arrive: [0.1, 0.1], patience: 0.2 };
-    const counts = { customers: 0, items: 0, two: 0, recipes: {}, types: {}, ckt: 0, cktEgg: 0 };
+    const counts = { customers: 0, items: 0, two: 0, recipes: {}, types: {}, asked: 0, got: 0 }, [dish, wish] = level.mods[0].split('.');
     for (let seed = 1; seed <= 150; seed++) {
       const run = start(fast, { seed });
       run.untilEvent('end');
@@ -651,15 +652,20 @@ function customerTests() {
           assert.deepEqual(item.mods, [...item.mods].sort());
           assert.equal(item.key, [item.recipe, ...item.mods].join('+'));
           assert.equal(item.served, false);
-          if (item.recipe === 'ckt') { counts.ckt++; if (item.mods.includes('egg')) counts.cktEgg++; }
+          if (item.recipe === dish) { counts.asked++; if (item.mods.includes(wish)) counts.got++; }
         }
       }
     }
     assert.equal(counts.customers, 150 * 60);
     near(counts.two / counts.customers, level.twoItems, 0.02, 'share of two-dish orders');
-    near(counts.cktEgg / counts.ckt, level.modChance, 0.03, 'share of 炒粿条 with 加蛋');
+    near(counts.got / counts.asked, level.modChance, 0.03, `share of ${dish} with ${wish}`);
     for (const recipe of level.recipes) near(counts.recipes[recipe] / counts.items, 1 / level.recipes.length, 0.03, `share of ${recipe}`);
     for (const type of level.types) near(counts.types[type] / counts.customers, 1 / level.types.length, 0.02, `share of ${type}`);
+  });
+
+  test('orders: two dishes at once only from the third venue on, one order in ten there, one in twenty more with every venue, half at most', () => {
+    assert.deepEqual([1, 2, 3, 4, 5, 10, 11, 15].map(balance.doublesAt), [0, 0, 0.1, 0.15, 0.2, 0.45, 0.5, 0.5]);
+    data.STAGE_ORDER.forEach((id, i) => data.STAGES[id].levels.forEach((level) => assert.equal(level.twoItems, balance.doublesAt(i + 1), level.id)));
   });
 
   test('orders: the mix is dealt, so every run of a level holds the same customers and dishes', () => {
@@ -1142,6 +1148,25 @@ function hintTests() {
     assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'wok1' }, 'the dish closest to burning goes out first');
     assert.ok(run.slot('wok1').ok);
     assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'wok0' });
+  });
+
+  test('hint: the order the screen speaks of is the one the hint cooks, whichever station the player filled last', () => {
+    let asked = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const run = start({ recipes: ['ckt', 'hokkien'], customers: 8, maxWaiting: 3, arrive: [0.2, 0.6], patience: 1000 }, { seed, loadout: { slots: { wok: 2 } } });
+      for (let i = 0; i < 6000 && run.state.phase === 'running'; i++) {
+        const hint = run.sim.hint();
+        if (hint?.kind === 'ingredient') {
+          const { focus } = dishesOf.kitchenPlan(data, run.state);
+          assert.ok(focus && focus.missing[0] === hint.id, `seed ${seed}: the hint says ${hint.id}, the card ${focus?.missing[0]}`);
+          asked++;
+        }
+        // now and then the player begins something else than advised
+        if (hint && i % 4 === 0) { if (i % 28 === 0 && hint.kind === 'ingredient') run.sim.tapIngredient('prawn'); else act(run.sim, hint); }
+        run.tick();
+      }
+    }
+    assert.ok(asked > 500, `${asked} times`);
   });
 
   test('hint: no free slot and nothing to serve means no hint', () => {
@@ -2204,7 +2229,7 @@ function heroTests() {
 
 // The big guests (boss.js, sim.js, guestbook.js).
 function bossTests() {
-  const { BOSS, BOSSES, CAST } = bosses, seated = allLevels().filter(({ level }) => level.boss);
+  const { BOSSES, CAST } = bosses, seated = allLevels().filter(({ level }) => level.boss);
   const at = (who, stageId = Object.keys(CAST).find((id) => CAST[id][who])) => seated.find(({ stageId: id, level }) => id === stageId && level.boss.who === who);
   const guest = (who, { stageId, patient = false, changes = {}, seed = 3 } = {}) => {
     const { stage: stall, level } = at(who, stageId);
@@ -2212,7 +2237,7 @@ function bossTests() {
     run.state.flags.noPatience = true;
     // the ordinary customer first
     for (let i = 0; i < 4000 && run.state.boss.phase === null; i++) { const hint = run.sim.hint(); if (hint) act(run.sim, hint); run.tick(); }
-    run.untilEvent('bossCome', 1); run.untilEvent('customerArrive', 4); run.tick(1.5);
+    run.untilEvent('bossCome', 1); run.untilEvent('customerArrive', 1 + level.boss.cards); run.tick(1.5);
     run.state.flags.noPatience = patient;
     return run;
   };
@@ -2230,17 +2255,16 @@ function bossTests() {
     for (const [who, { name, line }] of Object.entries(BOSSES)) assert.ok(name && line && seated.some(({ level }) => level.boss.who === who), who);
     assert.equal(collection.endlessLevel('hawker', data).boss, null, 'nobody big in 不打烊');
   });
-  test('big guests: he comes when the others are gone, sits down with three cards and one bar for all of them', () => {
-    const run = guest('piang'), mine = cards(run);
-    assert.deepEqual([run.state.boss.phase, mine.length, run.state.customersTotal, run.of('bossCome').length], ['here', BOSS.cards, 2, 1]);
-    assert.deepEqual(mine.map(({ items }) => items.length), [2, 2, 1], 'he orders a lot');
+  test('big guests: he comes when the others are gone, puts his cards on the table and has one bar for all of them', () => {
+    const run = guest('foreman'), mine = cards(run);
+    assert.deepEqual([run.state.boss.phase, mine.length, run.state.customersTotal, run.of('bossCome').length], ['here', CAST.hawker.foreman[1], 2, 1]);
     const before = run.state.boss.left;
     run.tick(3);
-    near(before - run.state.boss.left, 3 / CAST.hawker.piang, 0.01, 'three seconds of his bar');
+    near(before - run.state.boss.left, 3 / CAST.hawker.foreman[0], 0.01, 'three seconds of his bar');
     assert.ok(cards(run).every(({ patience }) => patience === run.state.boss.left));
   });
-  test('big guests: everything served and he is glad; a big one asks for three rounds; money and cards are booked', () => {
-    for (const [who, rounds] of [['piang', 1], ['master', 3]]) {
+  test('big guests: everything served and he is glad; he asks for as many rounds as his level says; money and cards are booked', () => {
+    for (const [who, [, , rounds]] of Object.entries(CAST.hawker)) {
       const run = guest(who, { patient: true, stageId: 'hawker' });
       finishAll(run);
       const { boss, served, lost } = run.sim.result();
@@ -2265,7 +2289,10 @@ function bossTests() {
   test('big guests: each of the rules', () => {
     const kinds = (who, stageId) => cards(guest(who, { stageId, patient: true })).map(({ items }) => items);
     assert.equal(new Set(kinds('foreman').flat().map(({ key }) => key)).size, 1, 'three times the same');
-    assert.deepEqual(kinds('dato').map((items) => items.length), [2, 2, 2], 'three double cards');
+    assert.deepEqual(kinds('dato').map((items) => items.length), [2, 1, 1], 'one double card');
+    for (const { stageId, level } of seated) if (data.STAGE_ORDER.indexOf(stageId) < 2) assert.ok(kinds(level.boss.who, stageId).every((items) => items.length === 1), `${level.id}: one dish a card in the first two venues`);
+    const table = Object.values(CAST.hawker).map(([, cards, rounds]) => cards * rounds);
+    assert.ok(table[0] <= 3 && table[1] <= 4 && Math.max(...table) === table.at(-1), 'he begins small');
     const free = at('kopi').level.recipes.filter((id) => at('kopi').level.mods.some((mod) => mod.startsWith(id + '.')));
     assert.ok(kinds('kopi').flat().every(({ recipe, mods }) => mods.length > 0 || !free.includes(recipe)), 'a wish with every dish');
     // 棋王: only the first card is served, whatever is ready
@@ -3890,12 +3917,12 @@ function bossTable(tune = process.argv.includes('tune'), seeds = [1, 2, 3, 4, 5,
     let { seconds } = level.boss;
     if (tune) {
       let [low, high] = [4, 150];
-      const aim = bosses.AIM[stageId][level.boss.big ? 1 : 0], left = (at) => mean([11, 12, 13, 14, 15, 16, 17, 18].flatMap((seed) => [play(PLAYERS[1], at, seed).boss.left, play(PLAYERS[2], at, seed).boss.left]));
+      const aim = bosses.AIM[stageId][Object.keys(bosses.CAST[stageId]).indexOf(level.boss.who)], left = (at) => mean([11, 12, 13, 14, 15, 16, 17, 18].flatMap((seed) => [play(PLAYERS[1], at, seed).boss.left, play(PLAYERS[2], at, seed).boss.left]));
       while (high - low > 0.5) { const at = (low + high) / 2; if (left(at) < aim) low = at; else high = at; }
       seconds = Math.round(high);
-      (table[stageId] ??= []).push(`${level.boss.who}: ${seconds}`);
+      (table[stageId] ??= []).push(`${level.boss.who}: [${seconds}, ${level.boss.cards}, ${level.boss.rounds}]`);
     }
-    const cells = PLAYERS.map((player) => {
+    const cells = [...PLAYERS, SLEEPY_PLAYER].map((player) => {
       const runs = seeds.map((seed) => play(player, seconds, seed));
       return `${pad(runs.filter((run) => run.boss.won).length, 2)}/${seeds.length} ${pad(mean(runs.map((run) => run.boss.left)).toFixed(2), 5)} -${pad(mean(runs.map((run) => run.boss.taken)).toFixed(0), 3)} lost ${mean(runs.map((run) => run.lost)).toFixed(1)} ${pad(mean(runs.map((run) => run.time)).toFixed(0), 4)}s`;
     });
@@ -4473,6 +4500,7 @@ async function loadAll() {
   bosses = await load('boss.js');
   guestbook = await load('guestbook.js');
   heroOf = await load('hero.js');
+  dishesOf = await load('../ui/dishes.js');
   balance = await load('balance.js');
   dailyOf = await load('daily.js');
   businessOf = await load('business.js');

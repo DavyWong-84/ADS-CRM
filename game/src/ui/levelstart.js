@@ -10,7 +10,7 @@ import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish
 import { layoutPicture } from './layouts.js';
 import { LAYOUTS, layoutFrom } from '../game/layouts.js';
 import { levelNumber } from '../game/growth.js';
-import { BOSSES, BOSS, dropsOf } from '../game/boss.js';
+import { BOSSES, dropsOf } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
@@ -68,9 +68,9 @@ export function createLevelStart(ctx) {
   }
   /** Who comes at the end of it, what he is like and what he leaves. */
   function bossCard() {
-    const { who, big } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level);
+    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level);
     return h('div', { class: 'nl-boss' }, bossPic(who, 'ok'), h('span', { class: 'nt-tag' }, t('大客人')), won && h('span', { class: 'nt-tag nl-left' }, left ? t`今天还来 ${left} 次` : t('明天再来')), h('div', null,
-      h('p', null, h('b', null, name), big && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${BOSS.rounds.big} 轮` }, Array.from({ length: BOSS.rounds.big }, () => h('i')))),
+      h('p', null, h('b', null, name), rounds > 1 && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${rounds} 轮` }, Array.from({ length: rounds }, () => h('i')))),
       h('span', { class: 'nl-say' }, line),
       h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), h('small', null, t('食材卡')))));
   }

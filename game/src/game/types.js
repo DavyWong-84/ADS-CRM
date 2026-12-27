@@ -139,6 +139,7 @@
  * @property {number} combo          consecutive perfect serves
  * @property {(Customer|null)[]} customers   length = stage.counterSlots
  * @property {Slot[]} slots
+ * @property {string|null} touched   id of the slot an ingredient went into last
  * @property {(Held|null)[]} holds   length = loadout.holds
  * @property {{noPatience: boolean, noBurn: boolean, noSpawn: boolean}} flags  writable (tutorial)
  *

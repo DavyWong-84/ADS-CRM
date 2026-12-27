@@ -63,7 +63,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     for (const [el, name] of [[street, art.room], [awning, art.roof], [counter, art.table]]) el.style.backgroundImage = `url('${DIR}${name}.webp')`;
     for (const id of trayOrder) {
       if (!used.has(id)) continue;
-      const src = `./assets/food/${trayOf(id)}.webp`, el = div('fk-tray', pic(src, 'fk-tray__glow'), pic(src, 'fk-tray__pic'));
+      const src = `./assets/food/${trayOf(id)}.webp`, el = div('fk-tray', div('fk-tray__glow', pic(src)), pic(src, 'fk-tray__pic'));
       trayBox.append(el);
       b.trays.set(id, { id, el, x: 0, y: 0, lift: 0 });
     }
@@ -73,11 +73,11 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     }
     const kept = clamp(loadout.holds || 0, 0, 3);
     for (let i = 0; i < kept; i++) { const el = div('fk-hold', pic(DIR + 'shelf.webp', 'fk-hold__stand')); shelf.append(el); b.holds.push({ el, plate: null }); }
-    if (level.boss) { const one = new Image(); one.src = bossSheet(level.boss.who); b.soon.push(one); }
+    if (level.boss) { const one = new Image(); one.src = bossSheet(level.boss.who); one.decode?.().catch(() => {}); b.soon.push(one); }
     // everything this level can show is fetched now, so that nothing appears late in the pan
     for (const id of level.recipes) {
       const { station, steps, mods = {} } = data.RECIPES[id], looks = new Set([id, ...Object.keys(mods).map((mod) => lookOf(id, [mod]))]), raw = [...steps, ...Object.entries(mods).filter(([mod, { add }]) => add && level.mods.includes(`${id}.${mod}`)).map(([, { add }]) => add)];
-      for (const src of [...raw.map((one) => rawOf(one, station)), ...[...looks].flatMap((look) => [`${DIR}on-${look}.webp`, `./assets/food/${look}.webp`])]) { const one = new Image(); one.src = src; b.soon.push(one); }
+      for (const src of [...raw.map((one) => rawOf(one, station)), ...[...looks].flatMap((look) => [`${DIR}on-${look}.webp`, `./assets/food/${look}.webp`])]) { const one = new Image(); one.src = src; one.decode?.().catch(() => {}); b.soon.push(one); }
     }
     root.hidden = false;
     arrange();
@@ -86,10 +86,10 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function addStove(id, type) {
     const kind = STOVES[type] ?? STOVES.wok, over = kind.heat === 'fire';
     const fires = over ? ['a', 'b'].map((v) => pic(`${DIR}fire-${v}.webp`, 'fk-fire')) : [], embers = kind.heat === 'coal' ? div('fk-embers') : null;
-    const food = div('fk-food'), pan = div('fk-pan', pic(type === 'wok' ? `${DIR}wok-${b.wok}.webp` : `${DIR}st-${type}.webp`), ...(embers ? [embers] : []), food);
+    const uncooked = div('fk-raw'), food = div('fk-food', uncooked), pan = div('fk-pan', pic(type === 'wok' ? `${DIR}wok-${b.wok}.webp` : `${DIR}st-${type}.webp`), ...(embers ? [embers] : []), food);
     const el = div(`fk-stove is-${type}`, ...(over ? [pic(DIR + 'stove.webp'), ...fires] : []), pan);
     stoves.append(el);
-    const slot = { id, type, kind, el, pan, food, fires, embers, raw: new Map(), cooked: null, flying: 0, last: '', level: 0.35, flare: 0, puff: 0, dip: 0, hop: 0, beat: 0, x: 0, y: 0, u: 50, shown: '' };
+    const slot = { id, type, kind, el, pan, food, uncooked, fires, embers, raw: new Map(), cooked: null, flying: 0, last: '', level: 0.35, flare: 0, puff: 0, dip: 0, hop: 0, beat: 0, x: 0, y: 0, u: 50, shown: '' };
     b.slots.push(slot);
     b.slotById.set(id, slot);
   }
@@ -244,10 +244,10 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     switch (evt.type) {
       case 'customerArrive': if (evt.customer.boss) big && (big.greet = 1); else arrive(evt.customer); break;
       case 'bossCome': bigComes(evt.who); break;
-      case 'bossRound': if (big) { big.greet = 1.6; press(big.face, 0.94); } break;
+      case 'bossRound': if (big) { big.greet = 1.6; press(big.el, 0.94); } break;
       case 'bossGlad': bigLeaves(true); break;
       case 'bossLeft': bigLeaves(false); break;
-      case 'greet': if (evt.boss) { if (big) { big.greet = 1.6; press(big.face, 0.94); } } else if (guest) { guest.greet = 1.4; press(guest.face, 0.9); } break;
+      case 'greet': if (evt.boss) { if (big) { big.greet = 1.6; press(big.el, 0.94); } } else if (guest) { guest.greet = 1.4; press(guest.el, 0.9); } break;
       case 'customerPaid': if (guest) leave(guest, true); break;
       case 'customerLost': if (guest) leave(guest, false); break;
       case 'customerGone': if (guest && !guest.leaving) { guest.el.remove(); b.guests.delete(evt.uid); if (b.atPos[guest.pos] === guest) b.atPos[guest.pos] = null; } break;
@@ -258,7 +258,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
         slot.flying++;
         const w = WOK.w * slot.u, mid = { x: slot.x, y: slot.y + (0.5 - WOK.cy) * WOK.h * slot.u };      // the picture lies exactly where it will stay
         fly(rawOf(evt.ingredient, slot.type), WOK.w / WOK.h, { x: tray.x, y: tray.y, w: w * 0.92 }, { ...mid, w }, {
-          dur: 270, up: 46 * plan.s, swell: 0.22,
+          dur: 210, up: 46 * plan.s, swell: 0.22,
           done: () => {
             if (!b) return;
             slot.flying = Math.max(0, slot.flying - 1);
@@ -291,7 +291,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
         if (!guest && big && from) {      // straight into his mouth
           fly(plateOf(evt.dish), 1, from, { ...mouth(), w: plan.boss.w * 0.3 }, { dur: 460, up: 60 * plan.s, swell: 0.5, turn: 360, done: () => {
             if (!b || !big) return;
-            if (!big.leaving) { big.greet = evt.perfect ? 1.9 : 1.1; press(big.face, 0.93); }
+            if (!big.leaving) { big.greet = evt.perfect ? 1.9 : 1.1; press(big.el, 0.93); }
             fx.burst(evt.perfect ? 'star' : 'steam', mouth().x, mouth().y, evt.perfect ? 16 : 4, plan.head * 1.2);
           } });
         }
@@ -304,7 +304,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
             const plate = pic(plateOf(evt.dish), 'fk-guest__plate');
             guest.el.append(plate);
             guest.greet = 2;
-            press(guest.face, 0.9);
+            press(guest.el, 0.9);
             fx.burst(evt.perfect ? 'star' : 'steam', to.x, to.y - w * 0.3, evt.perfect ? 14 : 3, plan.head);
           },
         });
@@ -330,7 +330,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     if (sig !== slot.shown) {
       slot.shown = sig;
       for (const [id, el] of slot.raw) if (!contents.includes(id)) { el.remove(); slot.raw.delete(id); }
-      for (const id of contents) if (!slot.raw.has(id)) { const el = pic(rawOf(id, slot.type)); el.style.zIndex = String(LAYER[id] ?? 3); slot.food.append(el); slot.raw.set(id, el); }
+      for (const id of contents) if (!slot.raw.has(id)) { const el = pic(rawOf(id, slot.type)); el.style.zIndex = String(LAYER[id] ?? 3); slot.uncooked.append(el); slot.raw.set(id, el); }
       slot.cooked?.remove();
       slot.cooked = null;
       if (dish) {
@@ -342,7 +342,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     const done = ready ? 1 : cooking ? clamp((state.cookT - 0.12) / 0.5, 0, 1) : 0, fade = done.toFixed(2);
     if (fade !== slot.fade) {
       slot.fade = fade;
-      for (const el of slot.raw.values()) el.style.opacity = String(clamp((1 - done) * 1.6, 0, 1));
+      slot.uncooked.style.opacity = String(clamp((1 - done) * 1.6, 0, 1));
       if (slot.cooked) slot.cooked.style.opacity = String(clamp(done * 1.5, 0, 1));
     } else if (slot.cooked && slot.cooked.style.opacity === '') slot.cooked.style.opacity = String(clamp(done * 1.5, 0, 1));
   }

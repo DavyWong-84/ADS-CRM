@@ -721,10 +721,6 @@
 .tk-ring__pips { display: flex; gap: 2px; }
 .tk-pip { width: 8px; height: 8px; border-radius: 50%; background: var(--tk-paper); }
 .tk-pip.is-pending { background: none; border: 2px solid rgba(255, 244, 220, 0.6); }
-.tk-ring__next { display: flex; gap: 4px; --tk-icon: 20px; }
-.tk-ring__next:empty { display: none; }
-.tk-ring__next .tk-tag { font-size: var(--tk-fs-2); padding: 0 5px; border-color: rgba(255, 244, 220, 0.8); }
-.tk-ring__next .tk-icon { border-radius: 50%; outline: 1.5px dashed var(--tk-yellow); outline-offset: 1px; }
 
 .tk-ring__prompt {
   position: absolute;
@@ -1044,5 +1040,3 @@
 .tk-traytag.is-guide .tk-traytag__mark { background: #1E78E6; border-color: #fff; color: #fff; }
 .tk-traytag.is-guide.is-next .tk-traytag__mark { animation: tk-mark-in 0.24s ease-out both, tk-guide-beat 0.7s 0.24s ease-in-out infinite alternate; }
 @keyframes tk-guide-beat { to { scale: 1.22; } }
-.tk-slip__paper.is-guided { outline: 4px solid #1E78E6; outline-offset: -1px; box-shadow: 0 0 14px 4px rgba(60, 150, 255, 0.7); }
-.tk-item.is-guided .tk-item__name { color: #1457B0; }

@@ -31,7 +31,7 @@ export function createFx(canvas) {
   }
   return {
     resize(w, h) {
-      k = Math.min(window.devicePixelRatio || 1, 1.5);
+      k = 1;      // soft and quick things: more points than this cost a phone much and show little
       canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
       canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     },
