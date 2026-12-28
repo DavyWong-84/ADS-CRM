@@ -26,7 +26,8 @@ export function createCoach({ on, hudAnchor }) {
   const text = h('p', { class: 'tk-coach__text' });
   const more = h('p', { class: 'tk-coach__more' }, t('点任意处继续'));
   const bubble = h('div', { class: 'tk-coach__bubble' }, h('span', { class: 'tk-coach__who' }, t('老头家')), text, more);
-  const root = h('div', { class: 'tk-coach', hidden: true }, hole, hand, bubble);
+  const skip = h('button', { class: 'tk-coach__skip tk-on', type: 'button', onclick: () => on.tutorialSkip() }, t('跳过'));       // always at the same place, over every step
+  const root = h('div', { class: 'tk-coach', hidden: true }, hole, hand, bubble, skip);
 
   let stepId = null;
   let shownAt = 0;
@@ -42,7 +43,8 @@ export function createCoach({ on, hudAnchor }) {
     if (performance.now() - shownAt >= MIN_READ_MS) on.tutorialTap();
   }
 
-  function show(step, anchor) {
+  /** `long`: a lesson of several steps, with 「跳过」. */
+  function show(step, anchor, long = false) {
     if (step.id !== stepId) {
       if (stepId === null) window.addEventListener('pointerdown', onPointerDown, true);
       stepId = step.id;
@@ -53,6 +55,7 @@ export function createCoach({ on, hudAnchor }) {
       // a step the player can only wait through (allow: null) lights its target without
       // asking for a tap there
       hand.hidden = step.allow === null;
+      skip.hidden = !long;
       root.hidden = false;
       box = null;
       last = '';

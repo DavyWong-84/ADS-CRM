@@ -651,6 +651,7 @@ const callbacks = {
     G.tutorial.onTap();
     G.swallowTap = true; // until the next frame, see the canvas pointerdown handler
   },
+  tutorialSkip: () => { if (G.tutorial && !G.tutorial.done) { G.tutorial.skip(); audio.play('tap'); } },      // frame() writes down that it was seen
 };
 
 function keep(sound) {
@@ -933,7 +934,7 @@ function frame(now) {
     const press = p && !G.paused ? { key: (p.hit.kind === 'slot' ? 'slot:' : 'hold:') + p.hit.id, k: Math.min(1, (now - p.at) / LONG_PRESS_MS) } : null;
     ui.hud.frame(G.sim.state, anchor, { dump: G.paused ? null : G.stuck, press });
     const step = G.tutorial && !G.tutorial.done && G.tutorial.current;
-    if (step && !G.paused) ui.tutorial.show(step, anchor); else ui.tutorial.hide();
+    if (step && !G.paused) ui.tutorial.show(step, anchor, G.tutorial.long); else ui.tutorial.hide();
   }
   if (!document.hidden) watchSpeed(ms);
 }

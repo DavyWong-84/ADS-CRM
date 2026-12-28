@@ -21,8 +21,8 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
 (async () => {
   let clock = MONDAY + 8 * HOUR;
   Date.now = () => clock;
-  globalThis.location ??= { search: '?debug=1&show=court,guide,fests' };
-  const data = await sims.ready(), [saves, growth, hero, daily, collection, staff, business, guard, guide, run, delivery, lifeOf, mail, guests, cards, pass, court, fests, fit, dishup] = await Promise.all(['game/save.js', 'game/growth.js', 'game/hero.js', 'game/daily.js', 'game/collection.js', 'game/staff.js', 'game/business.js', 'game/guard.js', 'game/guard-data.js', 'game/guard-run.js', 'game/delivery.js', 'life.js', 'game/mail.js', 'game/guestbook.js', 'game/cards.js', 'game/pass.js', 'game/foodcourt.js', 'game/fests.js', 'game/fitout.js', 'game/dishup.js'].map(load));
+  globalThis.location ??= { search: '?debug=1&show=court,guide,fests,ss' };
+  const data = await sims.ready(), [saves, growth, hero, daily, collection, staff, business, guard, guide, run, delivery, lifeOf, mail, guests, cards, pass, court, fests, fit, dishup, mights] = await Promise.all(['game/save.js', 'game/growth.js', 'game/hero.js', 'game/daily.js', 'game/collection.js', 'game/staff.js', 'game/business.js', 'game/guard.js', 'game/guard-data.js', 'game/guard-run.js', 'game/delivery.js', 'life.js', 'game/mail.js', 'game/guestbook.js', 'game/cards.js', 'game/pass.js', 'game/foodcourt.js', 'game/fests.js', 'game/fitout.js', 'game/dishup.js', 'game/might.js'].map(load));
   const random = dice(Number(seedOf) * 977), save = saves.defaultSave(), life = lifeOf.createLife({ data, getSave: () => save, keep() {}, random }), on = life.callbacks;
   const road = data.STAGE_ORDER.filter((id) => data.STAGES[id]?.levels?.length).flatMap((stageId) => data.STAGES[stageId].levels.map((level, i) => ({ stageId, level, code: `${data.STAGE_ORDER.indexOf(stageId) + 1}-${i + 1}` })));
   life.begin(save);
@@ -40,7 +40,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
   function tidy(all) {
     life.begin(save);
     if (daily.dailyOpen(save, data)) { on.claimGift(); for (let i = 0; i < 4; i++) on.openChest(i); for (let i = 0; i < 5; i++) on.openWeekChest(i); }
-    on.takeOpening(); on.takeStarter(); on.startTrial(); on.takeLogin();
+    on.takeStarter(); on.startTrial(); on.takeLogin();
     // whoever has a card gets everything once more, twice a day, without an advertisement (ads.js)
     if (MONTH) for (const place of ['stamina', 'coins', 'ticket']) for (let i = 0; i < 2; i++) on.takeAd(place);
     if (save.login.cards) on.chooseCards(guard.menuOf(save, data).find((id) => dishup.DISH[id]) ?? 'ckt');
@@ -76,16 +76,20 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
     const price = collection.drawPrice(save, data), waiting = [...open.map((id) => business.shopState(save, id, clock).next).filter((next) => next?.ready).map(({ cost }) => cost), ...open.map((id) => fit.fitState(save, id, clock)).filter(({ full }) => full).map(({ coins: price }) => price)], keep = (waiting.length ? Math.min(...waiting) : 0) + Math.min(0, 0);
     for (const [id, draw] of [now('hire') && staff.hireOpen(save) && ['hireTop', () => on.hireStaff(1, 'gems')], now('hire') && staff.hireOpen(save) && ['hire', () => on.hireStaff(1)], now('skill') && ['shardTicket', () => on.drawShards(1)], ['bagTicket', () => on.openBags(1)]].filter(Boolean)) while (staff.stockOf(save, id) > 0 && draw().ok);
     on.festTake();
-    while (on.festBuy('hireTop').ok);
+    // who has five stars becomes an SS: what is missing of 厨神令 comes from the shop of the event, before anything else there
+    const five = save.staff.list.filter((one) => one.grade === staff.SS - 1 && (one.up ?? 0) >= staff.RISE.stars && save.staff.list.filter(({ grade }) => grade === staff.SS).length < 5)[0];
+    if (five) { while (!staff.riseState(save, five.id).ready && on.festBuy('token').ok); on.riseStaff(five.id); }
+    else while (on.festBuy('hireTop').ok);
     if (open.length) for (let i = 0; i < 30 && save.coins - keep > price * 14 && on.hireStaff(10).ok; i++);
     // the 燕窝 are kept for an S as soon as there are people enough for one
     while (on.mergeStaff(3).ok);
     const above = staff.mergeState(save)[3], saves4 = above.have >= above.need && above.same.have >= above.same.need;
     for (const grade of saves4 ? [0, 1] : [0, 1, 2]) while (on.mergeStaff(grade).ok);
     // stars: first the S who has most of them
-    for (let more = true; more;) { more = false; for (const one of save.staff.list.filter(({ grade }) => grade === 4).sort((a, b) => (b.up ?? 0) - (a.up ?? 0))) if (staff.starReady(save, one.id) && on.starStaff(one.id, staff.starFill(save, one.id)).ok) { more = true; break; } }
+    for (let more = true; more;) { more = false; for (const one of save.staff.list.filter(({ grade, up = 0 }) => (grade === 4 && up < staff.RISE.stars) || grade === 5).sort((a, b) => a.grade - b.grade || (b.up ?? 0) - (a.up ?? 0))) if (staff.starReady(save, one.id) && on.starStaff(one.id, staff.starFill(save, one.id)).ok) { more = true; break; } }
     for (const id of open) on.arrangeStaff(id);
     for (const errand of staff.errandsToday(save, clock)) { const one = staff.freeStaff(save).sort((a, b) => a.grade - b.grade)[0]; if (one && !errand.sent) on.sendStaff(errand.id, one.id); }
+    if (MONTH && on.takeAd('errand', 'nest').ok) { const one = staff.freeStaff(save).sort((a, b) => a.grade - b.grade)[0]; if (one) on.sendStaff('nest', one.id); }
     on.guardLook(); on.guardBest(); on.guardTrainAll();
   }
   const today = {}, got = [];
@@ -111,10 +115,12 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
   }
   /** One run of 外卖守店 on the stage that comes next, or the one before when he lost twice. */
   let lost = 0;
+  const arrived = {};
   function altar(day) {
     on.guardLook(); on.guardTrainAll(); on.guardBest(); save.guard.menu = [];
     const stage = guard.nextStage(save), set = guard.setUp(save, data, stage, Math.floor(random() * 1e9), clock), fits = set.menu.map(({ id }) => id).filter((id) => id !== guide.BASE && guide.attacks(id)), team = guard.teamOf(save);
     if (!on.guardStart().ok) return 0;
+    arrived[stage] ??= mights.mightOf(save, data).fight;      // 建议战斗力 (guard-data.js STAGES.might) is made of this
     const due = hero.heroLevel(save).level >= between(PACE, stage), result = held ? { stage, won: due, rep: due ? set.rep / 2 : 0, full: set.rep, stars: due ? 2 : 0, rounds: due ? 1 : 0.7, of: 1, seconds: 300, sent: 300, best: 60, bosses: guide.bossOf(stage) && due ? 1 : 0, late: 9, counter: 900, orders: 300, tips: 0 }
       : playGuard({ run }, { ...set, focus: fits[lost % Math.min(3, fits.length)], aims: 1 });
     on.guardDone(result);
@@ -127,7 +133,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
   const rows = [];
   for (let day = 1; day <= Number(days); day++) {
     for (const id of Object.keys(today)) delete today[id];
-    let time = 0, plays = 0, runs = 0, swept = 0;
+    let time = 0, plays = 0, runs = 0, swept = 0, away = 0;      // away: the time of 外卖, at most six tenths of what he has while there is stamina to cook with (who buys tickets would do nothing else)
     SITS.forEach((at, i) => {
       clock = Math.max(clock, MONDAY + (day - 1) * DAY + at * HOUR);
       const until = (Number(hours) * 3600 * (i + 1)) / SITS.length;
@@ -135,7 +141,8 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       // 美食中心: a run at each sitting that still brings a 技能碎片券, the first of a day with the menu of the day
       while (court.courtOpen(save, data) && court.ticketsLeft(save, clock) > 0 && life.payForLevel()) { const first = court.ticketsLeft(save, clock) === court.COURT.tickets.runs, { runs: spent } = daily.today(save, clock); spent.foodcourt = (spent.foodcourt ?? 0) + 1; staff.addStock(save, 'shardTicket', first ? 2 : 1); if (random() < court.COURT.tickets.scroll) staff.addStock(save, 'scroll', 1); time += 240; clock += 240000; }
       while (time < until) {
-        if (guard.guardOpen(save, data).open && delivery.ticketState(save, clock).have > 0) { const took = altar(day); if (took) { time += took; runs++; tidy(false); continue; } }
+        const cooks = daily.staminaState(save, data, clock).have >= daily.STAMINA.level;
+        if ((away < until * 0.6 || !cooks) && guard.guardOpen(save, data).open && delivery.ticketState(save, clock).have > 0) { const took = altar(day); if (took) { time += took; away += took; runs++; tidy(false); continue; } }
         if (!life.payForLevel()) { if (save.gems >= 10 && on.buySnack().ok) continue; break; }       // no stamina: a snack for 钻石, or he puts the phone away
         time += kitchen(next()); plays++; tidy(plays % 6 === 0);
       }
@@ -144,10 +151,10 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       tidy(true);
     });
     const passed = road.filter(({ level }) => save.stars[level.id] > 0), full = road.findIndex(({ level }) => save.stars[level.id] !== 3), team = guard.teamOf(save);
-    rows.push({ day, level: hero.heroLevel(save).level, passed: passed.at(-1)?.code ?? '-', count: passed.length, full: full < 0 ? road.at(-1).code : full ? road[full - 1].code : '-', three: road.filter(({ level }) => save.stars[level.id] === 3).length, stage: save.guard.stage, power: team.power, rep: team.rep, staff: staff.GRADES.map((_, grade) => save.staff.list.filter((one) => one.grade === grade).length).join('/'), shops: Object.values(save.shops).map(({ lv }) => lv).join('/'), plays, swept, xp: save.hero.xp, gear: [save.kit.gear.wok ?? 0, save.kit.gear.outfit ?? 0], ups: save.staff.list.filter(({ grade }) => grade === 4).map(({ up = 0 }) => up).sort((a, b) => b - a), food: Object.values(save.kit.grades).reduce((sum, grade) => { sum[grade]++; return sum; }, [0, 0, 0]), skills: Object.values(save.kit.skillLv), talent: save.hero.talent, attributes: Object.fromEntries(Object.entries(hero.attributes(save, data)).map(([id, { total }]) => [id, total])), runs, minutes: Math.round(time / 60), coins: save.coins, gems: save.gems, earned, fit: Object.values(save.shops).map(({ fit: own }) => own?.lv ?? 0), event: turn(), points: save.fest.points, rounds: save.fest.rounds, stock: { ...save.stock } });
+    rows.push({ day, might: mights.mightOf(save, data).total, level: hero.heroLevel(save).level, passed: passed.at(-1)?.code ?? '-', count: passed.length, full: full < 0 ? road.at(-1).code : full ? road[full - 1].code : '-', three: road.filter(({ level }) => save.stars[level.id] === 3).length, stage: save.guard.stage, power: team.power, rep: team.rep, staff: staff.GRADES.map((_, grade) => save.staff.list.filter((one) => one.grade === grade).length).join('/'), shops: Object.values(save.shops).map(({ lv }) => lv).join('/'), plays, swept, xp: save.hero.xp, gear: [save.kit.gear.wok ?? 0, save.kit.gear.outfit ?? 0], ups: save.staff.list.filter(({ grade }) => grade === 4).map(({ up = 0 }) => up).sort((a, b) => b - a), food: Object.values(save.kit.grades).reduce((sum, grade) => { sum[grade]++; return sum; }, [0, 0, 0]), skills: Object.values(save.kit.skillLv), talent: save.hero.talent, attributes: Object.fromEntries(Object.entries(hero.attributes(save, data)).map(([id, { total }]) => [id, total])), runs, minutes: Math.round(time / 60), coins: save.coins, gems: save.gems, earned, fit: Object.values(save.shops).map(({ fit: own }) => own?.lv ?? 0), event: turn(), points: save.fest.points, rounds: save.fest.rounds, stock: { ...save.stock } });
   }
   if (how === 'save') { save.delivery.tickets = 6; save.delivery.day = ''; console.log(JSON.stringify(save)); return; }      // for looking at the game with what he has
-  if (how) { console.log(JSON.stringify({ hours: Number(hours), seed: Number(seedOf), rows, got })); return; }
+  if (how) { console.log(JSON.stringify({ hours: Number(hours), seed: Number(seedOf), rows, got, arrived })); return; }
   console.log(' 天  等级  主线过到(三星数)  一路满星到  外卖  战力   信誉  员工D/C/B/A/S  店铺等级  关数 扫荡 守店 分钟  金币  钻石');
   for (const r of rows) console.log([String(r.day).padStart(3), String(r.level).padStart(4), `${r.passed} (${r.three}/${r.count})`.padStart(16), r.full.padStart(8), String(r.stage).padStart(5), String(r.power).padStart(6), String(r.rep).padStart(5), r.staff.padStart(14), r.shops.padStart(10), String(r.plays).padStart(4), String(r.swept).padStart(4), String(r.runs).padStart(3), String(r.minutes).padStart(4), String(r.coins).padStart(7), String(r.gems).padStart(5)].join('  '));
 })().catch((error) => { console.error(error); process.exit(1); });

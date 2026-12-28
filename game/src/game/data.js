@@ -8,7 +8,7 @@ import * as kopitiam from './data-kopitiam.js';
 import * as daichow from './data-daichow.js';
 import * as restaurant from './data-restaurant.js';
 import { seatBosses } from './boss.js';
-import { laterLevels, houseSecret } from './rounds.js';
+import { laterLevels, venueTools } from './rounds.js';
 import { STORY } from './story.js';
 
 export const CURRENCY = 'RM';
@@ -99,36 +99,36 @@ export const CUSTOMER_TYPES = {
 
 // The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [
-  ['calm', ['ckt', 'hokkien'], [60, 120, 240]],
-  ['school', ['ckt', 'carrotcake'], [55, 110, 220]],
-  ['rush', ['hokkien', 'ohchien'], [90, 180, 360]],
-  ['wishes', ['ckt', 'ohchien'], [80, 160, 320]],
-  ['family', ['hokkien', 'carrotcake'], [65, 130, 260]],
-  ['tour', ['ckt', 'ohchien'], [90, 180, 360]],
-  ['crowd', ['ohchien', 'hokkien'], [105, 210, 420]],
-  ['wishes', ['hokkien', 'carrotcake'], [75, 150, 300]],
-  ['calm', ['ckt', 'carrotcake'], [70, 140, 280]],
-  ['rush', ['ckt', 'ohchien'], [110, 220, 440]],
-  ['crowd', ['hokkien', 'ohchien'], [115, 230, 460]],
-  ['family', ['ckt', 'hokkien'], [95, 190, 380]],
+  ['calm', ['ckt', 'hokkien'], [50, 100, 200]],
+  ['school', ['ckt', 'carrotcake'], [48, 96, 192]],
+  ['rush', ['hokkien', 'ohchien'], [70, 140, 280]],
+  ['wishes', ['ckt', 'ohchien'], [70, 140, 280]],
+  ['family', ['hokkien', 'carrotcake'], [55, 110, 220]],
+  ['tour', ['ckt', 'ohchien'], [75, 150, 300]],
+  ['crowd', ['ohchien', 'hokkien'], [85, 170, 340]],
+  ['wishes', ['hokkien', 'carrotcake'], [60, 120, 240]],
+  ['calm', ['ckt', 'carrotcake'], [60, 120, 240]],
+  ['rush', ['ckt', 'ohchien'], [95, 190, 380]],
+  ['crowd', ['hokkien', 'ohchien'], [95, 190, 380]],
+  ['family', ['ckt', 'hokkien'], [80, 160, 320]],
+  ['wishes', ['ckt', 'carrotcake'], [75, 150, 300]],
+  ['crowd', ['ohchien', 'carrotcake'], [85, 170, 340]],
+  ['feast', ['ckt', 'hokkien'], [105, 210, 420]],
+  ['calm', ['hokkien', 'carrotcake'], [70, 140, 280]],
+  ['crowd', ['ckt', 'hokkien'], [115, 230, 460]],
   ['wishes', ['ckt', 'carrotcake'], [90, 180, 360]],
-  ['crowd', ['ohchien', 'carrotcake'], [100, 200, 400]],
-  ['feast', ['ckt', 'hokkien'], [120, 240, 480]],
-  ['calm', ['hokkien', 'carrotcake'], [85, 170, 340]],
-  ['crowd', ['ckt', 'hokkien'], [130, 260, 520]],
-  ['wishes', ['ckt', 'carrotcake'], [100, 200, 400]],
-  ['rush', ['hokkien', 'ohchien'], [130, 260, 520]],
-  ['family', ['ohchien', 'carrotcake'], [90, 180, 360]],
-  ['tour', ['ckt', 'ohchien'], [115, 230, 460]],
-  ['calm', ['hokkien', 'ohchien'], [100, 200, 400]],
+  ['rush', ['hokkien', 'ohchien'], [115, 230, 460]],
+  ['family', ['ohchien', 'carrotcake'], [85, 170, 340]],
+  ['tour', ['ckt', 'ohchien'], [110, 220, 440]],
+  ['calm', ['hokkien', 'ohchien'], [95, 190, 380]],
   ['crowd', ['ckt', 'hokkien'], [110, 220, 440]],
-  ['wishes', ['ckt', 'hokkien'], [125, 250, 500]],
+  ['wishes', ['ckt', 'hokkien'], [130, 260, 520]],
   ['school', ['hokkien', 'carrotcake'], [90, 180, 360]],
   ['tour', ['ohchien', 'carrotcake'], [105, 210, 420]],
-  ['rush', ['ckt', 'hokkien'], [145, 290, 580]],
-  ['family', ['hokkien', 'carrotcake'], [105, 210, 420]],
-  ['crowd', ['ckt', 'ohchien'], [140, 280, 560]],
-  ['feast', ['ckt', 'hokkien'], [155, 310, 620]],
+  ['rush', ['ckt', 'hokkien'], [155, 310, 620]],
+  ['family', ['hokkien', 'carrotcake'], [110, 220, 440]],
+  ['crowd', ['ckt', 'ohchien'], [150, 300, 600]],
+  ['feast', ['ckt', 'hokkien'], [170, 340, 680]],
 ];
 
 // Level fields (see types.js LevelDef). `stars` are money thresholds for 1/2/3 stars;
@@ -158,22 +158,22 @@ export const STAGES = {
         stars: [30, 60, 120], intro: { mod: 'ckt.egg' } },
       { id: 'hawker-5', name: '两口镬', recipes: ['ckt', 'hokkien'], mods: ['ckt.egg'], modChance: 0.35, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'kid', 'grandma'],
-        stars: [38, 76, 152], intro: { tip: '客人越来越多，一口镬快不够用了。回地图点「升级」加炉头，就能两碟一起炒。' } },
+        stars: [36, 72, 144], intro: { tip: '客人越来越多，一口镬快不够用了。回地图点「升级」加炉头，就能两碟一起炒。' } },
       { id: 'hawker-6', name: '蚝煎香', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg'], modChance: 0.3, twoItems: 0,
         customers: 14, arrive: [2.6, 4], maxWaiting: 3, patience: 34, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
-        stars: [44, 88, 176], intro: { dish: 'ohchien' } },
+        stars: [40, 80, 160], intro: { dish: 'ohchien' } },
       { id: 'hawker-7', name: '辣不辣', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'ohchien.spicy'], modChance: 0.4, twoItems: 0,
         customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
-        stars: [55, 110, 220], intro: { mod: 'ckt.spicy' } },
+        stars: [48, 96, 192], intro: { mod: 'ckt.spicy' } },
       { id: 'hawker-8', name: '黑的还是白的', recipes: ['hokkien', 'carrotcake'], mods: ['hokkien.spicy', 'carrotcake.black'], modChance: 0.4, twoItems: 0,
         customers: 16, arrive: [2.5, 3.7], maxWaiting: 3, patience: 32, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [48, 96, 192], intro: { dish: 'carrotcake', tip: '单子上写「要黑的」，就多下一份黑酱油。' } },
+        stars: [42, 84, 168], intro: { dish: 'carrotcake', tip: '单子上写「要黑的」，就多下一份黑酱油。' } },
       { id: 'hawker-9', name: '夜市高峰', recipes: ['ckt', 'carrotcake'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'carrotcake.black', 'carrotcake.spicy'], modChance: 0.45, twoItems: 0,
         customers: 20, arrive: [2.2, 3.6], maxWaiting: 3, patience: 30, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [60, 120, 240], intro: { mod: 'ckt.noSprout' } },
+        stars: [50, 100, 200], intro: { mod: 'ckt.noSprout' } },
       { id: 'hawker-10', name: '一档难求', recipes: ['ckt', 'ohchien'], mods: ['ckt.egg', 'ckt.spicy', 'ckt.noSprout', 'ohchien.spicy'], modChance: 0.35, twoItems: 0,
         customers: 22, arrive: [2.3, 3.5], maxWaiting: 3, patience: 36, later: { customers: 27, arrive: [1.8, 2.8], patience: 34 }, types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist', 'rider', 'kid'],
-        stars: [75, 150, 300], intro: { tip: '今晚客人特别多：谁等得最久，就先做谁的。' } },
+        stars: [60, 120, 240], intro: { tip: '今晚客人特别多：谁等得最久，就先做谁的。' } },
     ],
   },
   kopitiam: kopitiam.STAGE,
@@ -195,23 +195,24 @@ export const STAGE_ORDER = ['hawker', 'kopitiam', 'daichow', 'restaurant'];
 //   cookMul: 0.85        cooking time multiplier  doneWindowMul    burn-window multiplier
 //   patienceMul, tipMul  multipliers              priceAdd: { ckt: 2 }  RM added to a dish
 //   feverTime: +2        seconds added to 镬气全开  priceMul: 0.02       share added to the price of every dish
-// `from`: the level it is on sale from (save.js upgradesOn).
+// Here stands what a tool does; how many steps it has, what they cost and from which level (`from`) each is on sale: rounds.js venueTools.
 export const UPGRADES = {
   hawker: [
-    { id: 'wok', name: '加炉头', desc: '多一口镬，同时多炒一碟', levels: [{ cost: 60, effect: { slots: { wok: 1 } } }, { cost: 240, effect: { slots: { wok: 1 } } }] },
-    { id: 'fire', name: '猛火炉', desc: '火更猛，炒得更快', levels: [{ cost: 80, effect: { cookMul: 0.85 } }, { cost: 200, effect: { cookMul: 0.85 } }] },
-    { id: 'thick', name: '厚底镬', desc: '起镬慢一点也不容易烧焦', levels: [{ cost: 70, effect: { doneWindowMul: 1.3 } }, { cost: 170, effect: { doneWindowMul: 1.25 } }] },
-    { id: 'rack', name: '保温架', desc: '炒好的菜可以先放着等客人', levels: [{ cost: 70, effect: { holds: 1 } }, { cost: 140, effect: { holds: 1 } }] },
-    { id: 'stools', name: '红色塑胶凳', desc: '客人有得坐，等得更久', levels: [{ cost: 60, effect: { patienceMul: 1.15 } }, { cost: 160, effect: { patienceMul: 1.15 } }] },
-    { id: 'sign', name: '霓虹招牌', desc: '档口够亮，小费更多', levels: [{ cost: 90, effect: { tipMul: 1.25 } }, { cost: 220, effect: { tipMul: 1.2 } }] },
-    { id: 'prawns', name: '大头虾', desc: '用料升级，炒粿条和福建面各加 RM2', levels: [{ cost: 120, effect: { priceAdd: { ckt: 2, hokkien: 2 } } }] },
-    { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', levels: [{ cost: 110, effect: { feverTime: 3 } }] },
+    // two woks do for the whole venue: the third is for whoever wants it (spare: the stars do not count on it)
+    { id: 'wok', name: '加炉头', desc: '多一口镬，同时多炒一碟', levels: [{ cost: 60, effect: { slots: { wok: 1 } } }, { at: 0.625, effect: { slots: { wok: 1 } }, cost: 400, spare: true }] },
+    { id: 'fire', name: '猛火炉', desc: '火更猛，炒得更快', grows: { cookMul: 0.72 } },
+    { id: 'thick', name: '厚底镬', desc: '起镬慢一点也不容易烧焦', grows: { doneWindowMul: 1.63 } },
+    { id: 'rack', name: '保温架', desc: '炒好的菜可以先放着等客人', levels: [{ at: 0.1, effect: { holds: 1 } }, { at: 0.5, effect: { holds: 1 } }] },
+    { id: 'stools', name: '红色塑胶凳', desc: '客人有得坐，等得更久', grows: { patienceMul: 1.32 } },
+    { id: 'sign', name: '霓虹招牌', desc: '档口够亮，小费更多', grows: { tipMul: 1.5 } },
+    { id: 'prawns', name: '大头虾', desc: '用料升级，炒粿条和福建面卖得更贵', each: { priceAdd: { ckt: 0.3, hokkien: 0.3 } } },
+    { id: 'hei', name: '镬气心得', desc: '镬气全开的时间更长', each: { feverTime: 0.5 }, steps: 6 },
   ],
   kopitiam: kopitiam.UPGRADES,
   daichow: daichow.UPGRADES,
   restaurant: restaurant.UPGRADES,
 };
-for (const id of STAGE_ORDER) UPGRADES[id].push(houseSecret(id, STAGES[id].levels));
+for (const id of STAGE_ORDER) UPGRADES[id] = venueTools(id, STAGES[id].levels, UPGRADES[id]);
 
 // The story of each venue (story.js): every level has its name from it and a line that moves its chapter on.
 export { STORY };

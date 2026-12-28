@@ -5,7 +5,6 @@
 //   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3, runs: {} }   runs: guestbook.js
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
-//   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp, gearLevel } from './hero.js';
 import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN } from '../upcoming.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
@@ -181,7 +180,7 @@ export const WEEK_CHESTS = [
   { at: 200, shards: 4, gems: 100 },
   { at: 300, ...bagsOr(2), gems: 100 },
   { at: 450, shards: 6, gems: 100 },
-  { at: 600, ...bagsOr(5), gems: 100, nest: 3 },
+  { at: 600, ...bagsOr(5), gems: 100, nest: 15 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);
@@ -242,24 +241,6 @@ export function openWeekChest(save, data, now, index, random) {
   if (!chest || !chest.ready) return { ok: false, reason: chest && chest.taken ? 'taken' : 'points' };
   save.week.chests[index] = true;
   return { ok: true, got: giveReward(save, data, now, random, WEEK_CHESTS[index]) };
-}
-
-/* ------------------------------------------------- fourteen days of free bags */
-
-// From the day the bags open: ten bags a day for nothing, on fourteen days. A day that was missed is not
-// lost, it comes later. They are not among the bags sold in a day.
-export const OPENING = { days: 14, bags: 10 };
-
-/** { open, taken, left, ready }: left = days still to come, ready = today's can be taken. */
-export function openingState(save, data, now) {
-  const open = bagOpen(save, data), { taken, day } = save.opening, left = Math.max(0, OPENING.days - taken);
-  return { open, taken, left, ready: open && left > 0 && dayOf(now) > day };
-}
-export function takeOpening(save, data, now, random) {
-  const state = openingState(save, data, now);
-  if (!state.ready) return { ok: false, reason: !state.open ? 'closed' : state.left ? 'taken' : 'over' };
-  save.opening = { taken: state.taken + 1, day: dayOf(now) };
-  return { ok: true, day: state.taken + 1, gifts: openBags(save, OPENING.bags, data, random, { free: true }).gifts };
 }
 
 /** Is there something to take on the daily sheet? */

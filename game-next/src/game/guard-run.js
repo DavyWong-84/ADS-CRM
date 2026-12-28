@@ -3,8 +3,8 @@
 // crowd is thickest; the staff who came along do what they can by themselves; with every level the player takes one card of
 // three. Every number is in guard-data.js. ui/guardview.js draws `state`, tools/guardbot.cjs plays it with pretended hands.
 import {
-  GUARD, BASE, FLOW, FOOD, EVOLVES, GRADED, CHANGES, KINDS, BODIES, PACE, HARDER, LIGHT, TRAITS, EVENTS, BOSS, SKILLS, SIGNS, SHINE, HIGH, critsOf, REST, OWN, FUSIONS, ULTS, ULT, stepOf, SHOP, ODDS, LEARN, CRIT,
-  FIRM, JOIN, SPRINT, TOGETHER, HOLDS, runnersAt, roundsAt, levelsAt, traitAt, sharesAt, bossesAt, elitesAt, eliteKinds, FORMS, formsAt, teamPowers, stageAt, attacks,
+  GUARD, BASE, FLOW, FOOD, EVOLVES, GRADED, CHANGES, KINDS, BODIES, PACE, HARDER, LIGHT, TRAITS, EVENTS, BOSS, SKILLS, SIGNS, SHINE, HIGH, REST, OWN, FUSIONS, ULTS, ULT, stepOf, SHOP, ODDS, LEARN, CRIT, FORCE,
+  FIRM, JOIN, SPRINT, TOGETHER, HOLDS, runnersAt, roundsAt, levelsAt, traitAt, sharesAt, bossesAt, elitesAt, eliteKinds, FORMS, formsAt, stageAt, attacks, KNOCK, attackAt, bitten, forceAt,
 } from './guard-data.js';
 
 const { PI, sin, cos, min, max, abs, floor, hypot, atan2, round } = Math, PI2 = PI * 2;
@@ -43,17 +43,15 @@ const edges = ({ w, h, at }) => Array.from({ length: 64 }, (_, i) => { const a =
  *  stage; menu: [{ id, price, grade: 0 to 2, how good its ingredients are }]; team: { sums, good } and rep of guard.js teamOf;
  *  skills: [{ id, grade, more: what his stars add, a share }], at most three, and one of them of an SS: his 拿手菜 (SIGNS) does more; hero: whose 大招; seed; screen: [w, h], orders come from outside of it;
  *  menu[].up: what its level gives a dish (guard.js dishUp); help: what all the dishes he knows give by themselves (dishup.js helpOf)
- *  lead: what the level of the 头家 does (leadOf in guard-data.js)
+ *  lead: what the level of the 头家 does (leadOf in guard-data.js); attack: what an ordinary order hits with
  *  tough, crowd, usual: instead of what STAGES says (tools)
  */
-export function createGuard({ stage, menu, help = {}, team, rep, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep }) {
-  const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), own = teamPowers(team.sums), trait = TRAITS[traitAt(stage)], shares = Object.entries(sharesAt(stage));
+export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage) }) {
+  const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), trait = TRAITS[traitAt(stage)], shares = Object.entries(sharesAt(stage));
   const waves = roundsAt(stage), top = levelsAt(stage), pickOne = (list) => list[floor(roll() * list.length)];
   const graded = (key, grade = 0) => lerp(GRADED[key][floor(grade)], GRADED[key][min(2, floor(grade) + 1)], grade % 1);
-  /** 手艺: every dish gets better at what it is for. */
-  const skilled = (role, d) => { const by = own.craft; if (role === 'crit') d.crit += by * 0.5; else if (role === 'burn') d.burn *= 1 + by; else if (role === 'many' || role === 'holds') d.R *= 1 + by * 0.4; else d.hit *= 1 + by; };
-  // what those who came along add to every dish, and the 拿手菜 of the SS among them
-  const crits = skills.map(critsOf).reduce((sum, { by, hurt }) => ({ by: sum.by + by, hurt: sum.hurt + hurt }), { by: help.crit ?? 0, hurt: 0 }), master = skills.find(({ id, grade }) => grade >= HIGH && SIGNS[id]);
+  // what those on duty add to the crits of every dish, and the 拿手菜 of the SS who goes along
+  const crits = { by: (help.crit ?? 0) + (force.crit ?? 0), hurt: force.hurt ?? 0 }, strong = (hit = force.hit) => (hit / FORCE.hit) * lead, master = skills.find(({ id, grade }) => grade >= HIGH && SIGNS[id]);
   const signed = (d) => {
     if (SIGNS[master?.id]?.dish !== d.id) return d;
     const more = 1 + (master.more ?? 0), sign = d.sign = SIGNS[master.id];
@@ -64,13 +62,12 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
     return d;
   };
   const aided = { fast: help.fast ?? 0, money: help.money ?? 0, heal: 0 };
-  const ready = menu.map(({ id, price, grade, up }) => {
-    const food = FOOD[id], better = graded('hit', grade) * (1 + (up?.hit ?? 0)), base = { hit: (food.hit ?? 0) * better, R: (food.R ?? 1) * graded('R', grade), every: food.every / own.fast / (1 + (team.good?.[food.type] ?? 0)), burn: (food.burn ?? 0) * better, crit: (food.crit ?? CRIT.by) + crits.by + (up?.crit ?? 0) };
-    skilled(food.role, base);
+  const ready = menu.map(({ id, price, grade, up, hit }) => {
+    const food = FOOD[id], better = graded('hit', grade) * strong(hit) * (1 + (good[food.type] ?? 0)), base = { hit: (food.hit ?? 0) * better, R: (food.R ?? 1) * graded('R', grade), every: food.every, burn: (food.burn ?? 0) * better, crit: (food.crit ?? CRIT.by) + crits.by + (up?.crit ?? 0) };
     return signed({ ...food, ...(food.aid && { by: food.by * (1 + aided[food.aid]) }), id, price: price ?? food.price, ...base, base, lure: up?.lure ?? 1, shine: up?.shine ?? 0, gift: !!up?.gift, hurt: (food.hurt ?? CRIT.hurt) + crits.hurt, burst: 1, split: 0, drops: 0, flips: 0, rise: 0, count: 0, swell: 0, jolt: 0, most: food.most ?? 0, long: food.long ?? 0, hops: food.hops ?? 0, slows: food.slows ?? 0, far: food.far ?? REACH, again: 0, through: food.through ?? 0, stuns: food.stuns ?? 0, blinds: food.blinds ?? 0, lifts: food.lifts ?? 0, turn: 0, cards: 0, had: {}, evolved: 0, cook: 0.8, tap: 0, off: 0, dealt: 0, sent: 0 });
   });
   // the 飞饼 of the 头家 is there from the beginning; the others wait in the `pool` until a card brings them on
-  const dishes = ready.filter(({ id }) => id === BASE), main = [...dishes], pool = ready.filter(({ id }) => id !== BASE), runners = runnersAt(stage), HAND = { id: null, price: 6, hit: 48, crit: 0, hurt: 1, burn: 0, long: 0, R: 1, dealt: 0, sent: 0, far: REACH, staff: true };      // HAND: what staff, riders and the 头家 do themselves
+  const dishes = ready.filter(({ id }) => id === BASE), main = [...dishes], pool = ready.filter(({ id }) => id !== BASE), runners = runnersAt(stage), HAND = { id: null, price: 6, hit: 48 * strong(), crit: 0, hurt: 1, burn: 0, long: 0, R: 1, dealt: 0, sent: 0, far: REACH, staff: true };      // HAND: what staff, riders and the 头家 do themselves
   const crew = skills.map(({ id, grade, more = 0 }, i) => { const { every, by, many } = SKILLS[id]; return { id, grade, more, every, by: by[grade] * (1 + more), many: many?.[grade] ?? 0, had: 0, t: 7 + i * 5 }; });
   const state = { turn: 0,
     stage, t: 0, wave: 0, waves, batch: { n: 1, left: 0, t: 0, pour: 1, holes: 0 }, trait, level: 1, exp: 0, rep, full: rep, combo: 0, best: 0, sent: 0, late: 0, bosses: 0, crazy: 0, quick: 0, rich: 0, more: 0, still: 0, safe: 0, lives: 0,
@@ -103,7 +100,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
   /* ----------------------------------------------------------------- orders */
   const isOut = (m) => m.gone || (m.boss && (m.done || m.born < 0.9));
   function come(kind, { x = null, y = null, a = roll() * PI2, body = floor(roll() * 4), hop = 0 } = {}) {
-    const K = KINDS[kind], r = edge[floor((((a % PI2) + PI2) % PI2) / PI2 * 64) % 64], life = BODIES[body].life * K.life * trait.life * (state.form?.life ?? 1) * (tough / lead / own.push) * harder(state.wave);
+    const K = KINDS[kind], r = edge[floor((((a % PI2) + PI2) % PI2) / PI2 * 64) % 64], life = BODIES[body].life * K.life * trait.life * (state.form?.life ?? 1) * tough * harder(state.wave);
     const m = { id: ++ids, kind, body, x: x ?? cos(a) * r, y: y ?? sin(a) * r, v: PACE * (1 - (help.slow ?? 0)) * K.pace * trait.pace * (state.form?.pace ?? 1) * (0.9 + roll() * 0.25), big: K.size, film: K.film ?? 0, leap: K.leaps ? K.leaps * (0.3 + roll()) : 0, cool: !!K.cool, hp: life, full: life, born: 0, hop, step: roll() * 4, white: 0, back: 0, slow: 0, chill: 1, stun: 0, rest: 0, blind: 0, sees: 0, fire: null, smoke: null, r: 20, seen: -9, orbit: K.harmless ? (roll() < 0.5 ? 1 : -1) : 0 };
     // 咖啡: now and then one that does not find his way at first
     if (help.fog && !m.orbit && !m.cool && !K.elite && roll() < help.fog) m.lost = 7 + roll() * 6;
@@ -117,7 +114,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
   };
 
   /* ---------------------------------------------------------- what a hit does */
-  const power = () => own.hit * (1 + (help.hit ?? 0)) * state.shop.hit * (state.more > 0 ? ULTS.mei.by : 1) * (state.sure > 0 ? 1.5 : 1) * (eventIs('live') ? 1.3 : 1);
+  const power = () => state.shop.hit * (state.more > 0 ? ULTS.mei.by : 1) * (state.sure > 0 ? 1.5 : 1) * (eventIs('live') ? 1.3 : 1);
   const wide = () => (state.more > 0 ? 1.2 : 1);
   /** One touch of a dish. k: what part of its attack; id: which throw it belongs to. */
   function touch(m, d, k = 1, id = 0, sure = false) {
@@ -505,7 +502,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
 
   /* ------------------------------------------------------------------ bosses */
   function bossComes(boss) {
-    const a = PI / 2 - 0.45 + (kings.length ? 0.9 : 0), r = FIELD - 3, size = boss.size - 1, life = BOSS.life[size] * (tough / lead / own.push) * harder(state.wave) * trait.life ** 0.5;
+    const a = PI / 2 - 0.45 + (kings.length ? 0.9 : 0), r = FIELD - 3, size = boss.size - 1, life = BOSS.life[size] * tough * harder(state.wave) * trait.life ** 0.5;
     kings.push({ boss, id: ++ids, x: cos(a) * r, y: sin(a) * r, r, hp: life, full: life, born: 0, big: boss.size === 2 ? 1 : 0.8, step: 0, count: 0, must: 0, wait: 3, fall: 0, bite: BOSS.bite, white: 0, held: 0, stun: 0, burnt: 0, shield: 0, hide: 0, turn: 0, on: new Set(), fire: null, smoke: null, slow: 0, chill: 1, firm: stage >= FIRM, blind: 0 });
     state.shake = 0.6;
     say('boss', { boss });
@@ -513,7 +510,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
   function hitKing(k, n, d, crit, id, soft = false) {
     if (isOut(k) || k.hide > 0) { if (k.hide > 0 && !soft) say('miss', { x: k.x, y: k.y }); return; }
     if (k.shield > 0 && !soft) { if (!k.on.has(id)) { k.on.add(id); k.shield--; } say('miss', { x: k.x, y: k.y }); return; }
-    let by = n * (k.fall > 0 ? BOSS.twice : 1);
+    let by = n * (k.fall > 0 ? BOSS.twice : 1) * (d.id ? 1 + (force.boss ?? 0) : 1);
     if (soft && d.staff) { const room = k.full * (d.deep ?? BOSS.burnt) - k.burnt; by = min(by, max(0, room)); k.burnt += by; if (by <= 0) return; }
     d.dealt += min(by, k.hp);
     k.hp -= by;
@@ -527,11 +524,11 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
     lock: (n) => { const d = pickOne(main); d.off = n; return d.name; }, spill: () => { for (const d of dishes) d.cook = 0; }, slow: (n) => { state.damp = n; }, stop: (n) => { for (const d of dishes) d.off = max(d.off, n); },
     call: (n, k) => { for (let i = 0; i < n; i++) come('plain', { x: k.x + cos(i) * 2.6, y: k.y + sin(i) * 2.6, hop: 0.45 }); }, rush: (n) => { state.hasten = n; }, mend: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 8.4) m.hp = m.full; },
     heal: (n, k) => { k.hp = min(k.full, k.hp + k.full * n); }, buff: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 7) { m.full *= 2; m.hp *= 2; } }, split: (n, k) => { for (let i = 0; i < n; i++) come('mini', { x: k.x + cos(i * 0.63) * 3, y: k.y + sin(i * 0.63) * 3, hop: 0.45 }); },
-    strike: (n) => { for (const c of crew) c.t += n; }, roar: (n) => { lose(usual * n, 'bite'); }, hide: (n, k) => { k.hide = n; }, jump: (_, k) => { const r = BOSS.stop + 0.1; k.x *= r / k.r; k.y *= r / k.r; }, ring: (n) => { if (state.ult) state.ult.left = min(state.ult.every, state.ult.left + n); }, shield: (n, k) => { k.shield = n; k.on.clear(); },
+    strike: (n) => { for (const c of crew) c.t += n; }, roar: (n) => { lose(bitten(usual * n, force), 'bite'); }, hide: (n, k) => { k.hide = n; }, jump: (_, k) => { const r = BOSS.stop + 0.1; k.x *= r / k.r; k.y *= r / k.r; }, ring: (n) => { if (state.ult) state.ult.left = min(state.ult.every, state.ult.left + n); }, shield: (n, k) => { k.shield = n; k.on.clear(); },
   };
   function trick(k) {
     const { act, size, skill, does } = k.boss, { turns, ...acts } = act, list = Object.entries(acts), now = turns ? [list[k.turn++ % list.length]] : list;
-    lose(usual * BOSS.miss[size - 1], 'bite');
+    lose(bitten(usual * BOSS.miss[size - 1], force), 'bite');
     const what = now.map(([id, n]) => TRICKS[id](n, k)).find((word) => typeof word === 'string');
     state.shake = 0.9;
     say('trick', { skill, does, dish: what ?? null });
@@ -544,7 +541,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
       if (k.fall > 0 || k.born < 1.2) continue;
       if (k.stun > 0) { k.stun -= dt; continue; }
       if (k.count > 0) { if ((k.count -= dt) <= 0) { k.wait = BOSS.every; k.count = 0; trick(k); } continue; }
-      if (k.r <= BOSS.stop + 0.05) { if ((k.bite -= dt) <= 0) { k.bite = BOSS.bite; state.shake = 0.5; lose(usual * k.boss.hit, 'bite'); } } else { const v = BOSS.pace * dt * (k.slow > 0 ? max(0.6, k.chill) : 1); k.slow = max(0, (k.slow ?? 0) - dt); if (k.blind > 0) { k.blind -= dt; const x = k.x; k.x -= (k.y / k.r) * k.side * v; k.y += (x / k.r) * k.side * v; } else { k.x -= (k.x / k.r) * v; k.y -= (k.y / k.r) * v; } k.step += dt * 5; }
+      if (k.r <= BOSS.stop + 0.05) { if ((k.bite -= dt) <= 0) { k.bite = BOSS.bite; state.shake = 0.5; lose(bitten(usual * k.boss.hit, force), 'bite'); } } else { const v = BOSS.pace * dt * (k.slow > 0 ? max(0.6, k.chill) : 1); k.slow = max(0, (k.slow ?? 0) - dt); if (k.blind > 0) { k.blind -= dt; const x = k.x; k.x -= (k.y / k.r) * k.side * v; k.y += (x / k.r) * k.side * v; } else { k.x -= (k.x / k.r) * v; k.y -= (k.y / k.r) * v; } k.step += dt * 5; }
       // two of them never do it at once
       if ((k.wait -= dt) <= 0) { if (kings.some((o) => o !== k && !o.done && (o.count > 0 || o.wait > BOSS.every - 2))) { k.wait = 1; continue; } if (k.hush > state.t) { k.wait = BOSS.every; continue; } k.count = BOSS.warn; k.must = BOSS.hits; k.on.clear(); say('warn', { boss: k.boss }); }
     }
@@ -643,7 +640,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
 
   /* ------------------------------------------------------------------- cards */
   const CARD = {
-    now: (d, stat) => ({ hit: d.hit * own.hit * state.shop.hit, every: d.every / state.shop.every, R: d.R / FOOD[d.id].R, burn: d.burn * own.hit * state.shop.hit }[stat] ?? d[stat]),
+    now: (d, stat) => ({ hit: d.hit * state.shop.hit, every: d.every / state.shop.every, R: d.R / FOOD[d.id].R, burn: d.burn * state.shop.hit }[stat] ?? d[stat]),
     grow: (d, stat) => { const { by, add, less } = stepOf(d.id, stat); d[stat] = add ? d[stat] + add : d[stat] * by; if (stat === 'burn') d.hit *= by; if (less) d.hit *= less; },
   };
   function cardsNow() {
@@ -763,7 +760,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
     for (const r of rifts) { r.t += dt; if (r.n > 0 && (r.wait -= dt) <= 0) { r.wait = 0.1; r.n--; come(kindNow(), { x: r.x + (roll() - 0.5) * 1.8, y: r.y + (roll() - 0.5) * 1.5, body: roll() < 0.7 ? r.body : floor(roll() * 4), hop: 0.45 }); } if (r.n <= 0 && !r.end && r.t > 0.8) r.end = r.t; }
     if (rifts.some((r) => r.end && r.t - r.end > 0.5)) state.rifts = rifts.filter((r) => !r.end || r.t - r.end < 0.5);
     for (const m of mons) {
-      m.born += dt; m.white -= dt; m.hop = max(0, m.hop - dt);
+      m.born += dt; m.white -= dt; m.hop = max(0, m.hop - dt); if (m.hit > 0) m.hit -= dt;
       const r = max(0.01, hypot(m.x, m.y));
       m.r = r;
       if (m.fire || m.smoke) { smoulder(m, dt, (n, d, what) => hurt(m, n, d, false, what)); if (m.gone) continue; }
@@ -786,12 +783,22 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
         const out = (cos(m.way) * m.x + sin(m.way) * m.y) / r;
         if ((r < 10.5 && out < -0.2) || (r > REACH + 1 && out > 0)) m.way += PI;
         m.x += cos(m.way) * v * dt; m.y += sin(m.way) * v * dt;
-      } else if (m.orbit) { m.x += (-m.y / r) * m.orbit * v * dt; m.y += (m.x / r) * m.orbit * v * dt; } else { m.x -= (m.x / r) * v * dt; m.y -= (m.y / r) * v * dt; }
+      } else if (m.orbit) { m.x += (-m.y / r) * m.orbit * v * dt; m.y += (m.x / r) * m.orbit * v * dt; } else if (!m.door || v < 0) { m.x -= (m.x / r) * v * dt; m.y -= (m.y / r) * v * dt; }
       m.step += dt * (m.kind === 'hurry' || m.kind === 'swift' ? 11 : 7.5);
     }
     for (const k of kings) if ((k.fire || k.smoke) && !isOut(k)) smoulder(k, dt, (n, d, what) => hitKing(k, n, d, false, 0, what));
     crowd_();
-    for (const m of mons) if (!m.gone && !m.orbit && hypot(m.x / 1.05, m.y) < DOOR) { m.gone = true; state.late++; state.combo = 0; say('in', { x: m.x, y: m.y, runner: !!m.runner }); lose(usual * 0.025 * KINDS[m.kind].late, 'late'); if (state.over) return; }
+    // who gets to the door stays there and knocks until his order is delivered: the first knock is what makes it late
+    let knocks = 0;
+    for (const m of mons) {
+      if (m.gone || m.orbit) continue;
+      m.door = hypot(m.x / 1.05, m.y) < DOOR + (m.door ? 0.6 : 0);
+      if (!m.door) continue;
+      if (!m.came) { m.came = true; m.knock = KNOCK.first; state.late++; state.combo = 0; say('in', { x: m.x, y: m.y, runner: !!m.runner }); }
+      if (m.stun > 0 || still || (m.knock -= dt * (m.slow > 0 ? m.chill : 1)) > 0) continue;
+      m.knock += KNOCK.every; m.hit = KNOCK.show; knocks += bitten(attack * KINDS[m.kind].late, force);
+    }
+    if (knocks) { lose(knocks, 'late'); if (state.over) return; }
     if (mons.some((m) => m.gone)) { let to = 0; for (const m of mons) if (!m.gone) mons[to++] = m; mons.length = to; }
   }
   // they push each other aside: a crowd, not a heap; nobody walks through a pillar
@@ -801,6 +808,7 @@ export function createGuard({ stage, menu, help = {}, team, rep, skills = [], he
     for (const m of mons) {
       const ci = floor(m.x / 1.4), cj = floor(m.y / 1.4);
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const list = cell.get(key(ci + i, cj + j)); if (list) for (const o of list) if (o.id > m.id) { const dx = o.x - m.x, dy = o.y - m.y, d = hypot(dx, dy) || 0.01, w = (1.15 * (m.big + o.big)) / 2; if (d < w) { const p = ((w - d) * 0.22) / d; m.x -= dx * p; m.y -= dy * p; o.x += dx * p; o.y += dy * p; } } }
+      if (m.door) { const r = hypot(m.x / 1.05, m.y) || 0.01; if (r < DOOR - 0.35) { m.x *= (DOOR - 0.35) / r; m.y *= (DOOR - 0.35) / r; } }      // not over the doorstep
       if (m.r > 4.4 && m.r < 7.6) { const i = round(atan2(m.y, m.x) / (PI / 4)), dx = m.x - cos((PI / 4) * i) * POST, dy = m.y - sin((PI / 4) * i) * POST, d = hypot(dx, dy) || 0.01; if (d < 1.35) { m.x += (dx / d) * (1.35 - d); m.y += (dy / d) * (1.35 - d); } }
     }
   }

@@ -6,7 +6,7 @@ import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips,
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { clay, big } from './lifeparts.js';
 import { builtStageIds, stageAccess, stageOfLevel, levelOpen, priceBonus } from './venues.js';
-import { upgradesOn, cheapestSteps } from '../game/save.js';
+import { upgradesOn, cheapestSteps, nextStep } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { BOSSES, sourcesOf } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
@@ -58,10 +58,11 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     return [dearer.slice(0, 3).map(([id]) => h('i', { class: 'nk-mini' }, dish(id))), h('b', { class: 'nt-up' }, `+${tidyRm(most)}`)];
   }
   function toolRow(save, id, upgrade) {
-    const have = Math.min(upgrade.levels.length, save.upgrades[id]?.[upgrade.id] ?? 0), next = upgrade.levels[have], picture = TOOL[upgrade.id];
+    const have = Math.min(upgrade.levels.length, save.upgrades[id]?.[upgrade.id] ?? 0), next = nextStep(save, id, upgrade, data), picture = TOOL[upgrade.id];
     return h('li', { 'data-tool': upgrade.id }, h('i', { class: 'nt-pic nk-tool' }, picture ? h('img', { src: `assets/${picture}.webp`, alt: '', draggable: 'false' }) : clay('kitchen')),
       h('div', { class: 'nt-text' }, h('b', null, upgrade.name, upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
-      next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
+      next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`第 ${numberOf(next.from)} 关开` }, glyph('lock'), numberOf(next.from))
+        : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
         : h('span', { class: 'nk-full' }, glyph('check'), t('满级')));
   }
   function toolsPage(save) {

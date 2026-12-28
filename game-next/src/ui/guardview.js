@@ -3,7 +3,7 @@
 // at the state of game/guard-run.js and hears its events; sparks, numbers and trails are its own. The orders are painted in
 // green and dyed when a run is loaded: only the colours that stage needs.
 import { camera, ground, UP, POST, REACH } from '../game/guard-run.js';
-import { GUARD, KINDS, SKILLS, EVOLVES } from '../game/guard-data.js';
+import { GUARD, KINDS, SKILLS, EVOLVES, KNOCK } from '../game/guard-data.js';
 import { LIGHTS } from './lifeicons.js';
 import { t } from '../lang/lang.js';
 
@@ -127,7 +127,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
   let tired = false;
   const lean = () => tired || off();
   const c = canvas.getContext('2d', { alpha: false }), trails = new WeakMap(), kings = new Map();
-  let pics = null, cam = camera(412, 725), W = 412, H = 725, sharp = 0, dpr = 1, now = 0, parts = [], texts = [], rings = [], pots = [], spills = [], gold = 0, hurtBy = 0, shopHit = 0, hail = 0, jolt = 0, st = null, said = 0, frames = 0, slowness = 0;
+  let pics = null, cam = camera(412, 725), W = 412, H = 725, sharp = 0, dpr = 1, now = 0, parts = [], texts = [], rings = [], pots = [], spills = [], gold = 0, hurtBy = 0, shopHit = 0, hail = 0, jolt = 0, st = null, said = 0, told = -9, lost = 0, frames = 0, slowness = 0;
   const at = (x, y, z = 0) => cam.at(x, y, z), high = (x, y) => ground(hypot(x, y));
 
   function resize() {
@@ -230,7 +230,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
       if (now - said > 0.34) { said = now; word(e.x, e.y, z + 2.6, t('签收！'), '#fff', 14); }
     },
     in(e) { hurtBy = 0.35; shopHit = 0.3; burst(e.x, e.y, 0, '#FF3A3A', 8); },
-    late(e) { word(0, -3, 5.5, `-${e.n}`, '#FF8A7A', 20); },
+    // orders at the door hit again and again: what a moment takes is told in one number
+    late(e) { lost += e.n; if (now - told < 0.45) return; word(0, -3, 5.5, `-${lost.toLocaleString('en-US')}`, '#FF8A7A', 20); told = now; lost = 0; },
     bite(e) { hurtBy = 0.7; shopHit = 0.3; word(0, -1, 7, t`信誉 -${e.n}`, '#FF8A7A', 27, 1.2); },
     saved() { ringOf(0, 0, 4.6, '#9AF0C0', { z: 0 }); },
     life() { ringOf(0, 0, 17, '#FFE27A', { T: 0.9, wide: true, z: 0 }); hail = 0.8; },
@@ -494,7 +495,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
   const body = (sheet, { w, h, cx, foot, k, view = 0, step = 0 }) => c.drawImage(sheet, step * w, view * h, w, h, -cx * k, -foot * k, w * k, h * k);
   function lifeBar(x, y, w, v) { c.fillStyle = '#23143F'; c.beginPath(); c.roundRect(x - w / 2 - 1, y - 1, w + 2, 5, 2.5); c.fill(); c.fillStyle = v > 0.5 ? '#6BE36F' : v > 0.25 ? '#FFC83A' : '#FF5340'; c.beginPath(); c.roundRect(x - w / 2, y, max(2, w * v), 3, 1.5); c.fill(); }
   function monster(m) {
-    const z = high(m.x, m.y), hop = m.hop > 0 ? sin((1 - m.hop / 0.45) * PI) * 1.3 : 0, grow = clamp(m.born / 0.25 + 0.2), K = KINDS[m.kind], R = HEFT * m.big, p = at(m.x, m.y, z + hop);
+    const z = high(m.x, m.y), hop = m.hop > 0 ? sin((1 - m.hop / 0.45) * PI) * 1.3 : 0, grow = clamp(m.born / 0.25 + 0.2), K = KINDS[m.kind], R = HEFT * m.big, near = m.hit > 0 ? 1 - 0.28 * sin((1 - m.hit / KNOCK.show) * PI) : 1, p = at(m.x * near, m.y * near, z + hop);
     if (m.kind === 'packet') { shadow(m.x, m.y, z, 0.5); const jump = abs(sin(m.step * 1.4)); stamp('packet', p.x, p.y - p.k * (1 + 0.5 * jump), 2.5 * p.k * grow, 0.2 * sin(m.step * 1.4)); return; }
     const [name, hex] = lookOf(m), [, w, h, cx, foot] = FOES[name], k = ((p.k * R) / FOE_PPU) * grow, dx = -m.x, a = atan2(-m.y, abs(dx) + 0.001), view = a < -0.45 ? 0 : a < 1.12 ? 1 : 2, lost = m.blind > 0, cold = m.slow > 0 && !m.knot && !lost, sheet = foe(name, lost ? DARK : cold ? FROZEN : hex), faint = m.kind === 'veil' ? clamp((12.8 - m.r) / 1.8, 0.16, 1) : 1;
     if (m.cool) lies(m.x, m.y, z + 0.01, (u) => { c.strokeStyle = '#FFD24A'; c.globalAlpha = 0.85; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * 1.3 * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });

@@ -6,6 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
+import { MIGHT_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const LOOK_MS = 300, FOLLOW_MS = 1500, EDGE = 12, MARGIN = 6;
@@ -18,13 +19,20 @@ export const TOURS = [
     { at: '[data-side="starter"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
     { at: '[data-side="login"]', say: () => t('每天来一次，再拿一份') },
     { at: '.nh-go .nt-main', say: () => t('从这里开下一关') }] },
+  { key: 'might', on: 'home', when: (save) => MIGHT_SHOWN && played(save) > 5, steps: [{ at: '.nh-me', say: () => t('这是你的战斗力，点头像看每样加了多少') }] },
+  { key: 'mightcard', on: 'card', when: () => MIGHT_SHOWN, steps: [
+    { at: '.nr-might', say: () => t('升级任何东西，战斗力都会变高') },
+    { at: '.nr-group.is-fight', say: () => t('点一个数字，看它从哪里来') }] },
   { key: 'login1', on: 'home', when: (save) => played(save) > 0 && save.login.taken === 0, steps: [{ at: '[data-side="login"]', say: () => t('新的：每天来一次，拿一份礼物') }] },
   { key: 'login', on: 'login', steps: [{ at: '.nt-foot .nt-main', say: () => t('每天来拿一份，一共 14 份') }] },
   { key: 'starter', on: 'starter', used: (save) => save.starter.taken > 2, steps: [{ at: '.ne-next', say: () => t('时间到了就来拿，越后面越好') }] },
   { key: 'hero', on: 'hero', used: (save) => anyOf(save.hero.spent), steps: [
     { at: '.np-add', say: () => t('每升 1 级有 2 点，点「+」加上去') },
     { at: '.np-lines', say: () => t('攒够碎片，镬和衣服也能升级') }] },
-  { key: 'tools', on: 'kitchen', used: bought, steps: [{ at: '.nk-tools .nt-btn:not(.is-off)', say: () => t('花金币升级厨具，生意会更好做') }] },
+  { key: 'tools', on: 'kitchen', used: bought, also: ['toolsteps'], steps: [
+    { at: '.nk-tools .nt-btn:not(.is-off)', say: () => t('花金币升级厨具，生意会更好做') },
+    { at: '.nk-wait', say: () => t('锁着的，过到那一关就能再升') }] },
+  { key: 'toolsteps', on: 'kitchen', steps: [{ at: '.nk-wait', say: () => t('新的：厨具级数变多了，过到这一关就能再升') }] },
   // the way up of a dish, by doing it: its page is opened, nothing is spent
   { key: 'dishup', on: 'kitchen', steps: [
     { at: '.nk-utile:has(em), .nk-utile:not(.is-shut)', say: () => t('每道菜都能升到 50 级，点开看看'), tap: true },
@@ -39,10 +47,10 @@ export const TOURS = [
     { at: '.ns-cell', say: () => t('同级的人够多，就能合成更高级') }] },
   { key: 'star', on: 'staff', steps: [{ at: '.ns-god .nt-main', say: () => t('用同样的 S 级升星，越升越强') }] },
   { key: 'ss', on: 'staff', steps: [{ at: '.ns-high', say: () => t('升到 5 星，就能再变成 SS 级') }] },
-  { key: 'building', on: 'building', used: (save) => Object.values(save.shops).some((shop) => shop.level > 1), steps: [
+  { key: 'building', on: 'building', used: (save) => Object.values(save.shops).some(({ lv }) => lv > 1), steps: [
     { at: '.nb-rows > li:nth-child(1)', say: () => t('店会自己赚钱，记得回来收') },
     { at: '.nb-rows > li:nth-child(2)', say: () => t('花金币升级，每小时赚更多') }] },
-  { key: 'fit', on: 'building', used: (save) => Object.values(save.shops).some((shop) => shop.fit > 0), steps: [{ at: '.nb-fit', say: () => t('放建材装修，店会变漂亮也多赚') }] },
+  { key: 'fit', on: 'building', used: (save) => Object.values(save.shops).some(({ fit }) => fit?.lv > 0), steps: [{ at: '.nb-fit', say: () => t('放建材装修，店会变漂亮也多赚') }] },
   { key: 'fest', on: 'fest', used: (save) => save.fest.points > 0 || save.fest.lap > 0, steps: [
     { at: '.nf-counts', say: () => t('活动里做这些，就有积分') },
     { at: '.nf-stages > li', say: () => t('积分够了，来这里拿奖') },
@@ -53,10 +61,14 @@ export const TOURS = [
   { key: 'court', on: 'court', used: (save) => save.court.best > 0, steps: [
     { at: '.nc-slots', say: () => t('选几样学会的菜来卖') },
     { at: '.nt-foot .nt-main', say: () => t('一层一层打上去，越高奖越好') }] },
-  { key: 'guard', on: 'delivery', used: (save) => save.guard.fed > 0, also: ['gate'], steps: [
+  { key: 'guard', on: 'delivery', used: (save) => save.guard.fed > 0, also: ['gate', 'fair'], steps: [
+    { at: '.gd-fair', say: () => t('战斗力够「建议」的数字，这一关就好打') },
     { at: '.gd-lobby .gd-menu', say: () => t('这几道菜，开场选一道上场') },
     { at: '.gd-steps', say: () => t('头家每升 1 级，外卖多开 1 关') },
     { at: '.nt-foot .nt-main', say: () => t('一张外卖券，打一场') }] },
+  { key: 'fair', on: 'delivery', steps: [
+    { at: '.gd-fair', say: () => t('新的：战斗力够「建议」的数字，这一关就好打') },
+    { at: '.gd-fair > :last-child', say: () => t('订单会停在店门口一直打，这是每一下掉的信誉') }] },
   { key: 'gate', on: 'delivery', steps: [{ at: '.gd-steps', say: () => t('新的：头家每升 1 级，外卖多开 1 关') }] },
   // the one thing that wins the later stages: said when the first cards of a run are dealt, and once more where holding back begins to count
   { key: 'focus', on: 'delivery', when: (save) => save.guard.stage > 0, steps: [{ at: '.gd-hand:has(.gd-pips)', say: () => t('一直加强同一道菜，后面才守得住') }] },
@@ -97,7 +109,8 @@ export function createShowMe({ root, getSave, where, keep, sfx }) {
       return;
     }
   }
-  function begin(one, page) { tour = { ...one, page: page.name }; at = -1; go(); }
+  /** Only the steps whose place is there, or will be when the one before it was tapped: so the count is right. */
+  function begin(one, page) { tour = { ...one, steps: one.steps.filter(({ at: place }, i) => one.steps.slice(0, i).some(({ tap }) => tap) || find(page.el, place)), page: page.name }; at = -1; go(); }
   /** On to the next step whose place is there. */
   function go() { at++; lit = null; since = performance.now(); if (at >= tour.steps.length) { end(); return; } cancelAnimationFrame(frame); follow(); }
   function follow() {

@@ -78,10 +78,10 @@ export function createLevelStart(ctx) {
       h('span', { class: 'nl-say' }, line),
       h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page ? [h('i', null, clay('page')), h('small', null, t('古早菜谱'))] : h('small', null, t('食材卡')), gems > 0 && h('span', { class: 'nl-gems', 'aria-label': t`钻石 ${gems}` }, clay('gem'), `×${gems}`))));
   }
-  /** 「加炉头」: one tap buys the second wok where it is needed. */
+  /** 「加炉头」: one tap buys the second wok where it is needed. The third nobody needs: it waits in 厨房. */
   function wokOffer(stageId) {
     const save = getSave(), upgrade = upgradesOn(save, stageId, data).find((one) => one.levels.some(({ effect }) => effect.slots?.wok)), has = save.upgrades[stageId]?.[upgrade?.id] ?? 0, next = upgrade?.levels[has], ready = wokBought === level.id;
-    if (!upgrade || level.endless || (!ready && (!next || (level.id === WOK_FROM ? has > 0 : save.coins < next.cost || !starsOf(WOK_FROM))))) return null;
+    if (!upgrade || level.endless || (!ready && (!next || has > 0 || (level.id !== WOK_FROM && (save.coins < next.cost || !starsOf(WOK_FROM)))))) return null;
     const woks = computeLoadout(save, stageId, data).slots.wok ?? 1, buy = () => {
       if (save.coins < next.cost) { sfx('error'); toast(t`金币不够，还差 ${next.cost - save.coins}`); return; }
       wokBought = level.id;

@@ -277,7 +277,7 @@ export function keepGift(save, gift) {
   if (gift.kind === 'ticket') save.delivery.tickets += gift.count;
 }
 
-/** Opens 1 or 10 bags for 福袋券; free = without any (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
+/** Opens 1 or 10 bags for 福袋券; free = without any (the measuring tools). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
 export function openBags(save, count, data, random, { free = false, lucky = null } = {}) {
   const cost = free ? 0 : count, have = stockOf(save, BAG.ticket);
   if (have < cost) return { ok: false, reason: 'ticket', missing: cost - have };
@@ -339,9 +339,9 @@ export function drawShards(save, count, data, random) {
 const COINS = { coins: 0.75 };
 export const CHESTS = {
   hawker: [[], [COINS, { shards: 3 }, { shards: 4 }], [{ build: { brick: 4 } }, { build: { wood: 3 } }, { shards: 5 }]],
-  kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 1 }]],
+  kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 3 }]],
   daichow: [[{ shards: 5 }, { ticket: 1 }, { shards: 7 }], [{ pieces: 8 }, { pieces: 8 }, { pieces: 12 }], [{ build: { tile: 4, brick: 6, wood: 4 } }, { build: { neon: 1 } }, { staff: 1 }]],
-  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 1 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 100 }]],
+  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 3 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 100 }]],
 };
 const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
 export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);

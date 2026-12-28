@@ -7,6 +7,7 @@ import { collect, improveShop, openShops, closeUnfinished, shopState } from './g
 import { roundChest, shardGift, keepGift, drawPrice, drawShards, bringSkill, sureLook, openBags, findPieces } from './game/collection.js';
 import * as staff from './game/staff.js';
 import { findMaterials, findHammers, findEmbers, putIn, finishFit, wearShopLook } from './game/fitout.js';
+import { carryTools, cheapestSteps, buyUpgrade } from './game/save.js';
 import { countOver, takeMail } from './game/mail.js';
 import * as fests from './game/fests.js';
 import { FESTS_SHOWN, DISH_SHOWN } from './upcoming.js';
@@ -23,15 +24,16 @@ import { beginStarter, takeStarter } from './game/starter.js';
 import { takeAd } from './game/ads.js';
 import { takeLogin, chooseCards } from './game/login.js';
 import { takeTicket, buyTicket } from './game/delivery.js';
-import { GUARD } from './game/guard-data.js';
+import { GUARD, forceAt } from './game/guard-data.js';
+import { SKILL_ORDER } from './game/powers.js';
 import { COURT, courtOpen, learnedDishes } from './game/foodcourt.js';
 import { renameShop } from './game/shopname.js';
 import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
 // 试玩版: with what somebody comes to the stages of the 外卖 after these, a little better off than by playing, so that they can be won:
-// [up to this stage, level of the 头家, 战力 of the team, grade of the people, their stars, levels of the shops, of the dishes]
-const FAR = [[10, 18, 850, 1, 0, 3, 8], [20, 38, 2900, 3, 0, 8, 14], [30, 50, 4600, 4, 0, 14, 20], [40, 60, 5800, 4, 3, 18, 25], [50, 72, 6600, 4, 5, 20, 29], [60, 85, 7400, 4, 6, 22, 32], [80, 100, 8800, 4, 8, 26, 36], [99, 100, 10000, 4, 10, 30, 40]];
+// [up to this stage, level of the 头家, grade of the people, their stars, levels of the shops and their 装修, of the dishes, of the skills]
+const FAR = [[10, 18, 2, 0, 3, 8, 8], [20, 28, 3, 0, 4, 18, 28], [30, 40, 4, 0, 7, 28, 40], [40, 50, 4, 2, 9, 34, 52], [50, 60, 4, 4, 11, 38, 60], [60, 70, 4, 6, 13, 42, 66], [80, 90, 4, 8, 16, 46, 74], [99, 100, 4, 10, 20, 50, 80]];
 
 /**
  * @param {object} ctx  data, getSave(), keep() stores the save and redraws what shows it
@@ -79,7 +81,6 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     claimGift: () => run((save) => daily.takeGift(save, data, now(), random)),
     openChest: (index) => run((save) => daily.openChest(save, data, now(), index, random)),
     openWeekChest: (index) => run((save) => daily.openWeekChest(save, data, now(), index, random)),
-    takeOpening: () => run((save) => daily.takeOpening(save, data, now(), random)),
     buyGood: (id) => run((save) => buyGood(save, data, now(), id, random)),
     // 礼包码 (game/codes.js): what was typed, as it was typed
     redeemCode: (text) => run((save) => { const res = redeem(save, data, now(), random, text); if (res.ok) learned(save); return res; }),
@@ -202,17 +203,24 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
     // ten stages on, with the 头家, the people and the ingredients of those who come that far by playing
     delivery: (save) => {
-      const own = save.guard, to = Math.min(99, own.stage + 10), [, level, power, rank, up, lv, cooked] = FAR.find(([stage]) => stage >= to);
+      const own = save.guard, to = Math.min(99, own.stage + 10), [, level, rank, up, lv, cooked, skilled] = FAR.find(([stage]) => stage >= to), ask = forceAt(to + 1);
       own.stage = to; own.lost = 0; save.delivery.tickets += 5;
       save.hero.xp = Math.max(save.hero.xp, hero.xpFor(Math.min(hero.topLevel(save), level)));
-      if (DISH_SHOWN) { learned(save); for (const id of Object.keys(save.kit.dishes)) save.kit.dishes[id] = Math.max(save.kit.dishes[id], cooked); }
-      else for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of recipes.flatMap((id) => data.RECIPES[id].steps)) save.kit.grades[one] = Math.max(save.kit.grades[one] ?? 0, to < 20 ? 1 : 2);
-      for (const shop of Object.values(save.shops)) shop.lv = Math.max(shop.lv, lv);
+      if (!DISH_SHOWN) for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of recipes.flatMap((id) => data.RECIPES[id].steps)) save.kit.grades[one] = Math.max(save.kit.grades[one] ?? 0, to < 20 ? 1 : 2);
+      // a venue is behind him for every twenty stages, with all the tools that are on sale by then
+      const behind = data.STAGE_ORDER.slice(0, Math.min(4, 1 + Math.floor(to / 20))), { coins } = save;
+      for (const id of behind) for (const one of data.STAGES[id].levels) save.stars[one.id] = Math.max(2, save.stars[one.id] ?? 0);
+      openShops(save, data, now());
+      for (const id of behind) { save.coins = 1e12; for (const step of cheapestSteps(save, id, data)) buyUpgrade(save, id, step.id, data); }
+      save.coins = coins; if (DISH_SHOWN) { learned(save); for (const id of Object.keys(save.kit.dishes)) save.kit.dishes[id] = Math.max(save.kit.dishes[id], cooked); }
+      for (const shop of Object.values(save.shops)) { shop.lv = Math.max(shop.lv, lv); if (shop.fit) shop.fit.lv = Math.max(shop.fit.lv, lv); }
+      for (const id of SKILL_ORDER) save.kit.skillLv[id] = Math.max(save.kit.skillLv[id] ?? 0, skilled);
       const perks = Object.keys(staff.PERKS), there = () => guard.teamOf(save).list.filter((one) => one && !one.temp);
       const faces = staff.STAFF_NAMES.map((_, face) => face).filter((face) => guard.canGuard({ face })), count = (face) => guard.guards(save).filter((one) => one.face === face).length;
       for (let i = 0; there().length < guard.teamOf(save).places && i < 30; i++) staff.recruit(save, { grade: rank, perk: perks[i % perks.length], face: faces.reduce((a, b) => (count(b) < count(a) ? b : a)) });
       for (const one of there()) { one.grade = Math.max(one.grade, rank); if (one.grade === 4 && up) one.up = Math.max(one.up ?? 0, up); }
-      for (let i = 0; guard.teamOf(save).power < power && i < 400; i++) { for (const one of there()) one.gx = (one.gx ?? 0) + 60; guard.trainTeam(save); }
+      const short = () => { const { force } = guard.teamOf(save); return force.hit < ask.hit * 1.05 || force.trust < ask.trust * 1.05; };
+      for (let i = 0; short() && i < 400; i++) { for (const one of there()) one.gx = (one.gx ?? 0) + 60; guard.trainTeam(save); }
     },
     // every dish he knows, up to its next colour and one level into it
     dishes: (save) => { learned(save); for (const [id, lv] of Object.entries(save.kit.dishes)) save.kit.dishes[id] = Math.min(TOP, (Math.floor((lv - 1) / PER_COLOUR) + 1) * PER_COLOUR + 1); },
@@ -243,7 +251,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
-    const turned = settle(save), graded = DISH_SHOWN && carryGrades(save), knows = learned(save);
+    const turned = settle(save), tooled = carryTools(save, data), graded = DISH_SHOWN && carryGrades(save), knows = learned(save);
     const opened = openShops(save, data, now()).length > 0, begun = beginStarter(save, now());
     // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
     const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
@@ -251,7 +259,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     const carded = !!save.seen['code:tester1'] && !save.pass.life;      // (nothing is drawn yet: main.js keeps the save)
     if (carded) for (const id of CARD_IDS) turnOn(save, now(), id);
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || turned || graded || knows || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || turned || tooled || graded || knows || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */

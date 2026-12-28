@@ -22,11 +22,13 @@ import { stageOfLevel } from './venues.js';
 import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
-import { BRIGHT } from '../upcoming.js';
+import { createShowMe } from './showme.js';
+import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN } from '../upcoming.js';
+import { clay } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'result', 'reward', 'hud'];
-const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'fest', 'pass', 'court', 'delivery', 'tryout'];
+const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'login', 'fest', 'pass', 'court', 'delivery', 'tryout'];
 // What used to be a page of its own and is now a part of another one.
 const MOVED = {
   shop: (params) => ['kitchen', { ...params, tab: 'tools' }], recipes: (params) => ['kitchen', { ...params, tab: 'recipes' }], friends: () => ['kitchen', { tab: 'recipes' }],
@@ -35,6 +37,7 @@ const MOVED = {
 };
 const BILL_HOLD_MS = 1100;       // the bill's buttons take no tap before its stars are on it
 const TOAST_MS = [1500, 95, 3800];      // so long, and so long per character, but no longer than
+const MIGHT_MS = 1900;           // 战斗力 +N
 const DOUBLE_TAP_MS = 380, DOUBLE_TAP_PX = 24;
 const TOAST_GAP = 8;           // px between the HUD's top bar and a toast shown during a level
 
@@ -133,6 +136,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
   root.classList.toggle('is-lit', BRIGHT);
+  root.classList.toggle('has-keys', KEYS_SHOWN);
   markScrolls(root);
   root.style.visibility = 'hidden';
   const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });
@@ -214,6 +218,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.result.el, menus.reward.el,
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
+  // 带教 (showme.js): told on the page that lies on top; not while cooking, on a bill or under a cheer
+  const showMe = createShowMe({ root, getSave: () => save, sfx, keep: (keys) => on.told(keys),
+    where: () => { const name = sheets.at(-1)?.name ?? (base?.name === 'home' ? 'home' : null); return !name || paused || !cheerBox.hidden ? null : { name, el: menus[name].el }; } });
+  coach.el.after(showMe.el);
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
@@ -302,6 +310,27 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     tapTimer = setTimeout(() => root.classList.remove('is-changing'), ms);
   }
 
+  // 战斗力 +N: said where he raised something, over whatever page that is. Two raises in a row are one plate that counts on.
+  // What a level brings is not said: the bill has its own cheers. mightOf is worked out once for all that a tap changes.
+  const mightBox = h('div', { class: 'tk-might', 'aria-live': 'polite', hidden: true });
+  toastBox.before(mightBox);
+  let might = null, mightDue = 0, mightTimer = 0, mightSum = 0;
+  function watchMight() {
+    if (!MIGHT_SHOWN || !plus.might) return;
+    clearTimeout(mightDue);
+    mightDue = setTimeout(() => {
+      if (!save?.hero.who || base?.name === 'hud') return;
+      const now = plus.might.mightOf(save, data).total, more = might === null ? 0 : now - might;
+      might = now;
+      if (more < 1 || !(sheets.length || base?.name === 'myshop')) return;
+      mightSum = mightBox.hidden ? more : mightSum + more;
+      mightBox.replaceChildren(h('div', { class: 'tk-might__plate' }, clay('might'), h('span', null, t('战斗力')), h('b', null, now.toLocaleString('en-US')), h('u', null, '+' + mightSum.toLocaleString('en-US'))));
+      mightBox.hidden = false;
+      clearTimeout(mightTimer);
+      mightTimer = setTimeout(() => { mightBox.hidden = true; }, MIGHT_MS);
+    }, 60);
+  }
+
   function show(screen, params = {}) {
     if (performance.now() - toastAt > 400) toastBox.replaceChildren();       // what was said on the page before stays there
     if (MOVED[screen]) { const [name, part] = MOVED[screen](params); show(name, { ...part, away: base?.name !== 'home' || sheets.length > 0 }); return; }
@@ -379,6 +408,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
       save = next;
       settings = { ...next.settings };
       watchHero();
+      watchMight();
       refresh();
     },
     show,
@@ -387,7 +417,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     hud: { frame: hud.frame, event: hud.event },
     /** Something opaque lies over the screen: a sheet or the pause panel. */
     get covered() { return sheets.length > 0 || paused; },
-    tutorial: { show: (step, anchor) => { if (base?.name === 'hud') coach.show(step, anchor); },      // never over the bill
+    tutorial: { show: (step, anchor, long) => { if (base?.name === 'hud') coach.show(step, anchor, long); },      // never over the bill
       hide: coach.hide, nudge: coach.nudge },
     toast,
     /** The UI's own tutorial targets ('hud:money', 'hud:heat') in the stage's anchor shape, or null. */

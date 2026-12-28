@@ -15,6 +15,7 @@ import { createArranger } from './arrange.js';
 import { LAYOUTS, layoutOf, layoutOpen } from './game/layouts.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
+import { tellAgain } from './ui/showme.js';
 import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
@@ -66,7 +67,7 @@ const LEVELS = new Map();
 for (const [stageId, stageDef] of Object.entries(data.STAGES)) {
   stageDef.levels.forEach((level, index) => LEVELS.set(level.id, { stageId, stageDef, level, index }));
 }
-const BUILT_STAGES = data.STAGE_ORDER.filter((id) => data.STAGES[id]);
+const BUILT_STAGES = data.STAGE_ORDER.filter((id) => data.STAGES[id]), FIRST_LEVEL = data.STAGES[BUILT_STAGES[0]].levels[0].id;
 
 const bootBar = boot.querySelector('.boot__fill');
 const bootText = boot.querySelector('.boot__text');
@@ -127,7 +128,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings, { FESTS: plus.fests.FESTS, LOOK_NAMES: plus.fitout.LOOK_NAMES, FIT_STEPS: plus.fitout.FIT_STEPS });
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings, { FESTS: plus.fests.FESTS, LOOK_NAMES: plus.fitout.LOOK_NAMES, FIT_STEPS: plus.fitout.FIT_STEPS }, { COLOURS: plus.dishup.COLOURS, KINDS: plus.dishup.KINDS });
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -474,7 +475,8 @@ const callbacks = {
   ...life.callbacks,
   chooseWho: (who) => {
     const res = life.callbacks.chooseWho(who);
-    if (res.ok) { audio.play('star'); toMenu('home'); }
+    // a new player cooks at once; the page of the house comes after the first level
+    if (res.ok) { audio.play('star'); if (Object.values(G.save.stars).some((n) => n > 0) || !callbacks.play(FIRST_LEVEL)) toMenu('home'); }
     return res;
   },
   play: (levelId, { arrange = false } = {}) => {
@@ -616,6 +618,7 @@ const callbacks = {
   // the guided first steps run again the next time their levels are played
   replayTutorial: () => {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
+    tellAgain(G.save);
     store.save(G.save);
   },
   takeAma: (along) => { const res = plus.grandma.takeAma(G.save, data, along); if (res.ok) keep(null); return res; },
@@ -626,6 +629,8 @@ const callbacks = {
   // (the sheets play the sound of these two themselves)
   upgradeSkill: (id) => { const res = plus.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
   craft: (id) => { const res = plus.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
+  raiseDish: (id) => { const res = plus.dishup.raiseDish(G.save, id, data); if (res.ok) keep(null); return res; },
+  raiseMany: (id) => { const res = plus.dishup.raiseMany(G.save, id, data); if (res.ok) keep(null); return res; },
   craftAll: () => { const done = plus.collection.craftAll(G.save, data); if (done.length) keep(null); return done; },
   upgradeAll: () => { const done = plus.collection.upgradeAll(G.save, data); if (done.length) keep(null); return done; },
   wear: (id) => {
@@ -646,6 +651,7 @@ const callbacks = {
     G.tutorial.onTap();
     G.swallowTap = true; // until the next frame, see the canvas pointerdown handler
   },
+  tutorialSkip: () => { if (G.tutorial && !G.tutorial.done) { G.tutorial.skip(); audio.play('tap'); } },      // frame() writes down that it was seen
 };
 
 function keep(sound) {
@@ -781,7 +787,7 @@ function stuckSlot() {
 const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
-  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect',
+  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect', calm: 'perfect',
   happening: 'arrive', bossCome: 'fever', bossRound: 'arrive', bossChange: 'arrive', bossGlad: 'win', bossLeft: 'angry',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
@@ -928,7 +934,7 @@ function frame(now) {
     const press = p && !G.paused ? { key: (p.hit.kind === 'slot' ? 'slot:' : 'hold:') + p.hit.id, k: Math.min(1, (now - p.at) / LONG_PRESS_MS) } : null;
     ui.hud.frame(G.sim.state, anchor, { dump: G.paused ? null : G.stuck, press });
     const step = G.tutorial && !G.tutorial.done && G.tutorial.current;
-    if (step && !G.paused) ui.tutorial.show(step, anchor); else ui.tutorial.hide();
+    if (step && !G.paused) ui.tutorial.show(step, anchor, G.tutorial.long); else ui.tutorial.hide();
   }
   if (!document.hidden) watchSpeed(ms);
 }

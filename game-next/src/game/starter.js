@@ -10,7 +10,7 @@ import { shopsOpen } from './business.js';
 const STAR = 3;                                                  // staff.js GRADES: A 级
 export const SKILL_BOX = 5;                                      // shards of one skill in a 技能随机宝箱
 /** What a 随机宝箱 holds: one of these. coins and bags as in daily.js; nest only once a venue trades. */
-export const BOX = [{ weight: 35, gems: 200 }, { weight: 30, coins: 12 }, { weight: 20, bag: 20 }, { weight: 15, nest: 5 }];
+export const BOX = [{ weight: 35, gems: 200 }, { weight: 30, coins: 12 }, { weight: 20, bag: 20 }, { weight: 15, nest: 10 }];
 
 // after: minutes. Besides the rewards of daily.js: sweeps (扫荡卡), trials (VIP 8 小时卡), skillBox (技能随机宝箱),
 // hire (one of the staff, drawn as in 招聘), star (one of grade A), box (随机宝箱).

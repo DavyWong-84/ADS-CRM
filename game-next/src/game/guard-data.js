@@ -21,6 +21,8 @@ export const GUARD = {
 /* ---------------------------------------------------------------- stages */
 
 const block = (n) => Math.ceil(n / 10);
+/** At the door: whoever gets there does not go away by himself, he knocks: the first time after so many seconds, then again and again; show: how long it is seen. */
+export const KNOCK = { first: 0.9, every: 3, show: 0.3 };
 /** 回合: so many heaps of orders, one after the other; the next one comes when this one is done, whatever the clock says (about 20 seconds). */
 export const roundsAt = (n) => (n <= 10 ? 8 : n <= 20 ? 12 : n < 30 ? 15 : 20);
 /** The levels of a run, each with a card: about one a round. */
@@ -60,8 +62,8 @@ export const KINDS = {
   mender: { name: '补料单', text: '旁边的单会回血，先送它', mends: 0.07, life: 2.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
   cool: { name: '冰柜单', text: '变慢、晕眩、推开都没用', cool: true, life: 1.3, pace: 1.05, size: 1.1, late: 1, pays: 1, exp: 1 },
   blink: { name: '闪现单', text: '一打到就往前闪', blinks: 3.2, life: 1.5, pace: 1, size: 1.05, late: 1, pays: 1, exp: 1 },
-  tin: { name: '铁罐单', text: '一下最多掉两成血', skin: 0.2, life: 1.5, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
-  angry: { name: '差评单', text: '越打越快，进门扣三倍', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
+  tin: { name: '铁罐单', text: '一下最多掉一半血', skin: 0.5, life: 1.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
+  angry: { name: '差评单', text: '越打越快，打店三倍痛', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
   group: { name: '团购', text: '送到后变三只', life: 2, pace: 0.9, size: 1.35, late: 2, pays: 2, exp: 2 },
   mini: { name: '团购', life: 0.45, pace: 1.15, size: 0.8, late: 0.5, pays: 1, exp: 0 },
   urge: { name: '催单包', text: '旁边的都变快', life: 2.4, pace: 1, size: 1.2, late: 1.5, pays: 2, exp: 2 },
@@ -76,7 +78,7 @@ export const KINDS = {
  * No two stages have the same orders: of the kinds that have come so far some take part, others in the next stage, a new one in
  * its first three stages always. The first of the list comes most. part: how common a kind is beside the others.
  */
-const PART = { hurry: 1, double: 0.4, wrap: 0.9, hop: 0.9, mender: 0.22, group: 0.4, cool: 0.8, urge: 0.2, blink: 0.8, veil: 0.9, tin: 0.5, angry: 0.3 };
+const PART = { hurry: 1, double: 0.4, wrap: 0.9, hop: 0.9, mender: 0.22, group: 0.4, cool: 0.8, urge: 0.2, blink: 0.8, veil: 0.9, tin: 0.25, angry: 0.3 };
 export const kindsAt = (n) => {
   const open = Object.keys(PART).filter((id) => n >= OPENS[id]).sort((a, b) => OPENS[a] - OPENS[b]), many = Math.min(open.length, n < 20 ? 2 : n < 40 ? 3 : n < 70 ? 4 : 5), out = [];
   if (open.length && n - OPENS[open.at(-1)] < 3) out.push(open.at(-1));
@@ -334,29 +336,21 @@ export const TALENT = {
 };
 /** These two do not work for 外卖 below SS. */
 export const LATE = [3, 10];
-/**
- * What the points of the whole team do for every dish: 力量 its attack (hit) and, like the level of the 头家 below, that every order is done with sooner (push), 敏捷 how fast it cooks, 手艺 what it is best at (guard-run.js skilled), 精力 the 信誉
- * (REP), 魅力 the money. The first points do most.
- */
-/**
- * What the level of the 头家 does here: every order is done with so much sooner. Staff and dishes are full-grown after half a year, his level
- * goes on for a whole one, and the stages are as hard as his level when he is due there (tools/guardfit.cjs, LEVEL). It takes from what an
- * order stands instead of adding to the hits: the numbers on the screen stay in one range.
- */
+/** What there is without anything (strength.js says what adds to it); least: of the attack of an order that always comes through; cut, crit, hurt, boss: the most that all together can bring. */
+export const FORCE = { hit: 100, guard: 0, trust: 300, least: 0.4, cut: 0.2, crit: 0.25, hurt: 2.5, boss: 0.4 };
+/** What the shop loses by one hit: (attack - guard) less the share `cut`, never less than FORCE.least of the attack. */
+export const bitten = (attack, { guard = 0, cut = 0 } = {}) => Math.max(attack * FORCE.least, (attack - guard) * (1 - cut));
+/** What an ordinary order of a stage hits with; KINDS `late`: so many times that. It goes on rising with every stage there will ever be. */
+export const attackAt = (n) => 10 * n;
 /** 越输越强: every run that is lost on the stage that comes next makes the attacks so much stronger, up to so many times by how many of the two cards (cards.js) he has: none, one, both. Whoever gets through begins anew. */
 export const RAGE = { by: 0.02, most: [10, 15, 20] };
 export const rageOf = (lost = 0, cards = 0) => RAGE.by * Math.min(RAGE.most[cards], lost);
 /** How fast a run can go: the first two for everybody, the third with one of the two cards (cards.js), the last with both. */
 export const SPEEDS = [1, 1.5, 2, 3];
+/** What the level of the 头家 does here: every attack so many times as strong. */
 export const leadOf = (level) => 1.016 ** (level - 1);
-export const teamPowers = ({ strength, agility, craft, charm }) => ({
-  hit: (1 + strength / 60) ** 0.12, push: (1 + strength / 60) ** 0.38,
-  fast: 1 + (0.4 * agility) / (agility + 600),
-  craft: (0.4 * craft) / (craft + 600),
-  price: 1 + (0.25 * charm) / (charm + 600),
-});
-/** 信誉 at the start: energy is that of the whole team, levels those of all shops together. */
-export const REP = { base: 100, energy: 0.1, shop: 2 };
+/** 魅力 of the whole team: what is delivered costs so much more. */
+export const priceOf = (charm) => 1 + (0.25 * charm) / (charm + 600);
 
 /* ---------------------------------------------------------------- skills */
 
@@ -386,13 +380,8 @@ export const SKILLS = {
   16: { name: '榴莲雨', does: 'durian', kind: 'boss', every: 14, many: two(7, 12), by: two(2, 3), good: 9, text: (by, n) => t`${n} 颗榴莲，大只和 boss 中 ${secs(by)} 倍` },
   17: { name: '辣到飞起', does: 'whirl', kind: 'boss', every: 18, long: 4, many: two(1, 2), by: two(20, 28), good: 9, text: (by, n) => (n > 1 ? t`喷火转一整圈，boss 一直烧` : t`喷火转半圈，boss 一直烧`) },
 };
-/**
- * Whose skill goes along gives every dish more 暴击: how often, and what one counts more. An S of the twelve gives nothing, an SS of them only the
- * second; the hidden six both. His stars add to it as to the rest. HIGH: of the skills of an SS one a run at most.
- */
+/** HIGH: the grade of an SS; of the skills of an SS one a run at most. */
 export const HIGH = 5;
-const CRITS = { twelve: { 5: [0, 0.15] }, hidden: { 4: [0.03, 0.15], 5: [0.05, 0.30] } };
-export const critsOf = ({ id, grade, more = 0 }) => { const [by, hurt] = CRITS[id >= 12 ? 'hidden' : 'twelve'][Math.min(HIGH, grade)] ?? [0, 0]; return { by: by * (1 + more), hurt: hurt * (1 + more) }; };
 /** 拿手菜: what a dish does besides when the SS whose it is goes along, by face. what: guard-run.js; by: as it is there. */
 export const SIGNS = {
   0: { dish: 'currymee', text: '烧完的单会炸开，烧到旁边', R: 2.6, k: 0.35, most: 3, every: 0.5 },
@@ -424,7 +413,7 @@ export const FUSIONS = [
   { id: 'woks', faces: [0, 2], name: '双镬爆炒', text: '连出三轮菜，攻击多五成', every: 16, does: 'woks' },
   { id: 'returns', faces: [7, 11], name: '退货大行动', text: '全场推回起点', every: 19, does: 'returns' },
   { id: 'hush', faces: [6, 5], name: '辣到讲不出话', text: 'boss 出不了招，还一直烧', every: 18, does: 'hush' },
-  { id: 'oldname', faces: [4, 9], name: '老字号保障', text: '补信誉，6 秒内超时不扣', every: 22, does: 'oldname' },
+  { id: 'oldname', faces: [4, 9], name: '老字号保障', text: '补信誉，6 秒内店不掉信誉', every: 22, does: 'oldname' },
   { id: 'hell', faces: [0, 6], name: '地狱辣椒', text: '祭坛一圈烧 6 秒', every: 17, does: 'hell' },
 ];
 
@@ -482,7 +471,7 @@ export const JOIN = { odds: 0.65, wait: 1, aid: 0.4 };
  */
 export const SPRINT = { from: 11, share: [0.08, 0.6], until: 60, r: 14, by: 2, soft: 0.1, hits: 8 };
 /** 搭配: an order that is frozen, stunned, blinded or caught in a whirl takes so much more from every dish that does not hold them itself. */
-export const HOLDS = ['hold', 'holds'], TOGETHER = 2;
+export const HOLDS = ['hold', 'holds'], TOGETHER = 4;
 export const runnersAt = (n) => (n < SPRINT.from ? 0 : SPRINT.share[0] + (SPRINT.share[1] - SPRINT.share[0]) * Math.min(1, (n - SPRINT.from) / (SPRINT.until - SPRINT.from)));
 /** Cards for the whole shop. */
 export const SHOP = {
@@ -523,17 +512,22 @@ export const TICKETS = { won: 2, lost: 1, from: 1 / 3, top: 0.1, small: 1, big: 
 /* ---------------------------------------------------------- how hard it is */
 
 /**
- * By stage: power, the 战力 (all attribute points of the team) it is made for; rep, the 信誉 an ordinary player has by then;
+ * By stage, of an ordinary player who gets there: power, the 战力 (all attribute points of the team); might, the 战斗力 the page names (between that of who plays free and of who has both cards, tools/freeplayer.cjs `arrived`); hit, guard, rep, his 攻击力 with that of his best dish, 防御力 and 信誉 (strength.js);
  * tough, how much an order stands; crowd, how many come; rate, coins for one ringgit that is left. Found by tools/guardfit.cjs.
  */
 export const STAGES = {
   power: [130, 140, 150, 160, 170, 280, 390, 500, 600, 700, 825, 950, 1057, 1163, 1270, 1420, 1570, 1720, 1785, 1850, 2030, 2210, 2290, 2370, 2450, 2560, 2670, 2780, 2814, 2848, 2882, 2916, 2950, 3040, 3130, 3237, 3343, 3450, 3590, 3730, 3830, 3930, 4030, 4040, 4050, 4060, 4070, 4080, 4090, 4100, 4110, 4120, 4130, 4140, 4150, 4160, 4170, 4180, 4190, 4200, 4213, 4225, 4238, 4250, 4263, 4275, 4288, 4300, 4313, 4325, 4338, 4350, 4363, 4375, 4388, 4400, 4413, 4425, 4438, 4450, 4558, 4665, 4773, 4880, 4988, 5095, 5203, 5310, 5418, 5525, 5633, 5740, 5848, 5955, 6063, 6170, 6278, 6385, 6493, 6600],
-  rep: [110, 110, 111, 111, 111, 114, 118, 121, 123, 124, 129, 133, 135, 136, 138, 142, 145, 149, 159, 168, 172, 176, 179, 182, 185, 186, 187, 189, 190, 191, 200, 209, 218, 224, 229, 233, 236, 240, 243, 247, 257, 267, 277, 279, 281, 283, 284, 286, 288, 290, 292, 294, 296, 298, 300, 302, 304, 306, 308, 310, 312, 314, 316, 318, 320, 322, 324, 326, 328, 330, 332, 333, 335, 336, 338, 339, 341, 342, 344, 345, 347, 350, 352, 354, 356, 359, 361, 363, 365, 368, 370, 372, 374, 377, 379, 381, 383, 386, 388, 390],
-  tough: [0.04, 0.075, 0.15, 0.25, 0.4, 0.55, 0.7, 0.85, 1, 1, 1.2, 1.35, 1.5, 1.95, 1.85, 2.47, 2.8, 3.52, 2.15, 2.53, 3.63, 3.13, 5.71, 3.89, 4.37, 4.33, 4.34, 5.61, 3.14, 3.72, 4.65, 3.3, 4.68, 3.92, 6.64, 1.57, 3.92, 7.2, 2.44, 4.85, 6.31, 2.85, 6.66, 4.63, 7.62, 2.49, 5.7, 9.03, 3.37, 5.45, 5.59, 3.63, 9.83, 5.16, 8.69, 3.76, 5.05, 10.7, 3.76, 7.78, 9.86, 3.69, 12.9, 6.62, 12.3, 4.57, 8.67, 10.6, 10.6, 9.87, 9.85, 6.28, 13.5, 8.35, 11.2, 7.01, 8.91, 16.4, 7.85, 12.7, 16, 10.6, 21.8, 11.4, 24.5, 9.06, 12.3, 20.7, 10.6, 13.4, 14.8, 8.48, 28.3, 20.9, 26.7, 8.92, 14.8, 25, 8.05, 3.02],
+  might: [1200, 1300, 1350, 1450, 1500, 1550, 1600, 1650, 1900, 2150, 2400, 2650, 3150, 3750, 4450, 5250, 6100, 7050, 8200, 9500, 10500, 11700, 12900, 14300, 15900, 17800, 19800, 22100, 24400, 26900, 29700, 33000, 35500, 38500, 41500, 45000, 49500, 54000, 59500, 65000, 70000, 76000, 82000, 88500, 96000, 104000, 113000, 122000, 131000, 141000, 151000, 162000, 170000, 179000, 188000, 198000, 209000, 220000, 232000, 245000, 266000, 289000, 315000, 340000, 355000, 370000, 385000, 400000, 415000, 425000, 440000, 455000, 475000, 495000, 515000, 540000, 570000, 600000, 635000, 670000, 690000, 715000, 735000, 760000, 795000, 825000, 865000, 900000, 930000, 960000, 990000, 1020000, 1045000, 1075000, 1100000, 1130000, 1160000, 1195000, 1225000, 1260000],
+  hit: [100, 106, 111, 117, 122, 128, 133, 139, 144, 150, 162, 174, 186, 198, 210, 222, 234, 246, 258, 270, 281, 292, 303, 314, 325, 336, 348, 359, 370, 381, 392, 403, 414, 425, 436, 447, 458, 469, 480, 491, 502, 514, 525, 536, 547, 558, 569, 580, 586, 593, 600, 606, 612, 619, 626, 632, 638, 645, 652, 658, 664, 671, 678, 684, 690, 697, 704, 710, 716, 723, 730, 736, 742, 749, 756, 762, 768, 775, 782, 788, 794, 801, 808, 814, 820, 827, 834, 840, 846, 853, 860, 866, 872, 879, 886, 892, 898, 905, 912, 918],
+  guard: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 17, 22, 28, 33, 38, 43, 48, 54, 59, 64, 70, 76, 82, 88, 94, 100, 106, 111, 117, 123, 129, 135, 141, 147, 153, 159, 165, 171, 177, 183, 188, 194, 200, 206, 212, 218, 224, 230, 233, 237, 240, 243, 246, 250, 253, 256, 259, 263, 266, 269, 272, 276, 279, 282, 286, 289, 292, 295, 299, 302, 305, 308, 312, 315, 318, 322, 325, 328, 331, 335, 338, 341, 344, 348, 351, 354, 358, 361, 364, 367, 371, 374, 377, 380, 384, 387, 390, 393, 397, 400],
+  rep: [300, 400, 500, 600, 700, 1060, 1420, 1780, 2140, 2500, 3050, 3600, 4150, 4700, 5650, 6600, 7550, 8500, 9450, 10400, 11690, 12980, 14270, 15560, 16850, 18140, 19430, 20720, 22010, 23300, 25083, 26867, 28650, 30433, 32217, 34000, 35783, 37567, 39350, 41133, 42917, 44700, 46483, 48267, 50050, 51833, 53617, 55400, 56373, 57346, 58319, 59292, 60265, 61238, 62212, 63185, 64158, 65131, 66104, 67077, 68050, 69023, 69996, 70969, 71942, 72915, 73888, 74862, 75835, 76808, 77781, 78754, 79727, 80700, 81673, 82646, 83619, 84592, 85565, 86538, 87512, 88485, 89458, 90431, 91404, 92377, 93350, 94323, 95296, 96269, 97242, 98215, 99188, 100162, 101135, 102108, 103081, 104054, 105027, 106000],
+  tough: [0.032, 0.0601, 0.12, 0.201, 0.397, 0.422, 0.474, 0.452, 0.351, 0.297, 0.0729, 0.0733, 0.0819, 0.138, 0.16, 0.254, 0.167, 0.369, 0.265, 0.252, 0.293, 0.439, 0.449, 0.459, 0.483, 0.572, 0.549, 0.664, 0.633, 0.472, 0.635, 0.679, 0.809, 0.741, 0.854, 0.979, 0.914, 1.14, 1.06, 0.777, 1.04, 1.11, 1.32, 1.21, 1.36, 1.51, 1.37, 1.66, 1.52, 1.1, 1.49, 1.61, 1.94, 1.8, 2.07, 2.36, 2.19, 2.73, 2.57, 1.9, 2.57, 2.76, 3.31, 3.04, 3.47, 3.93, 3.63, 4.5, 4.22, 3.1, 4.15, 4.41, 5.24, 4.78, 5.42, 6.09, 5.58, 6.84, 6.36, 4.64, 6.12, 6.43, 7.53, 6.78, 7.57, 8.39, 7.58, 9.18, 8.41, 6.05, 7.97, 8.34, 9.76, 8.76, 9.75, 10.8, 9.72, 11.7, 10.7, 4.62],
   crowd: [0.8, 0.82, 0.83, 0.85, 0.87, 0.88, 0.9, 0.92, 0.93, 0.95, 0.95, 0.96, 0.96, 0.96, 0.97, 0.97, 0.97, 0.98, 0.98, 0.98, 0.99, 0.99, 0.99, 1, 1, 1, 1.01, 1.01, 1.01, 1.02, 1.02, 1.02, 1.03, 1.03, 1.03, 1.04, 1.04, 1.04, 1.05, 1.05, 1.05, 1.05, 1.06, 1.06, 1.06, 1.06, 1.07, 1.07, 1.07, 1.07, 1.08, 1.08, 1.08, 1.08, 1.09, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.11, 1.11, 1.11, 1.11, 1.12, 1.12, 1.12, 1.13, 1.13, 1.13, 1.13, 1.14, 1.14, 1.14, 1.14, 1.15, 1.15, 1.15, 1.15, 1.16, 1.16, 1.16, 1.16, 1.17, 1.17, 1.17, 1.17, 1.18, 1.18, 1.18, 1.18, 1.19, 1.19, 1.19, 1.19, 1.2, 1.2, 1.2],
   rate: [0.107, 0.15, 0.265, 0.236, 0.275, 0.188, 0.357, 0.713, 0.322, 0.354, 0.264, 0.268, 0.759, 0.395, 0.684, 0.307, 0.387, 1.26, 0.338, 0.495, 0.528, 0.361, 1.37, 0.486, 0.612, 0.396, 0.476, 1.36, 0.393, 0.306, 0.365, 0.383, 1.27, 0.459, 0.913, 0.435, 0.482, 1.42, 0.503, 0.655, 0.591, 0.548, 1.85, 0.836, 0.882, 0.651, 0.935, 2.02, 0.773, 0.398, 1.43, 0.826, 1.99, 0.788, 1.37, 0.768, 0.817, 2.28, 0.803, 1.95, 1, 0.912, 2.65, 1.45, 2.11, 0.987, 1.43, 3.32, 0.959, 1.14, 3.36, 0.923, 3.21, 1.21, 2.16, 0.894, 1.22, 2.67, 0.869, 0.831, 2.44, 0.883, 3.04, 1.47, 1.58, 1.03, 1.63, 2.73, 1.03, 1.82, 1.68, 0.923, 2.14, 2.06, 1.96, 0.808, 2.01, 2.13, 0.78, 3.26],
 };
-export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, power: STAGES.power[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+/** What an ordinary player brings to a stage (strength.js strengthOf); for the tools. */
+export const forceAt = (n) => { const { hit, guard, rep } = stageAt(n); return { hit, guard, trust: rep, cut: 0, crit: 0, hurt: 0, boss: 0 }; };
 
 /* ----------------------------------------------------- what a save may hold */
 

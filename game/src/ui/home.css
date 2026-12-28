@@ -2,6 +2,9 @@
 .nt-home { background: linear-gradient(#CBE6EF, #E3F0F0 30%, #F6EEDF 60%); }
 .nh-fx { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .nh-me { position: relative; flex: none; display: flex; align-items: center; gap: 5px; margin-right: 2px; }
+.nh-might { position: absolute; left: 13px; top: 38px; height: 20px; padding: 0 9px 0 19px; border-radius: 10px; background: linear-gradient(90deg, rgba(74, 34, 12, .92), rgba(74, 34, 12, .62)); box-shadow: 0 0 0 1.2px rgba(255, 214, 130, .55); }
+.nh-might .tk-icon { position: absolute; left: -11px; top: -5px; width: 29px; height: 29px; filter: drop-shadow(0 1px 1px rgba(50, 25, 10, .5)); } .nh-might b { display: block; font-size: 14px; line-height: 20px; letter-spacing: .3px; color: #FFDF8A; font-variant-numeric: tabular-nums; }
+.nt-home:has(.nh-might) .nh-side.is-left { top: calc(var(--tk-safe-t) + 70px); }
 .nh-me::after { content: ''; position: absolute; inset: -6px -2px; } .nh-me > span:last-child { width: 42px; text-align: left; } .nh-me > span:last-child > b { display: block; font-size: 13.5px; line-height: 17px; white-space: nowrap; color: #fff; text-shadow: var(--ink); }
 .nh-me .nt-bar { height: 7px; background: rgba(90, 50, 20, .55); box-shadow: 0 0 0 1.4px #5A3214; }
 .nt button.nh-gear { position: relative; width: 32px; height: 32px; flex: none; filter: drop-shadow(0 1.5px 1.5px rgba(70, 40, 20, .4)); } .nh-gear::after { content: ''; position: absolute; inset: -6px; }

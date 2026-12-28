@@ -2,6 +2,7 @@
 .nk-tools > li { min-height: 54px; }
 .nk-tool img { width: 38px !important; height: 38px !important; }
 .nk-tools .nt-btn { min-width: 76px; }
+.nk-wait { width: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--n-sub); font-size: 13px; font-weight: 700; }
 .nk-full { width: 76px; display: flex; align-items: center; justify-content: center; gap: 3px; color: var(--n-green); font-size: 12px; font-weight: 700; }
 .nk-mini { width: 22px; height: 22px; display: inline-block; }
 .nk-foods { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 6px; padding-top: 5px; }

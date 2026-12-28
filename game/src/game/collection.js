@@ -22,6 +22,8 @@ import { lacking } from './fitout.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 import { AMA, amaIn } from './grandma.js';
+import { dishLevel, dishInfo, priceShare, helpOf, wantedCard, DISH } from './dishup.js';
+import { DISH_SHOWN } from '../upcoming.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
 
@@ -147,13 +149,19 @@ const allUp = (ids, now, step) => ids.map((id) => {
   return { id, from, to: now(id) };
 }).filter(({ from, to }) => to > from);
 export const craftAll = (save, data) => (craftOpen(save, data) ? allUp(openIngredients(save, data), (id) => materialInfo(save, id).grade, (id) => craft(save, id)) : []);
+/** Of what a big guest can leave, what he leaves this time: { id } or null when nothing of it is of use any more. */
+export function wantedOf(save, ids, data) {
+  if (DISH_SHOWN) { const id = wantedCard(save, ids, data); return id && { id }; }
+  return ids.map((id) => ({ id, ...materialInfo(save, id) })).filter(({ need }) => need !== null).sort((a, b) => a.grade - b.grade || a.cards - b.cards)[0] ?? null;
+}
 export const upgradeAll = (save, data) => allUp(openSkills(save, data), (id) => skillInfo(save, id).level, (id) => upgradeSkill(save, id));
 
 const round10 = (value) => Math.round(value * 10) / 10;
 
-/** RM the better ingredients add to a dish (its base ingredients; `grades` defaults to what is owned). */
+/** RM its level adds to a dish; before 菜升级: the better ingredients (its base ingredients; `grades` defaults to what is owned). */
 export function dishBonus(save, recipeId, data, grades = save.kit.grades) {
   const recipe = data.RECIPES[recipeId];
+  if (DISH_SHOWN) return round10(recipe.price * priceShare(dishLevel(save, recipeId)));
   const share = [...new Set(recipe.steps)].reduce((sum, id) => sum + GRADES[Math.min(grades[id] ?? 0, GRADES.length - 1)].share, 0);
   return round10(recipe.price * share);
 }
@@ -269,7 +277,7 @@ export function keepGift(save, gift) {
   if (gift.kind === 'ticket') save.delivery.tickets += gift.count;
 }
 
-/** Opens 1 or 10 bags for 福袋券; free = without any (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
+/** Opens 1 or 10 bags for 福袋券; free = without any (the measuring tools). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
 export function openBags(save, count, data, random, { free = false, lucky = null } = {}) {
   const cost = free ? 0 : count, have = stockOf(save, BAG.ticket);
   if (have < cost) return { ok: false, reason: 'ticket', missing: cost - have };
@@ -331,9 +339,9 @@ export function drawShards(save, count, data, random) {
 const COINS = { coins: 0.75 };
 export const CHESTS = {
   hawker: [[], [COINS, { shards: 3 }, { shards: 4 }], [{ build: { brick: 4 } }, { build: { wood: 3 } }, { shards: 5 }]],
-  kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 1 }]],
+  kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 3 }]],
   daichow: [[{ shards: 5 }, { ticket: 1 }, { shards: 7 }], [{ pieces: 8 }, { pieces: 8 }, { pieces: 12 }], [{ build: { tile: 4, brick: 6, wood: 4 } }, { build: { neon: 1 } }, { staff: 1 }]],
-  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 1 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 20 }]],
+  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 3 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 100 }]],
 };
 const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
 export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);
@@ -369,7 +377,7 @@ export function roundChest(save, starsBefore, levelId, data, random) {
 /** Is there something to do in 收藏 (a skill or an ingredient that can go up)? For the gear: hero.js gearReady. */
 export function canGrow(save, data) {
   return openSkills(save, data).some((id) => skillInfo(save, id).ready)
-    || (craftOpen(save, data) && openIngredients(save, data).some((id) => materialInfo(save, id).ready));
+    || (DISH_SHOWN ? Object.keys(save.kit.dishes ?? {}).some((id) => DISH[id] && dishInfo(save, id, data).ready) : craftOpen(save, data) && openIngredients(save, data).some((id) => materialInfo(save, id).ready));
 }
 
 /* --------------------------------------------------------------- regulars */
@@ -423,12 +431,15 @@ export function applyEndless(save, stageId, result) {
 
 /* ------------------------------------------------------------- one level */
 
-/** Adds the better ingredients to a loadout from save.js computeLoadout (changes and returns it). */
+/** Adds what the dishes have become to a loadout from save.js computeLoadout (changes and returns it): what they sell for, and what those of the kitchen do for the guests. */
 export function addKit(loadout, save, stageId, data) {
   for (const recipe of data.STAGES[stageId].recipes) {
     const bonus = dishBonus(save, recipe, data);
     if (bonus > 0) loadout.priceAdd[recipe] = round10((loadout.priceAdd[recipe] ?? 0) + bonus);
   }
+  const { wait, tip } = helpOf(save);
+  loadout.patienceMul *= 1 + wait;
+  loadout.tipMul *= 1 + tip;
   return loadout;
 }
 

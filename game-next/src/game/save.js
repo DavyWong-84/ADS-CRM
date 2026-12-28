@@ -54,7 +54,6 @@ export function defaultSave() {
     mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
     fest: freshFest(),                                                  // 活动 (fests.js)
     week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
-    opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
     sheets: [],                                                         // 小抄 (cheatsheet.js)
     court: { best: 0, paid: 0, menu: [], day: '' },                     // 美食中心 (foodcourt.js)
     since: '',                                                          // the day the player began (life.js begin)
@@ -142,7 +141,6 @@ function readSave(text) {
     const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
     save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') }, trials: amount(raw.pass.trials) ?? 0, trial: amount(raw.pass.trial) ?? 0, clear: amount(raw.pass.clear) ?? 0 };
   }
-  if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
   if (Array.isArray(raw.sheets)) save.sheets = [...new Set(raw.sheets.filter((id) => word(id) !== undefined))].slice(0, 3);
   if (isRecord(raw.court)) {
     const { best, paid, menu, day } = raw.court;
@@ -260,14 +258,21 @@ export function computeLoadout(save, stageId, data) {
 
 /* --------------------------------------------------------------- upgrades */
 
-/** The upgrades on sale in a venue. */
-export const upgradesOn = (save, stageId, data) => (data.UPGRADES[stageId] ?? []).filter(({ from }) => !from || cameTo(save, from, data));
+/** Is this step on sale: has the player come to its level? */
+const onSale = (save, { from }, data) => !from || cameTo(save, from, data);
+/** The tools a venue shows: those with a step on sale, or bought already. */
+export const upgradesOn = (save, stageId, data) => (data.UPGRADES[stageId] ?? []).filter((upgrade) => onSale(save, upgrade.levels[0], data) || boughtLevels(save, stageId, upgrade) > 0);
+/** The step of a tool that comes next, whether or not it is on sale yet: { cost, from, effect, open }; null: there is none. */
+export function nextStep(save, stageId, upgrade, data, ahead = 0) {
+  const step = upgrade.levels[boughtLevels(save, stageId, upgrade) + ahead];
+  return step ? { ...step, open: onSale(save, step, data) } : null;
+}
 
 export function upgradeState(save, stageId, upgradeId, data) {
   const upgrade = (data.UPGRADES[stageId] ?? []).find((entry) => entry.id === upgradeId);
   if (!upgrade) return { level: 0, max: 0, nextCost: null, affordable: false };
   const level = boughtLevels(save, stageId, upgrade);
-  const nextCost = level < upgrade.levels.length ? upgrade.levels[level].cost : null;
+  const next = nextStep(save, stageId, upgrade, data), nextCost = next?.open ? next.cost : null;      // null as well while the next step waits for its level
   return { level, max: upgrade.levels.length, nextCost, affordable: nextCost !== null && save.coins >= nextCost };
 }
 
@@ -275,7 +280,7 @@ export function upgradeState(save, stageId, upgradeId, data) {
 export function cheapestSteps(save, stageId, data) {
   const at = {}, steps = [];
   for (let left = save.coins; ;) {
-    const next = upgradesOn(save, stageId, data).map((upgrade) => ({ id: upgrade.id, cost: upgrade.levels[boughtLevels(save, stageId, upgrade) + (at[upgrade.id] ?? 0)]?.cost ?? Infinity })).sort((a, b) => a.cost - b.cost)[0];
+    const next = upgradesOn(save, stageId, data).map((upgrade) => ({ id: upgrade.id, step: nextStep(save, stageId, upgrade, data, at[upgrade.id] ?? 0) })).map(({ id, step }) => ({ id, cost: step?.open ? step.cost : Infinity })).sort((a, b) => a.cost - b.cost)[0];
     if (!next || next.cost > left) return steps;
     left -= next.cost;
     at[next.id] = (at[next.id] ?? 0) + 1;
@@ -283,13 +288,24 @@ export function cheapestSteps(save, stageId, data) {
   }
 }
 
+const upgradeSteps = (data, stageId, id) => data.UPGRADES[stageId]?.find((entry) => entry.id === id)?.levels.length ?? 0;
+
 export function buyUpgrade(save, stageId, upgradeId, data) {
   const { level, nextCost, affordable } = upgradeState(save, stageId, upgradeId, data);
-  if (nextCost === null) return { ok: false, reason: 'max' };
+  if (nextCost === null) return { ok: false, reason: level < upgradeSteps(data, stageId, upgradeId) ? 'early' : 'max' };
   if (!affordable) return { ok: false, reason: 'coins' };
   save.coins -= nextCost;
   save.upgrades[stageId] = { ...save.upgrades[stageId], [upgradeId]: level + 1 };
   return { ok: true };
+}
+
+/** Before a tool had ten steps and more it had two at the most: what was bought counts for the same share of the way. Once in a save. */
+const STEPS_BEFORE = { fire: 2, thick: 2, steady: 2, charcoal: 2, mesh: 2, stools: 2, tables: 2, cloth: 2, carpet: 2, sign: 2, fan: 2, fans: 2, lantern: 2, prawns: 1, beans: 1, homekaya: 1, tank: 1, herbs: 1, window: 1, hei: 1 };
+export function carryTools(save, data) {
+  if (save.seen['tools:steps']) return false;
+  save.seen['tools:steps'] = true;
+  for (const [stageId, bought] of Object.entries(save.upgrades)) for (const { id, levels } of data.UPGRADES[stageId] ?? []) if (bought[id] > 0 && STEPS_BEFORE[id]) bought[id] = Math.round(levels.length * Math.min(1, bought[id] / STEPS_BEFORE[id]));
+  return true;
 }
 
 /* ----------------------------------------------------------------- levels */

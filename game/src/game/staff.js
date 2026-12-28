@@ -11,7 +11,7 @@
 import { meet } from './portrait.js';
 import { LEGEND, PRICES } from './balance.js';
 import { t } from '../lang/lang.js';
-import { CREW_SHOWN } from '../upcoming.js';
+import { CREW_SHOWN, SS_SHOWN } from '../upcoming.js';
 
 const HOUR = 3600000;
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -44,6 +44,10 @@ export const MATERIALS = {
   // 招聘券: one draw each, kept as long as he likes. From 外卖守店 (guard-data.js TICKETS).
   hire: { name: '普通招聘券', from: null },
   hireTop: { name: '高级招聘券', from: null },
+  // What an S needs to become an SS (RISE): 厨神令 the twelve, 传说火种 the hidden six. Two places each: the shop for 积分 (fests.js), and the big
+  // bosses of 外卖守店 (guard-data.js TOKENS) / the big guests from the third venue on (fitout.js FOUND).
+  token: { name: '厨神令', from: null },
+  ember: { name: '传说火种', from: null },
   bagTicket: { name: '福袋券', from: null },                    // powers.js BAG; from the chests of the day and the week
   shardTicket: { name: '技能碎片券', from: null },               // powers.js SHARD_DRAW; from the last chest of a day and 美食中心
 };
@@ -60,9 +64,9 @@ export function addStock(save, id, count) { save.stock[id] = stockOf(save, id) +
 /* ------------------------------------------------------------------ staff */
 
 /**
- * The five grades, white to gold.
+ * The five grades, white to gold, and a sixth in red that nobody is drawn or merged into (RISE).
  * Every one who minds a venue adds `income` (a share) to what it earns in an hour, about twice as much with every
- * grade: 1, 2, 4, 10, 24 percent. From 师傅 on he also
+ * grade: 1, 2, 4, 10, 24, 35 percent. From 师傅 on he also
  * adds `points` to one attribute of the 头家 (never 敏捷; they count as gear, inside its limit of +20).
  * Besides, each has one perk (PERKS): `hours` more that the till holds, `errand` share more brought back
  * from an errand, `crate` chance of one more when a level holds a material.
@@ -73,6 +77,7 @@ export const GRADES = [
   { id: 'master', letter: 'B', name: '师傅', income: 0.04, points: 1, hours: 3, errand: 0.3, crate: 0.15 },
   { id: 'star', letter: 'A', name: '名厨', income: 0.10, points: 2, hours: 4, errand: 0.45, crate: 0.22 },
   { id: 'legend', letter: 'S', name: '厨神', income: 0.24, points: 3, hours: 6, errand: 0.6, crate: 0.3 },
+  { id: 'myth', letter: 'SS', name: '传奇', income: 0.35, points: 3, hours: 8, errand: 0.75, crate: 0.4 },
 ];
 /** The one more thing a member of staff is good at; each as likely as the others. */
 export const PERKS = {
@@ -99,14 +104,27 @@ export const CREW = [
   { name: () => t('阿发'), street: '大胃王' },
 ];
 const STREET_FROM = 2;
+/**
+ * The six hidden ones, faces 12 to 17: only as S and SS, by no draw and by no merging. Each adds to two attributes of the 头家, and more to a
+ * venue than others of that grade; what each does for the shops: LEGENDS, in 外卖守店: guard-data.js SKILLS.
+ */
+export const HIDDEN = {
+  from: 12, income: { 4: 0.30, 5: 0.50 }, points: { 4: 3, 5: 6 },
+  who: [['charm', 'strength'], ['energy', 'charm'], ['craft', 'strength'], ['craft', 'charm'], ['strength', 'energy'], ['strength', 'craft']].map((attrs) => ({ attrs })),
+};
+export const FACES = STAFF_NAMES.length + HIDDEN.who.length;
+export const isHidden = ({ face }) => face >= HIDDEN.from;
+/** The attributes of the 头家 that somebody adds to, from 师傅 on. */
+export const attrsFor = (one) => (isHidden(one) ? HIDDEN.who[one.face - HIDDEN.from].attrs : [one.attr]);
 /** What everybody calls him, whatever his grade. */
-export const staffName = ({ face }) => (CREW_SHOWN ? CREW[face % CREW.length].name() : STAFF_NAMES[face % STAFF_NAMES.length]);
+export const staffName = ({ face }) => (face >= HIDDEN.from ? LEGENDS[face].title : CREW_SHOWN ? CREW[face % CREW.length].name() : STAFF_NAMES[face % STAFF_NAMES.length]);
 /** The title he goes by: of the street for a 师傅 and a 名厨, of the gods for a 厨神, none below. */
-export const titleOf = ({ grade, face }) => (grade >= LEGEND_FROM ? LEGENDS[face % LEGENDS.length].title : CREW_SHOWN && grade >= STREET_FROM ? CREW[face % CREW.length].street : null);
+export const titleOf = ({ grade, face }) => (grade >= LEGEND_FROM ? LEGENDS[face].title : CREW_SHOWN && grade >= STREET_FROM ? CREW[face % CREW.length].street : null);
 
 /**
- * 厨神: from this grade on everybody is somebody, with a title and a gift of his own. By face, like STAFF_NAMES. A gift
+ * 厨神: from this grade on everybody is somebody, with a title and a gift of his own. By face, like STAFF_NAMES, and after them the hidden six. A gift
  * works as soon as he is in the house, wherever he is; two of the same person count once. How much: balance.js LEGEND.
+ * `higher`: an SS does something else, not only more of it.
  */
 export const LEGEND_FROM = 4;
 const share = (part) => `${Math.round(part * 1000) / 10}%`;
@@ -123,6 +141,12 @@ export const LEGENDS = [
   { title: '凤凰', key: 'rescue', line: (by) => t`每关 ${by} 次，煮焦了自动救回` },
   { title: CREW_SHOWN ? '虎王' : '鹤仙', key: 'xp', line: (by) => t`闯关经验 +${share(by)}` },
   { title: CREW_SHOWN ? '食神' : '月神', key: 'nest', line: (by) => t`每周多送 ${by} 个燕窝` },
+  { title: '土豪老板', key: 'cards', line: (by) => t`大客人多留 ${by} 张食材卡`, higher: { key: 'double', line: (by) => t`大客人的食材卡 ×${by}` } },
+  { title: '咖啡之王', key: 'refill', line: (by) => t`体力回得快 ${share(by)}` },
+  { title: '镬气大师', key: 'calm', line: (by) => t`每关 1 次，${by} 秒内不会煮焦` },
+  { title: '参巴女王', key: 'fever', line: (by) => t`镬气全开时，小费再多 ${share(by)}` },
+  { title: '榴莲王', key: 'lavish', line: (by) => t`每关多一位豪客，付 ${by} 倍` },
+  { title: '辣椒佬', key: 'ticket', line: (by) => (by % 2 ? t`每 2 天多送 ${by} 张外卖券` : t`每天多送 ${by / 2} 张外卖券`) },
 ];
 /**
  * 升星: a 厨神 rises by stars, for more and more others of his grade: `any`: whoever they are, `same`: he himself once more.
@@ -134,12 +158,22 @@ export const STARS = {
   plus: [0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.26, 0.32, 0.38, 0.44, 0.5], joker: 'jokerS',
 };
 STARS.most = STARS.steps.length;
-export const starPlus = (up = 0) => STARS.plus[Math.min(STARS.most, up)];
-export const starred = (by, up = 0) => (by < 1 ? by * (1 + starPlus(up)) : by === 1 ? (up >= STARS.most ? 2 : 1) : Math.floor(by * (1 + starPlus(up)) + 1e-9));
+/** ... and of an SS: five, each for more of the S; `glow`: the star from which he has a light of his own, `robe`: other clothes. */
+export const HIGH_STARS = { steps: [2, 4, 6, 8, 10].map((any) => ({ same: 0, any })), plus: [0, 0.1, 0.2, 0.3, 0.4, 0.5], joker: 'jokerS', glow: 3, robe: 5 };
+HIGH_STARS.most = HIGH_STARS.steps.length;
+export const SS = 5;
+export const starsOf = (grade) => (grade >= SS ? HIGH_STARS : STARS);
+export const starPlus = (up = 0, grade = LEGEND_FROM) => { const { plus, most } = starsOf(grade); return plus[Math.min(most, up)]; };
+export const starred = (by, up = 0, grade = LEGEND_FROM) => (by < 1 ? by * (1 + starPlus(up, grade)) : by === 1 ? (up >= starsOf(grade).most ? 2 : 1) : Math.floor(by * (1 + starPlus(up, grade)) + 1e-9));
+/**
+ * 升 SS: an S with so many stars, `count` of a material (the hidden ones ask for another), and coins; he himself rises, nobody else goes. `keeps`: the stars
+ * he has as an SS, by those he had: what lies above the fifth was paid with S as well, so it is not lost.
+ */
+export const RISE = { stars: 5, twelve: { id: 'token', count: 10 }, hidden: { id: 'ember', count: 15 }, keeps: { 5: 0, 6: 1, 7: 1, 8: 2, 9: 3, 10: 3 } };
 /** { title, key, by, line } of a 厨神, line in words; null for everybody else. */
 export function legendOf({ grade, face, up = 0 }) {
   if (grade < LEGEND_FROM) return null;
-  const { title, key, line } = LEGENDS[face % LEGENDS.length], steps = LEGEND[key], by = starred(steps[Math.min(grade - LEGEND_FROM, steps.length - 1)], up);
+  const { title, higher, ...plain } = LEGENDS[face], { key, line } = grade >= SS && higher ? higher : plain, steps = LEGEND[key], by = starred(steps[Math.min(grade - LEGEND_FROM, steps.length - 1)], up, grade);
   return { title, key, by, line: line(by) };
 }
 /** What the 厨神 of the house do, by key of LEGEND: { perfect: 0.15, wait: 0, … }. */
@@ -154,7 +188,12 @@ export function legendPowers(save) {
  * above a 厨神, and that one so seldom that making him (MERGE: about 90 draws) is the shorter way. `odds`: percent by grade, D to S. `sure`: at the latest the so many-th
  * draw since the last one is a 厨神 (star), or clothes (look) in the place of a person. `most`: room in the house.
  */
-export const HIRE = { most: 99, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
+export const HIRE_FROM = 'hawker-25';
+/** Whether he can hire people and has the page 员工: from that level on (before there is a shop to mind they go out for 外卖 and on errands). */
+export const hireOpen = (save) => (save.stars[HIRE_FROM] ?? 0) > 0 || Object.keys(save.shops).length > 0 || save.settings.unlockAll === true;
+// 燕窝 have to keep up with the B who come: about a tenth of what is drawn, and six of them with five 燕窝 make an A. With too few of them the house
+// fills with B and nobody can be drawn any more (tools/freeplayer.cjs shows `people`): some five a day from the errand, the chest of the week and 招聘节.
+export const HIRE = { most: 150, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
 const STAR = 4;
 /** How many draws for 钻石 are left until then: { star, look }. */
 export const sureIn = (save) => Object.fromEntries(Object.entries(HIRE.gems.sure).map(([what, most]) => [what, most - save.staff.drawn[what]]));
@@ -189,21 +228,21 @@ export const freeStaff = (save) => save.staff.list.filter(({ id }) => !whereabou
 export const spareStaff = (save) => freeStaff(save).filter(({ lock }) => !lock);
 
 function addMember(save, grade, perk, face, attr = null) {
-  const id = save.staff.next++, one = { id, grade, perk, face, attr: attr ?? STAFF_ATTRS[(id + face) % STAFF_ATTRS.length] };
+  const id = save.staff.next++, one = { id, grade, perk, face, attr: attr ?? (face >= HIDDEN.from ? HIDDEN.who[face - HIDDEN.from].attrs[0] : STAFF_ATTRS[(id + face) % STAFF_ATTRS.length]) };
   save.staff.list.push(one);
   meet(save, one);
   return one;
 }
 /** One who comes as a gift (codes.js): { grade, perk, face }; null when the house is full. */
-export const recruit = (save, { grade, perk, face }) => (save.staff.list.length < HIRE.most ? addMember(save, grade, perk, face) : null);
+export const recruit = (save, { grade, perk, face }) => (face >= FACES || (face >= HIDDEN.from && grade < LEGEND_FROM) ? null : save.staff.list.length < HIRE.most ? addMember(save, grade, perk, face) : null);
 
 /**
- * What a member of staff brings: { income, points, attr, hours | errand | crate }; attr is null below 师傅.
+ * What a member of staff brings: { income, points, attr, attrs, hours | errand | crate }; attr is null below 师傅; attrs: every attribute that gets the points.
  * income, points and hours count while he minds a venue, crate while he minds any, errand on an errand.
  */
-export function worth({ grade, perk, attr }) {
-  const g = GRADES[grade], key = PERKS[perk].key;
-  return { income: g.income, points: g.points, attr: g.points > 0 ? attr : null, [key]: g[key] };
+export function worth(one) {
+  const { grade, perk } = one, g = GRADES[grade], key = PERKS[perk].key, own = isHidden(one), points = own ? HIDDEN.points[grade] : g.points, attrs = points > 0 ? attrsFor(one) : [];
+  return { income: own ? HIDDEN.income[grade] : g.income, points, attr: attrs[0] ?? null, attrs, [key]: g[key] };
 }
 
 const posted = (save) => Object.values(save.staff.posts).flat().map((id) => member(save, id)).filter(Boolean);
@@ -217,7 +256,7 @@ export function staffOf(save, stageId) {
 /** Points that the staff who mind a venue add to the attributes of the 头家: { strength: 2, … }. */
 export function staffPoints(save) {
   const points = {};
-  for (const one of posted(save)) { const { attr, points: n } = worth(one); if (attr) points[attr] = (points[attr] ?? 0) + n; }
+  for (const one of posted(save)) { const { attrs, points: n } = worth(one); for (const attr of attrs) points[attr] = (points[attr] ?? 0) + n; }
   return points;
 }
 /** Chance of one more when a material is found: what the 采购 who mind a venue add up to. */
@@ -309,16 +348,16 @@ export function merge(save, grade, face, picked, card = false, lead = null) {
 /**
  * The next star of somebody, `picks` = who has been put into its places, one entry a place: the id of a member, 'card' (the
  * 小丑卡, one each time, for anybody) or null. { up, most, need: { same, any } | null at the top, cards, seats: [{ same, who, card }],
- * others: every other S as { one, why }, why he can not go ('post' | 'job' | 'up' | 'lock' | null), full: every place is taken };
+ * others: every other S (for an SS too) as { one, why }, why he can not go ('post' | 'job' | 'up' | 'lock' | null), full: every place is taken };
  * null for whoever is no 厨神.
  */
 export function starState(save, id, picks = []) {
   const one = member(save, id);
   if (!one || one.grade < LEGEND_FROM) return null;
-  const up = one.up ?? 0, need = STARS.steps[up] ?? null, cards = stockOf(save, STARS.joker), base = { up, most: STARS.most, need, cards, coins: need ? PRICES.star * (up + 1) : 0 };
+  const { steps, most, joker } = starsOf(one.grade), up = one.up ?? 0, need = steps[up] ?? null, cards = stockOf(save, joker), base = { up, most, need, cards, coins: need ? (one.grade >= SS ? PRICES.higher : PRICES.star) * (up + 1) : 0 };
   if (!need) return { ...base, seats: [], others: [], full: false };
   const why = (other) => { const at = whereabouts(save, other.id); return at ? (at.post ? 'post' : 'job') : other.up ? 'up' : other.lock ? 'lock' : null; };
-  const others = save.staff.list.filter((other) => other.id !== id && other.grade === one.grade).map((other) => ({ one: other, why: why(other) }));
+  const others = save.staff.list.filter((other) => other.id !== id && other.grade === LEGEND_FROM).map((other) => ({ one: other, why: why(other) }));
   const used = new Set(), seats = Array.from({ length: need.same + need.any }, (_, i) => {
     const same = i < need.same, pick = picks[i] ?? null, who = others.find((other) => other.one.id === pick && !other.why)?.one ?? null;
     if (pick === null || used.has(pick) || (pick === 'card' ? cards < 1 : !who || (same && who.face !== one.face))) return { same, who: null, card: false };
@@ -331,15 +370,15 @@ const picksOf = (seats) => seats.map(({ who, card }) => (card ? 'card' : who?.id
 /**
  * 一键放入: the places that are empty yet, taken by himself where it must be him, else by whoever there are most of, he himself
  * last and only when there are more of him than the stars above will ask for. Never the last one of anybody and never the 小丑卡:
- * those the player puts in on purpose.
+ * those the player puts in on purpose. Nor one of the hidden six, but for himself.
  */
 export function starFill(save, id, picks = []) {
   const state = starState(save, id, picks), out = picksOf(state?.seats ?? []), self = member(save, id);
-  const later = STARS.steps.slice(state?.up ?? 0).reduce((sum, { same }) => sum + same, 0);           // (he counts himself: hence more than that)
-  const kept = (face) => save.staff.list.filter((other) => other.grade === self.grade && other.face === face && !out.includes(other.id)).length - (face === self.face ? later : 0);
+  const later = self?.grade >= SS ? 0 : STARS.steps.slice(state?.up ?? 0).reduce((sum, { same }) => sum + same, 0);           // (he counts himself: hence more than that)
+  const kept = (face) => save.staff.list.filter((other) => other.grade === LEGEND_FROM && other.face === face && !out.includes(other.id)).length - (face === self.face ? later : 0);
   (state?.seats ?? []).forEach(({ same }, i) => {
     if (out[i] !== null) return;
-    const list = state.others.filter(({ one, why }) => !why && !out.includes(one.id) && (same ? one.face === self.face : kept(one.face) > 1)).map(({ one }) => one);
+    const list = state.others.filter(({ one, why }) => !why && !out.includes(one.id) && (one.face < HIDDEN.from || one.face === self.face) && (same ? one.face === self.face : kept(one.face) > 1)).map(({ one }) => one);
     out[i] = list.sort((a, b) => (a.face === self.face) - (b.face === self.face) || kept(b.face) - kept(a.face) || (a.gx ?? 0) - (b.gx ?? 0) || a.id - b.id)[0]?.id ?? null;
   });
   return out;
@@ -354,11 +393,37 @@ export function starUp(save, id, picks) {
   if (save.coins < state.coins) return { ok: false, reason: 'coins', missing: state.coins - save.coins };
   save.coins -= state.coins;
   const given = state.seats.map(({ who }) => who).filter(Boolean), most = Math.max(0, ...given.map(({ gx = 0 }) => gx));
-  if (state.seats.some(({ card }) => card)) addStock(save, STARS.joker, -1);
+  if (state.seats.some(({ card }) => card)) addStock(save, starsOf(one.grade).joker, -1);
   save.staff.list = save.staff.list.filter((other) => !given.includes(other));
   if (most > (one.gx ?? 0)) one.gx = most;
   one.up = state.up + 1;
   return { ok: true, one, from: state.up, price: state.coins };
+}
+/** 升 SS of somebody: { up, stars, material, have, need, coins, keeps, ready }; null for whoever is no S. */
+export function riseState(save, id) {
+  const one = member(save, id);
+  if (!SS_SHOWN || one?.grade !== LEGEND_FROM) return null;
+  const { id: material, count: need } = isHidden(one) ? RISE.hidden : RISE.twelve, up = one.up ?? 0, have = stockOf(save, material);
+  return { up, stars: RISE.stars, material, have, need, coins: PRICES.godly, keeps: RISE.keeps[Math.max(RISE.stars, up)], ready: up >= RISE.stars && have >= need && save.coins >= PRICES.godly };
+}
+/** He becomes an SS and stays where he is, with all he has learned. */
+export function rise(save, id) {
+  const one = member(save, id), state = riseState(save, id);
+  if (!state) return { ok: false, reason: 'grade' };
+  if (state.up < state.stars) return { ok: false, reason: 'stars' };
+  if (state.have < state.need) return { ok: false, reason: state.material, missing: state.need - state.have };
+  if (save.coins < state.coins) return { ok: false, reason: 'coins', missing: state.coins - save.coins };
+  save.coins -= state.coins;
+  addStock(save, state.material, -state.need);
+  one.grade = SS;
+  if (state.keeps) one.up = state.keeps; else delete one.up;
+  meet(save, one);
+  return { ok: true, one, from: state.up, price: state.coins };
+}
+/** One of the hidden six as an S, by lot, those who are not here yet first; null when the house is full. */
+export function hiddenOne(save, random, perk) {
+  const all = HIDDEN.who.map((_, i) => HIDDEN.from + i), fresh = all.filter((face) => !save.staff.list.some((one) => one.face === face));
+  return recruit(save, { grade: LEGEND_FROM, perk, face: pick(fresh.length ? fresh : all, random) });
 }
 /** The padlock on somebody: as long as it is on, nobody rises by him. */
 export function lockMember(save, id, on) {
@@ -437,7 +502,7 @@ export const ERRANDS = [
   { id: 'learn', name: '找老师傅讨教', hours: 8, gives: [['shards', 3]] },
   { id: 'delivery', name: '帮忙送外卖', hours: 2, gives: [['stamina', 10]] },
   { id: 'bazaar', name: '去夜市淘货', hours: 8, gives: [['neon', 1], ['tile', 1]] },
-  { id: 'nest', name: '去燕屋采燕窝', hours: 8, gives: [['nest', 2]] },
+  { id: 'nest', name: '去燕屋采燕窝', hours: 8, gives: [['nest', 8]] },
 ];
 export const ERRANDS_A_DAY = 3;
 // The coins of an errand are counted in draws (`bag`: the price of one now, collection.js drawPrice), so that they keep their worth.

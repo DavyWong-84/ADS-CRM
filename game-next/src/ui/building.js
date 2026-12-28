@@ -176,7 +176,7 @@ export function createBuilding(ctx) {
     render_();
   }
 
-  const about = () => [h('p', null, t('升级：用金币，每小时赚更多。')), h('p', null, t('装修：打关卡掉的建材，随时放进去；五步都好了，付金币就升一级，收入也会加。')), h('p', null, t('装修 5、10、20 级换一座新楼，15 级送老板时装。拿到的楼随时换。'))];
+  const about = () => [h('p', null, t('升级：用金币，每小时赚更多。')), h('p', null, t('装修：打关卡掉的建材，随时放进去；五步都好了，付金币就升一级，收入也会加。')), h('p', null, t('装修 5、10、20 级换一座新楼，15 级送老板时装。拿到的楼随时换。')), h('p', null, t('升级、装修和厨房里的厨具，也会加外卖的攻击力、防御力和信誉。'))];
 
   function stage(shop, fit) {
     const { need } = access(at), look = tried ?? fit?.looks.find(({ on: worn }) => worn).id, name = fit && tried !== null ? fit.looks.find(({ id }) => id === tried).name : null;

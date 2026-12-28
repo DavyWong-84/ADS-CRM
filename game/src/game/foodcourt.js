@@ -1,5 +1,5 @@
-// 美食中心: the dishes of all venues sold over one counter. Four learned dishes that go together
-// are on the board (a new hand of them with 刷新, or any one exchanged by the player), the kitchen is built for them, and customers come without end: six of them are one floor. Three who
+// 美食中心: the dishes of all venues sold over one counter. Learned dishes that go together (three, four from the third
+// venue on, as in its levels) are on the board (a new hand of them with 刷新, or any one exchanged by the player), the kitchen is built for them, and customers come without end: six of them are one floor. Three who
 // walk away close it. Pure functions on the Save object; the kitchen is an ordinary StageDef, so the sim and
 // the stage know nothing new.
 //   save.court { best: 12,  the highest floor served out        paid: 10,  up to where the rewards were taken
@@ -14,8 +14,8 @@ import { addStock } from './staff.js';
 export const COURT_ID = 'foodcourt';
 
 export const COURT = {
-  name: '美食中心', from: 'daichow-1',      // with the third venue
-  dishes: 4,                                // on the board: as many as in a level of the third venue
+  name: '美食中心', from: 'kopitiam-5',     // opens when the player comes to 2-5: seven dishes to choose from by then
+  dishes: 4, fewer: 3, all: 'daichow-1',    // on the board: as many as in a level of the third venue; before that one as many as in the second
   trays: 12, places: 4,                     // what the counter has room for
   spare: ['wok', 'pot'],                    // the stoves there can be two of
   floor: 6, strikes: 3, floors: 60,         // customers on a floor; who walked away before it closes; nobody gets there
@@ -24,13 +24,15 @@ export const COURT = {
   types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
   coinShare: 0.35, packets: 30,             // of the takings
   like: 'daichow-10',                       // skills, red packets and tempers as in this level
-  every: 5, reward: { gems: 5, draws: 1 }, great: 10, greatReward: { gems: 10, nest: 1 },     // once each, see courtReward
+  every: 5, reward: { gems: 100, draws: 1 }, great: 10, greatReward: { gems: 200, nest: 3 },     // once each, see courtReward
   today: { floor: 3, draws: 1 },            // the menu of the day, once a day
   tickets: { floor: 3, runs: 3, scroll: 0.05 },           // a 技能碎片券 for each run that serves out so many floors, the first so many of a day; now and then a 技能卷轴 with it
 };
 
 const built = (data) => data.STAGE_ORDER.map((id) => data.STAGES[id]).filter(Boolean);
 export const courtOpen = (save, data) => cameTo(save, COURT.from, data);
+/** How many dishes are on the board of this player. */
+export const placesOf = (save, data) => (cameTo(save, COURT.all, data) ? COURT.dishes : COURT.fewer);
 
 /* ---------------------------------------------------------------- dishes */
 
@@ -64,26 +66,26 @@ export function kitchenFor(recipes, data) {
   }
 }
 
-/** Can this be sold together? { ok, reason: 'few' | 'many' | 'stoves' | 'trays', ...kitchenFor } */
-export function checkMenu(recipes, data) {
+/** Can this be sold together, `count` dishes? { ok, reason: 'few' | 'many' | 'stoves' | 'trays', ...kitchenFor } */
+export function checkMenu(recipes, data, count = COURT.dishes) {
   const kitchen = kitchenFor(recipes, data);
-  const reason = recipes.length > COURT.dishes ? 'many' : kitchen.full ?? (recipes.length < COURT.dishes ? 'few' : null);
+  const reason = recipes.length > count ? 'many' : kitchen.full ?? (recipes.length < count ? 'few' : null);
   return { ok: !reason, reason, ...kitchen };
 }
 
 /** The dishes the player chose last that are still a menu, else the first ones that go together. */
 export function menuOf(save, data) {
-  const known = learnedDishes(save, data), last = [...new Set(save.court.menu)].filter((id) => known.includes(id));
-  return checkMenu(last, data).ok ? last : pickMenu(known, data, COURT.dishes);
+  const known = learnedDishes(save, data), count = placesOf(save, data), last = [...new Set(save.court.menu)].filter((id) => known.includes(id));
+  return checkMenu(last, data, count).ok ? last : pickMenu(known, data, count);
 }
 
-/** 刷新: four others that go together, from all over; at least two of them were not on the board before. */
+/** 刷新: others that go together, from all over; at least two of them were not on the board before. */
 export function freshMenu(save, data, random, before = []) {
-  const known = learnedDishes(save, data);
+  const known = learnedDishes(save, data), count = placesOf(save, data);
   let menu = before;
   for (let tries = 0; tries < 12; tries++) {
-    const mixed = known.map((id) => [random(), id]).sort(([a], [b]) => a - b).map(([, id]) => id), next = pickMenu(mixed, data, COURT.dishes);
-    if (checkMenu(next, data).ok) menu = next;
+    const mixed = known.map((id) => [random(), id]).sort(([a], [b]) => a - b).map(([, id]) => id), next = pickMenu(mixed, data, count);
+    if (checkMenu(next, data, count).ok) menu = next;
     if (menu.filter((id) => !before.includes(id)).length >= Math.min(2, known.length - before.length)) break;
   }
   return menu;
@@ -109,11 +111,11 @@ function dice(text) {
   return () => { a = Math.imul(a ^ (a >>> 15), 2246822507) + 0x6d2b79f5; return ((a ^ (a >>> 13)) >>> 0) / 4294967296; };
 }
 
-/** Today's menu: four learned dishes from all over, the same the whole day. done: its shards were earned today. */
+/** Today's menu: learned dishes from all over, the same the whole day. done: its shards were earned today. */
 export function menuOfDay(save, data, now) {
   const day = dayOf(now), roll = dice(day), known = learnedDishes(save, data);
   const mixed = known.map((id) => [roll(), id]).sort(([a], [b]) => a - b).map(([, id]) => id);
-  return { menu: pickMenu(mixed, data, COURT.dishes), done: save.court.day >= day, floor: COURT.today.floor, draws: COURT.today.draws };
+  return { menu: pickMenu(mixed, data, placesOf(save, data)), done: save.court.day >= day, floor: COURT.today.floor, draws: COURT.today.draws };
 }
 
 /* --------------------------------------------------------------- the kitchen */

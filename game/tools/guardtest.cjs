@@ -6,8 +6,8 @@ const { playGuard } = require('./guardbot.cjs');
 const DAY = 86400000;
 module.exports = function guardTests(test, { tables, run, rules, delivery, staff, saves, hero, data, seededRandom }) {
   const { FOOD, FOOD_IDS, attacks, SKILLS, GUARD, FIRM } = tables, ATTACKS = FOOD_IDS.filter(attacks), PLAIN = ATTACKS.filter((id) => FOOD[id].role !== 'crit');
-  const team = (points) => ({ sums: { strength: points, agility: points, craft: points, energy: points, charm: points }, good: {} }), dish = (id) => ({ id, grade: 0 });
-  const play = (options, look) => playGuard({ run }, { rep: 300, team: team(300), focus: 'best', aims: 1, ...options }, look);
+  const force = (hit = 100, guard = 0) => ({ hit, guard, trust: 300, cut: 0, crit: 0, hurt: 0, boss: 0 }), dish = (id) => ({ id, grade: 0 });
+  const play = (options, look) => playGuard({ run }, { rep: 300, force: force(120), focus: 'best', aims: 1, ...options }, look);
   const NOON = new Date(2026, 0, 5, 12).getTime();
   const learnt = (stage) => { const save = saves.defaultSave(), { levels } = data.STAGES.hawker; for (const level of levels.slice(0, stage)) save.stars[level.id] = 3; return save; };
   const crewed = (list) => { const save = saves.defaultSave(); save.staff.list = list.map(([face, grade, more = {}], i) => ({ id: i + 1, grade, perk: 'keeper', face, attr: 'craft', ...more })); save.staff.next = list.length + 1; return save; };
@@ -24,6 +24,19 @@ module.exports = function guardTests(test, { tables, run, rules, delivery, staff
     }
     assert.deepEqual([45, 50, 55, 100].map((n) => tables.isFirm(tables.bossOf(n))), [false, true, true, true]);
     assert.equal(FIRM, 50);
+  });
+
+  test('外卖守店: what comes to the door stands there and hits until it is beaten; (怪攻击 - 防御力) x (1 - 减伤), never under two fifths of it', () => {
+    const { bitten, attackAt, KNOCK, KINDS, FORCE } = tables, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ${b}`);
+    near(bitten(1000, { guard: 500 }), 500); near(bitten(1000, { guard: 500, cut: 0.2 }), 400); near(bitten(1000, { guard: 5000, cut: 0.2 }), 400); near(bitten(1000), 1000);
+    assert.ok([10, 50, 99, 150, 400].every((n) => attackAt(n + 1) > attackAt(n)), 'it goes on rising, also after the last stage there is');
+    // a shop whose dishes do nothing: one after the other comes, stays, and hits every three seconds with what its kind hits with
+    const guard = run.createGuard({ stage: 2, menu: [dish('roti')], rep: 1e6, force: force(100, 5), tough: 1e6, seed: 4 }), { state } = guard, lost = [];
+    for (let i = 0; i < 30 * 30 && !state.over; i++) { const before = state.rep, events = guard.step(1 / 30); if (state.pick) guard.take(0); if (events.some(({ type }) => type === 'late')) lost.push(before - state.rep); }
+    const there = state.mons.filter((m) => m.door);
+    assert.ok(there.length > 5 && state.late >= there.length && there.every((m) => Math.hypot(m.x, m.y) < 4.5), `${there.length} ${state.late}`);
+    assert.ok(lost.length > state.late, 'each of them hits more than once'); near(lost[0], Math.max(attackAt(2) * KINDS.plain.late * FORCE.least, attackAt(2) * KINDS.plain.late - 5));
+    assert.ok(KNOCK.every >= 2, 'time enough to beat it');
   });
 
   test('外卖守店: every dish has one way to hit and one gift of its own; two 变化 that only the cards bring, and three strong forms', () => {
@@ -51,12 +64,12 @@ module.exports = function guardTests(test, { tables, run, rules, delivery, staff
   });
 
   test('外卖守店: every dish has a critical hit now and then, five in a hundred to begin with; 参巴虾 much more often; what goes on burning never', () => {
-    const count = (id, stage = 12) => { let hits = 0, crits = 0; play({ stage, menu: ['roti', id].map(dish), rep: 5000, tough: 1.6, gather: true, focus: null, skills: [] }, (guard, events) => { const { dishes } = guard.state, alone = dishes.some((one) => one.id === id); for (const one of dishes) { one.crit = tables.FOOD[one.id].crit ?? tables.CRIT.by; if (alone && one.id !== id) one.hit = one.every = 1e6; } for (const e of events) if (alone && e.type === 'hit') { if (e.soft) assert.ok(!e.crit); else if (e.n < 1e5) { hits++; if (e.crit) crits++; } } }); return crits / hits; };
+    const count = (id, stage = 12) => { let hits = 0, crits = 0; play({ stage, menu: ['roti', id].map(dish), rep: 5e5, tough: 1.6, gather: true, focus: null, skills: [] }, (guard, events) => { const { dishes } = guard.state, alone = dishes.some((one) => one.id === id); for (const one of dishes) { one.crit = tables.FOOD[one.id].crit ?? tables.CRIT.by; if (alone && one.id !== id) one.hit = one.every = 1e6; } for (const e of events) if (alone && e.type === 'hit') { if (e.soft) assert.ok(!e.crit); else if (e.n < 1e5) { hits++; if (e.crit) crits++; } } }); return crits / hits; };
     for (const id of ATTACKS) { const share = count(id), want = FOOD[id].crit ?? 0.05; assert.ok(share > want * 0.45 && share < want * 1.7, `${id} ${share}`); }
   });
 
   test('外卖守店: the number on a card is the how manieth of its dish; the fifth and the tenth bring three strong ones at once, all for that dish, and there are more cards after that', () => {
-    const { createGuard } = run, guard = createGuard({ stage: 30, menu: ['roti', 'ckt', 'ohchien', 'carrotcake'].map(dish), team: team(4000), rep: 9000, tough: 0.5, seed: 3 }), { state } = guard, got = [];
+    const { createGuard } = run, guard = createGuard({ stage: 30, menu: ['roti', 'ckt', 'ohchien', 'carrotcake'].map(dish), force: force(400), rep: 9e5, tough: 0.5, seed: 3 }), { state } = guard, got = [];
     let d = null;
     for (let i = 0; i < 60000 && !state.over; i++) {
       guard.step(1 / 30);
@@ -75,17 +88,17 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
 
   test('外卖守店: fire and smoke lie on one order side by side, each with its own layers', () => {
     let both = 0, layers = 0;
-    play({ stage: 13, menu: ['roti', 'currymee', 'kamheongcrab', 'steamfish'].map(dish), rep: 5000, tough: 6, gather: true, focus: null }, ({ state }) => { for (const m of [...state.mons, ...state.kings]) if (m.fire && m.smoke) { both++; layers = Math.max(layers, m.fire.n + m.smoke.n); } });
+    play({ stage: 13, menu: ['roti', 'currymee', 'kamheongcrab', 'steamfish'].map(dish), rep: 5e5, tough: 6, gather: true, focus: null }, ({ state }) => { for (const m of [...state.mons, ...state.kings]) if (m.fire && m.smoke) { both++; layers = Math.max(layers, m.fire.n + m.smoke.n); } });
     assert.ok(both > 50 && layers >= 4, `${both} ${layers}`);
   });
 
   test('外卖守店: cold only slows, 晕眩 alone stands still, and who cannot see never comes through the door', () => {
     let cold = 0, dazed = 0, blind = 0;
     const was = new Map();
-    play({ stage: 13, menu: ['roti', 'cham', 'kopi', 'kangkung'].map(dish), rep: 5000, tough: 5, gather: true, focus: null, skills: [{ id: 9, grade: 4 }] }, ({ state }, events) => {
+    play({ stage: 13, menu: ['roti', 'cham', 'kopi', 'kangkung'].map(dish), rep: 5e5, tough: 5, gather: true, focus: null, skills: [{ id: 9, grade: 4 }] }, ({ state }, events) => {
       for (const m of state.mons) {
         const before = was.get(m.id);
-        if (m.slow > 0 && !(m.stun > 0)) { cold++; assert.ok(m.chill >= 0.15 && m.chill < 1, `${m.chill}`); if (before && before.slow > 0 && !(before.stun > 0) && !(m.back > 0)) assert.ok(Math.hypot(m.x - before.x, m.y - before.y) > 0 || m.hole > 0 || m.born < 0.5, 'stands still in the cold'); }
+        if (m.slow > 0 && !(m.stun > 0)) { cold++; assert.ok(m.chill >= 0.15 && m.chill < 1, `${m.chill}`); if (before && before.slow > 0 && !(before.stun > 0) && !(m.back > 0)) assert.ok(Math.hypot(m.x - before.x, m.y - before.y) > 0 || m.hole > 0 || m.door || m.born < 0.5, 'stands still in the cold'); }
         if (m.stun > 0) dazed++;
         if (m.blind > 0) { blind++; assert.ok(Math.hypot(m.x, m.y) > 1.5, 'at the door'); }
         was.set(m.id, { x: m.x, y: m.y, slow: m.slow, stun: m.stun });
@@ -97,7 +110,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
   test('外卖守店: bosses can be interrupted, are held only so long, and from the 50th stage on not at all; they are hurt all the same', () => {
     const menu = ['roti', 'cham', 'kopi', 'kangkung'].map(dish), watch = (stage) => {
       const seen = { held: 0, hurt: 0, breaks: 0, firm: 0, bosses: 0 };
-      play({ stage, menu, rep: 50000, tough: stage === 10 ? 6 : 12, team: team(700), gather: true, focus: 'cham', aims: 2, skills: [{ id: 5, grade: 4 }, { id: 1, grade: 4 }] }, ({ state }, events) => {
+      play({ stage, menu, rep: 5e6, tough: stage === 10 ? 6 : 12, force: force(150), gather: true, focus: 'cham', aims: 2, skills: [{ id: 5, grade: 4 }, { id: 1, grade: 4 }] }, ({ state }, events) => {
         for (const k of state.kings) { if (k.stun > 0 || k.slow > 0) seen.held++; if (k.hp < k.full) seen.hurt++; if (!k.done) seen.bosses++; }
         for (const { type } of events) { if (type === 'break') seen.breaks++; if (type === 'firm') seen.firm++; }
       });
@@ -112,7 +125,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     for (const id of ATTACKS.filter((one) => one !== tables.BASE)) {
       const { far, mode } = FOOD[id];
       let sent = 0, nearest = 99;
-      play({ stage: 12, menu: ['roti', id].map(dish), rep: 5000, tough: 1.2, gather: true, focus: 'roti', aims: 0 }, ({ state }, events) => {
+      play({ stage: 12, menu: ['roti', id].map(dish), rep: 5e5, tough: 1.2, gather: true, focus: 'roti', aims: 0 }, ({ state }, events) => {
         for (const e of events) if (e.type === 'send' && e.id === id) { sent++; assert.ok(nearest < far + 2, `${id} ${nearest}`); }
         nearest = Math.min(99, ...state.mons.map((m) => Math.hypot(m.x, m.y)), ...state.kings.map((m) => Math.hypot(m.x, m.y)));
         // where it goes itself (a ball, a whirlwind, a pool of fire) stays inside as well
@@ -126,7 +139,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     const turns = new Set(), bolts = [];
     let through = 0, drawn = 0, apart = 0;
     const was = new Map();
-    play({ stage: 14, menu: ['roti', 'carrotcake', 'cham', 'sambalprawn'].map(dish), rep: 5000, tough: 1.4, gather: true, focus: 'roti', aims: 0 }, ({ state }) => {
+    play({ stage: 14, menu: ['roti', 'carrotcake', 'cham', 'sambalprawn'].map(dish), rep: 5e5, tough: 1.4, gather: true, focus: 'roti', aims: 0 }, ({ state }) => {
       for (const h of state.hits) {
         if (h.mode === 'hop' && !h.seen) { h.seen = true; turns.add(h.left); }
         if (h.mode === 'lance') { through = Math.max(through, h.on.size); assert.ok(h.on.size <= FOOD.cham.through); }
@@ -135,9 +148,9 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     });
     assert.deepEqual([...turns].sort(), [1, 2, 3, 4, 5]);
     assert.ok(through >= 3 && Math.max(...bolts) > 1 && Math.max(...bolts) <= FOOD.sambalprawn.hops, `${through} ${Math.max(...bolts)}`);
-    play({ stage: 12, menu: ['roti', 'kangkung'].map(dish), rep: 5000, tough: 6, gather: true, focus: 'roti', aims: 0 }, ({ state }) => {
+    play({ stage: 12, menu: ['roti', 'kangkung'].map(dish), rep: 5e5, tough: 6, gather: true, focus: 'roti', aims: 0 }, ({ state }) => {
       const wind = state.hits.find((h) => h.mode === 'twister' && h.t > 0.6);
-      if (wind) for (const m of state.mons) { const old = was.get(m.id), now = Math.hypot(m.x - wind.x, m.y - wind.y); if (old !== undefined && now < 4 && now > 1.4 && m.big < 1.8) { if (now < old) drawn++; else apart++; } was.set(m.id, now); } else was.clear();
+      if (wind) for (const m of state.mons) { const old = was.get(m.id), now = Math.hypot(m.x - wind.x, m.y - wind.y); if (old !== undefined && now < 4 && now > 1.4 && m.big < 1.8 && Math.hypot(m.x, m.y) > 6) { if (now < old) drawn++; else apart++; } was.set(m.id, now); } else was.clear();
     });
     assert.ok(drawn > apart * 2, `${drawn} ${apart}`);
   });
@@ -146,7 +159,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     const menu = ['roti', 'ckt', 'cham', 'gulurou', 'wantan', 'teh'].map(dish), seen = new Set();
     for (let seed = 1; seed <= 6; seed++) {
       let left = 5, first = true;
-      const { guard } = play({ stage: 30, menu, rep: 9000, tough: 0.4, seed, gather: true, focus: null }, ({ state }, events) => {
+      const { guard } = play({ stage: 30, menu, rep: 9e5, tough: 0.4, seed, gather: true, focus: null }, ({ state }, events) => {
         if (first && state.pick) { first = false; assert.deepEqual([state.dishes.length, state.t < 0.1, state.pick.map(({ dish: id }) => id)], [1, true, ['ckt', 'cham', 'gulurou']]); }
         for (const card of state.pick ?? []) if (card.from === 'join') assert.ok(!state.dishes.some(({ id }) => id === card.dish) && state.pick.filter(({ from }) => from === 'join').length <= (state.dishes.length === 1 ? 3 : 1));
         for (const e of events) if (e.type === 'join') { left--; seen.add(e.id); const one = state.dishes.find(({ id }) => id === e.id); assert.equal(one.cards, attacks(e.id) ? 1 : 0, e.id); }
@@ -156,16 +169,16 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     assert.equal(seen.size, 5);
   });
 
-  test('外卖守店: from the 15th stage on some orders run, and next to nothing hurts them then; cold, a whirlwind or 晕眩 ends it, and whoever is held is hurt twice', () => {
+  test('外卖守店: from the 11th stage on some orders run, and next to nothing hurts them then; cold, a whirlwind or 晕眩 ends it, and whoever is held is hurt much more', () => {
     const { SPRINT, TOGETHER, runnersAt } = tables, look = (stage, ids) => {
       const saw = { ran: 0, held: 0, mons: new Set() };
-      play({ stage, menu: ['roti', ...ids].map(dish), rep: 9000, tough: 2, gather: true, focus: null, aims: 0 }, ({ state }, events) => {
+      play({ stage, menu: ['roti', ...ids].map(dish), rep: 9e5, tough: 2, gather: true, focus: null, aims: 0 }, ({ state }, events) => {
         for (const e of events) if (e.type === 'in' && e.runner) saw.mons.add(e);
         for (const m of state.mons) if (m.runs) { saw.ran++; if (!m.tired && (m.slow > 0 || m.stun > 0)) saw.held++; }
       });
       return { ...saw, mons: saw.mons.size };
     };
-    assert.deepEqual([SPRINT.from, TOGETHER, runnersAt(SPRINT.from - 1), runnersAt(SPRINT.from) > 0, runnersAt(100) > runnersAt(20)], [15, 2, 0, true, true]);
+    assert.deepEqual([SPRINT.from, TOGETHER, runnersAt(SPRINT.from - 1), runnersAt(SPRINT.from) > 0, runnersAt(100) > runnersAt(20)], [11, 4, 0, true, true]);
     assert.equal(look(SPRINT.from - 1, ['ckt', 'cham']).ran, 0);
     const some = look(30, ['ckt', 'cham']);
     assert.ok(some.mons > 5 && some.ran > 50 && some.held === 0, JSON.stringify(some));
@@ -173,18 +186,18 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
 
   test('外卖守店: every dish on the menu hits something and delivers', () => {
     for (let i = 0; i < ATTACKS.length; i += 3) {
-      const { guard } = play({ stage: 8, menu: ['roti', ...ATTACKS.filter((id) => id !== 'roti').slice(i, i + 3)].map(dish), rep: 5000, seed: i + 3, gather: true, focus: null });
+      const { guard } = play({ stage: 8, menu: ['roti', ...ATTACKS.filter((id) => id !== 'roti').slice(i, i + 3)].map(dish), rep: 5e5, seed: i + 3, gather: true, focus: null });
       for (const one of guard.state.dishes) assert.ok(one.dealt > 0 && one.sent > 0, one.id);
     }
   });
 
   test('外卖守店: the same seed gives the same run; one dish made strong gets through where a bit of everything does not', () => {
     // the orders of this stage at a hardness of the test's own, so that it stays the same test when the stages are measured anew: hard enough to need one strong dish
-    const stage = 33, tough = 0.4, menu = ['roti', 'gulurou', 'carrotcake', 'wantan', 'teh', 'bkt'].map((id) => ({ ...dish(id), grade: id === 'roti' ? 0 : 2 })), { rep, power } = tables.stageAt(stage), first = {};
-    const go = (focus, seed) => play({ stage, tough, menu, rep, lead: tables.leadOf(48), team: team(power / 5), focus, seed, hero: 'mei', skills: [0, 8, 4].map((id) => ({ id, grade: 2 })) }, (guard) => { const d = guard.state.dishes.find((one) => one.id === focus); if (d?.cards >= 11) first[seed] ??= guard.state.wave; });
-    const one = go('gulurou', 4), two = go('gulurou', 4);
+    const stage = 33, tough = 1.2, menu = ['roti', 'ckt', 'gulurou', 'carrotcake', 'teh', 'bkt'].map((id) => ({ ...dish(id), grade: id === 'roti' ? 0 : 2 })), { rep } = tables.stageAt(stage), first = {};
+    const go = (focus, seed) => play({ stage, tough, menu, rep, lead: tables.leadOf(48), force: tables.forceAt(stage), focus, seed, hero: 'mei', skills: [0, 8, 4].map((id) => ({ id, grade: 2 })) }, (guard) => { const d = guard.state.dishes.find((one) => one.id === focus); if (d?.cards >= 11) first[seed] ??= guard.state.wave; });
+    const one = go('ckt', 4), two = go('ckt', 4);
     assert.deepEqual([one.sent, one.late, one.left, one.tips], [two.sent, two.late, two.left, two.tips]);
-    const seeds = [1, 2, 3, 4, 5, 6, 7, 8], strong = seeds.map((seed) => go('gulurou', seed)), mixed = seeds.map((seed) => go(null, seed)), won = (all) => all.filter((o) => o.won).length, mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8], strong = seeds.map((seed) => go('ckt', seed)), mixed = seeds.map((seed) => go(null, seed)), won = (all) => all.filter((o) => o.won).length, mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length;
     assert.ok(won(strong) >= won(mixed) + 2, `${won(strong)} ${won(mixed)}`);
     // his eleventh card comes in the middle of the run, and it is the second half that the others do not get through
     const at = Object.values(first); assert.ok(at.length >= 6 && mean(at) <= 11.5, at.join(' '));
@@ -192,22 +205,21 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
   });
 
   test('外卖守店: it attacks by itself; a tap where nobody is changes nothing, and tapping well does not make it worse', () => {
-    const menu = [tables.BASE, ...PLAIN.filter((id) => id !== tables.BASE).slice(0, 3)].map((id) => ({ ...dish(id), price: 6 })), how = { stage: 6, menu, rep: 100, team: team(180), skills: [] };
+    const menu = [tables.BASE, ...PLAIN.filter((id) => id !== tables.BASE).slice(0, 3)].map((id) => ({ ...dish(id), price: 6 })), how = { stage: 6, menu, rep: 900, force: force(110), skills: [] };
     // the same run, once with a finger that only ever taps the empty corner of the field
-    const runOf = (tap) => { const guard = run.createGuard({ ...how, tough: 1.2, crowd: 0.9, seed: 5 }); let taps = 0; for (let i = 0; i < 2400 && !guard.state.over; i++) { guard.step(1 / 30); if (guard.state.pick) { guard.take(0); continue; } if (tap && i % 20 === 0) { guard.aim(0, 40, true); if (guard.state.aim.hits) taps++; } } return [guard.result().sent, Math.round(guard.state.rep), taps]; };
+    const runOf = (tap) => { const guard = run.createGuard({ ...how, tough: 0.5, crowd: 0.9, seed: 5 }); let taps = 0; for (let i = 0; i < 2400 && !guard.state.over; i++) { guard.step(1 / 30); if (guard.state.pick) { guard.take(0); continue; } if (tap && i % 20 === 0) { guard.aim(0, 40, true); if (guard.state.aim.hits) taps++; } } return [guard.result().sent, Math.round(guard.state.rep), taps]; };
     assert.deepEqual(runOf(true), runOf(false));
-    const sent = (aims) => { let sum = 0; for (let seed = 1; seed <= 16; seed++) sum += play({ ...how, aims, seed, tough: 0.9, crowd: 0.9 }).rep; return sum; }, alone = sent(0), pointed = sent(2);
+    const sent = (aims) => { let sum = 0; for (let seed = 1; seed <= 16; seed++) sum += play({ ...how, aims, seed, tough: 0.45, crowd: 0.9 }).rep; return sum; }, alone = sent(0), pointed = sent(2);
     assert.ok(pointed > alone * 0.85, `${pointed} ${alone}`);
   });
 
-  test('外卖守店: opens with three dishes that attack, on the tenth day; three tickets a day, six at most, more with a 月卡', () => {
-    const save = learnt(5), { TRIAL } = rules, day = NOON;
-    save.since = '2026-01-05';
-    const at = (n) => rules.guardOpen(save, data, day + n * DAY);
-    assert.deepEqual([at(0).need, at(0).have < 3, at(20).open], [3, true, false]);
-    const more = learnt(8); more.since = '2026-01-05';
+  test('外卖守店: opens after the big guest of 1-10, with three dishes that attack; three tickets a day, six at most, more with a 月卡', () => {
+    const save = learnt(5), day = NOON;
+    assert.deepEqual([rules.guardOpen(save, data).need, rules.guardOpen(save, data).have < 3, rules.guardOpen(save, data).open, rules.guardShown(save)], [3, true, false, false]);
+    const more = learnt(8), far = learnt(10);
     assert.equal(rules.larder(more, data).attack.length, 3);
-    assert.deepEqual([rules.guardOpen(more, data, day + 8 * DAY).open, rules.guardOpen(more, data, day + 9 * DAY).open], [!!TRIAL, true]);
+    assert.deepEqual([rules.guardOpen(more, data).open, rules.guardShown(more), rules.guardOpen(far, data).open, rules.guardShown(far)], [false, false, true, true]);
+    more.guard.fed = 5; assert.equal(rules.guardOpen(more, data).open, true, 'who has played it keeps it');
     assert.deepEqual(rules.menuOf(more, data, 1).slice(0, 1), ['roti']);
     assert.deepEqual(delivery.ticketState(save, day), { have: 3, most: 6, day: 3 });
     for (let i = 0; i < 3; i++) assert.equal(delivery.takeTicket(save, day).ok, true);
@@ -244,6 +256,18 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     let top = 0;
     for (let i = 0; i < 2000; i++) top += rules.applyGuard(save, random, { ...result, won: i % 2 === 0, stars: 0, rounds: 10 }).gifts.filter(({ what }) => what === 'hireTop').length;
     assert.ok(top > 150 && top < 250, `${top} of 2000`);
+  });
+
+  test('外卖守店: one skill of the staff goes along at first, a second one after the big boss of the 10th stage, a third after the 20th', () => {
+    const save = crewed([[0, 3], [1, 3], [2, 3], [4, 3], [5, 3], [7, 3]]), at = (passed) => { save.guard.stage = passed; return rules.takenSkills(save, passed + 1).length; };
+    assert.deepEqual([0, 9, 10, 19, 20, 60].map(tables.takesAt), [1, 1, 2, 2, 3, 3]);
+    save.guard.take = []; assert.deepEqual([0, 9, 10, 19, 20, 60].map(at), [1, 1, 2, 2, 3, 3]);
+    // whoever is chosen goes along, and takes the place of the one before
+    save.guard.stage = 5; for (const id of rules.skillsOf(save).map((one) => one.id)) { if (!rules.takenSkills(save, 6).some((one) => one.id === id)) assert.ok(rules.chooseSkill(save, id, 6).ok); assert.deepEqual(rules.takenSkills(save, 6).map((one) => one.id), [id]); }
+    // an old save that has chosen three keeps to what is open; the run that opens one says so, once
+    save.guard.take = [0, 1, 2]; save.guard.stage = 9; assert.deepEqual(rules.takenSkills(save, 10).map((one) => one.id), [0]);
+    const won = (stage) => rules.applyGuard(save, seededRandom(3), { stage, won: true, stars: 1, sent: 10, late: 0, best: 5, bosses: 1, rounds: 8, of: 8, counter: 50, orders: 10, tips: 0, left: 1 }).takes;
+    assert.deepEqual([won(9), won(10), won(10)], [{ from: 1, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 2 }]);
   });
 
   test('外卖守店: every run lost on the stage that comes next makes the attacks 2 % stronger, 20 % at most, 30 with one card, 40 with both; a win begins anew', () => {

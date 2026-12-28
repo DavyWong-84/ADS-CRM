@@ -3,6 +3,8 @@
 export * as powers from './game/powers.js';
 export * as collection from './game/collection.js';
 export * as hero from './game/hero.js';
+export * as might from './game/might.js';
+export * as strength from './game/strength.js';
 export * as daily from './game/daily.js';
 export * as business from './game/business.js';
 export * as coming from './game/coming.js';

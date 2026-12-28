@@ -117,17 +117,24 @@ export const TALENT_STEPS = [null, { hero: 15, cost: 800 }, { hero: 30, cost: 30
  * outside the ceiling below: the stars never count on one.
  */
 export const LEGEND = {
-  perfect: [0.15],                                               // 「刚刚好」 lasts longer
-  wait: [0.05], twice: [0.04], tip: [0.10],                      // as the attributes do
-  best: [0.10],                                                  // the dearest dish of the level sells for more
-  rescue: [1],                                                   // burnt dishes a level that come back by themselves
-  xp: [0.05], endless: [0.20],                                   // experience of levels; coins of 不打烊
-  income: [0.10], hours: [4],                                    // every venue: an hour's earnings, hours the till holds
-  stamina: [20], nest: [1],                                      // by letter: a day, a week
+  perfect: [0.15, 0.22],                                         // 「刚刚好」 lasts longer
+  wait: [0.05, 0.075], twice: [0.04, 0.06], tip: [0.10, 0.15],   // as the attributes do
+  best: [0.10, 0.15],                                            // the dearest dish of the level sells for more
+  rescue: [1, 2],                                                // burnt dishes a level that come back by themselves
+  xp: [0.05, 0.075], endless: [0.20, 0.30],                      // experience of levels; coins of 不打烊
+  income: [0.10, 0.15], hours: [4, 6],                           // every venue: an hour's earnings, hours the till holds
+  stamina: [20, 30], nest: [1, 2],                               // by letter: a day, a week
+  // of the six hidden ones
+  cards: [1], double: [2, 2],                                    // ingredient cards of a big guest: so many more; from SS on so many times
+  refill: [0.12, 0.25],                                          // stamina comes back faster
+  calm: [6, 10],                                                 // once a level, when the first dish is about to burn: seconds in which nothing burns
+  fever: [0.5, 1],                                               // tips while the 镬气 is full: so much more
+  lavish: [2, 3],                                                // one more guest a level, who pays so many times
+  ticket: [1, 2],                                                // 外卖券 by letter, in two days
 };
 
 /** The most that everything together may ever come to. simtest.cjs builds a player who owns it all and compares. */
-export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wait: 0.15, tip: 0.225, income: 0.1 };
+export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, wait: 0.15, tip: 0.225, income: 0.1 };
 
 /* ----------------------------------------------------------------- stars */
 
@@ -178,6 +185,17 @@ export const doublesAt = (n) => (n < DOUBLES.from ? 0 : Math.min(DOUBLES.most, M
  */
 export const SECRET = { steps: 12, share: 0.02, first: { hawker: 250, kopitiam: 310, daichow: 1180, restaurant: 2450 }, cost: 0.75, more: 0.1 };
 
+/**
+ * The tools of a kitchen (data.js UPGRADES, made by rounds.js venueTools): every one of them is raised in many small steps, and they
+ * go on sale one after the other along the whole venue, so that there is nearly always something new to raise and the late levels want it.
+ * What all the steps of a tool come to together is written beside the tool.
+ * steps: of one tool, by the place of the venue on the road, the last number for all further ones.
+ * end: the share of the way after which the last step is on sale; bend: above 1 more of them come early.
+ * cost: of a step, as a share of what a level about there brings (pace: that of the tenth level, set by hand for the venues there are).
+ */
+export const TOOLS = { steps: [10, 15, 20], end: 0.92, bend: 1.4, cost: 0.4, pace: { hawker: 300, kopitiam: 400, daichow: 1120, restaurant: 2400 } };
+export const toolSteps = (stageId) => TOOLS.steps[Math.min(TOOLS.steps.length, PLACE[stageId] ?? TOOLS.steps.length) - 1];
+
 // Measured on the fourth venue, the last one built; each one after it takes a little more.
 const LAST_BUILT = { n: 4, price: 30, tenth: 3600, hour: 300, cost: 3000 };
 const VENUE_STEP = 1.15;
@@ -200,9 +218,9 @@ export function venuePlan(n) {
 
 /**
  * What coins are for besides kitchens, shops and draws, so that nobody sits on a heap of them: a skill from level 20 on, making an A or an S, and every
- * star of an S. skill: coins times the square of the levels above 19; merge: by the grade that is given; star: times the star it becomes.
+ * star of an S. skill: coins times the square of the levels above 19; merge: by the grade that is given; star: times the star it becomes; godly: an S becomes an SS; higher: as star, for an SS.
  */
-export const PRICES = { skillFrom: 20, skill: 60, merge: [0, 0, 20000, 100000], star: 100000 };
+export const PRICES = { skillFrom: 20, skill: 60, merge: [0, 0, 20000, 100000], star: 100000, godly: 1000000, higher: 300000 };
 const roughly = (n) => { const step = 10 ** Math.max(1, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / step) * step; };       // two figures that count
 /** Coins for the step up FROM `level` of a skill. */
 export const skillCoins = (level) => (level < PRICES.skillFrom ? 0 : roughly(PRICES.skill * (level - PRICES.skillFrom + 1) ** 2));

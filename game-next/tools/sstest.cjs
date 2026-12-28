@@ -9,7 +9,7 @@ const dice = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5)
 function test(name, body) { try { body(); passed++; console.log(`ok    ${name}`); } catch (error) { failed.push(name); console.log(`FAIL  ${name}\n      ${String(error.stack).split('\n').slice(0, 12).join('\n      ')}`); } }
 
 (async () => {
-  const data = await sims.ready(), [staff, balance, fests, saves, guard, tables, run, hero, growth] = await Promise.all(['staff.js', 'balance.js', 'fests.js', 'save.js', 'guard.js', 'guard-data.js', 'guard-run.js', 'hero.js', 'growth.js'].map(load));
+  const data = await sims.ready(), [staff, balance, fests, saves, guard, tables, run, hero, growth, strength, might, collection] = await Promise.all(['staff.js', 'balance.js', 'fests.js', 'save.js', 'guard.js', 'guard-data.js', 'guard-run.js', 'hero.js', 'growth.js', 'strength.js', 'might.js', 'collection.js'].map(load));
   const { SS, LEGENDS, HIDDEN, RISE, HIGH_STARS, FACES } = staff, S = SS - 1, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ${b}`);
   const house = (list) => { const save = saves.defaultSave(); for (const level of data.STAGES.hawker.levels) save.stars[level.id] = 3; save.staff.list = list.map(([face, grade, up = 0, more = {}], i) => ({ id: i + 1, grade, perk: 'keeper', face, attr: 'craft', ...(up && { up }), ...more })); save.staff.next = list.length + 1; return save; };
 
@@ -81,20 +81,38 @@ function test(name, body) { try { body(); passed++; console.log(`ok    ${name}`)
     const high = () => guard.takenSkills(save, 40).filter(({ grade }) => grade === SS).map(({ id }) => id);
     assert.equal(high().length, 1);
     for (const id of [0, 10, 13, 0]) { if (guard.takenSkills(save, 40).some((one) => one.id === id)) continue; const res = guard.chooseSkill(save, id, 40); assert.ok(res.ok && res.taken); assert.deepEqual(high(), [id]); assert.ok(guard.takenSkills(save, 40).length <= 3); }
-    save.guard.take = [13, 1, 2]; let crit = guard.critNow(save, 40); near(crit.by, 0.075); near(crit.hurt, 0.45);
-    save.guard.take = [10, 1, 2]; crit = guard.critNow(save, 40); near(crit.by, 0); near(crit.hurt, 0.15);
-    save.guard.take = [1, 2, 7]; crit = guard.critNow(save, 40); assert.deepEqual(crit, { by: 0, hurt: 0 });
+    // what they add by being on duty: ordinary SS against a boss, the hidden ones 暴击率 and 暴击伤害, every SS less lost by a hit; the best three count
+    const { giftsOf, HIGHS } = strength, [plain, hidden, star] = [[0, SS], [13, SS, 5], [15, S]].map(([face, grade, up = 0]) => giftsOf({ face, grade, up }));
+    near(plain.boss, 0.1); near(plain.cut, 0.047); assert.deepEqual([plain.crit, plain.hurt], [0, 0]); near(hidden.crit, 0.075); near(hidden.hurt, 0.45); assert.equal(hidden.boss, 0); near(star.crit, 0.03); near(star.hurt, 0.15); assert.deepEqual([star.lift, star.cut], [0, 0]);
+    const of = (list) => { const one = house(list); one.guard.stage = 60; return guard.teamOf(one).force; }, three = of([[0, SS, 5], [1, SS, 5], [2, SS, 5]]), five = of([[0, SS, 5], [1, SS, 5], [2, SS, 5], [4, SS, 5], [5, SS, 5]]);
+    near(three.cut, 0.2); near(five.cut, 0.2); near(three.boss, 0.4); assert.ok(HIGHS.most === 3 && of([[0, SS]]).hit > of([[0, S]]).hit);
   });
   test('外卖守店: a run with each of the eighteen ends well, his skill is seen, his 拿手菜 is on the menu, and no boss is burnt down by a skill', () => {
     const { FOOD, SIGNS, SKILLS, BOSS } = tables;
     for (let face = 0; face < FACES; face++) {
       const sign = SIGNS[face]?.dish, dishes = [...new Set([sign, 'ckt', 'ohchien', 'cham', 'toast'].filter(Boolean))].slice(0, 5).map((id) => ({ id, grade: 1, price: 9 })), seen = new Set();
       assert.ok(SKILLS[face] && (face >= HIDDEN.from ? !sign : FOOD[sign]), `${face}`);
-      const out = playGuard({ run }, { stage: 30, rep: 400, seed: face + 5, menu: dishes, skills: [{ id: face, grade: SS, more: 0.3 }], team: { sums: { strength: 500, agility: 300, craft: 400, energy: 400, charm: 300 }, good: {} }, focus: 'best', aims: 1, crit: tables.critsOf({ id: face, grade: SS, more: 0.3 }) }, (g, events) => { for (const e of events) if (e.type === 'skill') seen.add(e.who.id); });
+      const out = playGuard({ run }, { stage: 30, rep: 90000, seed: face + 5, menu: dishes, skills: [{ id: face, grade: SS, more: 0.3 }], focus: 'best', aims: 1 }, (g, events) => { for (const e of events) if (e.type === 'skill') seen.add(e.who.id); });
       assert.ok(seen.has(face), `${SKILLS[face].name} was never used`);
       for (const key of ['rep', 'sent', 'best', 'counter']) assert.ok(Number.isFinite(out[key]) && out[key] >= 0, `${SKILLS[face].name}: ${key} ${out[key]}`);
       assert.ok(BOSS.fruit[2] <= 0.3 && BOSS.deep <= 0.25);
     }
+  });
+  test('战斗力: whatever goes up makes it higher; with all of it full 员工, 菜, 建筑 and 技能 weigh about the same with a team of S, and three SS of five stars make the staff the first', () => {
+    const { FULL, strengthOf } = strength, skills = Object.keys(collection.openSkills ? Object.fromEntries(collection.openSkills({ ...house([[0, S]]), settings: { unlockAll: true } }, data).map((id) => [id, 1])) : {});
+    const full = (grade, up) => { const save = house(Array.from({ length: 20 }, (_, i) => [[0, 1, 2, 4, 5, 6, 7, 8, 9, 11][i % 10], i < 3 ? grade : S, i < 3 ? up : 0, { gx: 1e9 }])); save.guard.stage = 99; guard.trainTeam(save); return save; };
+    // what one source alone multiplies: attack x the root of what the shop can take
+    const weigh = (save) => { const { rows } = strengthOf(save, guard.teamOf(save)), pick = (id, names) => [rows[id].base, rows[id].more].map((list) => list.filter(([name]) => names.includes(name)).reduce((sum, [, n]) => sum + n, 0)); return pick; };
+    const s = weigh(full(S, 0)), ss = weigh(full(SS, 5)), staffHit = s('hit', ['员工力量'])[1]; near(s('trust', ['员工敏捷'])[0] > 0 ? 1 : 0, 1);
+    assert.ok(staffHit > FULL.skill.hitMore * 0.7 && staffHit < FULL.skill.hitMore * 1.35, `${staffHit}`); assert.ok(ss('hit', ['员工力量'])[1] > staffHit * 1.6, `${ss('hit', ['员工力量'])[1]} ${staffHit}`);
+    const save = house([[0, S], [1, S], [2, 2]]); save.guard.stage = 12; save.coins = 1e9; save.hero.xp = hero.xpFor(20); for (const id of ['ckt', 'ohchien', 'cham', 'bkt']) (save.kit.dishes ??= {})[id] = 5;
+    let last = might.mightOf(save, data).total; const more = (what, change) => { change(); const now = might.mightOf(save, data).total; assert.ok(now > last, `${what}: ${last} ${now}`); last = now; };
+    for (let i = 0; i < 3; i++) {
+      more('dish', () => { save.kit.dishes.ckt++; }); more('aid', () => { save.kit.dishes.bkt += 3; }); more('skill', () => { const id = skills[i] ?? 'freeze'; save.kit.skillLv[id] = (save.kit.skillLv[id] ?? 1) + 2; });
+      more('staff', () => { save.staff.list[i].gx = (save.staff.list[i].gx ?? 0) + 4000; guard.trainTeam(save); }); more('level', () => { save.hero.xp = hero.xpFor(hero.heroLevel(save).level + 1); });
+      const id = data.STAGE_ORDER[0], tool = saves.upgradesOn(save, id, data).find((up) => saves.upgradeState(save, id, up.id, data).affordable); if (tool) more('tool', () => assert.ok(saves.buyUpgrade(save, id, tool.id, data).ok));
+    }
+    assert.ok(tables.stageAt(20).might > tables.stageAt(10).might);
   });
   test('in a level: 镬气大师 holds what would burn once, 榴莲王 brings one who pays more, 参巴女王 makes the tips of 镬气全开 bigger', () => {
     const stageId = data.STAGE_ORDER[0], level = data.STAGES[stageId].levels[8], loadoutOf = (list) => { const save = house(list); return hero.addHero(saves.computeLoadout(save, stageId, data), save, data); };

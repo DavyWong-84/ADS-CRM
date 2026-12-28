@@ -209,3 +209,8 @@
 .nt-ad.is-wide.is-free > span { text-align: center; }
 .nt-acts { display: flex; gap: 7px; align-items: center; }
 .nt-adbox { z-index: 60; background: rgba(20, 14, 10, .86); } .nt-adbox > div { display: grid; justify-items: center; gap: 12px; color: #fff; } .nt-adbox .nt-ad__film { width: 74px; height: 58px; border-radius: 15px; font-size: 34px; } .nt-adbox p { margin: 0; font-size: 16px; } .nt-adbox b { font-size: 34px; line-height: 40px; }
+/* 战斗力 +N (ui.js watchMight): over any page, in nobody's way, never tapped */
+.tk-might { position: absolute; left: 0; right: 0; top: calc(var(--tk-safe-t) + 22%); display: grid; place-items: center; pointer-events: none; } .tk-might[hidden] { display: none; }
+.tk-might__plate { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px 0 6px; border-radius: 20px; background: linear-gradient(100deg, #7A3413, #A9521B 70%, #C46A22); box-shadow: 0 0 0 1.5px rgba(255, 223, 126, .8), 0 6px 18px rgba(60, 30, 5, .38); color: #FFE9BF; font: 700 13px/1 var(--n-font); animation: tk-might 1.9s ease both; }
+.tk-might__plate .tk-icon { width: 40px; height: 40px; margin: -6px 0; } .tk-might__plate b { font-size: 20px; color: #FFDF7E; font-variant-numeric: tabular-nums; } .tk-might__plate u { font-size: 17px; color: #9CF08A; text-decoration: none; font-variant-numeric: tabular-nums; }
+@keyframes tk-might { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 10% { opacity: 1; transform: translateY(0) scale(1.06); } 17% { transform: scale(1); } 82% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-14px); } }

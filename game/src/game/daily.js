@@ -5,14 +5,14 @@
 //   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3, runs: {} }   runs: guestbook.js
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
-//   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp, gearLevel } from './hero.js';
-import { FESTS_SHOWN } from '../upcoming.js';
+import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN } from '../upcoming.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
 import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
 import { cardExtras } from './cards.js';
+import { legendPowers } from './staff.js';
 
 /* ---------------------------------------------------------------- stamina */
 
@@ -28,7 +28,7 @@ export const clock = (save, now = Date.now()) => now + (save.skip ?? 0);
 /** { have, max, next, seconds }: next = seconds until one more (null when full), seconds = how long one takes. */
 export function staminaState(save, data, now) {
   const { stamina: more, rest } = heroEffects(save, data);
-  const max = STAMINA.max + Math.floor(more), seconds = STAMINA.seconds * (1 - rest);
+  const max = STAMINA.max + Math.floor(more), seconds = STAMINA.seconds * (1 - rest) / (1 + legendPowers(save).refill);
   const { have, at } = save.stamina;
   if (have === null) return { have: max, max, next: null, seconds };
   const past = Math.max(0, now - at) / 1000, back = Math.floor(past / seconds + 1e-6);
@@ -91,19 +91,24 @@ export function today(save, now) {
 
 // 福袋券 come from the events (fests.js); before there are any, from these gifts. In their place: pieces of the wok or the clothes, whichever lies behind.
 const bagsOr = (n) => (FESTS_SHOWN ? { gear: 1 + 2 * n } : { bag: n });
+/** 体力 is never given in small numbers. */
+const rich = (much, before) => (RICH_SHOWN ? much : before);
 // Seven days in a row, then from the start. A day that was missed is not lost: the next gift waits.
 export const GIFTS = [
-  { stamina: 30 },
-  { stamina: 30, coins: 1 },           // coins: in lucky bags, so that they keep their worth
-  { stamina: 30, shards: 2 },
-  { stamina: 40, coins: 2 },
-  { stamina: 40, shards: 3 },
-  { stamina: 40, coins: 3 },
-  { stamina: 60, ...bagsOr(1), gems: 10 },
+  { stamina: rich(60, 30) },
+  { stamina: rich(60, 30), coins: 1 },           // coins: in lucky bags, so that they keep their worth
+  { stamina: rich(60, 30), shards: 2 },
+  { stamina: rich(80, 40), coins: 2 },
+  { stamina: rich(80, 40), shards: 3 },
+  { stamina: rich(80, 40), coins: 3 },
+  { stamina: rich(100, 60), ...bagsOr(1), gems: 100 },
 ];
 
 /** { day: 0..6, ready }: the gift that comes next, and whether it can be taken today. */
-export const giftState = (save, now) => ({ day: save.gifts % GIFTS.length, ready: !today(save, now).gift });
+export const giftState = (save, now) => ({ day: save.gifts % GIFTS.length, ready: !loginRuns(save) && !today(save, now).gift });
+/** 登录送礼 (login.js) comes first, for fourteen days; then this one. */
+export const LOGIN_DAYS = 14;
+export const loginRuns = (save) => LOGIN_SHOWN && save.login.taken < LOGIN_DAYS;
 
 export function takeGift(save, data, now, random) {
   const { day, ready } = giftState(save, now);
@@ -162,19 +167,20 @@ export const TASKS = [
   { id: 'endless', count: 'endless', goal: 1, text: '玩一次不打烊' },
   { id: 'income', count: 'income', goal: 1, text: '收一次开店的收入' },
 ];
+// 钻石 are given a hundred at a time or more, wherever it is; a hundred of them every day, for six of the twelve tasks.
 export const CHESTS = [
-  { at: 30, stamina: 20 },
-  { at: 60, shards: 2 },
-  { at: 80, stamina: 30 },
+  { at: 30, stamina: rich(60, 20) },
+  { at: 60, shards: 2, gems: 100 },
+  { at: 80, stamina: rich(60, 30) },
   { at: 100, draws: 1 },
 ];
-// The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day.
+// The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day. Five hundred 钻石 a week.
 export const WEEK_CHESTS = [
-  { at: 100, stamina: 30, gems: 10 },
-  { at: 200, shards: 4, gems: 15 },
-  { at: 300, ...bagsOr(2), gems: 25 },
-  { at: 450, shards: 6, gems: 40 },
-  { at: 600, ...bagsOr(5), gems: 60, nest: 3 },
+  { at: 100, stamina: rich(100, 30), gems: 100 },
+  { at: 200, shards: 4, gems: 100 },
+  { at: 300, ...bagsOr(2), gems: 100 },
+  { at: 450, shards: 6, gems: 100 },
+  { at: 600, ...bagsOr(5), gems: 100, nest: 15 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);
@@ -235,24 +241,6 @@ export function openWeekChest(save, data, now, index, random) {
   if (!chest || !chest.ready) return { ok: false, reason: chest && chest.taken ? 'taken' : 'points' };
   save.week.chests[index] = true;
   return { ok: true, got: giveReward(save, data, now, random, WEEK_CHESTS[index]) };
-}
-
-/* ------------------------------------------------- fourteen days of free bags */
-
-// From the day the bags open: ten bags a day for nothing, on fourteen days. A day that was missed is not
-// lost, it comes later. They are not among the bags sold in a day.
-export const OPENING = { days: 14, bags: 10 };
-
-/** { open, taken, left, ready }: left = days still to come, ready = today's can be taken. */
-export function openingState(save, data, now) {
-  const open = bagOpen(save, data), { taken, day } = save.opening, left = Math.max(0, OPENING.days - taken);
-  return { open, taken, left, ready: open && left > 0 && dayOf(now) > day };
-}
-export function takeOpening(save, data, now, random) {
-  const state = openingState(save, data, now);
-  if (!state.ready) return { ok: false, reason: !state.open ? 'closed' : state.left ? 'taken' : 'over' };
-  save.opening = { taken: state.taken + 1, day: dayOf(now) };
-  return { ok: true, day: state.taken + 1, gifts: openBags(save, OPENING.bags, data, random, { free: true }).gifts };
 }
 
 /** Is there something to take on the daily sheet? */

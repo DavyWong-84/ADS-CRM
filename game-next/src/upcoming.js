@@ -14,7 +14,7 @@ export const BRIGHT = shown('bright', true);
 /** The staff under their names (阿明 …), with titles from the street, new colours for the grades and new faces. */
 export const CREW_SHOWN = shown('crew', true);
 export const FESTS_SHOWN = shown('fests', true);        // 活动: the three events that take turns (game/fests.js)
-// The batch of 2026.12.28-8. In the line of the trial build all of it is on; the live game is packed from its own line until Davy says yes to it.
+// The batch after 2026.12.28-8, all of it in both builds (Davy: 全部都可以上了).
 /** 菜升级: levels and colours of the dishes in place of the three grades of the ingredients (game/dishup.js). */
 export const DISH_SHOWN = shown('dish', true);
 /** The keys back, close, pause, home and the arrows as thick keys of a game (assets/ui/keys.webp) in place of white circles. */
@@ -24,4 +24,6 @@ export const ADS_SHOWN = shown('ads', true);
 export const LOGIN_SHOWN = shown('login', true);
 /** Events and the week of 领奖 without small numbers (game/fests.js, game/daily.js). */
 export const RICH_SHOWN = shown('rich', true);
-export const SS_SHOWN = shown('ss', false);              // SS 级: the grade above S, and the six hidden people (game/staff.js HIDDEN)
+/** 战斗力 at the picture on the home page, and all that makes it up on the card behind it (game/might.js); 「战斗力 +N」 when it goes up (ui.js); 建议战斗力 of every stage of 外卖. */
+export const MIGHT_SHOWN = shown('might', true);
+export const SS_SHOWN = shown('ss', true);               // SS 级: the grade above S, and the six hidden people (game/staff.js HIDDEN)

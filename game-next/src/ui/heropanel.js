@@ -12,6 +12,7 @@ import { levelNumber } from '../game/growth.js';
 import { stageOfLevel } from './venues.js';
 import { TALENT_STEPS } from '../game/balance.js';
 import { LOOKS } from '../game/powers.js';
+import { MIGHT_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. The clothes everybody has of their own, and the limited ones: the player in them. */
@@ -168,7 +169,9 @@ export function createHeroPanel(ctx) {
     return windowOf(skill.name, h('i', { class: `np-skillbig nt-g${skillGrade(info.level)}` }, skillIcon(id)), h('span', { class: 'nt-tag' }, t`${info.level} 级`), [
       h('p', { class: 'np-say' }, skill.line(info.value)),
       h('div', { class: 'np-goods' }, h('div', { class: 'nt-card' }, h('small', null, t('效果')), h('span', null, info.need === null ? h('b', { class: 'nt-up' }, skill.gain(info.value, info.level)) : then(skill.gain(info.value, info.level), skill.gain(info.next, info.level + 1)))),
-        !skill.passive && h('div', { class: 'nt-card' }, h('small', null, t('每关送')), h('span', null, info.nextUses > info.uses ? then(t`${info.uses} 次`, t`${info.nextUses} 次`) : h('b', null, t`${info.uses} 次`)))),
+        !skill.passive && h('div', { class: 'nt-card' }, h('small', null, t('每关送')), h('span', null, info.nextUses > info.uses ? then(t`${info.uses} 次`, t`${info.nextUses} 次`) : h('b', null, t`${info.uses} 次`))),
+        // every level of every skill helps in 外卖 as well (game/strength.js)
+        MIGHT_SHOWN && h('div', { class: 'nt-card' }, h('small', null, t('外卖攻击、信誉')), h('b', { class: 'nt-up' }, `+${percent(plus.strength.stepGives('skill')[0][1] * info.level)}`))),
       info.nextTurn && h('div', { class: 'nt-card np-turn' }, h('i', { class: `np-dot nt-g${skillGrade(info.nextTurn.at)}` }), h('b', null, t`${info.nextTurn.at} 级`), h('span', null, info.nextTurn.say), h('span', { class: 'np-scroll' + (hold('scroll') >= info.nextTurn.scrolls ? ' is-full' : ''), role: 'img', 'aria-label': t`技能卷轴：要 ${info.nextTurn.scrolls}，有 ${hold('scroll')}` }, stockIcon('scroll'), `${big(hold('scroll'))}/${info.nextTurn.scrolls}`)),
       info.need !== null && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, shardIcon(id)), h('div', null, progress(info.shards, info.need, 'is-thin ' + (info.shards >= info.need ? 'is-green' : '')), h('small', null, `${t('技能碎片')} ${info.shards}/${info.need}`)), info.shards < info.need && wayToDraw('skill')),
     ], info.need !== null && btn([t('升级'), info.coins > 0 && costTag('coin', big(info.coins))], { kind: 'red', cls: 'is-big np-wide', go: () => (info.ready ? raiseSkill(id) : (sfx('error'), toast(info.shards < info.need ? t`还差 ${info.need - info.shards} 片技能碎片` : info.scrolls && info.scrolls.have < info.scrolls.need ? t`还差 ${info.scrolls.need - info.scrolls.have} 张技能卷轴` : t`金币不够，还差 ${big(info.coins - getSave().coins)}`))), off: !info.ready && 'soft' }));

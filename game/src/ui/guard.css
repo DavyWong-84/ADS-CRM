@@ -13,6 +13,7 @@
 .gd-scene__name { position: absolute; left: 12px; top: 9px; display: flex; align-items: center; gap: 7px; font-size: 19px; text-shadow: 0 1px 3px #1d1540, 0 0 6px #1d1540; }
 .gd-scene__name b { font-weight: 800; white-space: nowrap; }
 .gd-stars { display: inline-flex; gap: 1px; } .gd-stars i { width: 15px; height: 15px; display: block; color: rgba(255, 255, 255, .35); } .gd-stars i.is-on { color: #FFD23C; filter: drop-shadow(0 1px 0 #a8590c); }
+.gd-scene__name .gd-stars { padding: 1px 6px 2px; border-radius: 9px; background: rgba(29, 21, 64, .55); }
 .gd-scene__facts { position: absolute; left: 10px; bottom: 9px; display: flex; gap: 5px; flex-wrap: wrap; max-width: 62%; }
 .gd-scene__facts span { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(29, 21, 64, .78); font-size: var(--n-xs); line-height: 20px; white-space: nowrap; }
 .gd-scene__facts .is-trait { background: #FFD45E; color: #5A2408; font-weight: 700; } .gd-scene__facts .is-boss { background: #C8261A; font-weight: 700; } .gd-scene__facts .is-firm { background: #5B4A1E; color: #FFE08A; font-weight: 700; } .nt .gd-scene__facts .gd-kinds { display: flex; align-items: center; gap: 1px; height: 30px; margin: -5px 0; padding: 0 7px 0 5px; border: 0; border-radius: 15px; background: rgba(255, 246, 220, .94); box-shadow: 0 1px 4px rgba(29, 21, 64, .4); } .gd-kinds canvas { width: 25px; height: 25px; } .gd-kinds b { margin-left: 3px; padding: 0 5px; border-radius: 7px; background: #E5342B; color: #fff; font-size: 11px; line-height: 15px; }
@@ -25,6 +26,9 @@
 .gd-steps u { text-decoration: none; font-size: 7.5px; line-height: 8px; height: 8px; letter-spacing: -.5px; color: #E2A93A; }
 .gd-steps .is-boss b { color: var(--n-red); } .gd-steps .is-shut { background: var(--n-bg2) !important; box-shadow: none; } .gd-steps .is-shut b { color: var(--n-faint); font-size: 10px; margin-top: 7px; }
 .gd-steps .is-on { background: var(--n-ink) !important; } .gd-steps .is-on b { color: #fff; }
+/* how he stands against the stage */
+.gd-fair { flex: none; display: flex; margin-top: 8px; padding: 5px 2px 5px; border-radius: 12px; background: var(--n-card); box-shadow: 0 1px 0 #EADFCB; } .gd-fair > div { flex: 1; min-width: 0; text-align: center; line-height: 15px; white-space: nowrap; } .gd-fair > div + div { box-shadow: inset 1px 0 0 var(--n-line); }
+.gd-fair small { display: block; font-size: 10.5px; color: var(--n-sub); } .gd-fair b { font-size: 14px; font-variant-numeric: tabular-nums; } .gd-fair .is-good b { color: var(--n-green); } .gd-fair .is-low b { color: #C25A12; } .gd-fair > div:last-child b { color: var(--n-red); }
 .gd-menu { flex: none; display: flex; gap: 6px; }
 .gd-dish { position: relative; flex: 1; min-width: 0; padding: 5px 2px 7px !important; border-radius: 13px; background: var(--n-card) !important; box-shadow: 0 1px 0 #EADFCB, 0 2px 8px rgba(120, 85, 40, .07); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .gd-dish.is-aid { background: #F1F4EC !important; } .gd-far { align-self: stretch; margin: 1px 3px 0; padding-top: 3px; border-top: 1px solid #EFE4D0; display: flex; flex-direction: column; font: 400 10.5px/14px var(--n-font); color: var(--n-sub); } .gd-far > i { font-style: normal; display: flex; justify-content: space-between; white-space: nowrap; } .gd-far b { font-weight: 700; color: var(--n-ink); } .gd-far > .is-aid { justify-content: center; } @media (max-width: 385px) { .gd-far { font-size: 9.5px; margin: 1px 0 0; } }
@@ -34,7 +38,7 @@
 .gd-dish.is-none { background: var(--n-bg2) !important; box-shadow: none; color: var(--n-faint); } .gd-dish.is-none .gd-dish__pic { font-size: 18px; } .gd-dish.is-none .gd-dish__pic .tk-icon { width: 18px; height: 18px; } .gd-dish.is-none b { font-weight: 400; font-size: 11px; margin-top: 18px; white-space: normal; text-align: center; }
 .gd-dish.is-far .gd-dish__pic { filter: grayscale(1); opacity: .5; }
 .gd-skills { flex: none; display: flex; gap: 6px; }
-.gd-skills > button { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; gap: 6px; text-align: left; background: var(--n-card); }
+.gd-skills > button { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; gap: 10px; text-align: left; background: var(--n-card); }
 .gd-skills > button > span { min-width: 0; display: flex; flex-direction: column; } .gd-skills b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gd-skills small { white-space: nowrap; }
 .gd-lines { flex: none; display: flex; gap: 6px; padding-top: 8px; }
 .gd-lines > button { position: relative; flex: 1; min-width: 0; height: 48px; padding: 0 8px; display: flex; align-items: center; gap: 7px; text-align: left; background: var(--n-card); }
@@ -48,7 +52,7 @@
 .is-dish .nt-in-win { max-height: none; overflow: hidden; padding-bottom: 6px; }
 .gd-spec { padding: 10px 12px; border-radius: 16px; background: var(--n-card); box-shadow: 0 1px 0 #EADFCB; }
 .gd-spec > header { display: flex; align-items: center; gap: 12px; height: 62px; } .gd-spec__pic { flex: none; width: 62px; height: 62px; display: grid; place-items: center; } .gd-spec__pic > * { width: 100%; height: 100%; object-fit: contain; }
-.gd-spec > header > div { flex: 1; min-width: 0; } .gd-spec > header p { display: flex; align-items: center; gap: 5px; height: 24px; overflow: hidden; } .gd-spec > header b { font-size: 17px; white-space: nowrap; } .gd-spec > header small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 34px; font-size: 12.5px; line-height: 17px; color: var(--n-sub); }
+.gd-spec > header > div { flex: 1; min-width: 0; } .gd-spec > header p { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; height: 24px; overflow: hidden; } /* a tag that does not fit goes to the line nobody sees */ .gd-spec > header p > * { height: 24px; display: inline-flex; align-items: center; } .gd-spec > header p > .nt-tag { height: auto; margin: 2px 0; } .gd-spec > header b { font-size: 17px; white-space: nowrap; } .gd-spec > header small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; height: 34px; font-size: 12.5px; line-height: 17px; color: var(--n-sub); }
 .gd-spec .nt-tag { white-space: nowrap; }
 .gd-chart { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0 16px; margin: 8px 0; padding: 5px 0; border: solid #F0E6D4; border-width: 1px 0; } .gd-chart > div { display: flex; align-items: center; gap: 7px; height: 25px; min-width: 0; } .gd-chart span { flex: none; min-width: 38px; font-size: 12px; color: var(--n-sub); white-space: nowrap; }
 .gd-chart > div > i { flex: 1; min-width: 0; height: 8px; border-radius: 4px; background: #EFE6D6; overflow: hidden; } .gd-chart > div > i > i { display: block; height: 100%; border-radius: 4px; background: #E2A93A; } .gd-chart .is-rate > i > i { background: #2E8BE0; }
@@ -166,3 +170,12 @@
 .nt .gd-speed__now { width: 44px; height: 34px; border-radius: 17px; background: rgba(29, 21, 64, .82); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); color: #FFE27A; font: 900 italic 15px/34px var(--n-font); text-align: center; }
 .gd-speed nav { position: absolute; left: 50px; bottom: -3px; display: flex; gap: 5px; padding: 3px 4px; border-radius: 22px; background: rgba(29, 21, 64, .94); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .5); }
 .nt .gd-speed nav button { position: relative; min-width: 50px; height: 34px; padding: 0 8px; border-radius: 17px; color: #fff; font: 900 italic 15px/34px var(--n-font); display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; } .nt .gd-speed nav .is-on { background: #FFD45E; color: #5A2408; } .gd-speed nav .is-shut { opacity: .62; } .gd-speed nav .tk-icon { width: 11px; height: 11px; }
+/* the 拿手菜 of an SS who goes along */
+.gd-dish > .gd-sign { position: absolute; left: -3px; top: -6px; padding: 0 5px; border-radius: 8px; background: #D9362B; color: #fff; font: 700 9.5px/15px var(--n-font); font-style: normal; box-shadow: 0 0 0 1.5px #fff; white-space: nowrap; }
+.gd-list small.is-sign { display: flex; align-items: center; gap: 4px; color: #C2311F; } .gd-list small.is-sign > i { flex: none; display: inline-flex; width: 18px; height: 18px; } .gd-list small.is-sign > i > * { width: 100% !important; height: 100% !important; object-fit: contain; }
+/* a skill that opens after a big boss */
+.gd-skills > .is-shut { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--n-bg2); box-shadow: none; color: #8B7B66; } .gd-skills > .is-shut > i { flex: none; display: inline-flex; width: 15px; height: 15px; } .gd-skills > .is-shut > i > * { width: 100%; height: 100%; } .gd-skills > .is-shut > small { font: 600 11.5px/15px var(--n-font); color: inherit; }
+/* 菜升级: the level of a dish on its picture, in its colour */
+.gd-dish__pic { position: relative; } .gd-lv { flex: none; padding: 0 6px; border-radius: 8px; background: var(--g); color: #fff; font: 700 10px/15px var(--n-font); white-space: nowrap; }
+.gd-dish__pic > .gd-lv { position: absolute; left: 50%; bottom: -3px; max-width: none; transform: translateX(-50%); box-shadow: 0 0 0 1.5px #fff; } .gd-dish.has-lv { box-shadow: inset 0 0 0 1.5px var(--g), 0 1px 0 #EADFCB, 0 2px 8px rgba(120, 85, 40, .07); }
+.gd-later { position: absolute; right: 10px; top: 50%; margin-top: 26px; padding: 0 9px 0 7px; border-radius: 12px; background: rgba(29, 21, 64, .78); color: #FFE7A8; font: 700 11.5px/24px var(--n-font); display: flex; align-items: center; gap: 4px; white-space: nowrap; } .gd-later .tk-glyph { width: 12px; height: 12px; }

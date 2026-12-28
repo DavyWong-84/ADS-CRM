@@ -7,16 +7,18 @@
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
 import { SS_SHOWN, DISH_SHOWN } from '../upcoming.js';
-import { dishLevel, colourOf, hitShare, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
+import { dishLevel, colourOf, hitPoints, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
 import { whereabouts, addStock, STARS, starPlus, isHidden, recruit, PERKS } from './staff.js';
+import { strengthOf, hitOf } from './strength.js';
 import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, DELIVERY } from './delivery.js';
 import { CARD_IDS, canUse } from './cards.js';
 import {
-  GUARD, RAGE, rageOf, SPEEDS, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, critsOf, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt,
+  GUARD, RAGE, rageOf, SPEEDS, priceOf, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt,
 } from './guard-data.js';
 
 export { createGuard } from './guard-run.js';
+export { hitOf } from './strength.js';
 
 const HOUR = 3600000;
 
@@ -123,7 +125,8 @@ export function teamOf(save) {
   for (let i = 0, spare = 0; i < 2; i++) if (!list[i]) list[i] = TEMPS[spare++];
   const here = list.filter(Boolean), sums = Object.fromEntries(ATTR_ORDER.map((id) => [id, here.reduce((sum, one) => sum + attrsOf(one)[id] * liftOf(one), 0)]));
   const good = Object.fromEntries(Object.entries(TYPES).map(([type, { good: faces_ }]) => [type, here.filter((one) => !one.temp && faces_.includes(one.face)).map(({ grade }) => RANK.good[grade]).sort((a, b) => b - a).slice(0, 2).reduce((sum, by) => sum + by, 0)]));
-  return { places, list, sums, power: Math.round(ATTR_ORDER.reduce((sum, id) => sum + sums[id], 0)), good, rep: repOf(save, sums.energy) };
+  const force = strengthOf(save, { list, sums });
+  return { places, list, sums, power: Math.round(ATTR_ORDER.reduce((sum, id) => sum + sums[id], 0)), good, force, rep: force.trust };
 }
 /** What the level of the 头家 does in a run: every attack so many times as strong. */
 export const leadNow = (save) => leadOf(heroLevel(save).level);
@@ -133,8 +136,6 @@ export const cardsHeld = (save, now) => CARD_IDS.filter((id) => canUse(save, id,
 export const rageNow = (save, stage, now) => (stage === save.guard.stage + 1 ? rageOf(save.guard.lost, cardsHeld(save, now)) : 0);
 /** [{ by, open }]: ×1 and ×1.5 for everybody, ×2 with one of the cards, ×3 with both. */
 export const speedsOf = (save, now) => { const top = 1 + cardsHeld(save, now); return SPEEDS.map((by, i) => ({ by, open: i <= top })); };
-/** 信誉 at the start of a run, always as things are now. */
-export const repOf = (save, energy) => Math.round((REP.base + energy * REP.energy + REP.shop * Object.values(save.shops).reduce((sum, { lv }) => sum + lv, 0)) * (1 + helpOf(save).trust));
 /** Puts somebody on a place (null: whoever is best). Who stands on another place changes with the one who was here. */
 export function placeGuard(save, index, id) {
   const { list, places } = teamOf(save), own = save.guard, ids = list.map((one) => (one && !one.temp ? one.id : 0));
@@ -180,8 +181,6 @@ export function chooseSkill(save, id, stage) {
   save.guard.take = [...ids.filter((who) => who !== high?.id), id].slice(-takesNow(save));
   return { ok: true, taken: true, instead: high?.id ?? null };
 }
-/** What those who go along add to the 暴击 of every dish: { by, hurt }. */
-export const critNow = (save, stage) => takenSkills(save, stage).map(critsOf).reduce((sum, { by, hurt }) => ({ by: sum.by + by, hurt: sum.hurt + hurt }), { by: 0, hurt: 0 });
 
 /* -------------------------------------------------------------- dishes */
 
@@ -228,7 +227,7 @@ export function gradeOf(save, data, id) {
 export function dishUp(save, id) {
   if (!DISH_SHOWN || DISH[id]?.kind !== 'attack') return null;
   const level = dishLevel(save, id), colour = colourOf(level);
-  return { hit: hitShare(level), crit: colour >= GREEN ? COLOUR.crit : 0, lure: colour >= BLUE ? COLOUR.lure : 1, shine: colour >= PURPLE ? colour : 0, gift: colour >= GOLD };
+  return { crit: colour >= GREEN ? COLOUR.crit : 0, lure: colour >= BLUE ? COLOUR.lure : 1, shine: colour >= PURPLE ? colour : 0, gift: colour >= GOLD };
 }
 
 /** 辣椒佬 comes by himself: { stage, fry, best: [have, need], ready, came }. */
@@ -251,8 +250,8 @@ function letIn(save, random) {
 export function setUp(save, data, stage, seed, now = 0) {
   const team = teamOf(save), prices = new Map(dishesFor(save, data).map(({ id, price }) => [id, price]));
   return {
-    stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? FOOD[id].price, grade: gradeOf(save, data, id), up: dishUp(save, id) })), help: helpOf(save),
-    team: { sums: team.sums, good: team.good }, rep: team.rep, skills: takenSkills(save, stage).map(({ id, grade, more }) => ({ id, grade, more })), hero: save.hero.who, lead: leadNow(save) * (1 + rageNow(save, stage, now)),
+    stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? FOOD[id].price, grade: gradeOf(save, data, id), up: dishUp(save, id), hit: hitOf(team.force, save, id) })), help: helpOf(save),
+    force: team.force, good: team.good, rep: team.rep, skills: takenSkills(save, stage).map(({ id, grade, more }) => ({ id, grade, more })), hero: save.hero.who, lead: leadNow(save) * (1 + rageNow(save, stage, now)),
   };
 }
 
@@ -287,7 +286,7 @@ export function billOf({ counter, orders, tips }, steps, more = 1) {
  */
 export function applyGuard(save, random, result, now = 0) {
   const own = save.guard, { stage } = result, before = starsAt(save, stage), steps = feeSteps(save), places = placesAt(own.stage), takes = takesNow(save), first = result.won && stage > own.stage, whole = teamOf(save), team = whole.list.filter((one) => one && !one.temp);
-  const bill = billOf(result, steps, teamPowers(whole.sums).price), record = result.best > own.best, base = Math.round(bill.net * stageAt(stage).rate), more = first ? Math.round(base * FIRST.coins) : 0, extra = Math.round((base + more) * incomeShare(save)), gifts = [];
+  const bill = billOf(result, steps, priceOf(whole.sums.charm)), record = result.best > own.best, base = Math.round(bill.net * stageAt(stage).rate), more = first ? Math.round(base * FIRST.coins) : 0, extra = Math.round((base + more) * incomeShare(save)), gifts = [];
   save.coins += base + more + extra;
   own.fed += result.sent; own.fry += (result.dealt ?? []).reduce((sum, { id, sent = 0 }) => sum + (FOOD[id]?.type === 'fry' ? sent : 0), 0); own.best = Math.max(own.best, result.best); own.bosses += result.bosses;
   if (result.won && result.late === 0) own.clean++;

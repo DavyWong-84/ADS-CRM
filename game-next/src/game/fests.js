@@ -24,7 +24,7 @@ export const FESTS = [
     id: 'hire', name: '招聘节', counts: { hire: 5, hireTop: 25 },
     stages: [[2, 2, 3, 3, 5], [2, 2, 3, 3, 5], [3, 3, 4, 5, 'top2'], [5, 5, 'top1', 'top2', 'top3'], ['top1', 'top1', 'top2', 'top3', 'top4']].map((round) => round.map((much) => (typeof much === 'number' ? { hire: much } : { hireTop: Number(much.at(-1)) }))),
     rounds: [50, 60, 70, 90, 120].map((shardTicket) => ({ shardTicket })),
-    prizes: [{ nest: 5 }, { jokerA: 1 }, { pickA: 1 }, { look: 1 }, { lotS: 1 }],
+    prizes: [{ nest: 10 }, { jokerA: 1 }, { pickA: 1 }, { look: 1 }, { lotS: 1 }],
   },
   {
     id: 'skill', name: '技能节', counts: { draw: 5 },

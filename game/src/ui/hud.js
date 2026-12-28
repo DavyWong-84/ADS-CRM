@@ -877,6 +877,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       case 'rescue':
         float('slot:' + evt.slotId, anchor, 'tk-float--perfect', t('救回来了！'));
         break;
+      case 'calm':
+        float('slot:' + evt.slotId, anchor, 'tk-float--perfect', t`${evt.seconds} 秒不会焦`);
+        break;
       case 'toHold':
         float('hold:' + evt.hold, anchor, 'tk-float--note', t('先放保温架'));
         break;

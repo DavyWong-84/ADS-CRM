@@ -15,6 +15,7 @@ import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
 import { MATE } from '../game/staff.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
+import { DISH_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const GUARD_MS = 450;                    // a hasty second tap does not start the level before its card was seen
@@ -64,6 +65,7 @@ export function createLevelStart(ctx) {
     if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t('在「抽卡」里，一张福袋券抽一个')));
     if (fresh.greet) return news(t('新玩意'), h('b', { class: 'nl-shout' }, t('来！')), GREET.name, say(GREET.line));
     if (fresh.regulars) return news(t('新客人'), clay('friends'), REGULARS.name, say(REGULARS.line));
+    if (fresh.craft && DISH_SHOWN) return news(t('新玩意'), clay('baskets'), t('菜升级'), say(t('大客人留下的食材卡，拿去厨房把菜升级，卖得更贵。')));
     if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`大客人留下的食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。`));
     if (layout) return news(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, say(t('点「摆食材」就能换')));
     return null;
@@ -76,10 +78,10 @@ export function createLevelStart(ctx) {
       h('span', { class: 'nl-say' }, line),
       h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page ? [h('i', null, clay('page')), h('small', null, t('古早菜谱'))] : h('small', null, t('食材卡')), gems > 0 && h('span', { class: 'nl-gems', 'aria-label': t`钻石 ${gems}` }, clay('gem'), `×${gems}`))));
   }
-  /** 「加炉头」: one tap buys the second wok where it is needed. */
+  /** 「加炉头」: one tap buys the second wok where it is needed. The third nobody needs: it waits in 厨房. */
   function wokOffer(stageId) {
     const save = getSave(), upgrade = upgradesOn(save, stageId, data).find((one) => one.levels.some(({ effect }) => effect.slots?.wok)), has = save.upgrades[stageId]?.[upgrade?.id] ?? 0, next = upgrade?.levels[has], ready = wokBought === level.id;
-    if (!upgrade || level.endless || (!ready && (!next || (level.id === WOK_FROM ? has > 0 : save.coins < next.cost || !starsOf(WOK_FROM))))) return null;
+    if (!upgrade || level.endless || (!ready && (!next || has > 0 || (level.id !== WOK_FROM && (save.coins < next.cost || !starsOf(WOK_FROM)))))) return null;
     const woks = computeLoadout(save, stageId, data).slots.wok ?? 1, buy = () => {
       if (save.coins < next.cost) { sfx('error'); toast(t`金币不够，还差 ${next.cost - save.coins}`); return; }
       wokBought = level.id;
@@ -157,7 +159,7 @@ export function createLevelStart(ctx) {
       heading(t('今晚的菜'), amaSwitch(), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
       h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
       kit && [heading(t('带技能')), kit],
-    ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
+    ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), (spent && ctx.adKey('guest', { what: level.id, wide: true })) || main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
     // a card with much on it is drawn tighter, so that nobody has to scroll (measured once more when it stands on the screen: before that it has no height)
     const card = el.querySelector('.nl-win'), inside = card?.querySelector('.nt-in-win'), fit = () => { for (const cls of ['is-tight', 'is-tighter']) if (inside && inside.scrollHeight > inside.clientHeight + 1) card.classList.add(cls); };
     fit(); requestAnimationFrame(fit);

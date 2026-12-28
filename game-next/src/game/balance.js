@@ -134,7 +134,7 @@ export const LEGEND = {
 };
 
 /** The most that everything together may ever come to. simtest.cjs builds a player who owns it all and compares. */
-export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, dish: 0.36, wait: 0.15, tip: 0.225, income: 0.1 };
+export const CEILING = { quick: 0.15, twice: 0.15, price: 0.225, wait: 0.15, tip: 0.225, income: 0.1 };
 
 /* ----------------------------------------------------------------- stars */
 
@@ -184,6 +184,17 @@ export const doublesAt = (n) => (n < DOUBLES.from ? 0 : Math.min(DOUBLES.most, M
  * cost: for a venue not in that list, the first step as a share of what three stars ask in its tenth level.
  */
 export const SECRET = { steps: 12, share: 0.02, first: { hawker: 250, kopitiam: 310, daichow: 1180, restaurant: 2450 }, cost: 0.75, more: 0.1 };
+
+/**
+ * The tools of a kitchen (data.js UPGRADES, made by rounds.js venueTools): every one of them is raised in many small steps, and they
+ * go on sale one after the other along the whole venue, so that there is nearly always something new to raise and the late levels want it.
+ * What all the steps of a tool come to together is written beside the tool.
+ * steps: of one tool, by the place of the venue on the road, the last number for all further ones.
+ * end: the share of the way after which the last step is on sale; bend: above 1 more of them come early.
+ * cost: of a step, as a share of what a level about there brings (pace: that of the tenth level, set by hand for the venues there are).
+ */
+export const TOOLS = { steps: [10, 15, 20], end: 0.92, bend: 1.4, cost: 0.4, pace: { hawker: 300, kopitiam: 400, daichow: 1120, restaurant: 2400 } };
+export const toolSteps = (stageId) => TOOLS.steps[Math.min(TOOLS.steps.length, PLACE[stageId] ?? TOOLS.steps.length) - 1];
 
 // Measured on the fourth venue, the last one built; each one after it takes a little more.
 const LAST_BUILT = { n: 4, price: 30, tenth: 3600, hour: 300, cost: 3000 };

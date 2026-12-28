@@ -55,6 +55,8 @@ export function createDishLesson({ sim, data, recipe }) {
       quiet = ticking;     // the tap that sends a bubble away does not also cook
     },
     allows: () => !quiet,
+    skip: finish,
+    long: true,
     update() { ticking = true; quiet = false; },
   };
 }

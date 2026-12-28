@@ -14,8 +14,8 @@ const DAY = 86400000;
 
 // Coins go by the level of the 头家, `coins` times what one 换金币 gives (gems.js SWAP).
 export const CARDS = {
-  life: { now: { gems: 680, coins: 10, stamina: 120 }, daily: { gems: 20, coins: 2, stamina: 60 } },
-  month: { days: 30, now: { gems: 300, coins: 5, stamina: 120 }, daily: { gems: 30, coins: 3, stamina: 60 }, snacks: 2, swaps: 5, skills: 1 },
+  life: { now: { gems: 680, coins: 10, stamina: 120 }, daily: { gems: 100, coins: 2, stamina: 60 } },
+  month: { days: 30, now: { gems: 300, coins: 5, stamina: 120 }, daily: { gems: 100, coins: 3, stamina: 60 }, snacks: 2, swaps: 5, skills: 1 },
 };
 export const CARD_IDS = ['life', 'month'];
 /** What one 换金币 gives: about what three levels pay a player who has come that far. */
@@ -45,12 +45,12 @@ export const cardsState = (save, now) => CARD_IDS.map((id) => {
   return { id, days: card.days ?? null, on, left, now: worth(save, card.now), daily: worth(save, card.daily), snacks: card.snacks ?? 0, swaps: card.swaps ?? 0, skills: card.skills ?? 0 };
 });
 
-/** Turns a card on; a 月卡 that still runs gets 30 days more. */
-export function turnOn(save, now, id) {
+/** Turns a card on, a 月卡 for `days` (30); one that still runs gets them on top. */
+export function turnOn(save, now, id, days = CARDS.month.days) {
   if (id === 'life') save.pass.life = true;
   else {
     const from = cardOn(save, id, now) ? Date.parse(save.pass.month + 'T12:00:00') + DAY : now;
-    save.pass.month = dayOf(from + (CARDS.month.days - 1) * DAY);
+    save.pass.month = dayOf(from + (days - 1) * DAY);
   }
 }
 /** A card is bought: it is turned on, and what it gives at once is booked. Returns that as gifts (ui/lifeparts.js giftParts). */

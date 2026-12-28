@@ -356,7 +356,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
       case 'cookStart': if (slot) { slot.flare = 1.4; slot.dip = 1; if (slot.kind.heat) fx.burst('spark', slot.x, slot.y + slot.u * 0.4, 14, slot.u); if (steams(slot)) fx.burst('steam', slot.x, slot.y - slot.u * 0.2, 5, slot.u); } break;
       case 'cookDone': if (slot) { fx.burst('star', slot.x, slot.y, 9, slot.u); if (steams(slot)) fx.burst('steam', slot.x, slot.y, 5, slot.u); press(slot.pan, 0.94); } break;
       case 'burn': if (slot) fx.burst('smoke', slot.x, slot.y, 12, slot.u); break;
-      case 'rescue': if (slot) fx.burst('star', slot.x, slot.y, 16, slot.u); break;
+      case 'calm': case 'rescue': if (slot) fx.burst('star', slot.x, slot.y, 16, slot.u); break;
       case 'trash':
         if (evt.slotId) { if (slot) fx.burst('smoke', slot.x, slot.y, 6, slot.u); } else if (evt.hold != null) b.holds[evt.hold]?.plate?.remove();
         break;

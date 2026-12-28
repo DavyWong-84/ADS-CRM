@@ -28,17 +28,16 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const { collection, daily, staff } = plus, { BAG, SHARD_DRAW, SKILLS, SKILL_ORDER, LOOKS, LOOK_SLOTS } = plus.powers;
   const { GRADES, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
-  const trades = () => Object.keys(getSave().shops).length > 0;
   const lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
   const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`第 ${levelNumber(data, at.stageId, at.index)} 关开`; };
-  const shopFrom = () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.levelsIn(data.STAGE_ORDER[0]) - 1)} 关开`);
+  const hireFrom = () => { if (staff.hireOpen(getSave())) return null; const at = stageOfLevel(data, staff.HIRE_FROM); return t`打赢第 ${levelNumber(data, at.stageId, at.index)} 关就开`; };
   // what a row says: how much is missing till the next thing, a picture and a few words
   const till = (icon, missing) => (missing ? [icon, t`还差 ${missing}`] : [icon, h('b', { class: 'nt-up' }, t('可以升级'))]);
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
   const person = (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.staffName(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
   const hiring = (how, faces) => ({
-    pay: how, ticket: HIRE[how].ticket, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: shopFrom,
+    pay: how, ticket: HIRE[how].ticket, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: hireFrom,
     cost: (count) => staff.hireCost(collection.drawPrice(getSave(), data), count, how),
     act: (count) => { const res = on.hireStaff(count, how); return res.ok ? { ...res, gifts: res.list } : res; },
     tile: (one) => (one.kind ? KINDS.bag.tile(one) : person(one)),
@@ -52,9 +51,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
       inside: () => (FESTS_SHOWN ? [clay('score'), giftIcon('jokerS'), lookPart(plus.fests.FEST.look), giftIcon('jokerA'), pieceIcon('wok'), clay('coin')] : [clay('coin'), pieceIcon('wok'), pieceIcon('outfit'), lookPart('enamel'), lookPart('apron')]),
       closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
       pay: 'ticket', ticket: BAG.ticket, cost: (count) => count,
-      free: () => collection.bagOpen(getSave(), data) && daily.openingState(getSave(), data, on.now()).ready && daily.OPENING.bags,
-      sure: () => { const { ready, left } = daily.openingState(getSave(), data, on.now()); const near = collection.gearNear(getSave(), (slot) => plus.hero.gearState(getSave(), slot).next?.ready); return [near && till(pieceIcon(near.slot), near.missing), !ready && left > 0 && [t`明天再送 ${daily.OPENING.bags} 个`]].filter(Boolean); },
-      act: (count) => on.openBags(count), actFree: () => on.takeOpening(),
+      sure: () => { const near = collection.gearNear(getSave(), (slot) => plus.hero.gearState(getSave(), slot).next?.ready); return [near && till(pieceIcon(near.slot), near.missing)].filter(Boolean); },
+      act: (count) => on.openBags(count),
       tile(gift) {
         switch (gift.kind) {
           case 'coins': return { icon: clay('coin'), name: `+${big(gift.amount)}`, prize: gift.size === BAG.coinSizes.length - 1 ? 2 : 0 };
@@ -170,10 +168,10 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     ];
     wait(0);
   }
-  function draw(kind, count, tapped, free = false) {
+  function draw(kind, count, tapped) {
     if (busy() || performance.now() - overAt < GUARD_MS || inHurry()) return;
-    const rule = KINDS[kind], res = free ? rule.actFree() : rule.act(count);      // stored, and this page redrawn, when it returns
-    if (res?.ok) { play(kind, free ? MANY : count, res.gifts, { fest: res.fest, score: !free && kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
+    const rule = KINDS[kind], res = rule.act(count);      // stored, and this page redrawn, when it returns
+    if (res?.ok) { play(kind, count, res.gifts, { fest: res.fest, score: kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
     sfx('error');
     shake(tapped);
     if (res?.reason === 'coins') toast(t`金币不够，还差 ${big(res.missing)}`);
@@ -188,17 +186,17 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }, { capture: true });
 
   /* --------------------------------------------------------------- the rows */
-  function drawButton(kind, count, look, free = false) {
-    const rule = KINDS[kind], ticket = !free && byTicket(kind, count), price = free || ticket ? 0 : rule.cost(count), button = h('button', { class: `nt-btn ${look} tk-on` + (!free && short(kind, count, price) ? ' is-off' : ''), type: 'button', 'aria-label': free ? t`${rule.name}，免费抽 ${count} 个` : ticket ? t`${rule.name}，抽 ${count} 个，用 ${count} 张券` : inGems(kind) ? t`${rule.name}，抽 ${count} 个，${price} 钻石` : t`${rule.name}，抽 ${count} 个，${price} 金币`, onclick: () => draw(kind, count, button, free) },
-      h('b', null, t`抽 ${count}`), free ? h('span', { class: 'nd-free' }, t('免费')) : ticket ? h('span', { class: 'nd-ticket' }, stockIcon(rule.ticket), count) : h('span', null, coin(kind), big(price)));
+  function drawButton(kind, count, look) {
+    const rule = KINDS[kind], ticket = byTicket(kind, count), price = ticket ? 0 : rule.cost(count), button = h('button', { class: `nt-btn ${look} tk-on` + (short(kind, count, price) ? ' is-off' : ''), type: 'button', 'aria-label': ticket ? t`${rule.name}，抽 ${count} 个，用 ${count} 张券` : inGems(kind) ? t`${rule.name}，抽 ${count} 个，${price} 钻石` : t`${rule.name}，抽 ${count} 个，${price} 金币`, onclick: () => draw(kind, count, button) },
+      h('b', null, t`抽 ${count}`), ticket ? h('span', { class: 'nd-ticket' }, stockIcon(rule.ticket), count) : h('span', null, coin(kind), big(price)));
     return button;
   }
   function kindRow(kind) {
-    const rule = KINDS[kind], closed = rule.closed(), free = !closed && rule.free?.(), sure = closed ? [] : rule.sure?.() ?? [];
+    const rule = KINDS[kind], closed = rule.closed(), sure = closed ? [] : rule.sure?.() ?? [];
     return h('li', { class: `nt-card nd-row is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('i', { class: 'nd-row__pic' }, rule.picture()),
       h('div', null, h('h2', null, rule.name, rule.most !== undefined && h('small', { class: 'nd-most' }, t('最高'), letter(rule.most)), rule.ticket && staff.stockOf(getSave(), rule.ticket) > 0 && h('small', { class: 'nd-have' }, stockIcon(rule.ticket), big(staff.stockOf(getSave(), rule.ticket)))), h('div', { class: 'nd-inside' }, rule.inside().map((one) => h('i', null, one))),
         sure.length > 0 && h('p', { class: 'nd-sure' }, sure.map((part) => h('span', null, part)))),
-      h('div', { class: 'nd-row__go' }, closed ? h('p', { class: 'nd-when' }, glyph('lock'), closed) : [drawButton(kind, 1, ''), free ? drawButton(kind, free, 'is-red', true) : drawButton(kind, MANY, 'is-gold')]));
+      h('div', { class: 'nd-row__go' }, closed ? h('p', { class: 'nd-when' }, glyph('lock'), closed) : [drawButton(kind, 1, ''), drawButton(kind, MANY, 'is-gold')]));
   }
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }

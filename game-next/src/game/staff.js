@@ -191,7 +191,9 @@ export function legendPowers(save) {
 export const HIRE_FROM = 'hawker-25';
 /** Whether he can hire people and has the page 员工: from that level on (before there is a shop to mind they go out for 外卖 and on errands). */
 export const hireOpen = (save) => (save.stars[HIRE_FROM] ?? 0) > 0 || Object.keys(save.shops).length > 0 || save.settings.unlockAll === true;
-export const HIRE = { most: 99, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
+// 燕窝 have to keep up with the B who come: about a tenth of what is drawn, and six of them with five 燕窝 make an A. With too few of them the house
+// fills with B and nobody can be drawn any more (tools/freeplayer.cjs shows `people`): some five a day from the errand, the chest of the week and 招聘节.
+export const HIRE = { most: 150, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
 const STAR = 4;
 /** How many draws for 钻石 are left until then: { star, look }. */
 export const sureIn = (save) => Object.fromEntries(Object.entries(HIRE.gems.sure).map(([what, most]) => [what, most - save.staff.drawn[what]]));
@@ -500,7 +502,7 @@ export const ERRANDS = [
   { id: 'learn', name: '找老师傅讨教', hours: 8, gives: [['shards', 3]] },
   { id: 'delivery', name: '帮忙送外卖', hours: 2, gives: [['stamina', 10]] },
   { id: 'bazaar', name: '去夜市淘货', hours: 8, gives: [['neon', 1], ['tile', 1]] },
-  { id: 'nest', name: '去燕屋采燕窝', hours: 8, gives: [['nest', 2]] },
+  { id: 'nest', name: '去燕屋采燕窝', hours: 8, gives: [['nest', 8]] },
 ];
 export const ERRANDS_A_DAY = 3;
 // The coins of an errand are counted in draws (`bag`: the price of one now, collection.js drawPrice), so that they keep their worth.

@@ -18,8 +18,8 @@ export const DISH = {
   teh: { kind: 'life', does: 'fast', per: 0.01 }, toast: { kind: 'life', does: 'money', per: 0.01 }, friedrice: { kind: 'life', does: 'wait', per: 0.001 },
   yeesang: { kind: 'life', does: 'tip', per: 0.002 }, bbqpork: { kind: 'life', does: 'shop', per: 0.001 }, roastcombo: { kind: 'life', does: 'xp', per: 0.001 },
 };
-/** What a level more gives: to the price in the shop, and to the attack in 外卖. */
-export const PRICE_STEP = 0.006, HIT_STEP = 0.01;
+/** What a level more gives: to the price in the shop, a share; to its 攻击力 in 外卖 (strength.js), which is 100 without anything: 120 at the top. */
+export const PRICE_STEP = 0.006, HIT_STEP = 2.2;
 /** 菜谱总等级: all dishes together; with every so many levels all shops earn a little more. */
 export const TOGETHER = { every: 50, income: 0.005 };
 
@@ -64,10 +64,10 @@ export function cardsFor(save, id, count, data) {
   return kinds.map((ingredient) => ({ kind: 'card', ingredient, count: each }));
 }
 /** What the colours are worth (BRINGS says it in words): for a dish that fights, and how much more an aid or a dish of the kitchen gives. */
-export const COLOUR = { crit: 0.03, lure: 1.35, hit: 0.05, aid: [1, 1.05, 1.1, 1.15, 1.25], life: [1, 1.05, 1.1, 1.1, 1.25], tip: 0.03 };
+export const COLOUR = { crit: 0.03, lure: 1.35, hit: 12, aid: [1, 1.05, 1.1, 1.15, 1.25], life: [1, 1.05, 1.1, 1.1, 1.25], tip: 0.03 };
 export const GREEN = 1, BLUE = 2, PURPLE = 3, GOLD = 4;
 export const priceShare = (level) => (level - 1) * PRICE_STEP;
-export const hitShare = (level) => (level - 1) * HIT_STEP + (colourOf(level) >= PURPLE ? COLOUR.hit : 0);
+export const hitPoints = (level) => (level - 1) * HIT_STEP + (colourOf(level) >= PURPLE ? COLOUR.hit : 0);
 /** What an aid or a dish of the kitchen gives at this level, as a share, with what its colour adds. */
 export const aidShare = (id, level) => (DISH[id].per ?? 0) * (DISH[id].per >= 0.01 ? level - 1 : level) * COLOUR[DISH[id].kind][colourOf(level)];
 /** 菜谱总等级: the levels of all he has learned. */
@@ -117,13 +117,13 @@ const DOES = {
 /** { where, what, now, next } of the second line of a dish. */
 export function gainOf(id, level) {
   const { kind, does } = DISH[id], next = Math.min(TOP, level + 1);
-  if (kind === 'attack') return { where: t('外卖'), what: t('攻击'), now: '+' + percent(hitShare(level)), next: '+' + percent(hitShare(next)) };
+  if (kind === 'attack') return { where: t('外卖'), what: t('攻击力'), now: '+' + Math.round(hitPoints(level)), next: '+' + Math.round(hitPoints(next)) };
   const [where, what] = DOES[does]();
   return { where, what, now: '+' + percent(aidShare(id, level)), next: '+' + percent(aidShare(id, next)) };
 }
 /** What the colours bring, one sentence each, from green on. */
 export const BRINGS = {
-  attack: () => [t('暴击率 +3%'), t('三选一更常出现'), t('自己的特效，攻击再 +5%'), t('一上场就带一张「变化」卡')],
+  attack: () => [t('暴击率 +3%'), t('三选一更常出现'), t`自己的特效，攻击力 +${COLOUR.hit}`, t('一上场就带一张「变化」卡')],
   aid: () => [t('效果 +5%'), t('效果 +10%'), t('自己的特效，效果 +15%'), t('效果 +25%')],
   life: () => [t('效果 +5%'), t('效果 +10%'), t('客人多给小费 +3%'), t('效果 +25%')],
 };

@@ -10,7 +10,7 @@ import { packetIcon } from './skillicons.js';
 import { BOSSES } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
 import { levelNumber } from '../game/growth.js';
-import { upgradesOn } from '../game/save.js';
+import { upgradesOn, nextStep } from '../game/save.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES } from '../game/growth.js';
 import { t } from '../lang/lang.js';
@@ -87,7 +87,7 @@ export function createBill(ctx, of) {
 
   /* ------------------------------------------------- one thing that helps */
   function tipRow({ stageId, bought = false }) {
-    const save = getSave(), one = upgradesOn(save, stageId, data).map((up) => ({ ...up, next: up.levels[save.upgrades[stageId]?.[up.id] ?? 0] })).find(({ next }) => next && next.cost <= save.coins);
+    const save = getSave(), one = upgradesOn(save, stageId, data).map((up) => ({ ...up, next: nextStep(save, stageId, up, data) })).find(({ next }) => next?.open && !next.spare && next.cost <= save.coins);
     if (bought) return h('div', { class: 'nx-tip is-done' }, h('span', null, t('升级好了')), h('u', null, glyph('check')));
     return one ? h('div', { class: 'nx-tip' }, pic('kitchen', null), h('span', null, t`${one.name}可以升级`), btn(String(one.next.cost), { kind: 'gold', icon: 'coin', name: t`升级「${one.name}」，${one.next.cost} 金币`, go: () => { tip.bought = true; on.buy(stageId, one.id); } })) : null;
   }

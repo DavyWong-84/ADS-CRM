@@ -10,14 +10,14 @@ import { shopsOpen } from './business.js';
 const STAR = 3;                                                  // staff.js GRADES: A 级
 export const SKILL_BOX = 5;                                      // shards of one skill in a 技能随机宝箱
 /** What a 随机宝箱 holds: one of these. coins and bags as in daily.js; nest only once a venue trades. */
-export const BOX = [{ weight: 35, gems: 200 }, { weight: 30, coins: 12 }, { weight: 20, bag: 20 }, { weight: 15, nest: 5 }];
+export const BOX = [{ weight: 35, gems: 200 }, { weight: 30, coins: 12 }, { weight: 20, bag: 20 }, { weight: 15, nest: 10 }];
 
 // after: minutes. Besides the rewards of daily.js: sweeps (扫荡卡), trials (VIP 8 小时卡), skillBox (技能随机宝箱),
 // hire (one of the staff, drawn as in 招聘), star (one of grade A), box (随机宝箱).
 export const PARTS = [
-  { after: 15, gifts: [{ coins: 1 }, { stamina: 30 }, { gems: 20 }, { sweeps: 3 }] },
-  { after: 30, gifts: [{ bag: 5 }, { stamina: 60 }, { skillBox: 1 }, { coins: 5 }, { sweeps: 3, gems: 40 }, { skillBox: 2 }] },
-  { after: 60, gifts: [{ trials: 1 }, { stamina: 120 }, { bag: 10 }, { gems: 100 }, { skillBox: 3 }, { sweeps: 5 }, { hire: 3 }, { star: 1, box: 1 }] },
+  { after: 15, gifts: [{ coins: 1 }, { stamina: 30 }, { gems: 100 }, { sweeps: 3 }] },
+  { after: 30, gifts: [{ bag: 5 }, { stamina: 60 }, { skillBox: 1 }, { coins: 5 }, { sweeps: 3, gems: 150 }, { skillBox: 2 }] },
+  { after: 60, gifts: [{ trials: 1 }, { stamina: 120 }, { bag: 10 }, { gems: 200 }, { skillBox: 3 }, { sweeps: 5 }, { hire: 3 }, { star: 1, box: 1 }] },
 ];
 export const PRESENTS = PARTS.flatMap(({ after, gifts }) => gifts.map((gift) => ({ after, ...gift })));
 
@@ -51,7 +51,7 @@ export function takeStarter(save, data, now, random) {
   got.push(...staff.map(({ grade, face }) => ({ kind: 'staff', grade, face, count: 1 })));
   // the house is full: 钻石 instead of whoever could not come
   const missed = hire + star - staff.length;
-  if (missed) got.push(...giveReward(save, data, now, random, { gems: missed * (star ? 300 : 20) }));
+  if (missed) got.push(...giveReward(save, data, now, random, { gems: missed * (star ? 300 : 100) }));
   for (let i = 0; i < box; i++) {
     const { weight, ...inside } = byWeight(BOX.filter(({ nest }) => !nest || shopsOpen(save, data).length > 0), random);
     got.push(...giveReward(save, data, now, random, inside));

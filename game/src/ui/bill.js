@@ -10,7 +10,7 @@ import { packetIcon } from './skillicons.js';
 import { BOSSES } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
 import { levelNumber } from '../game/growth.js';
-import { upgradesOn } from '../game/save.js';
+import { upgradesOn, nextStep } from '../game/save.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES } from '../game/growth.js';
 import { t } from '../lang/lang.js';
@@ -83,11 +83,11 @@ export function createBill(ctx, of) {
   /** A page of 阿嬷's recipe book (game/grandma.js). */
   const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
-  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`))];
+  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
 
   /* ------------------------------------------------- one thing that helps */
   function tipRow({ stageId, bought = false }) {
-    const save = getSave(), one = upgradesOn(save, stageId, data).map((up) => ({ ...up, next: up.levels[save.upgrades[stageId]?.[up.id] ?? 0] })).find(({ next }) => next && next.cost <= save.coins);
+    const save = getSave(), one = upgradesOn(save, stageId, data).map((up) => ({ ...up, next: nextStep(save, stageId, up, data) })).find(({ next }) => next?.open && !next.spare && next.cost <= save.coins);
     if (bought) return h('div', { class: 'nx-tip is-done' }, h('span', null, t('升级好了')), h('u', null, glyph('check')));
     return one ? h('div', { class: 'nx-tip' }, pic('kitchen', null), h('span', null, t`${one.name}可以升级`), btn(String(one.next.cost), { kind: 'gold', icon: 'coin', name: t`升级「${one.name}」，${one.next.cost} 金币`, go: () => { tip.bought = true; on.buy(stageId, one.id); } })) : null;
   }
@@ -116,7 +116,9 @@ export function createBill(ctx, of) {
     const { stageId, stage, index } = stageOfLevel(data, level.id), nextLevel = stage.levels[index + 1], nextVenue = of.stageIds[of.stageIds.indexOf(stageId) + 1];
     of.played(stageId);
     const passed = run.stars >= 1 || of.starsOf(level.id) >= 1, gate = nextLevel && passed ? levelGate(getSave(), data, stageId, index + 1) : 0, canGoOn = nextLevel && passed && !gate, moveOn = !nextLevel && nextVenue && of.accessOf(nextVenue).open ? nextVenue : null, goal = level.stars[run.stars];
-    const onward = canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
+    // after the very first level he sees the page of the house for the first time
+    const first = canGoOn && stageId === of.stageIds[0] && index === 0 && Object.values(getSave().stars).filter((n) => n > 0).length === 1;
+    const onward = first ? { label: t('回主页'), go: () => on.toHome() } : canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
     // the shop has grown into the next one: he sees that first
     const go = news?.grown ? () => show('reward', { news: { decor: null, grown: news.grown }, onward: { ...onward, map: () => on.toMap() } }) : onward.go;
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,

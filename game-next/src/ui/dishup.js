@@ -74,6 +74,6 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
     h('p', { class: 'ns-one__gift' }, BRINGS[DISH[id].kind]()[colour - 1]), btn(t('好了'), { kind: 'red', cls: 'is-big', go: close })), { wide: 310 });
   const cheer = (el) => requestAnimationFrame(() => sparks(el, el.querySelector('.nk-uborn .nk-uplate') ?? el.querySelector('.nk-uone .nk-uplate'), ['#FFC832', '#FFF4DC', '#E85630'], 2));
   const about = () => [h('p', null, t('每道菜自己升级，最高 50 级，每 10 级换一个颜色。升级用它自己的食材卡和金币，食材卡只有大客人会留下。')),
-    h('ul', null, [[t('战斗攻击'), t('外卖里会打的菜：攻击一直加。')], [t('战斗辅助'), t('帮外卖的菜：学会了就有用，不用上场。')], [t('生活·煮菜'), t('帮全部店：客人多等、小费、收入、经验。')]].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))))];
+    h('ul', null, [[t('战斗攻击'), t('外卖里会打的菜：攻击力一直加。最高的 5 道菜，也加店的防御和信誉。')], [t('战斗辅助'), t('帮外卖的菜：学会了就有用，不用上场。')], [t('生活·煮菜'), t('帮全部店：客人多等、小费、收入、经验。')]].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))))];
   return { list, one, turned, cheer, about, waiting, plate, kinds: KINDS.map(({ id }) => id) };
 }

@@ -23,7 +23,7 @@ const EMBLEMS = {
 const emblem = (id) => { const box = h('span', { class: 'nv-emblem', 'aria-hidden': 'true' }); box.innerHTML = `<svg viewBox="0 0 96 94">${EMBLEMS[id]}</svg>`; return box; };
 
 /** @param {object} ctx  see createMenus (menus.js) */
-export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx }) {
+export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx, adKey }) {
   const { RAGE, rageOf } = plus.guardData, share = (part) => `${Math.round(part * 100)}%`;
   const rules = plus.pass, { STAMINA } = plus.daily, { SWAP } = plus.gems;
   const ticket = () => h('img', { src: 'assets/guard/ticket.webp', alt: '', draggable: 'false' });
@@ -69,7 +69,7 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
     if (!rules.offered(save, data) && !save.sweeps) return null;
     const { has, ready, left, times, cards } = rules.sweepState(save, data, on.now(), level);
     if (!ready) return null;
-    if (!left) return level.boss ? null : h('div', { class: 'nv-sweeps' }, h('span', { class: 'nv-spent' }, t('今天扫完了，明天再来')));
+    if (!left) return level.boss ? null : h('div', { class: 'nv-sweeps' }, adKey('sweep', { what: level.id, give: `+${plus.ads.ADS.sweeps}`, wide: true, then: () => refresh(level, host, redraw) }) ?? h('span', { class: 'nv-spent' }, t('今天扫完了，明天再来')));
     const many = has && times > 1 ? times : Math.max(1, Math.min(left, rules.SWEEP.many));
     const one = (count) => btn([!has && h('span', { class: 'nv-lock' }, glyph('lock')), t`扫 ${count} 次`, pic('drum', null), h('small', null, String(STAMINA.level * count))], { off: has && count > times && 'soft', name: has ? null : t`扫 ${count} 次` + t('，') + t('终身卡'), go: () => go(level, count, host, false, redraw) });
     const withCard = () => btn([t`扫 ${1} 次`, pic(sweepIcon(), null), h('small', null, `×${cards}`)], { name: t('用一张扫荡卡'), go: () => go(level, 1, host, true, redraw) });

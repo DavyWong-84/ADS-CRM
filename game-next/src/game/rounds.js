@@ -1,7 +1,7 @@
 // The levels of a venue after its tenth, all made from that one. Every one has a theme (who comes, how they
 // order) and its own dishes; how hard it is follows from its place (balance.js laterLevel). Its name and what
 // happens in it: story.js. The stars are measured by the robot players and written into the venue's tables.
-import { laterLevel, CHAPTER, SECRET } from './balance.js';
+import { laterLevel, CHAPTER, SECRET, TOOLS, toolSteps } from './balance.js';
 
 // What a theme changes: shares of the numbers laterLevel gives, and who comes.
 export const THEMES = {
@@ -40,11 +40,34 @@ export function laterLevels(stageId, first, rows) {
   });
 }
 
+const tidy = (coins) => { const step = coins < 100 ? 5 : coins < 1000 ? 10 : 50; return Math.max(10, Math.round(coins / step) * step); };
+
+/**
+ * The tools of a venue with all their steps: [{ id, name, desc, levels: [{ cost, from?, effect }] }], 祖传秘方 the last of them.
+ * from: the level a step is on sale from. Of a tool there is given
+ *   grows: { cookMul: 0.72 }    what all its steps come to together, multiplied up
+ *   each: { feverTime: 0.5 }    or what every step adds; steps: how many, when they are not as many as balance.js TOOLS says
+ *   levels                      or every step by hand, with `at`: the share of the way (0 to 1) it is on sale from
+ */
+export function venueTools(stageId, levels, tools) {
+  const last = Math.round(levels.length * TOOLS.end) - 1, pace = TOOLS.pace[stageId] ?? levels[CHAPTER - 1].stars[2];
+  const costAt = (index) => tidy(TOOLS.cost * pace * (0.2 + (1.6 * index) / levels.length));
+  const step = (index, cost, effect, more) => ({ cost, ...(index > 0 && { from: levels[index].id }), effect, ...more });
+  const made = tools.map(({ grows, each, steps, levels: own, ...tool }, i) => {
+    if (own) return { ...tool, levels: own.map(({ at = 0, cost, effect, ...more }) => { const index = Math.round(at * levels.length); return step(index, cost ?? costAt(index), effect, more); }) };
+    const n = steps ?? toolSteps(stageId), room = last - tools.length + 1;
+    const effect = each ?? Object.fromEntries(Object.entries(grows).map(([key, all]) => [key, all ** (1 / n)]));
+    // the tools come one level after the other, and so do their steps
+    return { ...tool, levels: Array.from({ length: n }, (_, k) => { const index = i + Math.round(room * (k / (n - 1)) ** TOOLS.bend); return step(index, costAt(index), effect); }) };
+  });
+  return [...made, houseSecret(stageId, levels, last)];
+}
+
 /** 祖传秘方 of a venue (balance.js SECRET), on sale once its tenth level is passed. */
-export function houseSecret(stageId, levels) {
+function houseSecret(stageId, levels, last) {
   const first = SECRET.first[stageId] ?? levels[CHAPTER - 1].stars[2] * SECRET.cost;
   return {
-    id: 'secret', name: '祖传秘方', desc: '全部菜都更好吃，也卖得更贵', from: levels[CHAPTER].id,
-    levels: Array.from({ length: SECRET.steps }, (_, i) => ({ cost: Math.round((first * (1 + SECRET.more * i)) / 10) * 10, effect: { priceMul: SECRET.share } })),
+    id: 'secret', name: '祖传秘方', desc: '全部菜都更好吃，也卖得更贵',
+    levels: Array.from({ length: SECRET.steps }, (_, i) => ({ cost: Math.round((first * (1 + SECRET.more * i)) / 10) * 10, from: levels[CHAPTER + Math.round(((last - CHAPTER) * i) / (SECRET.steps - 1))].id, effect: { priceMul: SECRET.share } })),
   };
 }

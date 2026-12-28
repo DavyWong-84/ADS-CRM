@@ -8,7 +8,8 @@ export const GUARD = {
   name: '外卖守店', stages: 100,
   crowd: 260,                             // on the picture at once, at most
   places: [2, 2, 20], twins: 2,           // on duty: at first, more after every fifth stage, at most; the same person so often at most
-  take: 3, attack: 3, aid: 2,             // 守店技能, dishes that attack and dishes that help: so many are ready for a run; it begins with the 飞饼 alone, the first three cards are the dishes that attack, and each of the others comes on with a card of its own (JOIN)
+  take: 3, slots: [0, 10, 20],            // skills of the staff that go along: one at first, one more after the big boss of the 10th and of the 20th stage
+  attack: 3, aid: 2,             // 守店技能, dishes that attack and dishes that help: so many are ready for a run; it begins with the 飞饼 alone, the first three cards are the dishes that attack, and each of the others comes on with a card of its own (JOIN)
   needs: 3,                               // it opens when the player has learned so many dishes that attack
   focus: [5, 10],                         // with so many cards of one dish three strong ones for it alone come up besides (EVOLVES); there are more cards after the last one
   combo: { fast: 50, slow: 100, twice: 150, boom: 200 }, boom: 7,      // 连击: what so many without a late order bring; the last one again and again, for so many seconds
@@ -20,10 +21,14 @@ export const GUARD = {
 /* ---------------------------------------------------------------- stages */
 
 const block = (n) => Math.ceil(n / 10);
+/** At the door: whoever gets there does not go away by himself, he knocks: the first time after so many seconds, then again and again; show: how long it is seen. */
+export const KNOCK = { first: 0.9, every: 3, show: 0.3 };
 /** 回合: so many heaps of orders, one after the other; the next one comes when this one is done, whatever the clock says (about 20 seconds). */
 export const roundsAt = (n) => (n <= 10 ? 8 : n <= 20 ? 12 : n < 30 ? 15 : 20);
 /** The levels of a run, each with a card: about one a round. */
 export const levelsAt = (n) => ({ 8: 11, 12: 14, 15: 17, 20: 20 })[roundsAt(n)];
+/** So many skills go along for whoever has got through `passed` stages. */
+export const takesAt = (passed) => GUARD.slots.filter((at) => passed >= at).length;
 export const placesAt = (passed) => Math.min(GUARD.places[2], GUARD.places[0] + GUARD.places[1] * Math.floor(passed / 5));
 /** The venues whose dishes an ordinary player has by then (tools/guardfit.cjs). */
 export const venueAt = (n) => (n <= 5 ? 1 : n <= 20 ? 2 : 3);
@@ -57,8 +62,8 @@ export const KINDS = {
   mender: { name: '补料单', text: '旁边的单会回血，先送它', mends: 0.07, life: 2.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
   cool: { name: '冰柜单', text: '变慢、晕眩、推开都没用', cool: true, life: 1.3, pace: 1.05, size: 1.1, late: 1, pays: 1, exp: 1 },
   blink: { name: '闪现单', text: '一打到就往前闪', blinks: 3.2, life: 1.5, pace: 1, size: 1.05, late: 1, pays: 1, exp: 1 },
-  tin: { name: '铁罐单', text: '一下最多掉两成血', skin: 0.2, life: 1.5, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
-  angry: { name: '差评单', text: '越打越快，进门扣三倍', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
+  tin: { name: '铁罐单', text: '一下最多掉一半血', skin: 0.5, life: 1.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
+  angry: { name: '差评单', text: '越打越快，打店三倍痛', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
   group: { name: '团购', text: '送到后变三只', life: 2, pace: 0.9, size: 1.35, late: 2, pays: 2, exp: 2 },
   mini: { name: '团购', life: 0.45, pace: 1.15, size: 0.8, late: 0.5, pays: 1, exp: 0 },
   urge: { name: '催单包', text: '旁边的都变快', life: 2.4, pace: 1, size: 1.2, late: 1.5, pays: 2, exp: 2 },
@@ -73,7 +78,7 @@ export const KINDS = {
  * No two stages have the same orders: of the kinds that have come so far some take part, others in the next stage, a new one in
  * its first three stages always. The first of the list comes most. part: how common a kind is beside the others.
  */
-const PART = { hurry: 1, double: 0.4, wrap: 0.9, hop: 0.9, mender: 0.22, group: 0.4, cool: 0.8, urge: 0.2, blink: 0.8, veil: 0.9, tin: 0.5, angry: 0.3 };
+const PART = { hurry: 1, double: 0.4, wrap: 0.9, hop: 0.9, mender: 0.22, group: 0.4, cool: 0.8, urge: 0.2, blink: 0.8, veil: 0.9, tin: 0.25, angry: 0.3 };
 export const kindsAt = (n) => {
   const open = Object.keys(PART).filter((id) => n >= OPENS[id]).sort((a, b) => OPENS[a] - OPENS[b]), many = Math.min(open.length, n < 20 ? 2 : n < 40 ? 3 : n < 70 ? 4 : 5), out = [];
   if (open.length && n - OPENS[open.at(-1)] < 3) out.push(open.at(-1));
@@ -134,6 +139,7 @@ export const BOSS = {
   every: 7, warn: 2.6, hits: 3, falls: 3.4,       // seconds between two of its tricks; to point at it in time; so many hits break it off; seconds it lies on the ground
   life: [2400, 6700], pace: 2.1, stop: 8.4, ring: 5.6,      // what it stands, small and big; steps a second; how near it comes; ring: so near a finger points at it
   miss: [0.08, 0.13], bite: 5, twice: 2.2, crack: 0.12,      // of the usual 信誉, when nobody broke it off; seconds between two bites at the altar; what counts more while it lies there; of its life when it falls
+  fruit: [0.05, 0.08, 0.3], deep: 0.25,           // 榴莲雨: of his life with every shower (S, SS), and in all; what 辣到飞起 can burn off him in all
   held: 3, burnt: 0.15,                           // seconds staff can hold it up in all; of its life that the fire of the staff can take in all (dishes: `most` layers)
 };
 const small = (stage, id, name, skill, does, act, hit, body, hex) => ({ stage, size: 1, id, name, skill, does, act, hit, body, hex }), big = (...rest) => ({ ...small(...rest), size: 2 });
@@ -181,7 +187,7 @@ export const eliteKinds = (n) => (n < 15 ? ['swift'] : n < 45 ? ['swift', 'stout
 
 /** By kind of dish; who is good at it (face, staff.js CREW). */
 export const TYPES = {
-  drink: { name: '饮料点心', good: [8, 1] }, noodle: { name: '粉面饭', good: [11, 7] }, fry: { name: '小炒', good: [0, 2] }, sea: { name: '海鲜', good: [4, 5] }, roast: { name: '烧腊炖品', good: [6, 9] },
+  drink: { name: '饮料点心', good: [8, 1, 3, 13, 16] }, noodle: { name: '粉面饭', good: [11, 7, 14] }, fry: { name: '小炒', good: [0, 2, 15] }, sea: { name: '海鲜', good: [4, 5, 12] }, roast: { name: '烧腊炖品', good: [6, 9, 10, 17] },
 };
 /**
  * 攻击模式: what a dish is for. Each has one and only one, nothing is mixed: 单体 hits one hard; 范围 hits many softly; 暴击 is slow, but
@@ -315,40 +321,41 @@ export const evolvedName = (id, at) => EVOLVES[id][at][0];
 /** By grade, D C B A S (SS and SSS wait for their day). cap: highest level, and the most points in one attribute; base: points to begin with; good: how much faster their kind of dish is. */
 export const RANK = { cap: [20, 35, 50, 70, 100, 100, 100], base: [20, 30, 40, 50, 60, 80, 100], good: [0.03, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15] };
 export const STAR_LIFT = 0.03;           // each star of an S: so much more of all five
+/** An SS: so much more of all five than an S without stars, and with each star of his own; so nobody is weaker than before he rose. The hidden six: that many times as much. */
+export const HIGH_LIFT = { from: 0.15, star: 0.06, hidden: 1.15 };
 export const PER_LEVEL = 4;               // points of his own with every level
 export const LEVEL = { exp: 240, at: 4.72, power: 1.55 };     // exp for level L: exp * (L / at) ^ power
 export const EXP = { post: 10, hours: 12, run: (n) => 60 + 2 * roundsAt(n) };     // an hour in a shop (one from each, for so many hours without a look), a run
 /** What everybody brings along, in tenths: 力量 敏捷 手艺 精力 魅力. Who is not here does not work for 外卖. */
 export const TALENT = {
   0: [3, 2, 3, 1, 1], 1: [1, 2, 2, 1, 4], 2: [3, 3, 1, 2, 1], 4: [1, 1, 3, 4, 1], 5: [1, 2, 3, 1, 3], 6: [4, 2, 1, 2, 1], 7: [1, 3, 3, 1, 2], 8: [2, 4, 1, 1, 2], 9: [1, 4, 1, 3, 1], 11: [4, 1, 1, 3, 1],
+  // only as SS
+  3: [1, 2, 1, 2, 4], 10: [3, 2, 3, 1, 1],
+  // the hidden six (staff.js HIDDEN)
+  12: [3, 1, 1, 1, 4], 13: [1, 1, 1, 4, 3], 14: [3, 1, 4, 1, 1], 15: [1, 1, 4, 1, 3], 16: [4, 1, 1, 3, 1], 17: [4, 1, 3, 1, 1],
 };
-/**
- * What the points of the whole team do for every dish: 力量 its attack (hit) and, like the level of the 头家 below, that every order is done with sooner (push), 敏捷 how fast it cooks, 手艺 what it is best at (guard-run.js skilled), 精力 the 信誉
- * (REP), 魅力 the money. The first points do most.
- */
-/**
- * What the level of the 头家 does here: every order is done with so much sooner. Staff and dishes are full-grown after half a year, his level
- * goes on for a whole one, and the stages are as hard as his level when he is due there (tools/guardfit.cjs, LEVEL). It takes from what an
- * order stands instead of adding to the hits: the numbers on the screen stay in one range.
- */
+/** These two do not work for 外卖 below SS. */
+export const LATE = [3, 10];
+/** What there is without anything (strength.js says what adds to it); least: of the attack of an order that always comes through; cut, crit, hurt, boss: the most that all together can bring. */
+export const FORCE = { hit: 100, guard: 0, trust: 300, least: 0.4, cut: 0.2, crit: 0.25, hurt: 2.5, boss: 0.4 };
+/** What the shop loses by one hit: (attack - guard) less the share `cut`, never less than FORCE.least of the attack. */
+export const bitten = (attack, { guard = 0, cut = 0 } = {}) => Math.max(attack * FORCE.least, (attack - guard) * (1 - cut));
+/** What an ordinary order of a stage hits with; KINDS `late`: so many times that. It goes on rising with every stage there will ever be. */
+export const attackAt = (n) => 10 * n;
 /** 越输越强: every run that is lost on the stage that comes next makes the attacks so much stronger, up to so many times by how many of the two cards (cards.js) he has: none, one, both. Whoever gets through begins anew. */
 export const RAGE = { by: 0.02, most: [10, 15, 20] };
 export const rageOf = (lost = 0, cards = 0) => RAGE.by * Math.min(RAGE.most[cards], lost);
 /** How fast a run can go: the first two for everybody, the third with one of the two cards (cards.js), the last with both. */
 export const SPEEDS = [1, 1.5, 2, 3];
+/** What the level of the 头家 does here: every attack so many times as strong. */
 export const leadOf = (level) => 1.016 ** (level - 1);
-export const teamPowers = ({ strength, agility, craft, charm }) => ({
-  hit: (1 + strength / 60) ** 0.12, push: (1 + strength / 60) ** 0.38,
-  fast: 1 + (0.4 * agility) / (agility + 600),
-  craft: (0.4 * craft) / (craft + 600),
-  price: 1 + (0.25 * charm) / (charm + 600),
-});
-/** 信誉 at the start: energy is that of the whole team, levels those of all shops together. */
-export const REP = { base: 100, energy: 0.1, shop: 2 };
+/** 魅力 of the whole team: what is delivered costs so much more. */
+export const priceOf = (charm) => 1 + (0.25 * charm) / (charm + 600);
 
 /* ---------------------------------------------------------------- skills */
 
-const SHARE = [0.3, 0.38, 0.46, 0.55, 0.66, 0.82, 1], of = (top, digits = 1) => SHARE.map((part) => Number((top * part).toFixed(digits)));     // D C B A S SS SSS: from the top down, so that a new grade never breaks the old bosses
+const SHARE = [0.3, 0.38, 0.46, 0.55, 0.66, 0.86, 1], of = (top, digits = 1) => SHARE.map((part) => Number((top * part).toFixed(digits)));     // D C B A S SS SSS: from the top down, so that a new grade never breaks the old bosses
+const two = (s, ss) => [0, 0, 0, 0, s, ss, ss];           // for those there are only as S and SS
 const secs = (by) => Math.round(by * 10) / 10, parts = (by) => Math.round(by * 100);
 /** 守店技能, by face. They come by themselves. does: guard-run.js; every: seconds; many: orders at once, nearest to the door first; by: how much; good: what pretended hands think of it. */
 export const SKILLS = {
@@ -362,7 +369,36 @@ export const SKILLS = {
   4: { name: '十全大补汤', does: 'heal', kind: '信誉', every: 27, by: of(0.15, 3), good: 4, text: (by) => t`信誉补 ${parts(by)}%` },
   6: { name: '龙火超辣', does: 'fire', kind: 'boss', every: 20, by: of(5), long: 4, good: 6, text: (by) => t`喷火：最挤的一边烧 4 秒，烧 boss 也行` },
   5: { name: '拉着聊天', does: 'chat', kind: 'boss', every: 24, many: [8, 10, 12, 16, 22, 30, 50], by: of(4.5), good: 4, text: (by) => t`拉住 boss 和身边的单 ${secs(by)} 秒` },
+  // the two who come with SS
+  3: { name: '蝴蝶引路', does: 'lure', kind: '推回', every: 22, many: [16, 20, 26, 34, 50, 80, 170], by: of(5), good: 6, text: (by, n) => t`${n} 单掉头走 ${secs(by)} 秒` },
+  10: { name: '虎啸', does: 'howl', kind: '晕眩', every: 23, many: [12, 16, 20, 28, 40, 60, 170], by: of(3.6), good: 6, text: (by, n) => t`${n} 单晕眩 ${secs(by)} 秒，再推远 4 步` },
+  // the hidden six: the whole field, or the big ones, and sooner again than the rest. by and many: S, SS (and SSS)
+  12: { name: '撒钱', does: 'scatter', kind: '晕眩', every: 20, many: two(2, 3), by: two(2.5, 4), good: 9, text: (by, n) => t`全场停下来捡红包 ${secs(by)} 秒，这时每单收 ${n} 倍钱` },
+  13: { name: '黑夜', does: 'night', kind: '晕眩', every: 20, by: two(4, 6), good: 9, text: (by) => t`全场 ${secs(by)} 秒看不到路，互相撞退` },
+  14: { name: '满堂镬气', does: 'hall', kind: '双份', every: 20, by: two(4, 7), good: 9, text: (by) => t`${secs(by)} 秒出菜快一倍，每下都暴击` },
+  15: { name: '火海', does: 'sea', kind: '延时', every: 19, many: two(3, 6), by: two(18, 24), good: 9, text: (by, n) => t`全场烧 ${n} 层，送完传给旁边` },
+  16: { name: '榴莲雨', does: 'durian', kind: 'boss', every: 14, many: two(7, 12), by: two(2, 3), good: 9, text: (by, n) => t`${n} 颗榴莲，大只和 boss 中 ${secs(by)} 倍` },
+  17: { name: '辣到飞起', does: 'whirl', kind: 'boss', every: 18, long: 4, many: two(1, 2), by: two(20, 28), good: 9, text: (by, n) => (n > 1 ? t`喷火转一整圈，boss 一直烧` : t`喷火转半圈，boss 一直烧`) },
 };
+/** HIGH: the grade of an SS; of the skills of an SS one a run at most. */
+export const HIGH = 5;
+/** 拿手菜: what a dish does besides when the SS whose it is goes along, by face. what: guard-run.js; by: as it is there. */
+export const SIGNS = {
+  0: { dish: 'currymee', text: '烧完的单会炸开，烧到旁边', R: 2.6, k: 0.35, most: 3, every: 0.5 },
+  1: { dish: 'cham', text: '中了先冻住 1 秒，再走慢', by: 1 },
+  2: { dish: 'ckt', text: '每第 4 碟必定暴击', by: 4 },
+  3: { dish: 'toast', text: '多赚五成变多赚一倍', by: 1 },
+  4: { dish: 'bkt', text: '补信誉时，把门口的单推远', by: 3, from: 4 },
+  5: { dish: 'ohchien', text: '翻面那一下必定暴击' },
+  6: { dish: 'sambalprawn', text: '一道雷多打 3 单', by: 3 },
+  7: { dish: 'carrotcake', text: '一开始就弹 3 单', by: 3 },
+  8: { dish: 'teh', text: '做菜加快 45% 变 70%', by: 0.7 },
+  9: { dish: 'kangkung', text: '龙卷风散掉时再炸一次', R: 1.4, k: 1.5 },
+  10: { dish: 'wantan', text: '前面后面同时喷', k: 0.4, stay: 0.5 },
+  11: { dish: 'gulurou', text: '滚完裂成两粒，再滚一次', R: 0.75, k: 0.4 },
+};
+/** What his stars add from which an SS has a light of his own (the third star, staff.js HIGH_STARS): his 拿手菜 shows it. */
+export const SHINE = 0.3;
 export const SKILL_KINDS = { 延时: '#2E8BE0', 晕眩: '#D9478F', 推回: '#2F8F6B', 双份: '#E07B1A', 信誉: '#23A05B', boss: '#C23B34' };
 export const REST = 2.5;                  // seconds after a 晕眩 before the same order can be stunned again
 /** A card of somebody who came along makes his skill so much stronger and so much sooner, so often at most. */
@@ -377,7 +413,7 @@ export const FUSIONS = [
   { id: 'woks', faces: [0, 2], name: '双镬爆炒', text: '连出三轮菜，攻击多五成', every: 16, does: 'woks' },
   { id: 'returns', faces: [7, 11], name: '退货大行动', text: '全场推回起点', every: 19, does: 'returns' },
   { id: 'hush', faces: [6, 5], name: '辣到讲不出话', text: 'boss 出不了招，还一直烧', every: 18, does: 'hush' },
-  { id: 'oldname', faces: [4, 9], name: '老字号保障', text: '补信誉，6 秒内超时不扣', every: 22, does: 'oldname' },
+  { id: 'oldname', faces: [4, 9], name: '老字号保障', text: '补信誉，6 秒内店不掉信誉', every: 22, does: 'oldname' },
   { id: 'hell', faces: [0, 6], name: '地狱辣椒', text: '祭坛一圈烧 6 秒', every: 17, does: 'hell' },
 ];
 
@@ -433,9 +469,9 @@ export const JOIN = { odds: 0.65, wait: 1, aid: 0.4 };
  * while they run a hit does only `soft` of its work. Whoever has been slowed, stunned, blinded or blown about, or was hit `hits` times, is out of breath: he walks, and every hit counts in full.
  * So a dish or a skill that holds them back is worth its place in the later stages, and a dish that does aims at them first.
  */
-export const SPRINT = { from: 15, share: [0.12, 0.6], until: 60, r: 14, by: 2, soft: 0.1, hits: 8 };
+export const SPRINT = { from: 11, share: [0.08, 0.6], until: 60, r: 14, by: 2, soft: 0.1, hits: 8 };
 /** 搭配: an order that is frozen, stunned, blinded or caught in a whirl takes so much more from every dish that does not hold them itself. */
-export const HOLDS = ['hold', 'holds'], TOGETHER = 2;
+export const HOLDS = ['hold', 'holds'], TOGETHER = 4;
 export const runnersAt = (n) => (n < SPRINT.from ? 0 : SPRINT.share[0] + (SPRINT.share[1] - SPRINT.share[0]) * Math.min(1, (n - SPRINT.from) / (SPRINT.until - SPRINT.from)));
 /** Cards for the whole shop. */
 export const SHOP = {
@@ -462,7 +498,11 @@ export const FEE_ORDER = Object.keys(FEES);
 /* --------------------------------------------------------------- rewards */
 
 /** The first time a stage is won, and the first time with three stars. */
-export const FIRST = { small: { gems: 30 }, big: { gems: 80 }, three: { gems: 10 }, coins: 1, joker: { 50: 1, 100: 1 } };
+export const FIRST = { small: { gems: 100 }, big: { gems: 200 }, three: { gems: 100 }, coins: 1, joker: { 50: 1, 100: 1 } };
+/** 厨神令 (staff.js RISE) of the big boss of every tenth stage, the first time he is beaten. */
+export const TOKENS = 2;
+/** 辣椒佬 comes by himself when all three are done: the stage of the third big boss, so many 小炒 delivered, so many in a row. */
+export const COMES = { face: 17, stage: 30, fry: 500, best: 30 };
 /**
  * 招聘券 (staff.js HIRE): 普通 with every run, more for one that was won; 高级 by luck, `top` of a run, won or lost, so that a try at a hard stage is worth as much
  * as an easy one again. None of both for whoever closed before `from` of the rounds. And 高级 for sure when a boss is sent home for the first time.
@@ -472,30 +512,36 @@ export const TICKETS = { won: 2, lost: 1, from: 1 / 3, top: 0.1, small: 1, big: 
 /* ---------------------------------------------------------- how hard it is */
 
 /**
- * By stage: power, the 战力 (all attribute points of the team) it is made for; rep, the 信誉 an ordinary player has by then;
+ * By stage, of an ordinary player who gets there: power, the 战力 (all attribute points of the team); might, the 战斗力 the page names (between that of who plays free and of who has both cards, tools/freeplayer.cjs `arrived`); hit, guard, rep, his 攻击力 with that of his best dish, 防御力 and 信誉 (strength.js);
  * tough, how much an order stands; crowd, how many come; rate, coins for one ringgit that is left. Found by tools/guardfit.cjs.
  */
 export const STAGES = {
   power: [130, 140, 150, 160, 170, 280, 390, 500, 600, 700, 825, 950, 1057, 1163, 1270, 1420, 1570, 1720, 1785, 1850, 2030, 2210, 2290, 2370, 2450, 2560, 2670, 2780, 2814, 2848, 2882, 2916, 2950, 3040, 3130, 3237, 3343, 3450, 3590, 3730, 3830, 3930, 4030, 4040, 4050, 4060, 4070, 4080, 4090, 4100, 4110, 4120, 4130, 4140, 4150, 4160, 4170, 4180, 4190, 4200, 4213, 4225, 4238, 4250, 4263, 4275, 4288, 4300, 4313, 4325, 4338, 4350, 4363, 4375, 4388, 4400, 4413, 4425, 4438, 4450, 4558, 4665, 4773, 4880, 4988, 5095, 5203, 5310, 5418, 5525, 5633, 5740, 5848, 5955, 6063, 6170, 6278, 6385, 6493, 6600],
-  rep: [110, 110, 111, 111, 111, 114, 118, 121, 123, 124, 129, 133, 135, 136, 138, 142, 145, 149, 159, 168, 172, 176, 179, 182, 185, 186, 187, 189, 190, 191, 200, 209, 218, 224, 229, 233, 236, 240, 243, 247, 257, 267, 277, 279, 281, 283, 284, 286, 288, 290, 292, 294, 296, 298, 300, 302, 304, 306, 308, 310, 312, 314, 316, 318, 320, 322, 324, 326, 328, 330, 332, 333, 335, 336, 338, 339, 341, 342, 344, 345, 347, 350, 352, 354, 356, 359, 361, 363, 365, 368, 370, 372, 374, 377, 379, 381, 383, 386, 388, 390],
-  tough: [0.038, 0.073, 0.181, 0.386, 0.654, 0.75, 1.2, 1.48, 4.29, 3.75, 2.93, 3.38, 3.52, 4.36, 2.82, 3.42, 3.31, 4.38, 2.22, 2.9, 3.63, 4.09, 6.01, 3.89, 4.37, 4.33, 4.34, 5.61, 3.14, 3.72, 4.65, 3.3, 4.68, 3.92, 6.64, 1.57, 3.92, 7.2, 2.44, 4.85, 6.57, 2.85, 6.66, 4.63, 7.62, 2.49, 5.7, 9.03, 3.51, 5.45, 5.59, 3.63, 9.83, 5.16, 8.69, 3.76, 5.05, 10.7, 3.76, 7.78, 9.86, 3.69, 12.9, 6.62, 12.3, 4.57, 9.13, 10.6, 10.6, 9.87, 9.85, 6.28, 13.5, 8.35, 11.2, 7.01, 8.91, 16.4, 7.85, 12.7, 16, 10.6, 22.9, 11.4, 24.5, 9.06, 12.3, 20.7, 10.6, 13.4, 14.8, 8.48, 28.3, 20.9, 26.7, 8.92, 14.8, 25, 8.05, 3.02],
+  might: [1200, 1300, 1350, 1450, 1500, 1550, 1600, 1650, 1900, 2150, 2400, 2650, 3150, 3750, 4450, 5250, 6100, 7050, 8200, 9500, 10500, 11700, 12900, 14300, 15900, 17800, 19800, 22100, 24400, 26900, 29700, 33000, 35500, 38500, 41500, 45000, 49500, 54000, 59500, 65000, 70000, 76000, 82000, 88500, 96000, 104000, 113000, 122000, 131000, 141000, 151000, 162000, 170000, 179000, 188000, 198000, 209000, 220000, 232000, 245000, 266000, 289000, 315000, 340000, 355000, 370000, 385000, 400000, 415000, 425000, 440000, 455000, 475000, 495000, 515000, 540000, 570000, 600000, 635000, 670000, 690000, 715000, 735000, 760000, 795000, 825000, 865000, 900000, 930000, 960000, 990000, 1020000, 1045000, 1075000, 1100000, 1130000, 1160000, 1195000, 1225000, 1260000],
+  hit: [100, 106, 111, 117, 122, 128, 133, 139, 144, 150, 162, 174, 186, 198, 210, 222, 234, 246, 258, 270, 281, 292, 303, 314, 325, 336, 348, 359, 370, 381, 392, 403, 414, 425, 436, 447, 458, 469, 480, 491, 502, 514, 525, 536, 547, 558, 569, 580, 586, 593, 600, 606, 612, 619, 626, 632, 638, 645, 652, 658, 664, 671, 678, 684, 690, 697, 704, 710, 716, 723, 730, 736, 742, 749, 756, 762, 768, 775, 782, 788, 794, 801, 808, 814, 820, 827, 834, 840, 846, 853, 860, 866, 872, 879, 886, 892, 898, 905, 912, 918],
+  guard: [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 17, 22, 28, 33, 38, 43, 48, 54, 59, 64, 70, 76, 82, 88, 94, 100, 106, 111, 117, 123, 129, 135, 141, 147, 153, 159, 165, 171, 177, 183, 188, 194, 200, 206, 212, 218, 224, 230, 233, 237, 240, 243, 246, 250, 253, 256, 259, 263, 266, 269, 272, 276, 279, 282, 286, 289, 292, 295, 299, 302, 305, 308, 312, 315, 318, 322, 325, 328, 331, 335, 338, 341, 344, 348, 351, 354, 358, 361, 364, 367, 371, 374, 377, 380, 384, 387, 390, 393, 397, 400],
+  rep: [300, 400, 500, 600, 700, 1060, 1420, 1780, 2140, 2500, 3050, 3600, 4150, 4700, 5650, 6600, 7550, 8500, 9450, 10400, 11690, 12980, 14270, 15560, 16850, 18140, 19430, 20720, 22010, 23300, 25083, 26867, 28650, 30433, 32217, 34000, 35783, 37567, 39350, 41133, 42917, 44700, 46483, 48267, 50050, 51833, 53617, 55400, 56373, 57346, 58319, 59292, 60265, 61238, 62212, 63185, 64158, 65131, 66104, 67077, 68050, 69023, 69996, 70969, 71942, 72915, 73888, 74862, 75835, 76808, 77781, 78754, 79727, 80700, 81673, 82646, 83619, 84592, 85565, 86538, 87512, 88485, 89458, 90431, 91404, 92377, 93350, 94323, 95296, 96269, 97242, 98215, 99188, 100162, 101135, 102108, 103081, 104054, 105027, 106000],
+  tough: [0.032, 0.0601, 0.12, 0.201, 0.397, 0.422, 0.474, 0.452, 0.351, 0.297, 0.0729, 0.0733, 0.0819, 0.138, 0.16, 0.254, 0.167, 0.369, 0.265, 0.252, 0.293, 0.439, 0.449, 0.459, 0.483, 0.572, 0.549, 0.664, 0.633, 0.472, 0.635, 0.679, 0.809, 0.741, 0.854, 0.979, 0.914, 1.14, 1.06, 0.777, 1.04, 1.11, 1.32, 1.21, 1.36, 1.51, 1.37, 1.66, 1.52, 1.1, 1.49, 1.61, 1.94, 1.8, 2.07, 2.36, 2.19, 2.73, 2.57, 1.9, 2.57, 2.76, 3.31, 3.04, 3.47, 3.93, 3.63, 4.5, 4.22, 3.1, 4.15, 4.41, 5.24, 4.78, 5.42, 6.09, 5.58, 6.84, 6.36, 4.64, 6.12, 6.43, 7.53, 6.78, 7.57, 8.39, 7.58, 9.18, 8.41, 6.05, 7.97, 8.34, 9.76, 8.76, 9.75, 10.8, 9.72, 11.7, 10.7, 4.62],
   crowd: [0.8, 0.82, 0.83, 0.85, 0.87, 0.88, 0.9, 0.92, 0.93, 0.95, 0.95, 0.96, 0.96, 0.96, 0.97, 0.97, 0.97, 0.98, 0.98, 0.98, 0.99, 0.99, 0.99, 1, 1, 1, 1.01, 1.01, 1.01, 1.02, 1.02, 1.02, 1.03, 1.03, 1.03, 1.04, 1.04, 1.04, 1.05, 1.05, 1.05, 1.05, 1.06, 1.06, 1.06, 1.06, 1.07, 1.07, 1.07, 1.07, 1.08, 1.08, 1.08, 1.08, 1.09, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.11, 1.11, 1.11, 1.11, 1.12, 1.12, 1.12, 1.13, 1.13, 1.13, 1.13, 1.14, 1.14, 1.14, 1.14, 1.15, 1.15, 1.15, 1.15, 1.16, 1.16, 1.16, 1.16, 1.17, 1.17, 1.17, 1.17, 1.18, 1.18, 1.18, 1.18, 1.19, 1.19, 1.19, 1.19, 1.2, 1.2, 1.2],
   rate: [0.107, 0.15, 0.265, 0.236, 0.275, 0.188, 0.357, 0.713, 0.322, 0.354, 0.264, 0.268, 0.759, 0.395, 0.684, 0.307, 0.387, 1.26, 0.338, 0.495, 0.528, 0.361, 1.37, 0.486, 0.612, 0.396, 0.476, 1.36, 0.393, 0.306, 0.365, 0.383, 1.27, 0.459, 0.913, 0.435, 0.482, 1.42, 0.503, 0.655, 0.591, 0.548, 1.85, 0.836, 0.882, 0.651, 0.935, 2.02, 0.773, 0.398, 1.43, 0.826, 1.99, 0.788, 1.37, 0.768, 0.817, 2.28, 0.803, 1.95, 1, 0.912, 2.65, 1.45, 2.11, 0.987, 1.43, 3.32, 0.959, 1.14, 3.36, 0.923, 3.21, 1.21, 2.16, 0.894, 1.22, 2.67, 0.869, 0.831, 2.44, 0.883, 3.04, 1.47, 1.58, 1.03, 1.63, 2.73, 1.03, 1.82, 1.68, 0.923, 2.14, 2.06, 1.96, 0.808, 2.01, 2.13, 0.78, 3.26],
 };
-export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, power: STAGES.power[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+/** What an ordinary player brings to a stage (strength.js strengthOf); for the tools. */
+export const forceAt = (n) => { const { hit, guard, rep } = stageAt(n); return { hit, guard, trust: rep, cut: 0, crit: 0, hurt: 0, boss: 0 }; };
 
 /* ----------------------------------------------------- what a save may hold */
 
 const plainRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value, most = Infinity) => (Number.isFinite(value) && value >= 0 ? Math.min(most, Math.floor(value)) : 0);
-export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} });
+export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} });
 /** save.guard (guard.js) out of what was stored, whatever that is. */
 export function readGuard(raw) {
   const own = freshGuard();
   if (!plainRecord(raw)) return own;
   own.stage = whole(raw.stage, GUARD.stages);
-  for (const key of ['fed', 'best', 'clean', 'bosses']) own[key] = whole(raw[key]);
+  for (const key of ['fed', 'fry', 'best', 'clean', 'bosses']) own[key] = whole(raw[key]);
   own.lost = whole(raw.lost, RAGE.most.at(-1));
+  own.came = whole(raw.came, 1);
   if (plainRecord(raw.stars)) for (const [n, stars] of Object.entries(raw.stars)) if (Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= own.stage && whole(stars, 3) > 0) own.stars[Number(n)] = whole(stars, 3);
   own.take = [...new Set((Array.isArray(raw.take) ? raw.take : []).filter((id) => Number.isInteger(id) && SKILLS[id]))].slice(0, GUARD.take);
   own.menu = [...new Set((Array.isArray(raw.menu) ? raw.menu : []).filter((id) => typeof id === 'string' && Object.hasOwn(FOOD, id)))].slice(0, GUARD.attack + GUARD.aid);

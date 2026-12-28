@@ -7,8 +7,8 @@ import { page, top, pill, coinPill, main, cost, progress, pic } from './neat.js'
 import { personPicture, me, clay, clockText, everySecond } from './lifeparts.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
-import { BAG } from '../game/powers.js';
-import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN } from '../upcoming.js';
+import { BAG, SHARD_DRAW } from '../game/powers.js';
+import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN } from '../upcoming.js';
 import { TOWN, shopPicture } from './townplan.js';
 import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
@@ -84,9 +84,10 @@ export function createHome(ctx) {
     return one;
   }
 
-  // 抽卡, with a lock until the first bag; the dot: the free ones of the day are still there
-  function draws(save, free) {
-    if (collection.bagOpen(save, data)) return side('cards', t('抽卡'), () => show('draw'), free && t('今天的免费福袋还没抽'));
+  // 抽卡, with a lock until the first bag; the dot: there are tickets to draw with
+  const tickets = (save) => [BAG.ticket, SHARD_DRAW.ticket, ...(plus.staff.hireOpen(save) ? Object.values(plus.staff.HIRE).map(({ ticket }) => ticket) : [])].some((id) => plus.staff.stockOf(save, id) > 0);
+  function draws(save) {
+    if (collection.bagOpen(save, data)) return side('cards', t('抽卡'), () => show('draw'), tickets(save) && t('有券可以抽'));
     const { stageId, index } = stageOfLevel(data, BAG.from), one = side('cards', t('抽卡'), () => { sfx('error'); toast(t`「${t('抽卡')}」` + t`第 ${levelNumber(data, stageId, index)} 关开`); });
     one.classList.add('is-shut');
     return one;
@@ -114,7 +115,7 @@ export function createHome(ctx) {
     el,
     render() {
       const save = getSave(), level = nextLevel(), begun = Object.values(save.stars).some((count) => count > 0), who = heroRules.figureOf(save) ?? 'chen', mine = heroRules.heroLevel(save);
-      const opened = daily.openingState(save, data, on.now()), dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
+      const dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
       const offered = plus.pass.offered(save, data);
       const court = COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && side('court', plus.foodcourt.COURT.name, () => show('court'));
       const delivery = DELIVERY_SHOWN && plus.guard.guardShown(save) && side('delivery', plus.guardData.GUARD.name, () => show('delivery'));
@@ -124,11 +125,11 @@ export function createHome(ctx) {
       tickStamina();
       put([
         top(null, { left: [
-          h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
+          h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), begun && MIGHT_SHOWN && h('span', { class: 'nh-might', role: 'img', 'aria-label': t('战斗力') }, clay('might'), h('b', null, plus.might.mightOf(save, data).total.toLocaleString('en-US'))), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
           pill('drum', staminaText, { go: () => show('stamina'), label: t('体力') })],
         right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
         h('div', { class: 'nh-side is-left' }, begun && starter(), begun && LOGIN_SHOWN && !plus.login.loginState(save, on.now()).over && side('login', t('登录送礼'), () => show('login'), plus.login.loginState(save, on.now()).ready && t('有礼物可以拿')), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
-        h('div', { class: 'nh-side is-right' }, begun && draws(save, opened.ready), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),
+        h('div', { class: 'nh-side is-right' }, begun && draws(save), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),
         stage(level),
         h('div', { class: 'nh-go' }, begun && road(level), main(t('开档'), () => show('intro', { level }), { cost: playCost }), !begun && h('i', { class: 'nh-hand' }, glyph('hand'))),
       ], dock('home'));

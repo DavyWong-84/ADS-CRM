@@ -71,6 +71,13 @@ export function createTutorial(script, sim) {
     return allow !== null && allow.kind === kind && allow.id === id;
   }
 
+  /** 「跳过」: the lesson is over, the kitchen is his. */
+  function skip() {
+    index = steps.length;
+    enterStep();
+    sim.state.flags.noActions = false;
+  }
+
   // Called once per frame; the machine needs the frame boundary, not the time.
   function update() {
     ticking = true;
@@ -89,5 +96,8 @@ export function createTutorial(script, sim) {
     onTap,
     allows,
     update,
+    skip,
+    /** More than one bubble that is tapped away: it can be skipped. */
+    long: steps.length > 1,
   };
 }
