@@ -16,6 +16,8 @@ export const CREW_SHOWN = shown('crew', true);
 export const FESTS_SHOWN = shown('fests', true);        // 活动: the three events that take turns (game/fests.js)
 /** 排名 on the page of an event (game/ranks.js): waits for Davy's nod, and for a place on the net where the points of all players meet. */
 export const RANK_SHOWN = shown('rank', false);
+/** The keys of the pages in the order four testers asked for: home, 活动, 大客人, 抽卡. Waits for Davy's nod. */
+export const ORDER_SHOWN = shown('order', false);
 // The batch after 2026.12.28-8, all of it in both builds (Davy: 全部都可以上了).
 /** 菜升级: levels and colours of the dishes in place of the three grades of the ingredients (game/dishup.js). */
 export const DISH_SHOWN = shown('dish', true);
@@ -29,3 +31,5 @@ export const RICH_SHOWN = shown('rich', true);
 /** 战斗力 at the picture on the home page, and all that makes it up on the card behind it (game/might.js); 「战斗力 +N」 when it goes up (ui.js); 建议战斗力 of every stage of 外卖. */
 export const MIGHT_SHOWN = shown('might', true);
 export const SS_SHOWN = shown('ss', true);               // SS 级: the grade above S, and the six hidden people (game/staff.js HIDDEN)
+/** Every page as a game and not as a page of the web: no grey small print; wooden plates, outlined letters, numbers inside their bars (ui/game.css). */
+export const LOOK_SHOWN = shown('look', false);

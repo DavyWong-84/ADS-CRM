@@ -31,8 +31,8 @@
 .np-attr { width: 26px; height: 26px; flex: none; }
 .np-attr__name { min-width: 32px; font-size: 14px; white-space: nowrap; }
 .np-attr__does { flex: 1; min-width: 0; font-size: 12px; color: var(--n-green); font-weight: 700; white-space: nowrap; overflow: hidden; }
-.np-own { font-size: 15px; }
-.np-gear { width: 24px; font-size: 12px; color: var(--n-green); font-weight: 700; margin-left: -4px; }
+.np-own { font-size: 15px; min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
+.np-gear { width: 30px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--n-green); font-weight: 700; margin-left: -4px; }
 .nt .np-add { position: relative; width: 30px; height: 30px; flex: none; border-radius: 10px; background: linear-gradient(var(--n-red), var(--n-red)) center / 12px 3px no-repeat, linear-gradient(var(--n-red), var(--n-red)) center / 3px 12px no-repeat, linear-gradient(#fff, #FBF3E6); box-shadow: 0 0 0 1px #E2D6C1, 0 2.5px 0 var(--n-lip); }
 .np-add::after { content: ''; position: absolute; left: calc(50% - 22px); top: calc(50% - 20px); width: 44px; height: 40px; }
 .np-add:active { translate: 0 2px; }

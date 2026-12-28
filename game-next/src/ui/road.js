@@ -12,6 +12,7 @@ import { bossPic } from './bosspic.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shopPicture } from './townplan.js';
 import { levelGate } from './venues.js';
+import { ORDER_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const PIC = 'assets/road/', WIDE = 900, STEP = 400, SWAY = 200;      // px of the street's picture: its width, from stop to stop, how far the road swings
@@ -106,9 +107,22 @@ export function createRoad(ctx, of) {
   // Those the player has come to: whom they are, the cards they leave, how often they still come today.
   const guestsOf = (stageId) => { const { levels } = data.STAGES[stageId], stage = data.STAGES[stageId]; return bossLevels(stageId).map(([number]) => levels[number - 1]).filter((level) => of.isLevelOpen(stage, levels.indexOf(level))); };
   const list = page('is-over nw-guests');
+  // all of them in one window, venue by venue: swept from here, or visited
+  function guestRows(stageId) {
+    const venues = of.stageIds.filter((id) => of.accessOf(id).open && guestsOf(id).length), id = venues.includes(stageId) ? stageId : venues.at(-1), levels = data.STAGES[id].levels, again = () => { if (!list.el.hidden) guestRows(id); }, host = () => list.el, everybody = venues.flatMap(guestsOf);
+    const all = ctx.sweeps.sweepAll(everybody, host, again);
+    list.put([], null, win(t('大客人'), closeSheet, [venues.length > 1 && chips(venues.map((one) => ({ id: one, name: data.STAGES[one].name })), id, guestRows),
+      h('ul', { class: 'nt-card nt-rows' }, guestsOf(id).reverse().map((level) => {
+        const { left, most } = ctx.plus.guestbook.guestState(getSave(), on.now(), level), number = levelNumber(data, id, levels.indexOf(level));
+        return h('li', { class: left > 0 ? '' : 'is-spent' }, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', { class: 'nw-leaves' }, dropsOf(level, data).slice(0, 4).map((one) => h('i', { role: 'img', 'aria-label': ingredientName(data, one) }, ingredientIcon(data, icons, one))))),
+          left > 0 && left <= most && ctx.sweeps.sweepKey(level, host, again),
+          btn(left > 0 ? number : t('明天'), { kind: left > 0 && 'red', off: left <= 0 && 'soft', name: t`去第 ${number} 关`, go: () => { if (left > 0) show('intro', { level }); else { sfx('error'); toast(t('今天不来了，明天再请')); } } }));
+      }))], { wide: 356, cls: 'nw-all', foot: all, about: () => h('p', null, t('大客人吃得满意，会留下食材卡。每位一天来 3 次。')) }));
+  }
   const guests = {
     el: list.el,
     render({ stageId } = {}) {
+      if (ORDER_SHOWN) { guestRows(stageId); return; }
       list.put([], null, win(t('大客人'), closeSheet, h('ul', { class: 'nt-card nt-rows' }, guestsOf(stageId).reverse().map((level) => {
         const { left, most } = ctx.plus.guestbook.guestState(getSave(), on.now(), level), number = levelNumber(data, stageId, data.STAGES[stageId].levels.indexOf(level));
         return h('li', null, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', null, left <= most ? t`今天还来 ${left} 次` : t('还没请到'))),

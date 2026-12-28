@@ -43,3 +43,5 @@
 .nw-leaves { display: flex; gap: 1px; flex: none; } .nw-leaves i { width: 24px; height: 24px; display: block; } .nw-leaves i > * { width: 100%; height: 100%; object-fit: contain; }
 .nw-guests .nt-btn { min-width: 58px; }
 .nw-tools .nl-who { width: 100%; height: 100%; }
+.nw-all .nt-rows > li { gap: 7px; } .nw-all .nw-leaves { margin-top: 2px; } .nw-all .nv-quick { min-width: 62px; } .nw-all .nt-btn { padding-left: 8px; padding-right: 8px; } .nw-all .is-spent > .nl-who { opacity: .55; } .nw-all .nt-chips { margin-bottom: 8px; }
+.nw-all .nv-lock { position: static; }

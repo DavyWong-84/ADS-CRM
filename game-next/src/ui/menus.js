@@ -67,7 +67,7 @@ export function createMenus(given) {
     },
   };
 
-  const map = createRoad(ctx, { stageIds, starsOf, isLevelOpen, nextIn, accessOf, endless, chestOf: extra.chestOf, knownStage: (stageId) => (mapStageId = knownStage(stageId)) });
+  const map = createRoad({ ...ctx, sweeps: passCard }, { stageIds, starsOf, isLevelOpen, nextIn, accessOf, endless, chestOf: extra.chestOf, knownStage: (stageId) => (mapStageId = knownStage(stageId)) });
   const start = createLevelStart({ ...ctx, sweepRow: passCard.sweepRow });
   const myShop = createMyShop({ ...ctx, stageIds, accessOf, knownStage: () => knownStage(null), isLevelOpen: (level) => { const { stage, index } = stageOfLevel(data, level.id); return isLevelOpen(stage, index); } });
   const result = createBill(ctx, { stageIds, accessOf, starsOf, goTo, played: (stageId) => { mapStageId = stageId; } });

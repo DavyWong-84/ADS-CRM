@@ -1,4 +1,5 @@
 // 邮箱: the letters that wait (game/mail.js), in a window over the page.
+import { LOOK_SHOWN } from '../upcoming.js';
 import { h } from './dom.js';
 import { page, win, btn, pic } from './neat.js';
 import { passIcon, monthIcon, staffIcon } from './lifeicons.js';
@@ -25,7 +26,7 @@ export function createMail({ data, icons, plus, on, getSave, closeSheet, show, s
   function letterRow({ id, day, stamina, gems, coins, nest, place, fest, gifts = [] }) {
     const [, m, d] = day.split('-').map(Number), [icon, name] = KINDS[id] ?? KINDS.over;
     const inside = gifts.length ? [['gift', `×${gifts.length + (coins > 0) + (stamina > 0)}`]] : [gems && ['gem', String(gems)], coins && ['coin', big(coins)], stamina && ['drum', String(stamina)], nest && ['e_nest', String(nest)]].filter(Boolean);
-    return h('li', null, h('i', { class: 'nt-pic' }, icon()), h('div', { class: 'nt-text' }, h('b', null, place ? t`${plus.fests.FESTS[fest].name}第 ${place} 名` : name), h('span', null, t`${m} 月 ${d} 日`)), h('span', { class: 'nm-in' }, inside.map(([picture, much]) => h('b', null, pic(picture, null), much))));
+    return h('li', null, h('i', { class: 'nt-pic' }, icon()), h('div', { class: 'nt-text' }, h('b', null, place ? t`${plus.fests.FESTS[fest].name}第 ${place} 名` : name), !LOOK_SHOWN && h('span', null, t`${m} 月 ${d} 日`)), h('span', { class: 'nm-in' }, inside.map(([picture, much]) => h('b', null, pic(picture, null), much))));
   }
   function render() {
     if (el.hidden) got = null;

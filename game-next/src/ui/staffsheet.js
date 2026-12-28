@@ -2,10 +2,10 @@
 // (everybody, best first, the same ones on one pile), and what can rise. An empty place is a 「+」: a tap asks who; a tap on
 // somebody shows what he is good for and where he can go. One tap sends him, both ways round.
 import { h, glyph, prefersLessMotion } from './dom.js';
-import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain, sparks, goBack, cost as costTag } from './neat.js';
+import { page, top, coinPill, btn, main, win, heading, progress, chips, face, plus as emptySeat, letter, info, pic, explain, sparks, goBack, cost as costTag } from './neat.js';
 import { staffIcon, staffLarge, LIGHTS, stockIcon, attrIcon, amaIcon } from './lifeicons.js';
 import { dishIcon, plainDish } from './dishes.js';
-import { SS_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, ORDER_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { builtStageIds } from './venues.js';
 import { shopPicture } from './townplan.js';
@@ -75,6 +75,21 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
         : h('button', { class: 'tk-on', type: 'button', 'aria-label': t('空位，安排员工'), onclick: () => open({ post: stageId }) }, emptySeat(40), h('small', { class: 'nt-up' }, next && i === crew.length ? '+' + percent(rules.worth(next).income) : ' ')))));
   }
 
+  // The shop that is looked at, as a scene: its street, and who minds it standing in front, an empty place as a 「+」.
+  let shown = null;
+  const PLACES = 5;
+  function scene(trading) {
+    if (!trading.includes(shown)) shown = trading[0];
+    const shop = shopOf(shown), save = getSave(), crew = shop.staff.ids.map((id) => save.staff.list.find((one) => one.id === id)).filter(Boolean);
+    const stand = (one) => h('button', { class: `ns-stand tk-on nt-g${one.grade}`, type: 'button', 'aria-label': t`${nameOf(one)}，换人或叫回来`, onclick: () => open({ look: one.id }) },
+      one.grade >= 4 ? h('i', { class: 'is-large', style: staffLarge(one) }) : h('i', null, staffIcon(one)), h('span', null, letter(one.grade), h('b', null, nameOf(one))), h('b', { class: 'nt-up' }, '+' + percent(rules.worth(one).income)));
+    const empty = () => h('button', { class: 'ns-stand is-empty tk-on', type: 'button', 'aria-label': t('空位，安排员工'), onclick: () => open({ post: shown }) }, emptySeat(46), h('span', null, h('b', null, t('空位'))));
+    return h('div', { class: 'ns-scene is-' + Math.min(PLACES, shop.staff.seats), style: { 'background-image': `url(assets/title/bg-${shown}.webp)` } },
+      h('p', { class: 'ns-scene__hour' }, pic('coin'), h('b', null, big(shop.hour)), t('/小时')),
+      h('div', { class: 'ns-scene__crew' }, Array.from({ length: shop.staff.seats }, (_, i) => (crew[i] ? stand(crew[i]) : empty()))));
+  }
+  const shopTabs = (trading, shut) => chips([...trading, ...shut].map((id) => ({ id, name: stageName(id), shut: shut.includes(id) && (() => { sfx('error'); toast(t`「${stageName(id)}」都过关了才开张`); }) })), shown, (id) => { shown = id; sfx('tap'); render(); });
+
   const things = (gives) => gives.map(([what, count]) => ({ what, count }));
   const short = (gifts) => { const { what, count } = gifts[0], all = gifts.reduce((sum, one) => sum + one.count, 0); return MATERIALS[what]?.from ? t`建材 ${all}` : what === 'coins' ? t`金币 ${big(count)}` : what === 'nest' ? t`燕窝 ${count}` : what === 'stamina' ? t`体力 ${count}` : t`碎片 ${count}`; };
   function errandCards() {
@@ -127,23 +142,30 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
       btn(t('升级'), { go: () => openRise(step.grade), dot: step.ready && t('可以升级'), off: !step.ready && 'soft' })));
   }
 
+  // one key for every step: the highest that is ready, else the nearest; the others are the tabs of the window
+  function riseKey() {
+    const steps = rules.mergeState(getSave()), ready = steps.filter((one) => one.ready), step = ready.at(-1) ?? best(steps.filter(({ have }) => have > 0), ({ have, need }) => Math.min(1, have / need));
+    return step && btn(t('升级'), { cls: 'is-big ns-risekey', kind: ready.length ? 'gold' : '', go: () => openRise(step.grade), dot: ready.length > 0 && t('可以升级') });
+  }
+
   function render(params) {
     // what the page was opened with counts once: after every change it is drawn again with the same `params`
-    if (params && params !== asked) { over = params.post ? { post: params.post } : params.ama ? { ama: true } : null; asked = params; }
+    if (params && params !== asked) { over = params.post ? { post: params.post } : params.ama ? { ama: true } : null; asked = params; if (ORDER_SHOWN && params.tab === 'merge') { const step = rules.mergeState(getSave()).find(({ ready }) => ready); if (step) { openRise(step.grade); return; } } }
     const save = getSave(), all = save.staff.list, trading = venues(), shut = builtStageIds(data).filter((id) => !shopOf(id)), today = rules.errandsToday(save, on.now(), bag());
     clocks = [];
     put([
-      top(t('员工'), { about, right: coinPill(save) }),
+      top(t('员工'), { about, right: coinPill(save) }), LOOK_SHOWN && trading.length > 0 && [scene(trading), shopTabs(trading, shut)],
       h('div', { class: 'nt-body' },
-        heading(t('看店'), h('span', null, t('一共每小时 '), h('b', null, big(trading.reduce((sum, id) => sum + shopOf(id).hour, 0))))),
-        h('div', { class: 'ns-shops' }, trading.map(shopCard)), shut.length > 0 && h('div', { class: 'ns-shuts' }, shut.map((id) => h('span', { class: 'ns-shut' }, glyph('lock'), stageName(id)))),
+        !(LOOK_SHOWN && trading.length) && [heading(t('看店'), h('span', null, t('一共每小时 '), h('b', null, big(trading.reduce((sum, id) => sum + shopOf(id).hour, 0))))),
+          h('div', { class: 'ns-shops' }, trading.map(shopCard)), shut.length > 0 && h('div', { class: 'ns-shuts' }, shut.map((id) => h('span', { class: 'ns-shut' }, glyph('lock'), stageName(id))))],
         heading(t('跑腿'), h('span', null, t`今天 ${today.filter(({ sent }) => sent).length}/${today.length}`)),
         h('div', { class: 'ns-errands' }, errandCards()),
         h('div', { class: 'nt-hd' }, h('h2', null, t('我的员工')), h('span', null, t`${all.length} 人`)),
+        ORDER_SHOWN && !LOOK_SHOWN && all.length > 0 && h('div', { class: 'nt-card ns-rises' }, risingLines()),
         h('div', { class: 'nt-card ns-people' },
           h('div', { class: 'ns-cells' }, amaCell(), piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id })))),
-          risingLines())),
-      h('div', { class: 'nt-foot' }, all.length ? main(t('自动排班'), everybody) : main(t('招人'), () => turnTo('draw', { kind: 'staff' }))),
+          !ORDER_SHOWN && !LOOK_SHOWN && risingLines())),
+      h('div', { class: 'nt-foot' }, all.length ? [LOOK_SHOWN && riseKey(), main(t('自动排班'), everybody)] : main(t('招人'), () => turnTo('draw', { kind: 'staff' }))),
     ], dock('staff'), windowNow());
   }
 

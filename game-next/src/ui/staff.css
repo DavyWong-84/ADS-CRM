@@ -188,3 +188,4 @@
 .ns-god__glow b { --a: calc(var(--i) * 30deg); position: absolute; left: calc(50% + 47% * cos(var(--a))); top: calc(52% + 43% * sin(var(--a))); width: 13px; height: 13px; margin: -6px; background: radial-gradient(circle, #fff 18%, var(--c) 46%, transparent 70%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); scale: 1.5; animation: ns-spark 2.4s calc(var(--i) * -.7s) ease-in-out infinite; }
 @keyframes ns-spark { 0%, 100% { opacity: .15; transform: translateY(8px) scale(.5); } 50% { opacity: 1; transform: translateY(-10px) scale(1.15); } }
 .nt-still .ns-god__glow b { animation: none; opacity: .8; } @media (prefers-reduced-motion: reduce) { .ns-god__glow b { animation: none; opacity: .8; } }
+.ns-rises { padding: 8px; margin-bottom: 8px; } .ns-rises .ns-rise:first-child { margin-top: 0; }

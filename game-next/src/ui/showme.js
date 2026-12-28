@@ -6,7 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const LOOK_MS = 300, FOLLOW_MS = 1500, EDGE = 12, MARGIN = 6;
@@ -42,9 +42,9 @@ export const TOURS = [
     { at: '.nd-row__go', say: () => t('有券就能抽，1 张抽 1 次') },
     { at: '.nt-info', say: () => t('抽到什么的机会有多大，看这里') }] },
   { key: 'staff', on: 'staff', used: (save) => anyOf(save.staff.posts), steps: [
-    { at: '.ns-seats', say: () => t('点空位派人看店，店会多赚') },
+    { at: '.ns-seats, .ns-scene__crew', say: () => t('点空位派人看店，店会多赚') },
     { at: '.ns-errand', say: () => t('没事做的，派去跑腿带东西回来') },
-    { at: '.ns-cell', say: () => t('同级的人够多，就能合成更高级') }] },
+    { at: LOOK_SHOWN ? '.ns-risekey' : '.ns-cell', say: () => t('同级的人够多，就能合成更高级') }] },
   { key: 'star', on: 'staff', steps: [{ at: '.ns-god .nt-main', say: () => t('用同样的 S 级升星，越升越强') }] },
   { key: 'ss', on: 'staff', steps: [{ at: '.ns-high', say: () => t('升到 5 星，就能再变成 SS 级') }] },
   { key: 'building', on: 'building', used: (save) => Object.values(save.shops).some(({ lv }) => lv > 1), steps: [

@@ -10,6 +10,7 @@ import { gotWindow, cheerFor } from './got.js';
 import { builtStageIds, stageAccess, homeStageId } from './venues.js';
 import { TOWN, shopPicture, buildingPicture } from './townplan.js';
 import { lookPicture } from './heropanel.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const COINS_FLY_MS = 620, COINS_COUNT_MS = 450, MOST_COINS = 12;
@@ -19,7 +20,7 @@ const percent = (share) => (share > 0 ? '+' : '') + `${Math.round(share * 1000) 
 
 /** Confetti and a word over something that has just become better. */
 export function cheer(node, word, layer, ms = CHEER_MS) {
-  const box = node.getBoundingClientRect(), area = layer.getBoundingClientRect(), at = { left: `${box.left + box.width / 2 - area.left}px`, top: `${box.top + box.height / 2 - area.top}px` };
+  const box = node.getBoundingClientRect(), area = layer.getBoundingClientRect(), at = { left: `${box.left + box.width / 2 - area.left}px`, top: `${box.top + box.height * (LOOK_SHOWN && box.height < 120 ? -0.1 : 0.5) - area.top}px` };
   if (!prefersLessMotion()) node.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.92, 0.84)', offset: 0.18 }, { transform: 'scale(1.05, 1.1)', offset: 0.48 }, { transform: 'scale(1)' }], { duration: 560, easing: 'ease-out' });
   const bits = prefersLessMotion() ? [] : Array.from({ length: 22 }, (_, i) => {
     const turn = (i / 22) * Math.PI * 2, out = 46 + ((i * 37) % 54);

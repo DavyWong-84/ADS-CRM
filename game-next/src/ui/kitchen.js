@@ -11,7 +11,7 @@ import { levelNumber } from '../game/growth.js';
 import { BOSSES, sourcesOf } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
 import { createDishUp } from './dishup.js';
-import { DISH_SHOWN } from '../upcoming.js';
+import { DISH_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`, whole = (share) => `${Math.round(share * 100)}%`;
@@ -59,8 +59,8 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   }
   function toolRow(save, id, upgrade) {
     const have = Math.min(upgrade.levels.length, save.upgrades[id]?.[upgrade.id] ?? 0), next = nextStep(save, id, upgrade, data), picture = TOOL[upgrade.id];
-    return h('li', { 'data-tool': upgrade.id }, h('i', { class: 'nt-pic nk-tool' }, picture ? h('img', { src: `assets/${picture}.webp`, alt: '', draggable: 'false' }) : clay('kitchen')),
-      h('div', { class: 'nt-text' }, h('b', null, upgrade.name, upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
+    return h('li', { 'data-tool': upgrade.id }, h('i', { class: 'nt-pic nk-tool' }, picture ? h('img', { src: `assets/${picture}.webp`, alt: '', draggable: 'false' }) : clay('kitchen'), LOOK_SHOWN && h('b', { class: 'nt-lv' }, t`${have} 级`)),
+      h('div', { class: 'nt-text' }, h('b', null, upgrade.name, LOOK_SHOWN ? null : upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
       next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`第 ${numberOf(next.from)} 关开` }, glyph('lock'), numberOf(next.from))
         : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
         : h('span', { class: 'nk-full' }, glyph('check'), t('满级')));

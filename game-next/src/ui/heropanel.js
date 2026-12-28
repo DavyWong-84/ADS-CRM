@@ -12,7 +12,7 @@ import { levelNumber } from '../game/growth.js';
 import { stageOfLevel } from './venues.js';
 import { TALENT_STEPS } from '../game/balance.js';
 import { LOOKS } from '../game/powers.js';
-import { MIGHT_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** A wok or a piece of clothing alone, on a transparent ground (256 x 256): any id of LOOKS. The clothes everybody has of their own, and the limited ones: the player in them. */
@@ -87,14 +87,14 @@ export function createHeroPanel(ctx) {
     return ATTR_ORDER.filter((id) => now.points[id] || next?.points[id]).map((id) => [ATTRS[id].name, `+${now.points[id] ?? 0}`, next && `+${next.points[id] ?? 0}`, (now.points[id] ?? 0) !== (next?.points[id] ?? 0)]);
   }
   const giveLine = ([name, now, next, more]) => h('span', null, name + ' ', more && next ? then(now, next) : h('b', { class: 'nt-up' }, now));
-  const line = (id, picture, name, note, text, extra, button, tap) => h('div', { class: 'np-line tk-on', 'data-line': id, role: 'button', 'aria-label': name, onclick: (event) => { if (!event.target.closest('button')) tap(); } },
-    h('i', { class: 'np-pic' }, picture), h('div', { class: 'np-line__text' }, h('b', null, name, h('small', null, note)), text, extra), button);
+  const line = (id, picture, name, note, text, extra, button, tap, corner) => h('div', { class: 'np-line tk-on', 'data-line': id, role: 'button', 'aria-label': name, onclick: (event) => { if (!event.target.closest('button')) tap(); } },
+    h('i', { class: 'np-pic' }, picture, LOOK_SHOWN && h('b', { class: 'nt-lv' }, corner)), h('div', { class: 'np-line__text' }, h('b', null, name, !LOOK_SHOWN && h('small', null, note)), text, extra), button);
 
   function gearLine(save, slot) {
     const state = hero.gearState(save, slot), { next, have, look: worn } = state, lines = gives(state.gives, next?.gives), name = slot === 'wok' ? t('镬') : t('衣服');
     return line(slot, look(hero.wornLook(save, slot) ?? worn), name, kindName(state), giveLine(lines.find((one) => one[3]) ?? lines[0]),
       next && h('div', { class: 'np-have' }, h('i', null, pieceIcon(slot)), progress(have, next.need, 'is-thin ' + (have >= next.need ? 'is-green' : '')), h('small', null, `${have}/${next.need}`)),
-      next ? btn(t('升级'), { go: () => raiseGear(slot), off: !next.ready && 'soft', dot: next.ready && t`${name}可以升级` }) : h('span', { class: 'nt-tag is-green' }, t('满级')), () => open({ gear: slot }));
+      next ? btn(t('升级'), { go: () => raiseGear(slot), off: !next.ready && 'soft', dot: next.ready && t`${name}可以升级` }) : h('span', { class: 'nt-tag is-green' }, t('满级')), () => open({ gear: slot }), kindName(state));
   }
   // 天赋: its five steps, the one that comes next with its price.
   function talentPage(save) {

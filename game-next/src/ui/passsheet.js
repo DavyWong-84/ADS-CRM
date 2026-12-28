@@ -1,7 +1,7 @@
 // 终身卡 and 月卡 (game/cards.js, game/pass.js): the page with the two cards, the 扫荡 buttons on the card of a
 // level and what they bring. They cannot be bought yet: the button says so until payment is connected.
 import { h, glyph } from './dom.js';
-import { page, top, btn, pic } from './neat.js';
+import { page, top, btn, main, cost, pic } from './neat.js';
 import { GUIDE_SHOWN } from '../upcoming.js';
 import { sheetIcon, sweepIcon, manageIcon } from './lifeicons.js';
 import { skillIcon } from './skillicons.js';
@@ -93,5 +93,31 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
     place.append(box);
     cheerFor(place);
   }
-  return { pass: { el, render }, sweepRow };
+  // the big guests in one window: a key per guest, and for the 终身卡 all of them at once. A 扫荡卡 is good for one.
+  function sweepKey(level, host, redraw) {
+    const { has, ready, left, times, cards } = rules.sweepState(getSave(), data, on.now(), level);
+    if (!ready || !left || (!has && !cards)) return null;
+    const count = has ? left : 1;
+    return btn([t`扫 ${count} 次`, !has && pic(sweepIcon(), null)], { cls: 'nv-quick', name: has ? null : t('用一张扫荡卡'), off: has && !times && 'soft', go: () => go(level, has && times ? Math.min(left, times) : count, host, !has, redraw) });
+  }
+  function sweepAll(levels, host, redraw) {
+    const life = rules.owned(getSave(), on.now()), open = levels.map((level) => ({ level, ...rules.sweepState(getSave(), data, on.now(), level) })).filter(({ ready, left }) => ready && left > 0), count = open.reduce((sum, { left }) => sum + left, 0);
+    if (!open.length || !rules.offered(getSave(), data)) return null;
+    const words = h('span', { class: 'nv-all' }, !life && glyph('lock'), t`全部扫 ${count} 次`);
+    if (!life) return btn(words, { cls: 'is-big', name: t`全部扫 ${count} 次` + t('，') + t('终身卡'), go: () => show('pass') });
+    return main(words, () => {
+      const sum = { times: 0, coins: 0, xp: 0, gifts: new Map() };
+      for (const { level } of open) {
+        const { times } = rules.sweepState(getSave(), data, on.now(), level), res = times > 0 && on.sweep(level.id, times);
+        if (!res?.ok) break;
+        sum.times += res.times; sum.coins += res.coins; sum.xp += res.xp;
+        for (const gift of res.gifts) { const key = gift.kind + (gift.skill ?? gift.ingredient ?? gift.slot ?? gift.id), same = sum.gifts.get(key); if (same) same.count += gift.count; else sum.gifts.set(key, { ...gift }); }
+      }
+      if (!sum.times) { sfx('error'); show('stamina', { need: true }); return; }
+      sfx('win'); redraw();
+      const place = host(), close = () => box.remove(), box = gotWindow({ data, icons, title: t`扫了 ${sum.times} 次`, close, more: [[clay('coin'), `+${big(sum.coins)}`, t('金币')], [clay('hat'), `+${sum.xp}`, t('经验')]], gifts: [...sum.gifts.values()], foot: [btn(t('收下'), { kind: 'red', cls: 'is-big', go: close })] });
+      box.classList.add('is-sweep', 'nt-explain'); place.append(box); cheerFor(place);
+    }, { cost: cost('drum', STAMINA.level * count) });
+  }
+  return { pass: { el, render }, sweepRow, sweepKey, sweepAll };
 }

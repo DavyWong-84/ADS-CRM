@@ -1,6 +1,7 @@
 // What a day brings: the page 领奖 (the seven days, the free bags of the opening, the points with their chests, the
 // twelve tasks) and the two windows 体力 and 钻石, which lie over whatever is showing. Same shape as every page:
 // { el, render(params) }, redrawn by the shell (ui.js) after every change of the save.
+import { LOOK_SHOWN } from '../upcoming.js';
 import { h, glyph, shake } from './dom.js';
 import { page, top, pill, gemPill, btn, main, win, heading, progress, pic, sparks } from './neat.js';
 import { shardIcon } from './skillicons.js';
@@ -120,7 +121,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   const refused = ({ reason, missing }) => (reason === 'gems' ? t`还差 ${missing} 颗钻石` : reason === 'full' ? t('体力是满的，先去开档') : reason === 'limit' ? t('今天吃饱了，明天再来') : t('现在用不上，晚一点再来'));
   const gemPrice = (name, gems, short, go) => { const button = btn(String(gems), { icon: 'gem', off: short && 'soft', name: t`${name}，${gems} 钻石`, go: () => go(button) }); return button; };
   const row = (icon, name, line, act, cls = '') => h('li', { class: cls }, h('i', { class: 'nt-pic' }, icon), h('div', { class: 'nt-text' }, h('b', null, name), line && h('span', null, line)), act);
-  const leftToday = (amount, left) => [h('b', { class: 'nt-up' }, amount), h('span', null, t`今天还有 ${left} 份`)];
+  const leftToday = (amount, left) => [h('b', { class: 'nt-up' }, amount), h('span', null, LOOK_SHOWN ? t`剩 ${left} 次` : t`今天还有 ${left} 份`)];
   const over = page('is-over ny-stamina'), secondsUntil = ({ have, next, seconds }, count) => (next === null ? 0 : next + Math.max(0, count - have - 1) * seconds);
   let needed = false;
   function snackRow() {

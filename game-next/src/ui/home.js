@@ -7,8 +7,9 @@ import { page, top, pill, coinPill, main, cost, progress, pic } from './neat.js'
 import { personPicture, me, clay, clockText, everySecond } from './lifeparts.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
+import { levelGate } from '../game/save.js';
 import { BAG, SHARD_DRAW } from '../game/powers.js';
-import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN } from '../upcoming.js';
+import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN, ORDER_SHOWN } from '../upcoming.js';
 import { TOWN, shopPicture } from './townplan.js';
 import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
@@ -44,14 +45,22 @@ export function createHome(ctx) {
   el.append(fx);
   let ticks = [], day = null, opening = 0, fetching = 0;
 
+  /** The first level that nobody but the level of the 头家 keeps shut: { stageId, stage, index, level } or null. */
+  function waiting() {
+    const save = getSave();
+    for (const stageId of stageIds.filter((id) => access(id).open)) { const stage = data.STAGES[stageId], index = stage.levels.findIndex((one) => starsOf(one) === 0), level = index >= 0 && levelGate(save, data, stageId, index); if (index >= 0) return level ? { stageId, stage, index, level } : null; }
+    return null;
+  }
+
   // The road under the shop: what has been passed, where one stands, what comes. A tap leads onto the road itself: the one way to the levels.
   function road(level) {
-    const { stageId, stage, index } = stageOfLevel(data, level.id);
-    if (level.endless) return h('button', { class: 'nh-road is-endless tk-on', type: 'button', onclick: () => on.toMap(stageId) }, pic('clock'), h('b', null, level.name));
+    // the next one waits for the level of the 头家: the road stays, and says so
+    const gated = ORDER_SHOWN && (level.endless || starsOf(level) >= 3) ? waiting() : null, { stageId, stage, index } = gated ?? stageOfLevel(data, level.id);
+    if (level.endless && !gated) return h('button', { class: 'nh-road is-endless tk-on', type: 'button', onclick: () => on.toMap(stageId) }, pic('clock'), h('b', null, level.name));
     const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
     return h('button', { class: 'nh-road tk-on', type: 'button', 'aria-label': t('闯关'), onclick: () => on.toMap(stageId) }, stage.levels.slice(first, first + STEPS).map((one, k) => {
-      const i = first + k, done = starsOf(one) > 0, now = one === level, gift = !done && !now && ends.get(one);
-      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now && glyph('check')), h('small', null, levelNumber(data, stageId, i)))];
+      const i = first + k, done = starsOf(one) > 0, now = gated ? i === index : one === level, gift = !done && !now && ends.get(one);
+      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' + (gated ? ' is-shut' : '') : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now ? glyph('check') : now && gated && glyph('lock')), h('small', null, now && gated ? t`头家 ${gated.level} 级` : levelNumber(data, stageId, i)))];
     }));
   }
 
@@ -111,6 +120,15 @@ export function createHome(ctx) {
     playCost.classList.toggle('is-short', have < daily.STAMINA.level);
   }
 
+  // Left: what there is to take, the lasting ones first, so that they keep their place when those of the first weeks go. Right: what costs something.
+  function sides(save, { begun, dailyOpen, letters, offered }) {
+    if (!begun) return [];
+    const login = LOGIN_SHOWN && plus.login.loginState(save, on.now());
+    return [h('div', { class: 'nh-side is-left' }, dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')),
+      login && !login.over && side('login', t('登录送礼'), () => show('login'), login.ready && t('有礼物可以拿')), starter()),
+    h('div', { class: 'nh-side is-right' }, draws(save), fest(save), offered && member(), TRIAL && side('shard', t('试玩'), () => show('tryout')))];
+  }
+
   const home = {
     el,
     render() {
@@ -128,10 +146,10 @@ export function createHome(ctx) {
           h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), begun && MIGHT_SHOWN && h('span', { class: 'nh-might', role: 'img', 'aria-label': t('战斗力') }, clay('might'), h('b', null, plus.might.mightOf(save, data).total.toLocaleString('en-US'))), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
           pill('drum', staminaText, { go: () => show('stamina'), label: t('体力') })],
         right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
-        h('div', { class: 'nh-side is-left' }, begun && starter(), begun && LOGIN_SHOWN && !plus.login.loginState(save, on.now()).over && side('login', t('登录送礼'), () => show('login'), plus.login.loginState(save, on.now()).ready && t('有礼物可以拿')), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
-        h('div', { class: 'nh-side is-right' }, begun && draws(save), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),
+        ...(ORDER_SHOWN ? sides(save, { begun, dailyOpen, letters, offered }) : [h('div', { class: 'nh-side is-left' }, begun && starter(), begun && LOGIN_SHOWN && !plus.login.loginState(save, on.now()).over && side('login', t('登录送礼'), () => show('login'), plus.login.loginState(save, on.now()).ready && t('有礼物可以拿')), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
+        h('div', { class: 'nh-side is-right' }, begun && draws(save), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout')))]),
         stage(level),
-        h('div', { class: 'nh-go' }, begun && road(level), main(t('开档'), () => show('intro', { level }), { cost: playCost }), !begun && h('i', { class: 'nh-hand' }, glyph('hand'))),
+        h('div', { class: 'nh-go' }, begun && road(level), main(ORDER_SHOWN && level.endless ? t('不打烊') : t('开档'), () => show('intro', { level }), { cost: playCost }), ORDER_SHOWN && court && h('div', { class: 'nh-beside is-left' }, court), ORDER_SHOWN && delivery && h('div', { class: 'nh-beside is-right' }, delivery), !begun && h('i', { class: 'nh-hand' }, glyph('hand'))),
       ], dock('home'));
     },
     next: nextLevel,

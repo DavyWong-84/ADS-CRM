@@ -65,3 +65,10 @@
   .nh-now { height: 28px; } .nh-go { gap: 6px; padding-bottom: 12px; } .nh-side { gap: 4px; }
 }
 @media (max-width: 385px) { .nh-side__one { width: 50px; } .nh-side__one > i:first-child { width: 44px; height: 44px; } .nh-me { gap: 4px; margin-right: 0; } .nh-me > span:last-child { width: 32px; } }
+
+/* the side games at the sides of the red key (ORDER_SHOWN) */
+.nh-beside { position: absolute; bottom: 12px; z-index: 3; } .nh-beside.is-left { left: 14px; } .nh-beside.is-right { right: 14px; }
+.nh-beside .nh-side__one { width: 66px; } .nh-beside .nh-side__one > i:first-child { width: 56px; height: 56px; }
+.nh-road .is-now.is-shut i { background: radial-gradient(circle at 40% 28%, #FFF6E2, #D9C7A6 75%); animation: none; color: #6B4426; font-size: 15px; } .nh-road .is-now.is-shut small { padding: 0 7px; margin-top: 3px; border-radius: 9px; background: #5A3214; font-size: 12px; line-height: 18px; color: #FFE36B; text-shadow: none; }
+@media (max-width: 385px) { .nh-beside.is-left { left: 5px; } .nh-beside.is-right { right: 5px; } .nh-beside .nh-side__one > i:first-child { width: 50px; height: 50px; } }
+@media (max-height: 720px) { .nh-beside { bottom: 5px; } }

@@ -94,12 +94,12 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }
 
   /* --------------------------------------------------------------- the show */
-  const idle = h('div', { class: 'nd-idle', 'aria-hidden': 'true' }), field = h('div', { class: 'nd-field', 'aria-live': 'polite' }), after = h('div', { class: 'nd-after' }), purse = h('div', { class: 'nd-purse' });
-  const showing = h('div', { class: 'nd-show nt-stay', hidden: true }, h('i', { class: 'nd-rays' }), idle, h('i', { class: 'nd-ring' }), h('i', { class: 'nd-ring is-late' }), h('i', { class: 'nd-flash' }), field, purse, after);
+  const idle = h('div', { class: 'nd-idle', 'aria-hidden': 'true' }), field = h('div', { class: 'nd-field', 'aria-live': 'polite' }), after = h('div', { class: 'nd-after' }), purse = h('div', { class: 'nd-purse' }), tick = h('div', { class: 'nd-tick' });
+  const showing = h('div', { class: 'nd-show nt-stay', hidden: true }, h('i', { class: 'nd-rays' }), idle, h('i', { class: 'nd-ring' }), h('i', { class: 'nd-ring is-late' }), h('i', { class: 'nd-flash' }), field, purse, after, tick);
   el.append(showing);
   // 「跳过动画」: ticked, the result lies there at once; the game remembers it.
   const skipping = () => getSave().settings.skipDraw === true;
-  const skipBox = () => h('button', { class: 'nd-skip tk-on', type: 'button', role: 'checkbox', 'aria-checked': String(skipping()), onclick: () => { on.setting('skipDraw', !skipping()); sfx('tap'); render(); } }, h('i', null, glyph('check')), t('跳过动画'));
+  const skipBox = () => h('button', { class: 'nd-skip tk-on', type: 'button', role: 'checkbox', 'aria-checked': String(skipping()), onclick: () => { on.setting('skipDraw', !skipping()); sfx('tap'); tick.replaceChildren(skipBox()); if (busy()) skip(); } }, h('i', null, glyph('check')), t('跳过动画'));
   let hurried = 0;               // when the last impatient tap was
   const inHurry = () => { const now = performance.now(), yes = now - hurried < HURRY_MS; if (yes) hurried = now; return yes; };
   let steps = [], timer = 0, overAt = 0, last = null;            // last: { kind, count }, for 「再抽」
@@ -138,7 +138,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     last = { kind, count, ...more };        // more: the points it brought for the event, and 福袋积分
     idle.replaceChildren(KINDS[kind].picture());
     purse.replaceChildren(...[purseOf(kind)].filter(Boolean));
-    showing.hidden = false;
+    showing.hidden = false; tick.replaceChildren(skipBox());
     const tiles = gifts.map((gift) => KINDS[kind].tile(gift)), best = Math.max(...tiles.map(({ prize }) => prize));
     // where a card flies to from the middle of the show, in cards: ten lie in three rows
     const place = (i) => { if (tiles.length !== 10) return [0, 0]; let row = 0, at = i; while (at >= ROWS_OF_TEN[row]) at -= ROWS_OF_TEN[row++]; return [(ROWS_OF_TEN[row] - 1) / 2 - at, 1 - row]; };
@@ -188,6 +188,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }
   // a tap anywhere hurries the show on; once it is over, it leads back
   showing.addEventListener('click', (event) => {
+    if (event.target.closest('.nd-skip')) return;
     if (busy()) { event.stopPropagation(); skip(); hurried = performance.now(); }
     else if (!event.target.closest('button') && performance.now() - overAt > GUARD_MS && !inHurry()) { leave(); hurried = performance.now(); }
   }, { capture: true });
@@ -208,7 +209,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }
     const save = getSave();
-    put([top(t('抽卡'), { back: closeSheet, about: chances, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)), skipBox())], dock(null));
+    put([top(t('抽卡'), { back: closeSheet, about: chances, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: 'nd-rows' }, DRAWS.map(kindRow)))], dock(null));
     if (params?.kind) el.querySelector(`[data-kind="${params.kind}"]`)?.scrollIntoView?.({ block: 'nearest' });
     icons.release?.();
   }

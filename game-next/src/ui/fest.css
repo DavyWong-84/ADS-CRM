@@ -80,3 +80,4 @@
 .nf-prizes { flex: 0 1 392px; min-height: 0; margin: 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; overflow: hidden; }
 .nf-prizes li { flex: 1; min-height: 0; display: grid; grid-template-columns: 54px repeat(4, minmax(0, 1fr)); align-items: center; gap: 2px; padding: 0 4px 0 2px; } .nf-prizes li + li { border-top: 1px solid #F1EADC; } .nf-prizes .nf-medal { justify-self: center; margin: 0; } .nf-prizes .nf-thing { gap: 2px; } .nf-prizes .is-me { background: #FFF1C9; box-shadow: inset 0 0 0 2px #F0A822; border-radius: 10px; }
 .nf-prizes .nf-medal:not(.is-1):not(.is-2):not(.is-3) { width: 50px; font-size: 13px; }
+.nf-fest .nt-foot > .nt-btn.is-big { flex: none; }
