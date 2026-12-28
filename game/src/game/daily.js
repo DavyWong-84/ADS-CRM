@@ -42,7 +42,8 @@ function setStamina(save, state, have, now) {
   save.stamina = { have: Math.min(STAMINA.most, Math.max(0, have)), at: now - passed * 1000 };
 }
 
-export const addStamina = (save, data, now, count) => { const state = staminaState(save, data, now); setStamina(save, state, state.have + count, now); };
+/** @returns how much of it went in: there is a most that can be had */
+export const addStamina = (save, data, now, count) => { const state = staminaState(save, data, now); setStamina(save, state, state.have + count, now); return staminaState(save, data, now).have - state.have; };
 
 /** Pays for a level. */
 export function spendStamina(save, data, now, count = STAMINA.level) {
@@ -131,7 +132,7 @@ export const rewardOf = (save, data, { stamina = 0, coins = 0, shards = 0, bag =
 export function giveReward(save, data, now, random, reward) {
   const { stamina, coins, shards, bag, gems, nest, draws, gear } = rewardOf(save, data, reward), got = [];
   const keep = (gift) => { keepGift(save, gift); got.push(gift); };
-  if (stamina) { addStamina(save, data, now, stamina); got.push({ kind: 'stamina', count: stamina }); }
+  if (stamina) got.push({ kind: 'stamina', count: addStamina(save, data, now, stamina) });
   if (coins) keep({ kind: 'coins', amount: coins });
   if (gems) { save.gems += gems; got.push({ kind: 'gems', count: gems }); }
   if (shards) {
@@ -202,7 +203,8 @@ export function dailyState(save, data, now) {
 export function note(save, data, now, counts) {
   if (!dailyOpen(save, data)) return { tasks: [], xp: null };
   const { done } = today(save, now), before = new Set(TASKS.filter(({ count, goal }) => (done[count] ?? 0) >= goal).map(({ id }) => id));
-  for (const [key, n] of Object.entries(counts)) {
+  // 登录送礼 is the free gift of the day while it runs; he may have taken it before there were any tasks
+  for (const [key, n] of Object.entries(LOGIN_SHOWN && save.login.day === dayOf(now) && !done.gift ? { gift: 1, ...counts } : counts)) {
     if (!(n > 0)) continue;
     done[key] = TASKS.some((task) => task.count === key && task.most) ? Math.max(done[key] ?? 0, n) : (done[key] ?? 0) + n;
   }

@@ -45,7 +45,7 @@
 .has-keys .nt-back.is-cross { background-position-x: 20% !important; } .has-keys .nt-back.is-home { background-position-x: 40% !important; } .has-keys :is(.nt-back.is-pause, .tk-topbar .tk-iconbtn) { background-position-x: 60% !important; }
 .has-keys :is(.ns-turn, .ng-turn, .gd-turn).is-left { background-position-x: 80% !important; } .has-keys :is(.ns-turn, .ng-turn, .gd-turn).is-right { background-position-x: 100% !important; }
 .has-keys :is(.ns-turn, .ng-turn) { width: 46px; height: 46px; } .has-keys .gd-turn { width: 42px; height: 42px; margin-top: -21px; } .has-keys .tk-topbar .tk-iconbtn { width: 40px; height: 40px; }
-.has-back > .nt-foot, .nt-dim.has-back.is-low > .nt-win > .nt-foot { padding-left: 68px; padding-right: 12px; min-height: 66px; } .has-back > .nt-foot > .nt-main, .has-back.is-low > .nt-win > .nt-foot > .nt-main { flex: 1; min-width: 0; max-width: 260px; }
+.has-back > .nt-foot, .nt-dim.has-back.is-low > .nt-win > .nt-foot { padding-left: 78px; padding-right: 12px; min-height: 66px; } .has-back > .nt-foot > .nt-main, .has-back.is-low > .nt-win > .nt-foot > .nt-main { flex: 1; min-width: 0; max-width: 260px; }
 .nt-dim.has-back:not(.is-low) { padding-bottom: calc(var(--tk-safe-b) + 72px); }
 
 /* the line at the top */

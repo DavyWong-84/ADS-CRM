@@ -11,6 +11,7 @@ import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
 import { findMaterials, findHammers, findEmbers } from './fitout.js';
 import { PACKET } from './powers.js';
 import { cameTo } from './save.js';
+import { guardOpen, teamOf } from './guard.js';
 
 export const SWEEP = { stars: 3, many: 10, packets: 2 };      // packets: red packets of one level, as someone who plays it finds them
 
@@ -66,11 +67,12 @@ export function collectAll(save, data, now) {
 }
 
 /** Sends somebody on every errand of the day that is left: the longest one goes to whoever brings most. { ok, sent: number } */
-export function sendAll(save, now) {
+export function sendAll(save, now, data = null) {
   if (!owned(save, now)) return { ok: false, reason: 'closed' };
   const left = errandsToday(save, now).filter(({ sent }) => !sent).sort((a, b) => b.hours - a.hours);
   if (!left.length) return { ok: false, reason: 'done' };
-  const free = freeStaff(save).sort((a, b) => (PERKS[b.perk].errand ? 1 : 0) - (PERKS[a.perk].errand ? 1 : 0) || b.grade - a.grade);
+  const crew = new Set(data && guardOpen(save, data).open ? teamOf(save).list.map((one) => one?.id) : []);           // who fights in 外卖守店 stays
+  const free = freeStaff(save).filter(({ id }) => !crew.has(id)).sort((a, b) => (PERKS[b.perk].errand ? 1 : 0) - (PERKS[a.perk].errand ? 1 : 0) || b.grade - a.grade);
   if (!free.length) return { ok: false, reason: 'nobody' };
   let sent = 0;
   for (const errand of left) { const one = free.shift(); if (one && sendOut(save, now, errand.id, one.id).ok) sent++; }

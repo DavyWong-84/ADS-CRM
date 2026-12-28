@@ -113,7 +113,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function wait(from) { timer = setTimeout(() => { const at = steps[0][0]; step(); if (steps.length) wait(at); }, steps[0][0] - from); }
   function skip() { clearTimeout(timer); while (steps.length) step(); }
   function clear() { clearTimeout(timer); steps = []; showing.className = 'nd-show nt-stay'; field.replaceChildren(); after.replaceChildren(); showing.querySelector('.nt-back')?.remove(); }
-  function leave() { clear(); showing.hidden = true; render(); }
+  // a second tap on the way out would hit what lies under the arrow
+  function leave() { clear(); showing.hidden = true; el.style.pointerEvents = 'none'; setTimeout(() => { el.style.pointerEvents = ''; }, GUARD_MS); render(); }
   // 招聘券 pay for a draw as soon as there are enough of them for all of it
   const onlyTickets = (kind) => KINDS[kind].pay === 'ticket', short = (kind, count, price) => (onlyTickets(kind) ? staff.stockOf(getSave(), KINDS[kind].ticket) < count : price > has(kind));
   const byTicket = (kind, count) => !!KINDS[kind].ticket && (onlyTickets(kind) || staff.stockOf(getSave(), KINDS[kind].ticket) >= count);
@@ -123,7 +124,13 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function drawAfter() {
     const { kind, count } = last, rule = KINDS[kind], ticket = byTicket(kind, count), price = ticket ? 0 : rule.cost(count);
     purse.replaceChildren(...[last.fest > 0 && h('span', { class: 'nd-points' }, clay('fest'), t`${plus.fests.FESTS[plus.fests.festAt(getSave(), on.now()).at].name} +${last.fest} 分`), last.score > 0 && h('span', { class: 'nd-points' }, clay('score'), t`积分 +${last.score}`), purseOf(kind)].filter(Boolean));
-    const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (short(kind, count, price) ? ' is-off' : ''), type: 'button', onclick: () => draw(kind, count, again) }, t`再抽 ${count}`, ticket ? stockIcon(rule.ticket) : coin(kind), big(ticket ? count : price));
+    const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (short(kind, count, price) ? ' is-off' : ''), type: 'button', onclick: () => {
+      if (!asks) { draw(kind, count, again); return; }
+      if (performance.now() - overAt < GUARD_MS) return;
+      asks = false; overAt = hurried = performance.now(); sfx('tap'); again.classList.add('is-asked');       // a row of quick taps pays nothing
+      after.prepend(h('p', { class: 'nd-ask' }, inGems(kind) ? t('券用完了，再点一下就用钻石') : t('券用完了，再点一下就用金币')));
+    } }, t`再抽 ${count}`, ticket ? stockIcon(rule.ticket) : coin(kind), big(ticket ? count : price));
+    let asks = last.ticket && !ticket;            // paid with tickets until now, and the same key would take 钻石 or coins
     after.replaceChildren(again); showing.querySelector('.nt-back')?.remove(); showing.append(goBack(leave));
   }
   function play(kind, count, gifts, more = {}) {
@@ -170,8 +177,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   }
   function draw(kind, count, tapped) {
     if (busy() || performance.now() - overAt < GUARD_MS || inHurry()) return;
-    const rule = KINDS[kind], res = rule.act(count);      // stored, and this page redrawn, when it returns
-    if (res?.ok) { play(kind, count, res.gifts, { fest: res.fest, score: kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
+    const rule = KINDS[kind], ticket = byTicket(kind, count), res = rule.act(count);      // stored, and this page redrawn, when it returns
+    if (res?.ok) { play(kind, count, res.gifts, { ticket, fest: res.fest, score: kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
     sfx('error');
     shake(tapped);
     if (res?.reason === 'coins') toast(t`金币不够，还差 ${big(res.missing)}`);

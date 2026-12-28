@@ -161,7 +161,14 @@ function fancy(save) {
   return gift;
 }
 /** Books gifts of plain(), e.g. out of a letter; returns them as they turned out. */
-export const giveGifts = (save, gifts) => gifts.map((gift) => { if (gift.kind === 'fancy') return fancy(save); keepGift(save, gift); return gift; });
+export const giveGifts = (save, gifts) => gifts.map((gift) => {
+  if (gift.kind === 'fancy') return fancy(save);
+  if (gift.kind === 'pick') save.fest.picks[gift.grade === PICKS.S ? 'S' : 'A'] += gift.count;          // he chooses on the page of the events
+  else if (gift.kind === 'lot') save.fest.lot += gift.count;
+  else if (gift.kind === 'cards') save.login.cards = (save.login.cards ?? 0) + gift.count;           // for a dish of his choice
+  else keepGift(save, gift);
+  return gift;
+});
 
 const perkOf = (random) => { const perks = Object.keys(PERKS); return perks[Math.min(perks.length - 1, Math.floor(random() * perks.length))]; };
 /** The 厨神 that come by lot, as many as there is room for: as gifts. */

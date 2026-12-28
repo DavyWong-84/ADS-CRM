@@ -10,7 +10,9 @@ import { findMaterials, findHammers, findEmbers, putIn, finishFit, wearShopLook 
 import { carryTools, cheapestSteps, buyUpgrade } from './game/save.js';
 import { countOver, takeMail } from './game/mail.js';
 import * as fests from './game/fests.js';
-import { FESTS_SHOWN, DISH_SHOWN } from './upcoming.js';
+import { rankLetter, standing } from './game/ranks.js';
+import { board } from './game/rankboard.js';
+import { FESTS_SHOWN, RANK_SHOWN, DISH_SHOWN } from './upcoming.js';
 import { learn, carryGrades, TOP, PER_COLOUR } from './game/dishup.js';
 import { remember } from './game/records.js';
 import { buyGood, swapCoins } from './game/gems.js';
@@ -60,7 +62,14 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   const learned = (save) => DISH_SHOWN && learn(save, learnedDishes(save, data));
 
   // 活动 (game/fests.js): the page turns before anything is counted; points(res) = what the rule brought, by kind
-  const settle = (save) => FESTS_SHOWN && fests.settleFest(save, data, now());
+  const settle = (save) => {
+    if (!FESTS_SHOWN) return false;
+    const { from, n, points } = save.fest, others = RANK_SHOWN && from && points > 0 && fests.festAt(save, now()).n !== n ? board(save, now(), { over: true }) : null, turned = fests.settleFest(save, data, now());
+    // 排名: only the made-up board knows the place by itself; the real one will say it
+    const letter = others && turned ? rankLetter(n, standing(others, { points }).mine?.place ?? 0, daily.dayOf(now())) : null;
+    if (letter) save.mail.box = [...save.mail.box, letter];
+    return turned;
+  };
   const pointed = (rule, points) => (save) => { settle(save); const res = rule(save); return res.ok && FESTS_SHOWN ? { ...res, fest: fests.festCount(save, now(), points(res)) } : res; };
 
   // A change of the team of a shop: what its till holds was earned with the team that stood there, so it
@@ -101,7 +110,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       return res;
     },
     collectAll: () => run((save) => collectAll(save, data, now()), ({ shops }) => ({ income: shops.length })),
-    sendAll: () => run((save) => sendAll(save, now())),
+    sendAll: () => run((save) => sendAll(save, now(), data)),
     collectShop: (id) => run((save) => collect(save, id, now()), () => ({ income: 1 })),
     improveShop: (id) => run(pointed((save) => improveShop(save, id, now()), () => ({ level: 1 })), ({ price }) => ({ spend: price })),
     // 装修 (game/fitout.js): what the till holds was earned before the shop brought in more
@@ -115,7 +124,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     startTrial: () => run((save) => startTrial(save, now())),
     takeAd: (place, what) => run((save) => takeAd(save, data, now(), place, what)),
     chooseCards: (id) => run((save) => chooseCards(save, data, id)),
-    takeLogin: () => run((save) => takeLogin(save, data, now(), random)),
+    takeLogin: () => run((save) => takeLogin(save, data, now(), random), () => ({ gift: 1 })),
     train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
     trainAll: () => run((save) => hero.trainAll(save, data)),
     retrain: () => run((save) => hero.retrain(save)),

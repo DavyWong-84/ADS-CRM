@@ -1479,6 +1479,13 @@ function saveTests() {
     assert.ok(cards.reduce((all, { count }) => all + count, 0) >= 100 && chooseCards(save, data, 'ckt').reason === 'gone');
   });
 
+  test('每日任务 「领今天的免费礼物」: 登录送礼 is that gift while it runs, also when it was taken before there were tasks', () => {
+    const save = finish(saves.defaultSave(), 'hawker'), on = lifeOf.createLife({ data, getSave: () => save, keep: () => {} }).callbacks, done = () => dailyOf.dailyState(save, data, on.now()).tasks.find(({ id }) => id === 'gift').done;
+    assert.equal(done(), false); assert.ok(on.takeLogin().tasks.includes('gift') && done());
+    save.daily.done = {}; dailyOf.note(save, data, on.now(), { play: 1 }); assert.ok(done());
+    const later = finish(saves.defaultSave(), 'hawker'); dailyOf.note(later, data, NOON, { play: 1 }); assert.equal(dailyOf.dailyState(later, data, NOON).tasks[0].done, false);
+  });
+
   test('看广告 +1 次: two a day at each of the six places, fresh every morning; with a card without an advertisement', () => {
     const save = finish(saves.defaultSave(), 'hawker'), { PLACES, takeAd, adState, ADS } = adsOf;
     assert.equal(PLACES.length, 6);
@@ -2899,6 +2906,15 @@ function dailyTests() {
     const open = staffOf.errandsToday(save, later).filter(({ sent }) => !sent).length, sent = passOf.sendAll(save, later);
     assert.deepEqual([sent.ok, sent.sent, staffOf.jobsState(save, later).length], [true, open, open]);
     assert.equal(passOf.sendAll(save, later).reason, 'done');
+    // once 外卖守店 is open its crew stays at home
+    const other = finish(finish(saves.defaultSave(), 'hawker'), 'kopitiam'); other.pass.life = true;
+    for (let i = 0; i < 12; i++) staffOf.recruit(other, { grade: 1 + (i % 3), perk: 'runner', face: i });
+    const crew = guardOf.teamOf(other).list.filter(Boolean).map(({ id }) => id); assert.ok(crew.length > 0 && passOf.sendAll(other, later, data).sent > 0);
+    assert.ok(staffOf.jobsState(other, later).every((job) => !crew.includes(job.one.id)) && guardOf.teamOf(other).list.filter(Boolean).every(({ id }) => crew.includes(id)));
+  });
+  test('体力: what does not fit is not said to have come', () => {
+    const save = finish(saves.defaultSave(), 'hawker'); dailyOf.addStamina(save, data, NOON, 5000); const { have } = dailyOf.staminaState(save, data, NOON);
+    assert.equal(dailyOf.addStamina(save, data, NOON, 60), 0); dailyOf.spendStamina(save, data, NOON, 20); assert.equal(dailyOf.addStamina(save, data, NOON, 60), 20); assert.equal(dailyOf.staminaState(save, data, NOON).have, have);
   });
 
   test('终身卡, 月卡: a gift at once and a letter every day he comes; the 月卡 ends after 30 days', () => {

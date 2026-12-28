@@ -221,7 +221,7 @@ export function createHeroPanel(ctx) {
       h('div', { class: 'nt-body np-body' }, person(save),
         seg([{ id: 'points', name: t('技能点'), dot: free || ready }, { id: 'talent', name: t('天赋'), dot: hero.talentReady(save) }, bagOpen && { id: 'bag', name: t('背包') }].filter(Boolean), tab, (id) => { tab = id; sfx('tap'); render(); }),
         tab === 'bag' ? bag.grid(save, (id) => open({ thing: id })) : tab === 'talent' ? talentPage(save) : pointsPage(save, skills)),
-      tab === 'points' && (free ? h('div', { class: 'nt-foot' }, main(t('自动加点'), auto)) : ready && h('div', { class: 'nt-foot' }, main(t('一键升级'), upgradeAll))),
+      tab === 'points' && (free ? h('div', { class: 'nt-foot' }, main(t('自动加点'), auto)) : ready && h('div', { class: 'nt-foot' }, main(t('一键升级'), upgradeAll, { cost: h('span', { class: 'nt-cost' }, h('i', null, clay('coin')), h('b', null, big(collection.upgradeAllCost(getSave(), data)))) }))),
     ], dock('hero'), over && windowNow());
     icons.release?.();
   }

@@ -14,6 +14,8 @@ export const BRIGHT = shown('bright', true);
 /** The staff under their names (阿明 …), with titles from the street, new colours for the grades and new faces. */
 export const CREW_SHOWN = shown('crew', true);
 export const FESTS_SHOWN = shown('fests', true);        // 活动: the three events that take turns (game/fests.js)
+/** 排名 on the page of an event (game/ranks.js): waits for Davy's nod, and for a place on the net where the points of all players meet. */
+export const RANK_SHOWN = shown('rank', false);
 // The batch after 2026.12.28-8, all of it in both builds (Davy: 全部都可以上了).
 /** 菜升级: levels and colours of the dishes in place of the three grades of the ingredients (game/dishup.js). */
 export const DISH_SHOWN = shown('dish', true);

@@ -17,6 +17,8 @@ export * as guestbook from './game/guestbook.js';
 export * as fitout from './game/fitout.js';
 export * as shopname from './game/shopname.js';
 export * as fests from './game/fests.js';
+export * as ranks from './game/ranks.js';
+export * as rankboard from './game/rankboard.js';
 export * as staff from './game/staff.js';
 export * as gems from './game/gems.js';
 export * as mail from './game/mail.js';

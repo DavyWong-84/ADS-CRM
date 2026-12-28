@@ -6,7 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const LOOK_MS = 300, FOLLOW_MS = 1500, EDGE = 12, MARGIN = 6;
@@ -16,7 +16,7 @@ const anyOf = (map) => Object.values(map ?? {}).some((n) => (Array.isArray(n) ? 
 
 export const TOURS = [
   { key: 'home', on: 'home', when: (save) => played(save) > 0, used: (save) => played(save) > 4, also: ['login1'], steps: [
-    { at: '[data-side="starter"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
+    { at: '[data-side="chest"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
     { at: '[data-side="login"]', say: () => t('每天来一次，再拿一份') },
     { at: '.nh-go .nt-main', say: () => t('从这里开下一关') }] },
   { key: 'might', on: 'home', when: (save) => MIGHT_SHOWN && played(save) > 5, steps: [{ at: '.nh-me', say: () => t('这是你的战斗力，点头像看每样加了多少') }] },
@@ -55,6 +55,9 @@ export const TOURS = [
     { at: '.nf-counts', say: () => t('活动里做这些，就有积分') },
     { at: '.nf-stages > li', say: () => t('积分够了，来这里拿奖') },
     { at: '.nf-tabs > :last-child', say: () => t('抽福袋得到的积分，在这里换东西') }] },
+  { key: 'rank', on: 'fest', when: (save) => RANK_SHOWN && save.fest.points > 0, steps: [
+    { at: '.nf-fest .nt-seg > :nth-child(2)', say: () => t('新的：看你的积分排第几') },
+    { at: '.nf-fest .nt-seg > :nth-child(3)', say: () => t('活动结束，按名次把奖寄到邮箱') }] },
   { key: 'daily', on: 'daily', used: (save) => save.daily.chests.length > 0 || save.week.chests.length > 0, steps: [
     { at: '.ny-tasks', say: () => t('做完一件，就有分') },
     { at: '.ny-points', say: () => t('分数够了，来这里拿奖') }] },

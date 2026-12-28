@@ -20,7 +20,7 @@ export const giftIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? h('span', 
 /** One thing: [picture, how much, its name]. */
 export function giftTile(data, icons, gift) {
   switch (gift.kind) {
-    case 'stamina': return [clay('drum'), `+${gift.count}`, t('体力')];
+    case 'stamina': return [clay('drum'), gift.count > 0 ? `+${gift.count}` : t('已满'), t('体力')];
     case 'coins': return [clay('coin'), `+${big(gift.amount)}`, t('金币')];
     case 'gems': return [clay('gem'), `+${gift.count}`, t('钻石')];
     case 'xp': return [clay('hat'), `+${gift.count}`, t('经验')];
@@ -36,6 +36,8 @@ export function giftTile(data, icons, gift) {
     case 'ticket': return [ticketIcon(), `×${gift.count}`, t('外卖券')];
     case 'clear': return [clearIcon(), t`${gift.count} 天`, t('免广告卡')];
     case 'month': return [clay('pass'), t`${gift.count} 天`, t('月卡')];
+    case 'pick': return [h('span', { class: 'nt-tagged is-' + GRADES[gift.grade].letter }, staffIcon({ grade: gift.grade, face: 4 }), h('em', null, GRADES[gift.grade].letter)), `×${gift.count}`, t`自选 ${GRADES[gift.grade].letter} 级员工`];
+    case 'lot': return [h('span', { class: 'nt-tagged is-' + GRADES[gift.grade].letter }, clay('hat'), h('em', null, GRADES[gift.grade].letter)), `×${gift.count}`, t`随机 ${GRADES[gift.grade].letter} 级员工`];
     case 'trial': return [clay('pass'), `×${gift.count}`, t`VIP ${TRIAL_CARD.hours} 小时卡`];
     default: return [clay('gift'), gift.text ?? '', gift.name ?? ''];
   }

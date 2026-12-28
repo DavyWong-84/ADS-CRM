@@ -154,6 +154,8 @@ export function wantedOf(save, ids, data) {
   if (DISH_SHOWN) { const id = wantedCard(save, ids, data); return id && { id }; }
   return ids.map((id) => ({ id, ...materialInfo(save, id) })).filter(({ need }) => need !== null).sort((a, b) => a.grade - b.grade || a.cards - b.cards)[0] ?? null;
 }
+/** The coins that upgradeAll would take now. */
+export const upgradeAllCost = (save, data) => { const copy = structuredClone(save); upgradeAll(copy, data); return save.coins - copy.coins; };
 export const upgradeAll = (save, data) => allUp(openSkills(save, data), (id) => skillInfo(save, id).level, (id) => upgradeSkill(save, id));
 
 const round10 = (value) => Math.round(value * 10) / 10;

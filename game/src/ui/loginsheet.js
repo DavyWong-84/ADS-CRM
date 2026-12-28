@@ -1,13 +1,12 @@
 // 登录送礼 (game/login.js): the fourteen days on two pages, a week each. On top who comes at the end of it, below six
 // days and the seventh, and one button for what waits today.
 import { h, glyph } from './dom.js';
-import { page, top, main, seg, letter, face, pic, win, btn } from './neat.js';
+import { page, top, main, seg, letter, face, pic } from './neat.js';
 import { clay, big, everySecond, longTime } from './lifeparts.js';
 import { staffLarge } from './lifeicons.js';
 import { giftIcon, giftTile, gotWindow, cheerFor } from './got.js';
 import { ticketIcon } from './guard.js';
-import { dishIcon, plainDish } from './dishes.js';
-import { pickStaff } from './festsheet.js';
+import { pickStaff, pickDish } from './festsheet.js';
 import { t } from '../lang/lang.js';
 
 const S = 4, WEEK = 7, OTHERS = [5, 0, 8];                  // OTHERS: who stands for 自选 on the second page
@@ -29,8 +28,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     sfx('star'); dishes = false; dish = null; got = res.gifts;
     draw(); cheerFor(el);
   }
-  const dishWindow = () => win(t('这些食材卡给哪道菜？'), () => { dishes = false; draw(); }, h('div', { class: 'nf-people' }, plus.foodcourt.learnedDishes(getSave(), data).map((id) =>
-    h('button', { class: 'tk-on' + (dish === id ? ' is-on' : ''), type: 'button', 'aria-pressed': String(dish === id), onclick: () => { dish = id; sfx('tap'); draw(); } }, h('i', { class: 'nm-dish' }, dishIcon(data, icons, plainDish(id))), h('b', null, data.RECIPES[id].name)))), { wide: 356, cls: 'nf-pick', foot: btn(t`拿 ${waits()} 张`, { kind: 'red', cls: 'is-big', off: !dish, go: chooseDish }) });
+  const dishWindow = () => pickDish({ data, icons, plus, getSave, dish, want: (id) => { dish = id; sfx('tap'); draw(); }, close: () => { dishes = false; draw(); }, choose: chooseDish });
 
   // [picture, how much, name]
   function tile(i) {

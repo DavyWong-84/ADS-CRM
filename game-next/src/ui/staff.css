@@ -127,7 +127,7 @@
 .nt .ns-lock { position: relative; width: 28px; height: 28px; padding: 6px; border-radius: 50%; color: #C9B897; background: #fff; box-shadow: 0 1px 2px rgba(90, 60, 30, .18); } .ns-lock::after { content: ''; position: absolute; inset: -8px; } .ns-lock > * { width: 100%; height: 100%; display: block; } .nt .ns-lock.is-on { color: #fff; background: #F2A51E; } .ns-one h2 .ns-lock { margin-left: 4px; }
 .ns-god__line { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 22px; font-size: 14px; color: var(--n-sub); } .ns-god__line .nt-then { width: 13px; height: 13px; display: block; } .ns-god__line .is-gold { font-size: 16px; color: #AD6500; }
 .ns-power { display: flex; align-items: center; gap: 5px; } .ns-power > b { font-size: 15px; color: var(--n-ink); } .nt .ns-power > .nt-up { color: var(--n-green); } * + .ns-power { margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--n-line); }
-.ns-god__sheet > .nt-foot { width: 100%; min-height: 66px; padding: 8px 12px calc(14px + var(--tk-safe-b)) 68px; } .ns-god__sheet > .nt-foot > .nt-main { flex: 1; max-width: 330px; position: relative; }
+.ns-god__sheet > .nt-foot { width: 100%; min-height: 66px; padding: 8px 12px calc(14px + var(--tk-safe-b)) 78px; } .ns-god__sheet > .nt-foot > .nt-main { flex: 1; max-width: 330px; position: relative; }
 .ns-god > .nt-back { left: 12px; } .ns-god > .nt-dim { z-index: 24; }
 .ns-god .ns-mores { margin: 0; align-items: stretch; gap: 0; padding: 2px 12px; text-align: left; } .ns-god .ns-more { min-height: 43px; display: flex; align-items: center; gap: 9px; } .ns-god .ns-more + .ns-more { border-top: 1px solid var(--n-line); }
 .ns-god .ns-more > .ns-more__icon { width: 32px; height: 32px; flex: none; display: block; } .ns-more__icon > * { width: 100% !important; height: 100% !important; object-fit: contain; display: block; } .ns-god .ns-more > div { flex: 1; min-width: 0; } .ns-god .ns-more > div b { display: block; font-size: 14px; line-height: 18px; font-weight: 700; } .ns-god .ns-more > div small { display: block; font-size: 12px; line-height: 15px; color: var(--n-sub); }
@@ -156,7 +156,7 @@
 @keyframes ns-cheer { 0%, 100% { transform: none; } 25% { transform: translateY(-12px) rotate(-7deg); } 75% { transform: translateY(-12px) rotate(7deg); } }
 @keyframes ns-wave { 0% { opacity: 0; scale: .5; } 25% { opacity: 1; } 100% { opacity: 0; scale: 1.35; } }
 @keyframes ns-fall { 0% { opacity: 0; transform: translateY(-90px) scale(4.6); } 25% { opacity: 1; transform: translateY(-90px) scale(4.6); } 100% { opacity: 1; transform: none; } }
-@media (max-height: 660px) { .ns-god__sheet { padding-top: 8px; gap: 3px; } .ns-god .ns-more { min-height: 40px; } .nt .ns-seat { width: 44px; height: 44px; } }
+@media (max-height: 660px) { .ns-god__stage { min-height: 126px; } .ns-god__sheet { padding-top: 8px; gap: 3px; max-height: 81%; } .ns-god .ns-acts { padding-top: 6px; } .ns-god .ns-more { min-height: 40px; } .nt .ns-seat { width: 44px; height: 44px; } }
 @media (max-width: 370px) { .ns-gifts p { grid-template-columns: 84px 1fr; } .ns-group > div { gap: 7px 6px; } }
 @media (prefers-reduced-motion: reduce) { .ns-god__rays, .is-shine .ns-god__self, .is-most .ns-god__self, .is-shine .ns-god__wave, .is-shine .ns-stars i.is-on { animation: none !important; } }
 .nt-main > .nt-dot { top: 4px; right: 6px; left: auto; }

@@ -43,8 +43,7 @@ export function takeLogin(save, data, now, random) {
   if (gift.cards) { save.login.cards = (save.login.cards ?? 0) + gift.cards; }
   if (gift.clear) { startClear(save, now, gift.clear); got.push({ kind: 'clear', count: gift.clear }); }
   if (gift.month) { turnOn(save, now, 'month', gift.month); got.push({ kind: 'month', count: gift.month }); }
-  addStamina(save, data, now, EVERY.stamina);
-  got.push({ kind: 'stamina', count: EVERY.stamina });
+  got.push({ kind: 'stamina', count: addStamina(save, data, now, EVERY.stamina) });
   save.login.taken = taken + 1; save.login.day = dayOf(now);
   return { ok: true, day: taken, got };
 }
