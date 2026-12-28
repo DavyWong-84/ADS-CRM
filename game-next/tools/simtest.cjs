@@ -4539,16 +4539,20 @@ function courtTests() {
   const all = () => { const save = saves.defaultSave(); for (const id of builtStages()) finish(save, id); return save; };
   const threes = (list, count, from = 0) => (count === 0 ? [[]] : list.slice(from).flatMap((id, i) => threes(list, count - 1, from + i + 1).map((rest) => [id, ...rest])));
 
-  test('美食中心: opens with the first level of the third venue, with the dishes of the levels that were passed', () => {
+  test('美食中心: opens with 2-5, with the dishes of the levels that were passed: three on the board, four from 3-1 on', () => {
     const save = saves.defaultSave();
     assert.equal(courtOf.courtOpen(save, data), false);
     assert.deepEqual(courtOf.learnedDishes(save, data), []);
     finish(save, 'hawker', 1);
     assert.equal(courtOf.courtOpen(save, data), false);
-    finish(save, 'kopitiam', 1);
+    for (let i = 1; i <= 4; i++) save.stars[`kopitiam-${i}`] = 1;
     assert.equal(courtOf.courtOpen(save, data), false, 'the 头家 is not that far');
     grownUp(save);
     assert.equal(courtOf.courtOpen(save, data), true);
+    assert.equal(courtOf.learnedDishes(save, data).length, 7);
+    for (const menu of [courtOf.menuOf(save, data), courtOf.menuOfDay(save, data, day).menu, courtOf.freshMenu(save, data, Math.random)]) assert.ok(menu.length === 3 && courtOf.checkMenu(menu, data, 3).ok, menu.join());
+    finish(save, 'kopitiam', 1);
+    assert.equal(courtOf.menuOf(save, data).length, COURT.dishes);
     assert.deepEqual(courtOf.learnedDishes(save, data), [...data.STAGES.hawker.recipes, ...data.STAGES.kopitiam.recipes]);
     save.stars['daichow-1'] = 1;
     assert.deepEqual(courtOf.learnedDishes(save, data).slice(-2).sort(), ['friedrice', 'kangkung']);

@@ -200,14 +200,13 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     assert.ok(pointed > alone * 0.85, `${pointed} ${alone}`);
   });
 
-  test('外卖守店: opens with three dishes that attack, on the tenth day; three tickets a day, six at most, more with a 月卡', () => {
-    const save = learnt(5), { TRIAL } = rules, day = NOON;
-    save.since = '2026-01-05';
-    const at = (n) => rules.guardOpen(save, data, day + n * DAY);
-    assert.deepEqual([at(0).need, at(0).have < 3, at(20).open], [3, true, false]);
-    const more = learnt(8); more.since = '2026-01-05';
+  test('外卖守店: opens after the big guest of 1-10, with three dishes that attack; three tickets a day, six at most, more with a 月卡', () => {
+    const save = learnt(5), day = NOON;
+    assert.deepEqual([rules.guardOpen(save, data).need, rules.guardOpen(save, data).have < 3, rules.guardOpen(save, data).open, rules.guardShown(save)], [3, true, false, false]);
+    const more = learnt(8), far = learnt(10);
     assert.equal(rules.larder(more, data).attack.length, 3);
-    assert.deepEqual([rules.guardOpen(more, data, day + 8 * DAY).open, rules.guardOpen(more, data, day + 9 * DAY).open], [!!TRIAL, true]);
+    assert.deepEqual([rules.guardOpen(more, data).open, rules.guardShown(more), rules.guardOpen(far, data).open, rules.guardShown(far)], [false, false, true, true]);
+    more.guard.fed = 5; assert.equal(rules.guardOpen(more, data).open, true, 'who has played it keeps it');
     assert.deepEqual(rules.menuOf(more, data, 1).slice(0, 1), ['roti']);
     assert.deepEqual(delivery.ticketState(save, day), { have: 3, most: 6, day: 3 });
     for (let i = 0; i < 3; i++) assert.equal(delivery.takeTicket(save, day).ok, true);

@@ -9,6 +9,8 @@ const between = (list, x) => { const i = list.findIndex(([at]) => at >= x); if (
 // his 头家 (LEVEL: 40 at stage 25, 71 at stage 55 after half a year with both cards, 100 at stage 80 after a whole one). At one level the two of them are
 // about as strong, he who never pays only comes there two and a half times as late; the better of the two counts here. From stage 80 on the level stands
 // still, there is only what staff can still become: at the hundredth a dozen S on duty, the three who take a skill along with three stars.
+// Not so the first twenty-three stages: 外卖 opens after 1-10, on the first day, so one gets there with hardly anything (level 6 at the fifth, 8 at the tenth, 16 at the fifteenth).
+// Their `tough` was set by hand from whole years of freeplayer.cjs: up to the tenth nearly always won at once, also by who strengthens one dish and nothing else; then from a few tries each to about twenty. Do not take the numbers of `fit` for them.
 const LEVEL = [[1, 5], [5, 15], [10, 24], [15, 29], [20, 35], [25, 40], [35, 50], [45, 61], [55, 71], [65, 84], [80, 100], [100, 100]];
 const POWER = [[1, 130], [5, 170], [8, 500], [10, 700], [12, 950], [15, 1270], [18, 1720], [20, 1850], [22, 2210], [25, 2450], [28, 2780], [33, 2950], [35, 3130], [38, 3450], [40, 3730], [43, 4030], [50, 4100], [60, 4200], [80, 4450], [100, 6600]];
 const REP = [[1, 110], [5, 111], [8, 121], [10, 124], [12, 133], [15, 138], [18, 149], [20, 168], [22, 176], [25, 185], [30, 191], [33, 218], [35, 229], [40, 247], [43, 277], [50, 290], [60, 310], [70, 330], [80, 345], [100, 390]];

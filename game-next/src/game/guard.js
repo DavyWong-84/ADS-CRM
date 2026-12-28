@@ -1,6 +1,6 @@
 // 外卖守店 and the save: which stages are open, who is on duty with what he has learned, the three 守店技能 that go along,
 // the fees and their goals, and what a run leaves behind. Pure functions on the Save object. The run itself is guard-run.js,
-// every number guard-data.js; tickets, the day it opens and the prices of the dishes are those of delivery.js.
+// every number guard-data.js; tickets, the level that opens it and the prices of the dishes are those of delivery.js.
 //   save.guard { stage: the highest one won, lost: runs lost on the next one, stars: { 5: 3 }, fed, best, clean, bosses: what the fees go by, take: [face] the
 //                skills the player chose, menu: [id] the dishes he chose, team: [id] whom he put on duty (0: whoever is best), posts: { hawker: { id, at } } }
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
@@ -8,7 +8,7 @@
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
 import { whereabouts, addStock, STARS, starPlus } from './staff.js';
 import { homeOf, learnedDishes } from './foodcourt.js';
-import { dishesFor, daysPlayed, DELIVERY } from './delivery.js';
+import { dishesFor, DELIVERY } from './delivery.js';
 import { CARD_IDS, canUse } from './cards.js';
 import {
   GUARD, RAGE, rageOf, SPEEDS, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt,
@@ -172,12 +172,12 @@ export function larder(save, data) {
   const known = learnedDishes(save, data).filter((id) => FOOD[id] && !FOOD[id].later && id !== BASE);
   return { attack: known.filter(attacks), aid: known.filter((id) => !attacks(id)) };
 }
-/** Whether its button is on the home page: from the day it opens, also while dishes are still missing. */
-export const guardShown = (save, now) => save.settings.unlockAll === true || daysPlayed(save, now) >= DELIVERY.from;
-/** Whether it is open: { open, have, need: learned dishes that attack, day, from: the day it opens, 0 when that does not matter }. */
-export function guardOpen(save, data, now) {
-  const have = larder(save, data).attack.length, from = save.settings.unlockAll === true ? 0 : DELIVERY.from, day = daysPlayed(save, now);
-  return { open: have >= GUARD.needs && day >= from, have, need: GUARD.needs, day, from };
+/** Whether its button is on the home page: from the level that opens it (delivery.js); who has played it before keeps it. */
+export const guardShown = (save) => save.settings.unlockAll === true || (save.stars[DELIVERY.after] ?? 0) > 0 || save.guard.fed > 0;
+/** Whether it is open: { open, have, need: learned dishes that attack, shown: the level that opens it is passed }. */
+export function guardOpen(save, data) {
+  const have = larder(save, data).attack.length, shown = guardShown(save);
+  return { open: have >= GUARD.needs && shown, have, need: GUARD.needs, shown };
 }
 /** The dishes of a stage: those the player chose as long as he has them, and for the rest of the places those that are good against its orders. */
 export function menuOf(save, data, stage = nextStage(save)) {

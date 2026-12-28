@@ -83,7 +83,7 @@ export function createBill(ctx, of) {
   /** A page of 阿嬷's recipe book (game/grandma.js). */
   const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
-  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`))];
+  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
 
   /* ------------------------------------------------- one thing that helps */
   function tipRow({ stageId, bought = false }) {

@@ -54,7 +54,7 @@ export function createHome(ctx) {
     }));
   }
 
-  const side = (icon, label, go, dot = null) => h('button', { class: 'nh-side__one tk-on', type: 'button', onclick: go }, pic(icon, null), h('span', null, label), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
+  const side = (icon, label, go, dot = null) => h('button', { class: 'nh-side__one tk-on', type: 'button', 'data-side': icon, onclick: go }, pic(icon, null), h('span', null, label), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
 
   // 新手礼: the time to the next one under its picture, until the last one is taken
   function starter() {
@@ -116,7 +116,7 @@ export function createHome(ctx) {
       const opened = daily.openingState(save, data, on.now()), dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
       const offered = plus.pass.offered(save, data);
       const court = COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && side('court', plus.foodcourt.COURT.name, () => show('court'));
-      const delivery = DELIVERY_SHOWN && plus.guard.guardShown(save, on.now()) && side('delivery', plus.guardData.GUARD.name, () => show('delivery'));
+      const delivery = DELIVERY_SHOWN && plus.guard.guardShown(save) && side('delivery', plus.guardData.GUARD.name, () => show('delivery'));
       me.who = who;
       ticks = [];
       day = daily.dayOf(on.now());
@@ -145,7 +145,8 @@ export function createHome(ctx) {
   // Venues that began to trade since the player was here last. A window that lies over the page is read first.
   function celebrate() {
     if (el.parentElement.querySelector('.tk-sheets > :not([hidden])')) { opening = setTimeout(celebrate, OPENING_AFTER_MS); return; }
-    const fresh = stageIds.filter((id) => shopOf(id) && on.firstTime('opened:' + id));
+    const fresh = stageIds.filter((id) => shopOf(id) && on.firstTime('opened:' + id)), save = getSave();
+    for (const [id, played] of [['delivery', save.guard.fed], ['court', save.court.best]]) { const button = el.querySelector(`[data-side="${id}"]`); if (button && played < 1 && on.firstTime('opened:' + id)) { sfx('win'); cheer(button, t('开张！'), fx, OPENING_MS); return; } }
     if (!fresh.length) return;
     sfx('win');
     // the shop itself, or the place where it is looked after from now on

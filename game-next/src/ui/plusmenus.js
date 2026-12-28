@@ -39,7 +39,7 @@ export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plu
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { open: t('全部打开'), hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +100 万'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('一大包建材'), fest: t('换下一个活动'), tickets: t('四种券各 +10'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
+  const TRIES = { open: t('全部打开'), hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +100 万'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('一大包建材'), fest: t('换下一个活动'), tickets: t('四种券各 +10'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), again: t('外卖回到第 1 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
   const { el, put } = page('is-over'), tryout = {
     el,
     render() {

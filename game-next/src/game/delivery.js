@@ -1,4 +1,4 @@
-// 外卖: what a run costs (外卖券), from which day on it is there, and what the dishes are sold for. The runs themselves
+// 外卖: what a run costs (外卖券), after which level it is there, and what the dishes are sold for. The runs themselves
 // are 外卖守店: guard.js, guard-run.js, guard-data.js. Pure functions on the Save object.
 //   save.since       the day the player began ('' = not known yet)
 //   save.delivery { tickets, day: the day they were last handed out }
@@ -10,7 +10,7 @@ import { cardOn } from './cards.js';
 
 const DAY = 86400000;
 export const DELIVERY = {
-  from: 10,                                          // opens on the tenth day
+  after: 'hawker-10',                                // opens when this level is passed: the first big guest, on the first or second day; the dishes that attack are learned by then
   tickets: { day: 3, month: 2, most: 6 },            // a day, more with a 月卡, and how many are kept
   buy: { gems: 40, day: 2, month: 1 },               // one more for 钻石: so many a day, and with a 月卡
 };

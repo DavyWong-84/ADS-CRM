@@ -97,7 +97,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     return h('div', { class: 'gd-skills' }, Array.from({ length: GUARD.take }, (_, i) => taken[i]).map((one) => h('button', { class: 'nt-card tk-on', type: 'button', disabled: !more, onclick: () => window_('skills') }, one ? [face(one.one, { size: 36 }), h('span', null, h('b', null, SKILLS[one.id].name), h('small', { style: { color: SKILL_KINDS[SKILLS[one.id].kind] } }, SKILLS[one.id].kind === 'boss' ? t('打 boss') : SKILLS[one.id].kind))] : [empty(36), h('small', null, t('员工技能'))])));
   }
   function lobby() {
-    const save = getSave(), state = rules.guardOpen(save, data, on.now());
+    const save = getSave(), state = rules.guardOpen(save, data);
     el.className = 'nt gd';
     if (!state.open) { shut(save, state); return; }
     const n = Math.min(chosen(), rules.nextStage(save)), { have, most } = plus.delivery.ticketState(save, on.now()), team = rules.teamOf(save), own = tables.teamPowers(team.sums);
@@ -113,12 +113,12 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     ], null, open && WINDOWS[open.what]?.(save, n));
   }
   /** Not yet: which dishes that attack the player has learned, and which come next. */
-  function shut(save, { have, need, day, from }) {
+  function shut(save, { have, need }) {
     const { attack } = rules.larder(save, data), next = tables.FOOD_IDS.filter((id) => id !== tables.BASE && tables.attacks(id) && !attack.includes(id)).slice(0, Math.max(0, need - have)), first = attack.slice(0, need);
     put([
       top(GUARD.name, { back: closeSheet, about: () => about().map((line) => h('p', null, line)) }),
       h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-scene is-shut' }, place()),
-        h('div', { class: 'gd-need' }, h('b', null, have < need ? t`还差 ${need - have} 道能攻击的菜` : t`第 ${from} 天开张`), h('small', null, have < need ? t`学会 ${need} 道就能开店` : t`今天是第 ${day} 天`),
+        h('div', { class: 'gd-need' }, h('b', null, have < need ? t`还差 ${need - have} 道能攻击的菜` : t`打完 ${levelNumber(data, 'hawker', 9)} 就开张`), h('small', null, t`学会 ${need} 道就能开店`),
           h('div', { class: 'gd-menu' }, [...first.map((id) => [id, true]), ...next.map((id) => [id, false])].map(([id, known]) => h('span', { class: 'gd-dish' + (known ? '' : ' is-far') }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), roleTag(id), h('b', null, FOOD[id].name), h('small', null, known ? t('学会了') : whereOf(id))))))),
       h('div', { class: 'nt-foot' }, main(t('去闯关'), () => { closeSheet(); on.toMap(); })),
     ]);

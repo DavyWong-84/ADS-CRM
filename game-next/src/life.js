@@ -20,10 +20,15 @@ import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
 import { takeTicket, buyTicket } from './game/delivery.js';
+import { GUARD } from './game/guard-data.js';
+import { COURT, courtOpen } from './game/foodcourt.js';
 import { renameShop } from './game/shopname.js';
 import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
+// 试玩版: with what somebody comes to the stages of the 外卖 after these, a little better off than by playing, so that they can be won:
+// [up to this stage, level of the 头家, 战力 of the team, grade of the people, their stars, levels of the shops]
+const FAR = [[10, 18, 850, 1, 0, 3], [20, 38, 2900, 3, 0, 8], [30, 50, 4600, 4, 0, 14], [40, 60, 5800, 4, 3, 18], [50, 72, 6600, 4, 5, 20], [60, 85, 7400, 4, 6, 22], [80, 100, 8800, 4, 8, 26], [99, 100, 10000, 4, 10, 30]];
 
 /**
  * @param {object} ctx  data, getSave(), keep() stores the save and redraws what shows it
@@ -175,7 +180,21 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     stamina: (save) => { daily.addStamina(save, data, now(), 60); },
     ama: (save) => { if (save.seen.amaCome) { delete save.seen.amaCome; delete save.seen.ama; } else save.seen.amaCome = true; },
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
-    delivery: (save) => { save.guard.stage = Math.min(99, save.guard.stage + 10); save.guard.lost = 0; save.delivery.tickets += 5; for (const one of save.staff.list) if (guard.canGuard(one)) one.gx = (one.gx ?? 0) + 1500; },
+    // ten stages on, with the 头家, the people and the ingredients of those who come that far by playing
+    delivery: (save) => {
+      const own = save.guard, to = Math.min(99, own.stage + 10), [, level, power, rank, up, lv] = FAR.find(([stage]) => stage >= to);
+      own.stage = to; own.lost = 0; save.delivery.tickets += 5;
+      save.hero.xp = Math.max(save.hero.xp, hero.xpFor(Math.min(hero.topLevel(save), level)));
+      for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of recipes.flatMap((id) => data.RECIPES[id].steps)) save.kit.grades[one] = Math.max(save.kit.grades[one] ?? 0, to < 20 ? 1 : 2);
+      for (const shop of Object.values(save.shops)) shop.lv = Math.max(shop.lv, lv);
+      const perks = Object.keys(staff.PERKS), there = () => guard.teamOf(save).list.filter((one) => one && !one.temp);
+      const faces = staff.STAFF_NAMES.map((_, face) => face).filter((face) => guard.canGuard({ face })), count = (face) => guard.guards(save).filter((one) => one.face === face).length;
+      for (let i = 0; there().length < guard.teamOf(save).places && i < 30; i++) staff.recruit(save, { grade: rank, perk: perks[i % perks.length], face: faces.reduce((a, b) => (count(b) < count(a) ? b : a)) });
+      for (const one of there()) { one.grade = Math.max(one.grade, rank); if (one.grade === 4 && up) one.up = Math.max(one.up ?? 0, up); }
+      for (let i = 0; guard.teamOf(save).power < power && i < 400; i++) { for (const one of there()) one.gx = (one.gx ?? 0) + 60; guard.trainTeam(save); }
+    },
+    // back to the first stage: everything else stays
+    again: (save) => { save.guard.stage = 0; save.guard.lost = 0; save.guard.stars = {}; save.delivery.tickets += 5; },
   };
   callbacks.tryOut = (what) => { TRY[what](getSave()); keep(); };
 
@@ -212,9 +231,13 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   /**
    * Books what a finished level means outside the kitchen; called after its stars and coins were booked.
    * @param {{ level, stageId, starsBefore, result, reward, packets: number, skills: number }} run  starsBefore: save.stars as they were
-   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], chest: object|null, guest: object|null, page: object|null, presents: object[] }}  for the bill: levels
-   *   before and after, venues that trade from now on, collection.js roundChest, guestbook.js guestDone, the page 阿嬷 (grandma.js) gets: { have, need, came }, what came with something that opened (unlocks.js)
+   * @returns {{ xp, from, to, points, tasks: string[], opened: string[], places: string[], chest: object|null, guest: object|null, page: object|null, presents: object[] }}  for the bill: levels
+   *   before and after, venues that trade from now on, the names of the places that open now (外卖守店, 美食中心), collection.js roundChest, guestbook.js guestDone, the page 阿嬷 (grandma.js) gets: { have, need, came }, what came with something that opened (unlocks.js)
    */
+  function opening(save) {
+    const seen = (id) => { const told = save.seen['opening:' + id]; save.seen['opening:' + id] = true; return told; };
+    return [guard.guardShown(save) && !seen('delivery') && save.guard.fed < 1 && GUARD.name, courtOpen(save, data) && !seen('court') && save.court.best < 1 && COURT.name].filter(Boolean);
+  }
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
     const before = pagesOf(getSave(), data), leaves = leavesPage(getSave(), level);
     const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...findMaterials(save, stageId, random), ...(guest?.won ? findHammers(save, level, stageId, random) : []), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
@@ -224,8 +247,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
     const to = hero.heroLevel(save).level;
-    const opened = openShops(save, data, now()), have = pagesOf(save, data), page = leaves && have > before ? { have, need: AMA.pages, came: have === AMA.pages } : null;
-    return { page, xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, presents: [...found, ...takePresents(save, data, now(), random)] };
+    const opened = openShops(save, data, now()), places = opening(save), have = pagesOf(save, data), page = leaves && have > before ? { have, need: AMA.pages, came: have === AMA.pages } : null;
+    return { page, xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, places, presents: [...found, ...takePresents(save, data, now(), random)] };
   }
 
   return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };

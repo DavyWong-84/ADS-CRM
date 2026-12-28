@@ -169,7 +169,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   }
   // 外卖券: two a day, for whoever has the 外卖 (delivery.js ticketShop)
   function ticketRow(save) {
-    if (!plus.guard.guardOpen(save, data, on.now()).open) return null;
+    if (!plus.guard.guardOpen(save, data).open) return null;
     const { gems: cost, left, short } = plus.delivery.ticketShop(save, on.now()), name = t('外卖券');
     if (!left) return row(ticketIcon(), name, t('今天买完了，明天再来'), null, 'is-over');
     return row(ticketIcon(), name, leftToday('+1', left), gemPrice(name, cost, short, (button) => {

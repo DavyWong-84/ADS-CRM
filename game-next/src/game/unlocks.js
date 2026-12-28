@@ -9,6 +9,8 @@ import { FESTS_SHOWN } from '../upcoming.js';
 import { DAILY_FROM, giveReward } from './daily.js';
 import { cameTo } from './save.js';
 import { addStock } from './staff.js';
+import { DELIVERY } from './delivery.js';
+import { COURT } from './foodcourt.js';
 
 const FIRST_GEAR = [{ after: 'hawker-7', slot: 'wok' }, { after: 'hawker-12', slot: 'outfit' }], INSTEAD = 10;      // for passing that level; pieces for whoever has some gear already
 const SKILL_SHARDS = 4;          // enough for its first level up
@@ -32,6 +34,9 @@ export function presents(data) {
     { id: 'hammer', when: (save) => Object.values(save.shops).some(({ fit }) => fit?.lv >= 4), reward: { stock: [['hammer', 2]] } },
     // the first of the events: enough tickets to come through its first round
     ...(FESTS_SHOWN ? [{ id: 'fest', when: (save, _, now) => festAt(save, now)?.begun === true, reward: { stock: [['hire', 6], ['hireTop', 2]] } }] : []),
+    // 外卖: the first people for it
+    { id: 'delivery', when: (save) => (save.stars[DELIVERY.after] ?? 0) > 0, reward: { stock: [['hire', 5]] } },
+    { id: 'court', when: reached(COURT.from), reward: { stock: [['shardTicket', 3]] } },
     // a venue that begins to trade (its first 学徒 comes with it, business.js openShops)
     // every star of a venue: the only 小丑卡 it has to give
     ...venues.map((id) => ({ id: 'stars:' + id, when: (save) => allStars(save, data.STAGES[id]), reward: { stock: [['jokerA', 1]] } })),

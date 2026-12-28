@@ -131,7 +131,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       // 美食中心: a run at each sitting that still brings a 技能碎片券, the first of a day with the menu of the day
       while (court.courtOpen(save, data) && court.ticketsLeft(save, clock) > 0 && life.payForLevel()) { const first = court.ticketsLeft(save, clock) === court.COURT.tickets.runs, { runs: spent } = daily.today(save, clock); spent.foodcourt = (spent.foodcourt ?? 0) + 1; staff.addStock(save, 'shardTicket', first ? 2 : 1); if (random() < court.COURT.tickets.scroll) staff.addStock(save, 'scroll', 1); time += 240; clock += 240000; }
       while (time < until) {
-        if (guard.guardOpen(save, data, clock).open && delivery.ticketState(save, clock).have > 0) { const took = altar(day); if (took) { time += took; runs++; tidy(false); continue; } }
+        if (guard.guardOpen(save, data).open && delivery.ticketState(save, clock).have > 0) { const took = altar(day); if (took) { time += took; runs++; tidy(false); continue; } }
         if (!life.payForLevel()) { if (save.gems >= 10 && on.buySnack().ok) continue; break; }       // no stamina: a snack for 钻石, or he puts the phone away
         time += kitchen(next()); plays++; tidy(plays % 6 === 0);
       }
