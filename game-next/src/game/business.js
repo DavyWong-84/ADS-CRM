@@ -1,9 +1,9 @@
-// A venue whose levels are all done trades by itself: it is a building on the home map that earns coins by the
+// A venue whose levels are all done (the first one: after its 25th, OPENS) trades by itself: it is a building on the home map that earns coins by the
 // hour, also while the game is closed, until its till is full. A step up costs coins, asks for a level of the 头家
 // and, from level 6 on, for staff who mind it (staff.js). What makes the building beautiful is its 装修 (fitout.js). Pure functions on save.shops
 // { hawker: { lv: 1, at: 1766700000000, fit } } (`at`: when the till was last emptied).
 import { heroLevel, incomeShare } from './hero.js';
-import { roundsDone } from './growth.js';
+import { roundsDone, levelNumber } from './growth.js';
 import { ROUNDS } from './balance.js';
 import { staffOf, seatsOf, staffNeeded, welcome, sendHome } from './staff.js';
 import { lookOfShop, fitShare, freshFit } from './fitout.js';
@@ -23,11 +23,17 @@ const TILL_HOURS = [8, 10, 12, 16];                              // from level 1
 const COST_GROWTH = 1.42;
 const HERO_STEP = 5;                                             // level n of a building asks for a 头家 of level 5 (n - 1)
 
+/** The level that opens a shop before the venue is done. The first one comes early: the second and third week need something that grows. */
+export const OPENS = { hawker: 25 };
+/** The number of that level, 「1-25」, or null for a venue that has to be done. */
+export const opensAt = (data, id) => (OPENS[id] ? levelNumber(data, id, OPENS[id] - 1) : null);
+const mayTrade = (save, id) => (save.stars[`${id}-${OPENS[id]}`] ?? 0) > 0 || roundsDone(save, id) >= ROUNDS;
+
 /**
- * Venues that trade: those whose levels are all done. Before that there is no shop to earn anything.
+ * Venues that trade: those whose levels are done as far as it takes. Before that there is no shop to earn anything.
  * save.seen.allTrade: the testers' code (codes.js) opened every one of them, so that staff and materials can be tried.
  */
-export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.seen.allTrade === true || !!save.shops[id] || roundsDone(save, id) >= ROUNDS));
+export const shopsOpen = (save, data) => data.STAGE_ORDER.filter((id) => data.STAGES[id] && (save.seen.allTrade === true || !!save.shops[id] || mayTrade(save, id)));
 
 /** Venues that began to trade since the last call; from now on they earn, and a first 学徒 minds each. */
 export function openShops(save, data, now) {
@@ -36,9 +42,9 @@ export function openShops(save, data, now) {
   return fresh;
 }
 const ONCE_ENOUGH = 30;
-/** Saves from when a venue traded after its first ten levels: it closes again until all are done. Thirty were all of them later: those stay. True when one closed. */
+/** Saves from when a venue traded after its first ten levels: it closes again until enough are done. Thirty were all of them later: those stay. True when one closed. */
 export function closeUnfinished(save) {
-  const early = Object.keys(save.shops).filter((id) => save.seen.allTrade !== true && roundsDone(save, id) < ROUNDS && !(save.stars[`${id}-${ONCE_ENOUGH}`] > 0));
+  const early = Object.keys(save.shops).filter((id) => save.seen.allTrade !== true && !mayTrade(save, id) && !(save.stars[`${id}-${ONCE_ENOUGH}`] > 0));
   for (const id of early) { delete save.shops[id]; sendHome(save, id); }
   return early.length > 0;
 }

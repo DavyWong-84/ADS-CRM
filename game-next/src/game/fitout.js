@@ -9,7 +9,7 @@ import { daysPlayed } from './delivery.js';
 import { SS_SHOWN } from '../upcoming.js';
 
 /** from: the day of the player it opens on; share: income of the shop a level; wear: income of the shop for the clothes of its 老板; ahead: so many levels can be filled in advance, so that whoever is short of coins never holds materials that count for nothing. */
-export const FIT = { from: 30, share: 0.02, wear: 0.05, outfit: 15, ahead: 60 };
+export const FIT = { from: 22, share: 0.02, wear: 0.05, outfit: 15, ahead: 60 };
 /** The five steps of a level, in the order they get done. */
 export const FIT_STEPS = ['地砖', '墙面', '桌椅', '灯饰', '招牌'];
 /** The looks of a building: the one it opens with, and from which level on there is a better one. */

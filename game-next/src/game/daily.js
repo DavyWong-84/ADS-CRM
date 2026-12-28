@@ -193,7 +193,7 @@ export const WEEK_TASKS = !MORE_SHOWN ? [] : [
   { id: 'star3', goal: 15, text: '拿 15 次三颗星', from: 'hawker-1' },
   { id: 'guest', goal: 5, text: '招待 5 位大客人', from: 'hawker-5' },
   { id: 'guard', goal: 7, text: '外卖打赢 7 次', from: 'hawker-11' },
-  { id: 'hire', goal: 20, text: '用 20 张招聘券', from: 'hawker-26' },
+  { id: 'hire', goal: 20, text: '用 20 张招聘券', from: 'hawker-21' },
   { id: 'draw', goal: 20, text: '抽 20 次技能碎片', from: 'hawker-7' },
   ...(DISH_SHOWN ? [{ id: 'dish', goal: 5, text: '菜升级 5 次', from: 'hawker-7' }] : []),
   { id: 'spend', goal: null, text: '花金币', from: 'hawker-1' },

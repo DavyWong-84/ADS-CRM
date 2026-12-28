@@ -88,7 +88,7 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
       h('p', { class: 'ns-scene__hour' }, pic('coin'), h('b', null, big(shop.hour)), t('/小时')),
       h('div', { class: 'ns-scene__crew' }, Array.from({ length: shop.staff.seats }, (_, i) => (crew[i] ? stand(crew[i]) : empty()))));
   }
-  const shopTabs = (trading, shut) => chips([...trading, ...shut].map((id) => ({ id, name: stageName(id), shut: shut.includes(id) && (() => { sfx('error'); toast(t`「${stageName(id)}」都过关了才开张`); }) })), shown, (id) => { shown = id; sfx('tap'); render(); });
+  const shopTabs = (trading, shut) => chips([...trading, ...shut].map((id) => ({ id, name: stageName(id), shut: shut.includes(id) && (() => { sfx('error'); const at = plus.business.opensAt(data, id); toast(at ? t`打赢 ${at} 就开张` : t`「${stageName(id)}」都过关了才开张`); }) })), shown, (id) => { shown = id; sfx('tap'); render(); });
 
   const things = (gives) => gives.map(([what, count]) => ({ what, count }));
   const short = (gifts) => { const { what, count } = gifts[0], all = gifts.reduce((sum, one) => sum + one.count, 0); return MATERIALS[what]?.from ? t`建材 ${all}` : what === 'coins' ? t`金币 ${big(count)}` : what === 'nest' ? t`燕窝 ${count}` : what === 'stamina' ? t`体力 ${count}` : t`碎片 ${count}`; };

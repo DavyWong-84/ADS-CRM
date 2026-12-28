@@ -88,11 +88,12 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       if (!has('build')) for (const id of open) { const { full, hammers } = fit.fitState(save, id, clock); while (full && hammers && staff.stockOf(save, 'hammer') < hammers.need && on.festBuy('hammer').ok); }
       while (on.festBuy('hireTop').ok);
     }
-    if (open.length) for (let i = 0; i < 30 && save.coins - keep > price * 14 && on.hireStaff(10).ok; i++);
     // the 燕窝 are kept for an S as soon as there are people enough for one
     while (on.mergeStaff(3).ok);
     const above = staff.mergeState(save)[3], saves4 = above.have >= above.need && above.same.have >= above.same.need;
     for (const grade of saves4 ? [0, 1] : [0, 1, 2]) while (on.mergeStaff(grade).ok);
+    // only what is left after that buys more people: a house full of B has no room for the draws of 招聘节
+    if (open.length) for (let i = 0; i < 30 && save.staff.list.length < 90 && save.coins - keep > price * 14 + 40000 && on.hireStaff(10).ok; i++);
     // stars: first the S who has most of them
     for (let more = true; more;) { more = false; for (const one of save.staff.list.filter(({ grade, up = 0 }) => (grade === 4 && up < staff.RISE.stars) || grade === 5).sort((a, b) => a.grade - b.grade || (b.up ?? 0) - (a.up ?? 0))) if (staff.starReady(save, one.id) && on.starStaff(one.id, staff.starFill(save, one.id)).ok) { more = true; break; } }
     for (const id of open) on.arrangeStaff(id);

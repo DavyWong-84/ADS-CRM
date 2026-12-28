@@ -188,12 +188,13 @@ export function legendPowers(save) {
  * above a 厨神, and that one so seldom that making him (MERGE: about 90 draws) is the shorter way. `odds`: percent by grade, D to S. `sure`: at the latest the so many-th
  * draw since the last one is a 厨神 (star), or clothes (look) in the place of a person. `most`: room in the house.
  */
-export const HIRE_FROM = 'hawker-25';
+export const HIRE_FROM = 'hawker-20';
 /** Whether he can hire people and has the page 员工: from that level on (before there is a shop to mind they go out for 外卖 and on errands). */
 export const hireOpen = (save) => (save.stars[HIRE_FROM] ?? 0) > 0 || Object.keys(save.shops).length > 0 || save.settings.unlockAll === true;
 // 燕窝 have to keep up with the B who come: about a tenth of what is drawn, and six of them with five 燕窝 make an A. With too few of them the house
 // fills with B and nobody can be drawn any more (tools/freeplayer.cjs shows `people`): some five a day from the errand, the chest of the week and 招聘节.
-export const HIRE = { most: 150, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
+// And with too little room whoever plays little stands before a full house in the fourth 招聘节 (making an A costs 20,000 coins): hence 300.
+export const HIRE = { most: 300, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
 const STAR = 4;
 /** How many draws for 钻石 are left until then: { star, look }. */
 export const sureIn = (save) => Object.fromEntries(Object.entries(HIRE.gems.sure).map(([what, most]) => [what, most - save.staff.drawn[what]]));

@@ -1508,7 +1508,7 @@ function saveTests() {
     assert.deepEqual([waitsFor(at(12, 12)), nextStage(at(12, 12)), stageOpen(at(12, 13), 14), waitsFor(at(12, 13))], [null, 13, false, { stage: 14, need: 13 }]);
   });
 
-  test('招聘 opens after 1-25, or with the first shop; its tickets come with it', () => {
+  test('招聘 opens after 1-20, or with the first shop; its tickets come with it', () => {
     const save = saves.defaultSave(), random = seededRandom(2);
     assert.equal(staffOf.hireOpen(save), false);
     save.stars[staffOf.HIRE_FROM] = 1;
@@ -3258,11 +3258,13 @@ function shopTests() {
   test('a finished venue trades: coins by the hour until the till is full, nothing is lost by collecting', () => {
     const save = saves.defaultSave();
     assert.deepEqual(businessOf.openShops(save, data, NOON), []);
-    // two rounds of three are not a shop yet
-    for (const level of data.STAGES.hawker.levels.slice(0, 20)) save.stars[level.id] = 3;
+    // the first shop opens after 1-25, no sooner
+    for (const level of data.STAGES.hawker.levels.slice(0, 24)) save.stars[level.id] = 3;
     assert.deepEqual(businessOf.openShops(save, data, NOON), []);
     assert.equal(businessOf.shopState(save, 'hawker', NOON), null);
-    finish(save, 'hawker', 1);
+    save.stars['hawker-25'] = 1;
+    // every other one when its venue is done
+    for (const level of data.STAGES.kopitiam.levels.slice(0, 60)) save.stars[level.id] = 3;
     assert.deepEqual(businessOf.openShops(save, data, NOON), ['hawker']);
     // a first 学徒 minds it; no materials are given
     assert.deepEqual([save.staff.list.length, save.staff.posts.hawker.length, save.stock], [1, 1, {}]);

@@ -3,8 +3,8 @@
 // the page 建筑 (building.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion, clamp } from './dom.js';
-import { page, top, pill, coinPill, main, cost, progress, pic } from './neat.js';
-import { personPicture, me, clay, clockText, everySecond } from './lifeparts.js';
+import { page, top, pill, coinPill, main, cost, progress, pic, raised } from './neat.js';
+import { personPicture, me, clay, clockText, everySecond, big } from './lifeparts.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
 import { levelGate } from '../game/save.js';
@@ -170,10 +170,17 @@ export function createHome(ctx) {
   // Venues that began to trade since the player was here last. A window that lies over the page is read first.
   function celebrate() {
     if (el.parentElement.querySelector('.tk-sheets > :not([hidden])')) { opening = setTimeout(celebrate, OPENING_AFTER_MS); return; }
-    const fresh = stageIds.filter((id) => shopOf(id) && on.firstTime('opened:' + id)), save = getSave();
+    const save = getSave();
     for (const [id, played] of [['delivery', save.guard.fed], ['court', save.court.best]]) { const button = () => el.querySelector(`[data-side="${id}"]`); if (button() && played < 1 && on.firstTime('opened:' + id)) { sfx('win'); cheer(button(), LOOK_SHOWN ? '' : t('开张！'), fx, OPENING_MS); button().classList.add('is-opened'); return; } }      // firstTime draws the page again
+    const fresh = stageIds.filter((id) => shopOf(id) && on.firstTime('opened:' + id));      // only now: what is asked for here counts as seen
     if (!fresh.length) return;
     sfx('win');
+    if (LOOK_SHOWN) {
+      const id = fresh.at(-1), shop = shopOf(id);
+      raised(el, { icon: h('img', { src: shopPicture(id, shop), alt: '' }), title: t('开张！'), rows: [[t('每小时'), 0, big(shop.hour)]] });
+      cheer(el.querySelector('[data-place="building"]'), '', fx, OPENING_MS);
+      return;
+    }
     // the shop itself, or the place where it is looked after from now on
     cheer(column.querySelector(`[data-shop="${fresh.at(-1)}"]`) ?? el.querySelector('[data-place="building"]'), t('开张！'), fx, OPENING_MS);
   }

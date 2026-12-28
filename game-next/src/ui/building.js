@@ -221,9 +221,9 @@ export function createBuilding(ctx) {
 
   // Not trading yet: how far it is.
   function soon() {
-    const { need } = access(at), { levels, name } = data.STAGES[at], done = levels.filter(({ id }) => getSave().stars[id] > 0).length;
+    const { need } = access(at), { levels, name } = data.STAGES[at], early = plus.business.OPENS[at], all = early ?? levels.length, done = levels.slice(0, all).filter(({ id }) => getSave().stars[id] > 0).length;
     return h('div', { class: 'nt-card nb-soon' }, need && need.have < need.levels ? [h('b', null, glyph('lock'), t`先打完「${need.name}」`), progress(need.have, need.levels, 'is-green'), h('small', null, `${need.have}/${need.levels}`)]
-      : [h('b', null, t`「${name}」的关卡都过了，就开张`), progress(done, levels.length, 'is-green'), h('small', null, t('开张后每小时自己赚钱'))]);
+      : [h('b', null, early ? t`打赢 ${plus.business.opensAt(data, at)} 就开张` : t`「${name}」的关卡都过了，就开张`), progress(done, all, 'is-green'), h('small', null, t('开张后每小时自己赚钱'))]);
   }
 
   function render_() {
