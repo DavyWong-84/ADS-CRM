@@ -12,7 +12,7 @@ import { giveReward, rewardOf, dayOf } from './daily.js';
 import { keepGift } from './collection.js';
 import { addStock, stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
 import { ownsLook } from './hero.js';
-import { SS_SHOWN, RICH_SHOWN, TWO_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, RICH_SHOWN, TWO_SHOWN, MORE_SHOWN } from '../upcoming.js';
 
 const DAY = 86400000;
 /** days: an event; first: the day of the player the first one begins on; soon: so many days before it is announced. */
@@ -66,7 +66,13 @@ export const GOODS = [
   ...(SS_SHOWN ? [{ id: 'token', price: 100 }, { id: 'ember', price: 150 }, { id: 'hidden', price: 3000 }] : []),        // what makes an SS, and one of the hidden six by lot
 ];
 
-export const freshFest = () => ({ from: '', n: 0, points: 0, stages: 0, rounds: 0, score: 0, picks: { A: 0, S: 0 }, lot: 0, lap: 0, bought: {} });
+/** 礼包 of an event for 钻石: what it counts, far below the usual price, so many of each while it runs; the first one is a present, every day anew. */
+export const PACKS = MORE_SHOWN ? {
+  hire: [{ id: 'day', gems: 0, gives: { hire: 2, money: 1000 } }, { id: 'one', gems: 100, per: 3, gives: { hire: 5, money: 3000 } }, { id: 'two', gems: 500, per: 3, gives: { hireTop: 3, hire: 10, money: 10000 } }, { id: 'three', gems: 1000, per: 3, gives: { hireTop: 6, hire: 20, money: 20000 } }],
+  skill: [{ id: 'day', gems: 0, gives: { shardTicket: 2, money: 1000 } }, { id: 'one', gems: 100, per: 3, gives: { shardTicket: 5, money: 3000 } }, { id: 'two', gems: 500, per: 3, gives: { shardTicket: 20, scroll: 1, money: 10000 } }, { id: 'three', gems: 1000, per: 3, gives: { shardTicket: 40, scroll: 2, money: 20000 } }],
+} : {};
+
+export const freshFest = () => ({ from: '', n: 0, points: 0, stages: 0, rounds: 0, score: 0, picks: { A: 0, S: 0 }, lot: 0, lap: 0, bought: {}, ...(MORE_SHOWN && { packs: {}, packDay: '' }) });      // packs: how many of each 礼包 were bought while this event runs; packDay: when the present was last taken
 /** What a stored save may hold. */
 export function readFest(raw) {
   const own = freshFest(), whole = (value, most = Infinity) => (Number.isFinite(value) && value > 0 ? Math.min(most, Math.floor(value)) : 0);
@@ -76,6 +82,7 @@ export function readFest(raw) {
   own.picks = { A: whole(raw.picks?.A), S: whole(raw.picks?.S) + whole(raw.stars) };      // stars: what they were called at first
   own.stages = whole(raw.stages, ALL.length); own.rounds = whole(raw.rounds, ROUNDS);
   for (const { id } of GOODS) if (whole(raw.bought?.[id])) own.bought[id] = whole(raw.bought[id]);
+  if (MORE_SHOWN) { for (const id of ['one', 'two', 'three']) if (whole(raw.packs?.[id])) own.packs[id] = whole(raw.packs[id]); if (typeof raw.packDay === 'string') own.packDay = raw.packDay; }
   return own;
 }
 
@@ -112,7 +119,7 @@ export function settleFest(save, data, now) {
   owe(own, late);
   const sum = (what) => late.reduce((all, reward) => all + (reward[what] ?? 0), 0);
   if (gifts.length) save.mail.box = [...save.mail.box, { id: 'fest', day: dayOf(now), stamina: sum('stamina'), coins: coinsOf(save, data, sum('coins')), fest: own.n % FESTS.length, gifts }];
-  Object.assign(own, { n, points: 0, stages: 0, rounds: 0 });
+  Object.assign(own, { n, points: 0, stages: 0, rounds: 0, ...(MORE_SHOWN && { packs: {} }) });
   return true;
 }
 
@@ -208,6 +215,28 @@ export function choosePick(save, random, letter, face) {
 }
 /** What the coins of a stage are now, for the page. */
 export const coinsOf = (save, data, coins) => rewardOf(save, data, { coins }).coins;
+
+/* ---------------------------------------------------------------- 礼包 */
+
+/** The 礼包 of the running event: [{ id, gems, gifts, left, short, ready: the present waits }]; none before the first event. */
+export function packState(save, now) {
+  const at = festAt(save, now);
+  if (!at?.begun) return [];
+  const bought = at.n === save.fest.n ? save.fest.packs ?? {} : {};
+  return (PACKS[FESTS[at.at].id] ?? []).map(({ id, gems, per = 1, gives: { money, ...stock } }) => {
+    const left = gems ? Math.max(0, per - (bought[id] ?? 0)) : dayOf(now) > (save.fest.packDay ?? '') ? 1 : 0;
+    return { id, gems, left, short: Math.max(0, gems - save.gems), ready: !gems && left > 0, gifts: [...Object.entries(stock).map(([one, count]) => ({ kind: 'stock', id: one, count })), { kind: 'coins', amount: money }] };
+  });
+}
+export function buyPack(save, now, id) {
+  const one = packState(save, now).find((pack) => pack.id === id);
+  if (!one) return { ok: false, reason: 'closed' };
+  if (!one.left) return { ok: false, reason: 'limit' };
+  if (one.short) return { ok: false, reason: 'gems', missing: one.short };
+  save.gems -= one.gems;
+  if (one.gems) save.fest.packs = { ...save.fest.packs, [id]: (save.fest.packs?.[id] ?? 0) + 1 }; else save.fest.packDay = dayOf(now);
+  return { ok: true, gems: one.gems, gifts: giveGifts(save, one.gifts) };
+}
 
 /* ---------------------------------------------------------------- 福袋 */
 

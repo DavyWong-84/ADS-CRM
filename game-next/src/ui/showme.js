@@ -6,7 +6,8 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN } from '../upcoming.js';
+import { me, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 const LOOK_MS = 300, FOLLOW_MS = 1500, EDGE = 12, MARGIN = 6;
@@ -19,7 +20,7 @@ export const TOURS = [
     { at: '[data-side="chest"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
     { at: '[data-side="login"]', say: () => t('每天来一次，再拿一份') },
     { at: '.nh-go .nt-main', say: () => t('从这里开下一关') }] },
-  { key: 'might', on: 'home', when: (save) => MIGHT_SHOWN && played(save) > 5, steps: [{ at: '.nh-me', say: () => t('这是你的战斗力，点头像看每样加了多少') }] },
+  { key: 'might', on: 'home', when: (save) => MIGHT_SHOWN && played(save) > 5, steps: [{ at: LOOK_SHOWN ? '.nh-might' : '.nh-me', say: () => t('这是你的战斗力，点头像看每样加了多少') }] },
   { key: 'mightcard', on: 'card', when: () => MIGHT_SHOWN, steps: [
     { at: '.nr-might', say: () => t('升级任何东西，战斗力都会变高') },
     { at: '.nr-group.is-fight', say: () => t('点一个数字，看它从哪里来') }] },
@@ -37,7 +38,7 @@ export const TOURS = [
   { key: 'dishup', on: 'kitchen', steps: [
     { at: '.nk-utile:has(em), .nk-utile:not(.is-shut)', say: () => t('每道菜都能升到 50 级，点开看看'), tap: true },
     { at: '.nk-uneeds', say: () => t('要用这些食材卡，大客人会留下') },
-    { at: '.nk-uone .nt-main', say: () => t('升级后卖得更贵，外卖也更强') }] },
+    { at: LOOK_SHOWN ? '.nk-urows' : '.nk-uone .nt-main', say: () => t('升级后卖得更贵，外卖也更强') }] },
   { key: 'draw', on: 'draw', used: (save) => save.staff.drawn.look > 0 || save.fest.lap > 0, steps: [
     { at: '.nd-row__go', say: () => t('有券就能抽，1 张抽 1 次') },
     { at: '.nt-info', say: () => t('抽到什么的机会有多大，看这里') }] },
@@ -56,11 +57,24 @@ export const TOURS = [
     { at: LOOK_SHOWN ? '.nf-goals .nf-gifts' : '.nf-stages > li', say: () => (LOOK_SHOWN ? t('用够了图片会发亮，点图片拿奖') : t('积分够了，来这里拿奖')) },
     { at: '.nf-tabs > :last-child', say: () => t('抽福袋得到的积分，在这里换东西') }] },
   { key: 'rank', on: 'fest', when: (save) => RANK_SHOWN && save.fest.points > 0, steps: [
-    { at: '.nf-fest .nt-seg > :nth-child(2)', say: () => (LOOK_SHOWN ? t('新的：看你排第几') : t('新的：看你的积分排第几')) },
-    { at: '.nf-fest .nt-seg > :nth-child(3)', say: () => t('活动结束，按名次把奖寄到邮箱') }] },
-  { key: 'daily', on: 'daily', used: (save) => save.daily.chests.length > 0 || save.week.chests.length > 0, steps: [
+    { at: MORE_SHOWN ? '.mo-feet > :nth-child(2)' : '.nf-fest .nt-seg > :nth-child(2)', say: () => (LOOK_SHOWN ? t('新的：看你排第几') : t('新的：看你的积分排第几')) },
+    { at: MORE_SHOWN ? '.mo-chest' : '.nf-fest .nt-seg > :nth-child(3)', say: () => t('活动结束，按名次把奖寄到邮箱') }] },
+  ...(MORE_SHOWN ? [
+    { key: 'tasks', on: 'daily', steps: [{ at: '.mo-feet', say: () => t('每天、每周的任务和成就，都在这里') }] },
+    { key: 'daily', on: 'daily', used: (save) => save.daily.chests.length > 0 || save.week.chests.length > 0, steps: [{ at: '.mo-score', say: () => t('任务做完有分，够分就点宝箱拿奖') }] },
+    { key: 'deeds', on: 'daily', steps: [{ at: '.is-deed', say: () => t('每个成就只有一次，奖比较大') }] },
+    { key: 'meals', on: 'stamina', steps: [{ at: '.mo-meals:has(.tk-on) .mo-meal.tk-on, .mo-meals:not(:has(.tk-on)) .mo-meal.is-later', say: () => t('每天三餐自动存进来，要用时才吃') }] },
+    { key: 'gems', on: 'gems', steps: [{ at: '.mo-pack.is-free, .mo-list > :first-child', say: () => t('这里有免费的，记得天天来拿') }] },
+    { key: 'offers', on: 'gems', steps: [{ at: '.mo-offer', say: () => t('过了这一关就能买，比平时便宜一半') }] },
+    { key: 'best', on: 'best', steps: [{ at: '.mo-podium', say: () => t('谁最强，每个榜都看得到') }] },
+    { key: 'coin', on: 'dailies', steps: [{ at: '.mo-poster.is-coin', say: () => t('打赢土豪老板，就有金币拿') }] },
+    { key: 'coinrun', on: 'coinrun', steps: [{ at: '.nt-foot .nt-main', say: () => t('用外卖的菜和员工去打，输了不扣次数') }] },
+    { key: 'packs', on: 'fest', steps: [{ at: '.mo-pack', say: () => t('活动礼包，比平时便宜一半') }] },
+    { key: 'three', on: 'delivery', when: (save) => save.guard.stage > 0, steps: [{ at: '.gd-three', say: () => t('剩的信誉越多，打开的宝箱越多') }] },
+  ] : []),
+  ...(MORE_SHOWN ? [] : [{ key: 'daily', on: 'daily', used: (save) => save.daily.chests.length > 0 || save.week.chests.length > 0, steps: [
     { at: '.ny-tasks', say: () => t('做完一件，就有分') },
-    { at: '.ny-points', say: () => t('分数够了，来这里拿奖') }] },
+    { at: '.ny-points', say: () => t('分数够了，来这里拿奖') }] }]),
   { key: 'court', on: 'court', used: (save) => save.court.best > 0, steps: [
     { at: '.nc-slots', say: () => t('选几样学会的菜来卖') },
     { at: '.nt-foot .nt-main', say: () => t('一层一层打上去，越高奖越好') }] },
@@ -88,7 +102,7 @@ export function tellAgain(save) { for (const key of Object.keys(save.seen)) if (
 /** where(): { name, el } of the page on top, or null while nothing may be told; keep(keys): they have been told */
 export function createShowMe({ root, getSave, where, keep, sfx }) {
   const hole = h('i', { class: 'na-hole' }), words = h('p'), count = h('small'), skip = h('button', { class: 'na-skip tk-on', type: 'button', onclick: () => end(true) }, t('跳过')), on = h('button', { class: 'nt-btn is-red na-next tk-on', type: 'button', onclick: () => press() });
-  const box = h('div', { class: 'na-say' }, words, h('div', { class: 'na-foot' }, skip, count, on)), layer = h('div', { class: 'na-tour', hidden: true, role: 'dialog', 'aria-label': t('带教') }, hole, box);
+  const host = LOOK_SHOWN ? h('img', { class: 'na-who', alt: '', draggable: 'false' }) : null, box = h('div', { class: 'na-say' }, host, words, h('div', { class: 'na-foot' }, skip, count, on)), layer = h('div', { class: 'na-tour tk-on', hidden: true, role: 'dialog', 'aria-label': t('带教') }, hole, box);
   let tour = null, at = 0, lit = null, since = 0, frame = 0, told = null;       // told: the page on which one was just told; it gets no second one while it stays open
 
   /** The first of these that a finger could tap now. */
@@ -128,6 +142,7 @@ export function createShowMe({ root, getSave, where, keep, sfx }) {
   function draw(step, first) {
     const left = tour.steps.length - at - 1;
     layer.hidden = false;
+    if (host) { const src = personPicture(getSave().hero?.who ?? me.who); if (host.getAttribute('src') !== src) host.src = src; }
     words.textContent = step.say(); count.textContent = tour.steps.length > 1 ? `${at + 1}/${tour.steps.length}` : ''; on.textContent = left ? t('下一步') : t('知道了');
     skip.hidden = !left && tour.steps.length === 1;       // a single sentence is closed by its one key
     if (first) { box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in'); sfx?.('tap'); }

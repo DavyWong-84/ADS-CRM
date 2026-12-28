@@ -1,7 +1,7 @@
 // The pictures of the home page and its sheets, in the style of skillicons.js: 48 x 48, a dark ink
 // outline, flat colours. Each call builds a new element; its size is --tk-icon.
-import { CREW_SHOWN } from '../upcoming.js';
-import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED, clayPicture } from './skillicons.js';
+import { CREW_SHOWN, LOOK_SHOWN } from '../upcoming.js';
+import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED, clayPicture, moreIcon } from './skillicons.js';
 
 const JADE = '#1FA67A', PURPLE = '#8A56DB';
 /** One colour per attribute, for bars and tags. */
@@ -34,7 +34,7 @@ const ATTR_ART = {
   charm: () => shape('M24 43.5C10 34.5 4 26.5 5.5 17.5C7 9.5 18 7 24 15.5C30 7 41 9.5 42.5 17.5C44 26.5 38 34.5 24 43.5Z', '#FF7FB4', 2.5)
     + flat('M10 17.5C11 13.5 14 12 17 12.5C14 14 12 17 12 21Z', '#FFD3E5') + dot(18.5, 23, 2, INK) + dot(29.5, 23, 2, INK) + line('M17.5 28.5C20 33 28 33 30.5 28.5', INK, 2.4),
 };
-export const attrIcon = (id) => picture('tkl-svg', ATTR_ART[id]());
+export const attrIcon = (id) => (LOOK_SHOWN ? (id === 'energy' ? clayPicture('drum') : moreIcon(id)) : picture('tkl-svg', ATTR_ART[id]()));
 
 /** A treasure chest: 'shut', 'ready' (it glows) or 'open'. */
 export const chestIcon = (state = 'shut') => clayPicture(state === 'open' ? 'chest-open' : 'chest');
@@ -79,10 +79,10 @@ export const monthIcon = () => picture('tkl-svg', shape('M8 9H40A4 4 0 0 1 44 13
   + flat('M27.500 14.500A10.800 10.800 0 1 0 34 29A9.200 9.200 0 0 1 27.500 14.500Z', '#FFD66B'));
 /** 扫荡: a broom over the coins of a level */
 /** 小抄: a note with the blue steps 1, 2, 3. */
-export const sheetIcon = () => picture('tkl-svg', shape('M9 5H33L40 12V43H9Z', '#FFF4DC', 2.4) + shape('M33 5V12H40Z', '#EAD9B0', 1.8)
+export const sheetIcon = () => (LOOK_SHOWN && moreIcon('sheet')) || picture('tkl-svg', shape('M9 5H33L40 12V43H9Z', '#FFF4DC', 2.4) + shape('M33 5V12H40Z', '#EAD9B0', 1.8)
   + [14.5, 24.5, 34.5].map((y, i) => disc(16.500, y, 4.300, '#1E78E6', 0) + line(`M25 ${y}H${[33, 35, 31][i]}`, INK, 2.200)).join('')
   + line('M15.700 12.700L16.900 12.100V17M15 23.200C15.600 21.700 18.200 22 17.900 23.700C17.700 24.900 16.200 25.500 15 26.900H18.200M15.100 32.400H18L16.400 34.300C18.800 34.300 18.600 37.300 16.300 37.100C15.700 37.050 15.200 36.800 14.900 36.400', '#fff', 1.250));
-export const sweepIcon = () => picture('tkl-svg', `<g transform="rotate(38 24 24)">${shape('M21.500 -1H26.500V22H21.500Z', '#B97B3E', 2.2)}${shape('M17 21H31V27H17Z', RED, 2.2)}${shape('M16.500 27H31.500L35.500 44H12.500Z', GOLD, 2.4)}${line('M20 31L18.500 43M24 31V43M28 31L29.500 43', INK, 1.7)}</g>` + shape(STAR(37, 36, 7.500), '#FFE48A', 2));
+export const sweepIcon = () => (LOOK_SHOWN && moreIcon('broom')) || picture('tkl-svg', `<g transform="rotate(38 24 24)">${shape('M21.500 -1H26.500V22H21.500Z', '#B97B3E', 2.2)}${shape('M17 21H31V27H17Z', RED, 2.2)}${shape('M16.500 27H31.500L35.500 44H12.500Z', GOLD, 2.4)}${line('M20 31L18.500 43M24 31V43M28 31L29.500 43', INK, 1.7)}</g>` + shape(STAR(37, 36, 7.500), '#FFE48A', 2));
 /** 收钱: an open till with coins */
 export const cashIcon = () => picture('tkl-svg', disc(17, 15, 8, GOLD, 2.2) + disc(31, 15, 8, GOLD, 2.2) + disc(24, 10.500, 8, '#FFE08A', 2.2) + shape('M5 21H43V42H5Z', JADE, 2.4) + shape('M3 18.500H45V26H3Z', '#57CBA6', 2.4) + disc(24, 34, 4.600, CREAM, 2));
 /** 开张礼: a red present with a yellow ribbon */
@@ -91,7 +91,7 @@ export const presentIcon = () => picture('tkl-svg', shape('M7 22H41V43H7Z', RED,
 export const cardIcon = () => picture('tkl-svg', `<g transform="rotate(-13 24 24)">${shape('M8 9H29V38H8Z', '#F2B46A', 2.4)}</g>` + shape('M18 9.500H41V42H18Z', CREAM, 2.4)
   + shape('M29.500 34C22 30 22.500 21.500 32.500 17.500C38.500 24.500 37 32 29.500 34Z', JADE, 2.2) + line('M29.500 35.500C29.500 29 30.500 25 32.500 21.500', INK, 1.6));
 /** map | daily | album | shop | hero | recipes | friends | tools */
-export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
+export const homeIcon = (id) => (LOOK_SHOWN && (id === 'hero' || id === 'shop') ? clayPicture(id === 'hero' ? 'hat' : 'shop') : picture('tkl-svg', HOME_ART[id]()));
 
 /* ------------------------------------------------- staff and building materials */
 
@@ -136,5 +136,5 @@ const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_
 export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : clayPicture(CLAY_STOCK[id]));
 
 /** 经营: a clipboard with ticks. */
-export const manageIcon = () => picture('tkl-svg', shape('M9 8H39A2.500 2.500 0 0 1 41.500 10.500V41A2.500 2.500 0 0 1 39 43.500H9A2.500 2.500 0 0 1 6.500 41V10.500A2.500 2.500 0 0 1 9 8Z', '#FFF4DC', 2.4) + shape('M17 4.500H31V11.500H17Z', GOLD, 2.2)
+export const manageIcon = () => (LOOK_SHOWN && moreIcon('board')) || picture('tkl-svg', shape('M9 8H39A2.500 2.500 0 0 1 41.500 10.500V41A2.500 2.500 0 0 1 39 43.500H9A2.500 2.500 0 0 1 6.500 41V10.500A2.500 2.500 0 0 1 9 8Z', '#FFF4DC', 2.4) + shape('M17 4.500H31V11.500H17Z', GOLD, 2.2)
   + line('M12.500 20L15.500 23L20.500 17M12.500 31L15.500 34L20.500 28', JADE, 2.8, 'stroke-linecap="round" stroke-linejoin="round"') + line('M25 20.500H35.500M25 31.500H35.500', INK, 2.4, 'stroke-linecap="round"'));

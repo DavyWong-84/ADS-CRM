@@ -14,6 +14,7 @@ import { upgradesOn, nextStep } from '../game/save.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES } from '../game/growth.js';
 import { t } from '../lang/lang.js';
+import { LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN } from '../upcoming.js';
 
 const STAR_FIRST_MS = 550, STAR_EVERY_MS = 420, COINS_AT_MS = 350, XP_AT_MS = 1500, XP_FULL_MS = 700;
 
@@ -67,10 +68,13 @@ export function createBill(ctx, of) {
     }, XP_AT_MS);
     return out;
   }
+  const thingsOf = (gifts, gained) => [...(gifts ?? []).filter(({ kind }) => !['money', 'use'].includes(kind)), ...(gained?.guest?.gems ? [{ kind: 'gems', count: gained.guest.gems }] : []), ...(gained?.chest?.gifts ?? []), ...(gained?.presents ?? [])];
+  /** All the coins in one tile: the takings and what lay in a chest. */
+  const coinsOf = (coins, gifts, gained) => coinTile(coins + (LOOK_SHOWN ? thingsOf(gifts, gained).reduce((sum, { kind, amount }) => sum + (kind === 'coins' ? amount : 0), 0) : 0));
   /** The red packets, the chest of three levels, the 钻石 of a big guest, what came with a thing that opened. */
   function giftTiles(gifts, gained) {
     const tips = (gifts ?? []).filter(({ kind }) => kind === 'money').reduce((sum, { amount }) => sum + amount, 0);
-    const things = [...(gifts ?? []).filter(({ kind }) => !['money', 'use'].includes(kind)), ...(gained?.guest?.gems ? [{ kind: 'gems', count: gained.guest.gems }] : []), ...(gained?.chest?.gifts ?? []), ...(gained?.presents ?? [])];
+    const things = thingsOf(gifts, gained).filter(({ kind }) => !LOOK_SHOWN || kind !== 'coins');
     return [tips > 0 && tile([packetIcon(), rm(tips, 0), t('红包')]), ...mergeGifts(things).map((gift) => tile(giftTile(data, icons, gift)))];
   }
   /** The big guest: content, with the cards he leaves; or gone, with what that took off the takings. */
@@ -83,7 +87,7 @@ export function createBill(ctx, of) {
   /** A page of 阿嬷's recipe book (game/grandma.js). */
   const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
-  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
+  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), MORE_SHOWN ? t`完成 ${gained.tasks.length} 个任务` : t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
 
   /* ------------------------------------------------- one thing that helps */
   function tipRow({ stageId, bought = false }) {
@@ -93,7 +97,7 @@ export function createBill(ctx, of) {
   }
 
   /* ----------------------------------------------------------- the window */
-  function sheet({ stars = null, name, amount, unit = null, best = false, bar = null, near = null, facts, boss = null, got, notes: lines = [], tip: helps = null, foot, happy }) {
+  function sheet({ stars = null, name, amount, unit = null, best = false, bar = null, near = null, facts, boss = null, got, notes: lines = [], tip: helps = null, foot, happy, house = true }) {
     const stamps = stars === null ? null : [0, 1, 2].map((i) => h('i', { class: 'nx-star' }, glyph('star')));
     stamps?.slice(0, stars).forEach((stamp, i) => later(() => { stamp.classList.add('is-on'); sfx('star'); }, STAR_FIRST_MS + i * STAR_EVERY_MS));
     const sum = h('b', null, typeof amount === 'number' ? rm(0, 0) : amount), told = lines.filter(Boolean), helpEl = helps && tipRow(helps);
@@ -108,7 +112,7 @@ export function createBill(ctx, of) {
         h('div', { class: 'nt-card nx-facts' }, facts.map(([value, label, bad]) => h('div', { class: bad ? 'is-bad' : '' }, h('b', null, String(value)), h('span', null, label)))),
         boss, h('ul', { class: 'nx-got' }, got.flat().filter(Boolean)),
         told.length > 0 && h('div', { class: 'nx-notes' }, told),
-        helpEl)), h('div', { class: 'nt-foot nx-foot' }, foot), goBack(() => on.toHome(), { label: t('主页'), icon: 'home' })));
+        helpEl)), h('div', { class: 'nt-foot nx-foot' }, foot), house && goBack(() => on.toHome(), { label: t('主页'), icon: 'home' })));
   }
   const again = (label = t('再来')) => btn(label, { cls: 'is-big', go: () => on.retry() });
 
@@ -124,8 +128,8 @@ export function createBill(ctx, of) {
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,
       bar: goal !== undefined && [run.money, goal], near: goal !== undefined && [t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就一颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就两颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就三颗星`][run.stars],
       facts: [[run.served, t('上菜')], [run.lost, t('跑掉'), run.lost > 0], [run.burnt, t('烧焦'), run.burnt > 0]],
-      boss: bossRow(gained?.guest), got: [coinTile(reward.coins), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: [gate > 0 && h('span', { class: 'nt-tag is-star' }, glyph('lock'), t`头家 ${gate} 级，就开 ${levelNumber(data, stageId, index + 1)}`), ...notes(gained)],
-      tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
+      boss: bossRow(gained?.guest), got: [coinsOf(reward.coins, gifts, gained), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: [gate > 0 && h('span', { class: 'nt-tag is-star' }, glyph('lock'), t`头家 ${gate} 级，就开 ${levelNumber(data, stageId, index + 1)}`), ...notes(gained)],
+      house: !(ORDER_SHOWN && first), tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
   }
   function ofEndless({ level, result: run, reward, gifts, gained }) {
     const stageId = level.id.replace(/-endless$/, ''), time = Math.round(run.time), before = reward.before.money;
@@ -133,14 +137,14 @@ export function createBill(ctx, of) {
     sheet({ happy: run.served > 0, name: `${data.STAGES[stageId].name} · ${ENDLESS.name}`, amount: Math.round(run.money), best: reward.newBest,
       bar: before > 0 && !reward.newBest && [run.money, before], near: before > 0 && !reward.newBest && t`离纪录还差 ${rm(Math.max(1, before - Math.round(run.money)), 0)}`,
       facts: [[`${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, t('撑了')], [run.served, t('上菜')], [run.perfects, t('刚刚好')]],
-      got: [coinTile(reward.coins), xpTile(gained), giftTiles(gifts, gained)], notes: notes(gained), foot: main(t('再来一次'), () => on.retry()) });
+      got: [coinsOf(reward.coins, gifts, gained), xpTile(gained), giftTiles(gifts, gained)], notes: notes(gained), foot: main(t('再来一次'), () => on.retry()) });
   }
   function ofCourt({ level, result: run, reward, gifts, gained }) {
     const { floor, before, newBest, got, today } = reward, save = getSave(), next = foodcourt.nextReward(save, data), reached = Math.floor(floor / foodcourt.COURT.every) * foodcourt.COURT.every;
     sheet({ happy: floor > 0, name: level.today ? t('今日菜单') : foodcourt.COURT.name, amount: String(floor), unit: h('small', null, t('层')), best: newBest,
       bar: [save.court.best, next.floor], near: t`第 ${next.floor} 层有宝箱`,
       facts: [[before > 0 ? before : '—', t('以前最高')], [run.served, t('上菜')], [rm(run.money, 0), t('收入')]],
-      got: [coinTile(reward.coins), xpTile(gained), giftTiles([...got, ...today, ...(gifts ?? [])], gained)], notes: [got.length > 0 && h('span', { class: 'nt-tag is-star' }, t`第一次到第 ${reached} 层`), ...notes(gained)],
+      got: [coinsOf(reward.coins, [...got, ...today, ...(gifts ?? [])], gained), xpTile(gained), giftTiles([...got, ...today, ...(gifts ?? [])], gained)], notes: [got.length > 0 && h('span', { class: 'nt-tag is-star' }, t`第一次到第 ${reached} 层`), ...notes(gained)],
       foot: [btn(t('换菜单'), { cls: 'is-big', go: () => on.toCourt() }), main(t('再来一次'), () => on.retry())] });
   }
 

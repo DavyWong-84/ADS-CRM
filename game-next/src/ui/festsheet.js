@@ -1,15 +1,17 @@
 // 活动 (game/fests.js): the three events that take turns, and the shop for 福袋积分, on one page. On top which of the
 // four; below it the event itself: what brings points, how far one has come, its five rounds with their big prizes, and
 // the five stages of the round that is looked at. One button takes all that waits.
-import { h, glyph } from './dom.js';
+import { h, glyph, shake } from './dom.js';
 import { page, top, win, btn, main, pic, face, progress, seg } from './neat.js';
 import { clay, everySecond, personPicture, facePicture, me, big } from './lifeparts.js';
-import { stockIcon, staffIcon } from './lifeicons.js';
+import { stockIcon, staffIcon, chestIcon } from './lifeicons.js';
+import { moreIcon } from './skillicons.js';
+import { board, clock as moreClock, done as moreDone, feet as moreFeet, key, medal as moreMedal, ownRow, podium, row as moreRow, thing, things as moreThings } from './moreparts.js';
 import { buildingPicture } from './townplan.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { t, language } from '../lang/lang.js';
-import { RANK_SHOWN, ORDER_SHOWN, LOOK_SHOWN, TWO_SHOWN } from '../upcoming.js';
+import { RANK_SHOWN, ORDER_SHOWN, LOOK_SHOWN, MORE_SHOWN, TWO_SHOWN } from '../upcoming.js';
 
 const SHOP = 'score', HIDDEN_SHOWN = 5;          // whose shadow stands for them: the one with the chilies
 const DAY = 86400;
@@ -34,11 +36,11 @@ export const pickDish = ({ data, icons, plus, getSave, dish, want, close, choose
   h('button', { class: 'tk-on' + (dish === id ? ' is-on' : ''), type: 'button', 'aria-pressed': String(dish === id), onclick: () => want(id) }, h('i', { class: 'nm-dish' }, dishIcon(data, icons, plainDish(id))), h('b', null, data.RECIPES[id].name)))), { wide: 356, cls: 'nf-pick', foot: btn(t`拿 ${getSave().login.cards} 张`, { kind: 'red', cls: 'is-big', off: !dish, go: choose }) });
 
 /** @param {object} ctx  see createMenus (menus.js) */
-export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo, toast, sfx }) {
+export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo, leadBack, toast, sfx }) {
   const { FESTS, FEST, STAGES, PER_ROUND, ROUNDS, PICKS, LUCK, BAGS, festState, stageGives, roundGives, giftsIn, savedFor, scoreShop, shift, asTickets, TICKET } = plus.fests, { STAFF_NAMES, GRADES, legendOf, staffName } = plus.staff;
   const { el, put } = page('nf-fest');
   const { RANK, PRIZES, fromOf, prizeAt, prizeOf, standing } = plus.ranks;
-  let part = 'stages', tab = null, round = null, got = null, picking = null, wanted = null, dish = null, dishes = false;          // tab: the place of an event, or SHOP; null: the one that runs; picking: A | S, the staff that is being chosen
+  let part = 'stages', tab = null, round = null, prizes = false, got = null, picking = null, wanted = null, dish = null, dishes = false;          // tab: the place of an event, or SHOP; null: the one that runs; picking: A | S, the staff that is being chosen
 
   const tagged = (icon, grade) => h('span', { class: 'nt-tagged is-' + GRADES[grade].letter }, icon, h('em', null, GRADES[grade].letter));
   // 隐藏员工 of the shop: which of the six is not known before
@@ -50,7 +52,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   // ... and behind the 福袋 the 积分 that are sure to be in them
   const whole = (at, r) => {
     const gifts = inside(roundGives(at, r)), row = things(gifts), much = BAGS[r] * LUCK.score;
-    row.splice(gifts.findIndex(({ id }) => id === 'bagTicket') + 1, 0, h('span', { class: 'nf-thing nf-from', role: 'img', 'aria-label': t`开完得 ${much} 福袋积分` }, h('i', null, clay('score')), h('b', null, `+${much}`)));
+    if (!LOOK_SHOWN) row.splice(gifts.findIndex(({ id }) => id === 'bagTicket') + 1, 0, h('span', { class: 'nf-thing nf-from', role: 'img', 'aria-label': t`开完得 ${much} 福袋积分` }, h('i', null, clay('score')), h('b', null, `+${much}`)));
     return row;
   };
   const COUNTED = { hire: [() => stockIcon('hire'), t('普通招聘')], hireTop: [() => stockIcon('hireTop'), t('高级招聘')], draw: [() => stockIcon('shardTicket'), t('抽技能碎片')], brick: [() => stockIcon('brick'), t('砖')], wood: [() => stockIcon('wood'), t('木料')], tile: [() => stockIcon('tile'), t('瓦片')], neon: [() => stockIcon('neon'), t('霓虹灯')], level: [() => clay('e_roof'), t('店铺升 1 级')] };
@@ -133,6 +135,16 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
       h('div', { class: 'nt-foot nf-mine' }, h('div', null, medal(mine?.place ?? 99, mine ? String(mine.place) : '–'), headOf({ who: me.who }), h('span', null, h('b', null, plus.shopname.shopName(getSave(), data, 'hawker')), next && h('small', null, counted ? (next.place ? t`再用 ${Math.max(1, Math.ceil(next.points / TICKET))} 张进前 ${next.place}` : t`再用 ${Math.max(1, Math.ceil(next.points / TICKET))} 张上榜`) : next.place ? t`再 ${next.points} 分进前 ${next.place}` : t`再 ${next.points} 分上榜`)), h('em', null, much(state.points), h('small', null, counted ? t('张') : t('分'))))),
     ];
   }
+  /** ... in the window behind the chest, a row for each prize with its four pictures. */
+  function prizeTable(state) {
+    const mine = prizeAt(myBoard(state).mine?.place ?? 0);
+    return h('ul', { class: 'mo-prizes' }, PRIZES.map((_, i) => {
+      const { gems, cards: food, money, pickS, lotS, pickA, hireTop, scroll, hammer } = prizeOf(state.at, i, state.n);
+      const last = pickS ? [tagged(staffIcon({ grade: PICKS.S, face: 4 }), PICKS.S), t('自选'), t`自选 ${'S'} 级员工`] : lotS ? [tagged(clay('hat'), PICKS.S), t('随机'), t`随机 ${'S'} 级员工`] : pickA ? [tagged(staffIcon({ grade: PICKS.A, face: 4 }), PICKS.A), String(pickA), t`自选 ${'A'} 级员工`] : hireTop ? [stockIcon('hireTop'), String(hireTop), t('高级招聘')] : [stockIcon(scroll ? 'scroll' : 'hammer'), String(scroll ?? hammer), scroll ? t('技能卷轴') : t('金锤子')];
+      return moreRow(i === mine ? 'is-me' : '', moreMedal(fromOf(i) === PRIZES[i].to ? PRIZES[i].to : 9, range(i)), h('div', { class: 'mo-things' }, [[clay('gem'), String(gems), t('钻石')], [clay('cards'), String(food), t('食材卡')], [clay('coin'), short(money), t('金币')], last].map((one) => thing(one))));
+    }));
+  }
+  const withKey = (node, keys) => { if (keys) node.append(keys); return node; };
   /** What the eight prizes are; the one he would get now is marked. */
   function prizePage(state, at, runs) {
     const mine = runs ? prizeAt(myBoard(state).mine?.place ?? 0) : -1, n = state.n + ((at - state.at + FESTS.length) % FESTS.length);
@@ -147,7 +159,34 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
 
   // The foot of an event: what there is to take, and the way to where its points are made.
   const WAYS = { hire: [t('去招聘'), 'draw', { kind: 'staff' }], skill: [t('去抽技能碎片'), 'draw', { kind: 'skill' }], build: [t('去装修'), 'building', {}] };
+  /* the places at the foot in Davy's second batch: 目标, 排名, 礼包; what leads to the draws stands in the picture on top */
+  const places = (state, at, runs, now) => { const save = getSave(), has = runs && plus.fests.packState(save, on.now()).length > 0; return moreFeet([{ id: 'stages', icon: clay('fest'), name: t('目标'), dot: runs && (state.waiting > 0 || state.owed > 0) }, RANK_SHOWN && { id: runs ? 'rank' : 'prizes', icon: moreIcon('cup'), name: runs ? t('排名') : t('排名奖励') }, has && { id: 'packs', icon: clay('gift'), name: t('礼包'), dot: plus.fests.packState(save, on.now()).some(({ ready }) => ready) }], now, (id) => { part = id; sfx('tap'); draw(); el.querySelector('.nt-body')?.scrollTo(0, 0); }); };
+  /* what waits is taken with the key in the picture on top, so that the page under it never moves; with nothing to take it leads to the draws */
+  const topKey = (state, id, runs) => {
+    const waits = runs && state.waiting > 0, pick = !waits && toPick(), one = (words, go) => h('div', { class: 'mo-band__keys' }, key(words, { kind: 'red', dot: true, go }));
+    return waits || (state.owed > 0 && !pick) ? one(t('全部领取'), take) : pick ? one(t`选 ${pick} 级员工`, () => { picking = pick; draw(); }) : cards() ? one(t('选一道菜'), () => { dishes = true; sfx('tap'); draw(); }) : wayKey(id, runs);
+  };
+  const wayKey = (id, runs) => { const way = runs && (id !== 'hire' || plus.staff.hireOpen(getSave())) && WAYS[id]; return way && h('div', { class: 'mo-band__keys' }, key(way[0], { kind: 'red', go: () => { sfx('tap'); turnTo(way[1], way[2]); leadBack('fest', null); } })); };
+  /** Who stands where, on the podium and below it, oneself always in sight with the chest that shows what the places bring. */
+  function podiumPage(state, clock) {
+    const { rows, mine, next } = myBoard(state), icon = () => (inTickets(state.at) ? stockIcon(FESTS[state.at].ticket) : clay('score')), much = ({ points }) => [icon(), big(far(state.at, points))], name = plus.shopname.shopName(getSave(), data, 'hawker');
+    const more = next && (inTickets(state.at) ? (next.place ? t`再用 ${Math.max(1, Math.ceil(next.points / TICKET))} 张进前 ${next.place}` : t`再用 ${Math.max(1, Math.ceil(next.points / TICKET))} 张上榜`) : next.place ? t`再 ${next.points} 分进前 ${next.place}` : t`再 ${next.points} 分上榜`);
+    return [podium(rows, much, [moreClock(clock), plus.rankboard.SAMPLE && h('b', { class: 'mo-sample' }, t('示范'))]), board(rows.slice(3, 100), much),
+      ownRow(mine?.place, more || name, much(state), h('button', { class: 'mo-chest tk-on', type: 'button', onclick: () => { prizes = true; sfx('tap'); draw(); } }, chestIcon('shut'), h('b', null, t('排名奖励'))))];
+  }
+  /** 礼包 of the event: one for nothing every day, the others for 钻石, three of each while it runs. */
+  function packsPage() {
+    const save = getSave();
+    return [h('ul', { class: 'mo-list nt-body' }, plus.fests.packState(save, on.now()).map(({ id, gems, left, short, ready, gifts }) => {
+      const tiles = moreThings(data, icons, gifts), buy = (event) => { const res = on.buyPack(id); if (res.ok) { sfx('buy'); got = res.gifts; draw(); cheerFor(el); return; } sfx('error'); shake(event.currentTarget); toast(res.reason === 'gems' ? t`还差 ${res.missing} 颗钻石` : t('这次买完了')); };
+      if (!left) return moreRow('mo-pack is-done', tiles, moreDone());
+      return moreRow('mo-pack' + (gems ? '' : ' is-free'), tiles, h('div', { class: 'mo-buy' }, h('span', null, gems ? t`剩 ${left} 次` : t('每天 1 次')), gems ? key(String(gems), { icon: 'gem', off: short && 'soft', name: `${gems} ${t('钻石')}`, go: buy }) : key(t('免费'), { kind: 'red', dot: ready, go: buy })));
+    }))];
+  }
   function feet(state, id, runs, now) {
+    if (MORE_SHOWN) {
+      return [places(state, state.at, runs, now)];
+    }
     if (now !== 'stages') return null;
     const way = runs && (id !== 'hire' || plus.staff.hireOpen(getSave())) && WAYS[id], go = () => { sfx('tap'); turnTo(way[1], way[2]); }, waits = state.waiting > 0 && runs, pick = !waits && toPick();
     const take_ = (waits && !(LOOK_SHOWN && state.waiting < 2)) || (state.owed > 0 && !pick) ? main(t('全部领取'), take, { dot: true }) : pick ? main(t`选一位 ${pick} 级员工`, () => { picking = pick; draw(); }, { dot: true }) : cards() ? main(t`选一道菜，拿 ${getSave().login.cards} 张食材卡`, () => { dishes = true; sfx('tap'); draw(); }, { dot: true }) : null;
@@ -167,16 +206,17 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   /** An event: the one that runs, or one that is still to come (then it can only be looked at). */
   function festPage(state, at) {
     const save = getSave(), { id, name, counts } = FESTS[at], runs = at === state.at && state.begun, { points, reached, stages, rounds } = runs ? state : { points: 0, reached: 0, stages: 0, rounds: 0 };
-    const all = STAGES.flat(), here = Math.min(ROUNDS - 1, Math.floor((runs && state.waiting > 0 ? stages : reached) / PER_ROUND)), shown = round ?? here, next = all[reached] ?? null, last = reached ? all[reached - 1] : 0, saved = savedFor(save, at);
+    const all = STAGES.flat(), here = Math.min(ROUNDS - 1, runs && state.waiting > 0 ? Math.min(rounds, Math.floor(stages / PER_ROUND)) : Math.floor(reached / PER_ROUND)), shown = round ?? here, next = all[reached] ?? null, last = reached ? all[reached - 1] : 0, saved = savedFor(save, at);
     const away = (at - state.at + FESTS.length) % FESTS.length, left = runs ? state.left : state.left + (state.begun ? away - 1 : away) * FEST.days * DAY, clock = h('b', null), since = performance.now();
-    const now = !RANK_SHOWN ? 'stages' : part === 'rank' && !runs ? 'prizes' : part;
+    const now = part === 'packs' ? (MORE_SHOWN && runs ? 'packs' : 'stages') : !RANK_SHOWN ? 'stages' : part === 'rank' && !runs ? 'prizes' : part === 'prizes' && runs && MORE_SHOWN ? 'rank' : part;
     const tick = () => { clock.textContent = daysText(Math.max(0, left - (performance.now() - since) / 1000)); };
     tick(); everySecond(clock, tick);
+    if (MORE_SHOWN && now === 'rank') return [podiumPage(state, clock), feet(state, id, runs, now)].flat();
     return [
-      banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')),
+      MORE_SHOWN ? withKey(banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')), h('p', { class: 'nf-used' }, h('i', null, stockIcon(FESTS[at].ticket ?? 'brick')), inTickets(at) ? t`已用 ${big(far(at, points))} 张` : String(points))), topKey(state, id, runs)) : banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')),
         inTickets(at) ? h('p', { class: 'nf-used' }, h('i', null, stockIcon(FESTS[at].ticket)), t`已用 ${big(far(at, points))} 张`) : h('ul', { class: 'nf-counts' }, Object.entries(counts).map(([what, worth]) => h('li', { 'aria-label': inTickets(at) ? t`${COUNTED[what][1]} 算 ${far(at, worth)} 张` : t`${COUNTED[what][1]} +${worth} 分` }, h('i', null, COUNTED[what][0]()), inTickets(at) ? t`${far(at, worth)} 张` : `+${worth}`)))),
-      RANK_SHOWN && seg([{ id: 'stages', name: t('阶段奖励'), dot: runs && state.waiting > 0 && now !== 'stages' ? t('有礼物可以拿') : null }, runs && { id: 'rank', name: t('排名') }, { id: 'prizes', name: t('排名奖励') }].filter(Boolean), now, (id) => { part = id; sfx('tap'); draw(); }),
-      ...(now === 'rank' ? rankPage(state) : now === 'prizes' ? prizePage(state, at, runs) : [
+      RANK_SHOWN && !MORE_SHOWN && seg([{ id: 'stages', name: t('阶段奖励'), dot: runs && state.waiting > 0 && now !== 'stages' ? t('有礼物可以拿') : null }, runs && { id: 'rank', name: t('排名') }, { id: 'prizes', name: t('排名奖励') }].filter(Boolean), now, (id) => { part = id; sfx('tap'); draw(); }),
+      ...(now === 'packs' ? packsPage() : now === 'rank' ? rankPage(state) : now === 'prizes' ? prizePage(state, at, runs) : [
       LOOK_SHOWN ? null : h('div', { class: 'nf-far' }, h('div', null, h('b', null, big(points)), h('span', null, t('分')), h('i', { class: 'nt-gap' }), saved > 0 && h('span', { class: 'nf-saved' }, t`手上的够 ${big(saved)} 分`), runs && h('span', null, next ? t`再 ${next - points} 分` : t('全部拿到了'))), progress(next ? points - last : 1, next ? next - last : 1)),
       h('div', { class: 'nf-rounds' }, STAGES.map((_, r) => {
         const done = r < rounds, prize = tileOf(inside(FESTS[at].prizes[r])[0]), many = Number(prize[1].slice(1)) > 1 && prize[1];
@@ -207,8 +247,8 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
     if (!state) { closeSheet(); return; }
     const at = tab ?? state.at;
     put([top(t('活动'), { back: closeSheet, about }), tabs(state, at), ...(at === SHOP ? shopPage() : festPage(state, at))].filter(Boolean), null,
-      got ? gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }) : picking ? pickWindow() : dishes && cards() ? dishWindow() : null);
+      got ? gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }) : prizes ? win(t('排名奖励'), () => { prizes = false; draw(); }, prizeTable(state), { wide: 388, cls: 'nf-prizewin' }) : picking ? pickWindow() : dishes && cards() ? dishWindow() : null);
     icons.release?.();
   }
-  return { fest: { el, render(params = null) { if (el.hidden) { got = null; picking = null; round = null; wanted = null; dishes = false; dish = null; tab = params?.tab ?? null; part = params?.part ?? 'stages'; } draw(); }, closed() { got = null; tab = null; round = null; } } };
+  return { fest: { el, render(params = null) { if (el.hidden) { got = null; prizes = false; picking = null; round = null; wanted = null; dishes = false; dish = null; tab = params?.tab ?? null; part = params?.part ?? 'stages'; } draw(); }, closed() { got = null; tab = null; round = null; } } };
 }

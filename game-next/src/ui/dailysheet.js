@@ -10,7 +10,7 @@ import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { ticketIcon } from './guard.js';
 import { LOOK_SLOTS } from '../game/powers.js';
-import { canAffordUpgrade, homeStageId, stageOfLevel } from './venues.js';
+import { whereToSpend, stageOfLevel } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 
@@ -90,7 +90,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   // Where a task is done. Coins go into the shop as long as they are enough for something there.
   const PLACES = {
     gift: () => (rules.loginRuns(getSave()) ? turnTo('login') : take([() => on.claimGift()])), income: () => turnTo('building'),
-    spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && plus.staff.hireOpen(save)) turnTo('draw', { kind: 'staff' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
+    spend: () => turnTo(...whereToSpend(data, plus, getSave(), on.now())),
   };
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0]));       // both are rules of the first venue
   function task({ id, text, have, goal, done, open }) {

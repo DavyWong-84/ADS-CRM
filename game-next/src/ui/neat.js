@@ -4,6 +4,7 @@ import { h, glyph, prefersLessMotion } from './dom.js';
 import { big, clay } from './lifeparts.js';
 import { staffIcon } from './lifeicons.js';
 import { GRADES } from '../game/staff.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** Any picture in a box of the size its place gives it: `clay` name, or a node. */
@@ -36,8 +37,8 @@ export function btn(label, { kind = '', icon = null, go, off = false, dot = null
 }
 /** The price of something, in coins: grey (and still to be tapped, it says what is missing) while there are too few. */
 export const price = (cost, have, go, name = null) => btn(big(cost), { kind: 'gold', icon: 'coin', go, off: have < cost && 'soft', name });
-/** The one red button of a page. cost: what it takes, as a node or null. */
-export const main = (label, go, { cost = null, off = false, dot = false } = {}) => h('button', { class: 'nt-main tk-on', type: 'button', disabled: off, onclick: go }, h('span', null, label), cost, dot && h('i', { class: 'nt-dot' }));
+/** The one red button of a page. cost: what it takes, as a node or null; off: true, or 'soft': grey, but a tap still says what is missing. */
+export const main = (label, go, { cost = null, off = false, dot = false } = {}) => h('button', { class: 'nt-main tk-on' + (off === 'soft' ? ' is-off' : ''), type: 'button', disabled: !!off && off !== 'soft', onclick: go }, h('span', null, label), cost, dot && h('i', { class: 'nt-dot' }));
 export const cost = (icon, n) => h('span', { class: 'nt-cost' }, pic(icon, null), h('b', null, String(n)));
 
 /** Two or three pages in one: [{ id, name, dot }]. */
@@ -48,7 +49,16 @@ export const chips = (list, now, turn) => h('nav', { class: 'nt-chips' }, list.m
 export const heading = (text, ...right) => h('div', { class: 'nt-hd' }, h('h2', null, text), h('i', { class: 'nt-gap' }), right);
 export const progress = (part, whole, cls = '') => h('div', { class: 'nt-bar ' + cls }, h('i', { style: { width: `${Math.min(100, Math.max(0, (part / whole) * 100))}%` } }));
 export const pips = (have, of) => h('span', { class: 'nt-pips', 'aria-label': `${have}/${of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < have ? 'is-on' : '' })));
-export const then = (now, next) => [now, h('i', { class: 'nt-then' }, '›'), h('b', { class: 'nt-up' }, next)];
+/** A value in two parts: digits stand under digits, a % (or another sign) stands behind them and takes no part in the lining up. */
+export const num = (value) => {
+  const at = typeof value === 'string' && /^([^\d+−-]{0,3})([+−-]?[\d,.]+)\s*(\D*)$/.exec(value);
+  if (!at) return typeof value === 'string' && value.length > 9 ? h('span', { class: 'nt-long' }, value) : value;
+  return at[1] || at[3] ? h('span', { class: 'nt-n' }, at[1] && h('i', { class: 'nt-pf' }, at[1]), at[2], at[3] && h('i', { class: 'nt-pc' }, at[3])) : at[2];
+};
+/** What it is now, an arrow, what it will be: the second one large and green, wherever something can be raised. */
+export const then = (now, next) => (LOOK_SHOWN ? [h('span', { class: 'nt-was' }, num(now)), h('i', { class: 'nt-then' }), h('b', { class: 'nt-up is-next' }, num(next))] : [now, h('i', { class: 'nt-then' }, '›'), h('b', { class: 'nt-up' }, next)]);
+/** A line that raises something: its name, now → then. */
+export const raise = (name, now, next) => h('p', { class: 'nt-raise' }, h('span', null, name), then(now, next));
 
 export const letter = (grade) => h('i', { class: 'nt-letter nt-g' + grade }, GRADES[grade].letter);
 /** One of the staff. count: how many of the same; at: a picture of where he is; cls: is-away | is-picked | is-secret. */
@@ -98,6 +108,36 @@ export function sparks(host, node, colours = ['#FFC832', '#FFF4DC'], k = 1) {
     h('i', { style: { '--a': `${i * 30 + (i % 2) * 12}deg`, '--far': `${(i % 2 ? 52 : 76) * k}px`, 'font-size': `${15 * k}px`, color: colours[i % colours.length] } }, glyph('star'))));
   host.append(box);
   setTimeout(() => box.remove(), 900);
+}
+/** Something has been raised: for a moment a sign across the page says what it was and what it is now, the numbers run up. rows: [name, before, now].
+    It takes no taps, so that one can go on raising; a second one takes the place of the first. */
+const RAISED_MS = 1700, ROLL_MS = 480;
+/** Of two long sentences only the numbers that differ, each with the word before and after it: '12 份，每 5.56 秒 1 份' → '每 5.56 秒'. */
+export function changes(before, after) {
+  const [a, b] = [before, after].map((text) => [...String(text).matchAll(/([^\s\d，,、。；;：:()（）]{0,3}\s?)([+−-]?\d[\d,.]*)(\s?(?:%|[^\s\d，,、。；;：:()（）]{0,3}))/g)]);
+  if (a.length !== b.length || a.length < 2) return [[before, after]];
+  const found = a.flatMap((at, i) => (at[2] === b[i][2] ? [] : [[at[1].trim() + at[2] + at[3], b[i][1].trim() + b[i][2] + b[i][3]]]));
+  return found.length ? found : [[before, after]];
+}
+export function raised(host, { icon, title, rows, most = 3, more = null }) {      // more: what is new with it, in words
+  if (!LOOK_SHOWN) return;
+  host.querySelector(':scope > .nt-raised')?.remove();
+  const still = prefersLessMotion(), changed = rows.filter((row) => row && row[2] !== undefined && String(row[1]) !== String(row[2])).flatMap(([name, a, b]) => changes(a, b).map((pair) => [name, ...pair])).slice(0, most);
+  const goals = changed.map(([, , now]) => h('b', null, num(String(now))));
+  const box = h('div', { class: 'nt-raised nt-stay' + (changed.length > 3 ? ' is-many' : ''), role: 'status' }, h('i', { class: 'nt-raised__rays' }), h('header', null, h('i', { class: 'nt-raised__pic' }, icon), h('h2', null, title)), h('div', null, changed.map(([name, before], i) => h('p', null, h('span', null, name), h('s', null, num(String(before))), h('i', { class: 'nt-then' }), goals[i]))), more && h('p', { class: 'nt-raised__more' }, more));
+  host.append(box);
+  if (!still) changed.forEach(([, before, now], i) => {
+    const [a, b] = [before, now].map((value) => Number(/-?[\d,.]+/.exec(String(value))?.[0].replaceAll(',', ''))), said = String(now), found = /[\d,.]+/.exec(said)?.[0];
+    if (!found || !Number.isFinite(a) || !Number.isFinite(b) || b <= a) return;
+    const digits = found.split('.')[1]?.length ?? 0, from = performance.now() + 220 + Math.min(i * 130, 390), roll = () => {
+      const part = Math.min(1, Math.max(0, (performance.now() - from) / ROLL_MS));
+      if (!goals[i].isConnected) return;
+      goals[i].replaceChildren(num(part >= 1 ? said : said.replace(found, (a + (b - a) * part).toFixed(digits))));
+      if (part < 1) requestAnimationFrame(roll); else goals[i].animate([{ scale: 1 }, { scale: 1.16 }, { scale: 1 }], { duration: 300, easing: 'ease-out' });
+    };
+    roll();
+  });
+  setTimeout(() => { box.classList.add('is-gone'); setTimeout(() => box.remove(), 240); }, RAISED_MS + Math.max(0, changed.length - 3) * 250);
 }
 /** One thing that gets a moment of the player's eye: it swells and settles. */
 export const pulse = (node, k = 1.3) => { if (node && !prefersLessMotion()) node.animate([{ scale: 1 }, { scale: k }, { scale: 0.95 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); };

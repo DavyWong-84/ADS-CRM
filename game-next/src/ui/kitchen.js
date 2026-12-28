@@ -2,7 +2,7 @@
 // into a dish, in which order; and what the regular guests always eat). A tap on a line shows the rest in a window.
 // It is one of the five places at the foot; from a level's card or a break it lies on top, with a way back.
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
-import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic } from './neat.js';
+import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic, raised, heading } from './neat.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { clay, big } from './lifeparts.js';
 import { builtStageIds, stageAccess, stageOfLevel, levelOpen, priceBonus } from './venues.js';
@@ -61,7 +61,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     const have = Math.min(upgrade.levels.length, save.upgrades[id]?.[upgrade.id] ?? 0), next = nextStep(save, id, upgrade, data), picture = TOOL[upgrade.id];
     return h('li', { 'data-tool': upgrade.id }, h('i', { class: 'nt-pic nk-tool' }, picture ? h('img', { src: `assets/${picture}.webp`, alt: '', draggable: 'false' }) : clay('kitchen')),
       h('div', { class: 'nt-text' }, h('b', null, upgrade.name, upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
-      next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`第 ${numberOf(next.from)} 关开` }, glyph('lock'), numberOf(next.from))
+      next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`打到 ${numberOf(next.from)} 就开` }, glyph('lock'), numberOf(next.from))
         : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
         : h('span', { class: 'nk-full' }, glyph('check'), t('满级')));
   }
@@ -69,15 +69,22 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const toolPicture = (id) => (TOOL[id] ? h('img', { src: `assets/${TOOL[id]}.webp`, alt: '', draggable: 'false' }) : clay('kitchen'));
   function buyTool(id, upgrade, next) {
     if (getSave().coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - getSave().coins)} 金币`); return; }
+    const had = haveOf(getSave(), id, upgrade);
     tool = upgrade.id;
     on.buy(id, upgrade.id);
     pulse('.nk-show__pic');
+    raised(el, { icon: toolPicture(upgrade.id), title: upgrade.name, rows: [[t('等级'), had, had + 1], [t('效果'), toolGives(upgrade, had), toolGives(upgrade, had + 1)]] });
+  }
+  // what the n-th level gives, in words; nothing yet: 0
+  function toolGives(upgrade, n) {
+    const [key] = Object.keys(upgrade.levels[0].effect);
+    return !n ? '0' : EFFECT[key] ? EFFECT[key][1](upgrade.levels.slice(0, n)) : key === 'slots' ? `+${n}` : `+${tidyRm(Math.max(0, ...Object.values(upgrade.levels[n - 1]?.effect.priceAdd ?? {})))}`;
   }
   function toolStage(save, id, upgrade) {
-    const have = haveOf(save, id, upgrade), next = nextStep(save, id, upgrade, data), [what, ...much] = effectLine(upgrade, have);
+    const have = haveOf(save, id, upgrade), next = nextStep(save, id, upgrade, data), [what] = effectLine(upgrade, have), much = have < upgrade.levels.length ? then(toolGives(upgrade, have), toolGives(upgrade, have + 1)) : h('b', { class: 'nt-up' }, toolGives(upgrade, have));
     return h('div', { class: 'nk-show', style: { 'background-image': `url(assets/title/bg-${id}.webp)` } }, h('i', { class: 'nk-show__stand' }, clay('podium')), h('i', { class: 'nk-show__pic' }, toolPicture(upgrade.id)),
       h('div', { class: 'nk-show__text' }, h('h2', null, upgrade.name), h('span', null, what), h('p', null, much),
-        next && !next.open ? h('b', { class: 'nk-wait' }, glyph('lock'), t`第 ${numberOf(next.from)} 关开`)
+        next && !next.open ? h('b', { class: 'nk-wait' }, glyph('lock'), t`打到 ${numberOf(next.from)} 就开`)
           : next ? h('button', { class: 'nt-btn is-gold is-tall tk-on' + (save.coins < next.cost ? ' is-off' : ''), type: 'button', 'aria-label': t`买${upgrade.name}，${next.cost} 金币`, onclick: () => buyTool(id, upgrade, next) }, h('b', null, t('升级')), h('span', null, pic('coin', null), big(next.cost)))
           : h('b', { class: 'nk-full' }, t('满级'))));
   }
@@ -92,11 +99,17 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     const now = all.find((one) => one.id === tool) ?? all.find((one) => one.id === steps[0]?.id) ?? all.find((one) => nextOf(one)?.open) ?? all[0];
     return [toolStage(save, id, now), venueChips(), h('div', { class: 'nk-cells' }, all.map((one) => toolCell(save, id, one, now)))];
   }
+  /** Everything that can be paid at one tap; then a sign says which went up, and how far. */
+  function buyAll(id) {
+    const all = upgradesOn(getSave(), id, data), was = all.map((one) => haveOf(getSave(), id, one));
+    if (!on.buyAll(id)) return;
+    raised(el, { icon: clay('kitchen'), title: t('升级成功'), most: 8, rows: all.map((one, i) => [[toolPicture(one.id), one.name], was[i], haveOf(getSave(), id, one)]) });
+  }
   function toolsPage(save) {
     const id = placeOf(), steps = cheapestSteps(save, id, data), cost = steps.reduce((all, one) => all + one.cost, 0);
     return [
       LOOK_SHOWN ? toolsLook(save, id, steps) : [venueChips(), h('ul', { class: 'nt-card nt-rows nk-tools' }, upgradesOn(save, id, data).map((upgrade) => toolRow(save, id, upgrade)))],
-      steps.length > 1 && main(t('一键升级'), () => { on.buyAll(id); }, { cost: h('span', { class: 'nt-cost' }, h('i', null, clay('coin')), h('b', null, big(cost))) }),
+      steps.length > 1 && main(t('一键升级'), () => buyAll(id), { cost: h('span', { class: 'nt-cost' }, h('i', null, clay('coin')), h('b', null, big(cost))) }),
       () => [h('ul', null, upgradesOn(getSave(), id, data).map(({ name, desc }) => h('li', null, h('b', null, name), h('span', null, desc)))), h('p', null, t('「一键升级」从最便宜的开始买，买到金币不够为止。')), midLevel && h('p', null, t('现在买的，下次开档就用得上。'))],
     ];
   }
@@ -179,6 +192,12 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   }
   function dishWindow(id, shut = close) {
     const recipe = data.RECIPES[id], station = data.STATIONS[recipe.station], asks = Object.values(recipe.mods), fans = Object.values(REGULARS.people).filter(({ likes }) => likes.includes(id));
+    if (LOOK_SHOWN) return win(t('做法'), shut, [
+      h('div', { class: 'np-win nk-made' }, h('i', { class: 'nk-plate' }, dish(id)), h('div', null, h('h2', null, recipe.name), h('b', { class: 'nk-price' }, rm(priceOf(id))), station.heat && h('span', { class: 'nk-time' }, clay('clock'), t`${recipe.cook.toFixed(1)} 秒`))),
+      h('ol', { class: 'nk-flow' }, recipe.steps.map((one, i) => h('li', null, h('i', null, food(one)), h('u', null, String(i + 1)), h('b', null, ingredientName(data, one))))),
+      asks.length > 0 && [heading(t('客人有时会说')), h('ul', { class: 'nk-flow is-asks' }, asks.map((mod) => h('li', { class: mod.add ? '' : 'is-not' }, h('i', null, food(mod.add ?? mod.skip)), h('b', null, mod.label), mod.price > 0 && h('em', null, `+${rm(mod.price)}`))))],
+      fans.length > 0 && collection.regularsOpen(getSave(), data) && h('p', { class: 'nk-fans' }, fans.map((person) => h('i', null, guestPicture(person))), t`${fans.map(({ name }) => name).join(t('、'))}最爱吃`),
+    ], { wide: 356 });
     return win(null, shut, [
       h('div', { class: 'np-win' }, h('i', { class: 'nk-plate' }, dish(id)), h('div', null, h('h2', null, recipe.name), h('p', null, h('b', { class: 'nk-price' }, rm(priceOf(id)))), h('small', null, station.name, station.heat ? ` · ${t`${recipe.cook.toFixed(1)} 秒`}` : ''))),
       h('ol', { class: 'nt-card nk-steps' }, recipe.steps.map((one, i) => h('li', null, h('u', null, String(i + 1)), h('i', null, food(one)), h('b', null, ingredientName(data, one))))),
@@ -201,7 +220,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const back = (id) => ({ close: () => open({ up: id }) });
   function upPage({ up: id, lit, how, from, turned }) {
     const page = up.one(id, { back: close, open: (next) => open({ up: next }), how: () => open({ up: id, how: true }), from: (what) => open({ up: id, from: what }), lit,
-      again: (res) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); } });
+      again: (res, rows) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); if (res.colour === null) raised(el, { icon: dish(id), title: dishName(id), rows }); } });
     if (how) page.append(dishWindow(id, back(id).close));
     if (from) page.append(win(null, back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('div', null, h('h2', null, ingredientName(data, from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`))), h('h3', { class: 'ns-where' }, t('谁会留下')), sources(from)]));
     if (turned) page.append(up.turned(id, turned, back(id).close));

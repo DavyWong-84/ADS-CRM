@@ -3,7 +3,7 @@
 // inside. The only page for all of this; one of the five places at the foot (dock.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
-import { page, top, pill, btn, win, cost, chips, progress, pic, then, price, pulse, sparks } from './neat.js';
+import { page, top, pill, btn, win, cost, chips, progress, pic, then, raise, raised, price, pulse, sparks } from './neat.js';
 import { clay, big, longTime, everySecond } from './lifeparts.js';
 import { stockIcon } from './lifeicons.js';
 import { gotWindow, cheerFor } from './got.js';
@@ -120,27 +120,29 @@ export function createBuilding(ctx) {
     const act = !next.ready ? btn(t`头家 ${next.hero} 级`, { off: 'soft', go: () => { sfx('tap'); toast(t`头家 ${next.hero} 级才能升`); } })
       : !next.staff.ok ? btn(t`要 ${next.staff.need} 位员工`, { go: () => ctx.turnTo('staff', { post: at }) })
         : price(next.cost, getSave().coins, improve, t('升级'));
+    if (LOOK_SHOWN) return row('e_roof', [raise(t('升级'), shop.level, next.level ?? shop.level + 1), raise(t('每小时'), big(shop.hour), big(next.hour))], act);
     return row('e_roof', [h('b', null, t('升级'), h('small', null, then(shop.level, next.level ?? shop.level + 1))), h('span', null, t('每小时 '), then(big(shop.hour), big(next.hour)), next.seat && h('b', { class: 'nt-up' }, t('+1 员工位')))], act);
   }
   function improve() {
-    const res = on.improveShop(at);
+    const was = shopOf(at), res = on.improveShop(at);
     if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'staff' ? t`要 ${res.need} 位员工看店才能升` : t('现在还不能升')); return; }
     sfx('buy');
     setTimeout(() => sfx('star'), 260);
-    cheer(picture(), t`${res.level} 级！`, fx);
+    if (LOOK_SHOWN) { const now = shopOf(at); raised(el, { icon: clay('e_roof'), title: t('升级成功'), rows: [[t('等级'), was.level, now.level], [t('每小时'), big(was.hour), big(now.hour)]] }); cheer(picture(), '', fx); }
+    else cheer(picture(), t`${res.level} 级！`, fx);
     counted(res);
   }
 
   // 装修: five steps a level, done by the materials that are put in; coins finish the level.
   function fitRow(fit) {
     if (fit.opens) return row('m_brick', [h('b', null, t('装修')), h('span', null, t('换新样子，收入也会加'))], h('span', { class: 'nt-tag' }, glyph('lock'), t`第 ${fit.opens} 天开放`), 'is-shut');
-    const { hammers } = fit, put_ = (kind) => btn(t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
+    const { hammers } = fit, early = LOOK_SHOWN && fit.puts > 0 && fit.ahead, put_ = (kind) => btn(early ? t`放 ${early.level} 级的` : t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
     return h('li', { class: 'nb-fit' },
       h('div', { class: 'nb-fit__top' }, h('span', { class: 'nt-pic' }, pic('m_brick', null)),
-        h('div', { class: 'nt-text' }, h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))),
+        h('div', { class: 'nt-text' }, LOOK_SHOWN ? [raise(t('装修'), fit.level, fit.level + 1), raise(t('收入'), percent(fit.share), percent(fit.after))] : [h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))]),
         !fit.full ? put_('red') : hammers && hammers.have < hammers.need ? btn(t('完成装修'), { off: 'soft', go: finish }) : price(fit.coins, getSave().coins, finish, t('完成装修'))),
       h('ol', { class: 'nb-steps' }, fitout.FIT_STEPS.map((name, i) => h('li', { class: i < fit.step ? 'is-done' : i === fit.step ? 'is-now' : '' }, h('i', null, i < fit.step ? glyph('check') : String(i + 1)), name))),
-      h('div', { class: 'nb-mats' + (fit.full && fit.puts > 0 ? ' is-tight' : '') }, fit.needs.map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, fit.full && fit.puts > 0 ? `${need}` : `${has}/${need}`))),
+      h('div', { class: 'nb-mats' + (fit.full && fit.puts > 0 ? ' is-tight' : '') + (early ? ' is-ahead' : '') }, (early ? early.needs : fit.needs).map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, fit.full && fit.puts > 0 && !early ? `${need}` : `${has}/${need}`))),
         hammers && h('span', { class: 'nb-hammer' + (hammers.have >= hammers.need ? ' is-full' : ''), 'aria-label': t`金锤子：要 ${hammers.need}，有 ${hammers.have}` }, pic(stockIcon('hammer'), null), h('b', null, `${Math.min(hammers.have, hammers.need)}/${hammers.need}`)), fit.full && fit.puts > 0 && put_('')));
   }
   function putIn() {
@@ -152,11 +154,12 @@ export function createBuilding(ctx) {
     counted(res);
   }
   function finish() {
-    const res = on.fitDone(at);
+    const was = fitOf(at), res = on.fitDone(at);
     if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'hammers' ? t`还差 ${res.missing} 把金锤子` : t('建材还没放齐')); return; }
     sfx(res.look || res.outfit ? 'win' : 'buy');
     if (res.outfit) { over = { kind: 'look', look: res.outfit }; render_(); cheerFor(el); return; }
     if (!res.look) setTimeout(() => sfx('star'), 260);
+    if (LOOK_SHOWN && !res.look) { const now = fitOf(at); raised(el, { icon: clay('m_brick'), title: t('装修好了'), rows: [[t('等级'), was.level, now.level], [t('收入'), percent(was.share), percent(now.share)]] }); cheer(picture(), '', fx); return void counted(res); }
     cheer(picture(), res.look ? t`${fitout.LOOK_NAMES[at][res.look]}！` : t`装修 ${res.level} 级！`, fx, res.look ? 2600 : CHEER_MS);
   }
   // points for the event that runs

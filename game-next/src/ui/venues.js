@@ -54,6 +54,15 @@ export function canAffordUpgrade(data, save, stageId) {
   });
 }
 
+/** Where coins can be spent at once, as [page, params]: tools, a dish, a shop; for the task 「花金币」. */
+export function whereToSpend(data, plus, save, now) {
+  const home = homeStageId(data, save), able = (id) => stageOpen(save, id, data) && canAffordUpgrade(data, save, id), tools = able(home) ? home : builtStageIds(data).filter(able).at(-1);
+  if (tools) return ['kitchen', { tab: 'tools', stageId: tools }];
+  if (Object.keys(save.kit.dishes ?? {}).some((id) => plus.dishup.DISH[id] && plus.dishup.dishInfo(save, id, data).ready)) return ['kitchen', { tab: 'recipes' }];
+  const shop = Object.keys(save.shops).find((id) => { const next = plus.business.shopState(save, id, now)?.next; return next?.ready && next.staff.ok && save.coins >= next.cost; });
+  return shop ? ['building', { stageId: shop }] : ['kitchen', { tab: 'recipes' }];
+}
+
 /** What bought upgrades add to a dish's price in a venue (the rule of game/save.js computeLoadout). */
 export function priceBonus(data, save, stageId, recipeId) {
   const bought = save.upgrades[stageId] ?? {};

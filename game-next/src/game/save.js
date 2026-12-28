@@ -12,6 +12,8 @@ import { readName } from './shopname.js';
 import { levelsIn, levelsBefore, levelsOpen, opensAt } from './balance.js';
 import { SKILL_WAS, LOOKS } from './powers.js';
 import { freshGuard, readGuard, readLearned, SPEEDS } from './guard-data.js';
+import { readMeals } from './meals.js';
+import { readShelf } from './offers.js';
 
 // Everybody began again from nothing with v2; what was played before stays under BEFORE, untouched, and only the settings are read from it.
 export const SAVE_KEY = 'towkay.save.v2';
@@ -63,6 +65,10 @@ export function defaultSave() {
     stock: {},                                                          // building materials (staff.js)
     staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },      // staff.js, portrait.js
     ever: { counts: {}, dishes: {} },                                   // records.js
+    deeds: {},                                                          // 成就 (deeds.js)
+    meals: { at: 0, box: [] },                                          // 三餐 (meals.js)
+    offers: {}, shelf: readShelf(null),                                 // 关卡礼包, 钻石礼包 (offers.js)
+    coin: { won: 0 },                                                   // 金币挑战 (coinrun.js)
     skip: 0,                                                            // 试玩版: the clock was turned forward by so many ms
   };
 }
@@ -136,7 +142,7 @@ function readSave(text) {
       .map(({ id, day: sent, stamina, nest, gems, coins, fest, place, gifts }) => ({ id, day: word(sent) ?? '', stamina: count(stamina) ?? 0, ...(count(nest) && { nest: count(nest) }), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }), ...(Array.isArray(gifts) && { fest: count(fest) ?? 0, ...(count(place) && { place: count(place) }), gifts: gifts.filter((one) => isRecord(one) && (one.kind === 'fancy' || (count(one.count) >= 1 && (['ticket', 'gems', 'cards'].includes(one.kind) || (['pick', 'lot'].includes(one.kind) && [3, 4].includes(one.grade)) || (one.kind === 'stock' && Object.hasOwn(MATERIALS, one.id)))))) }) })) };
   }
   save.fest = readFest(raw.fest);
-  if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
+  if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [], ...(isRecord(raw.week.done) && { done: cleanMap(raw.week.done, count), spend: count(raw.week.spend) || 2000 }) };
   if (isRecord(raw.pass)) {
     const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
     save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') }, trials: amount(raw.pass.trials) ?? 0, trial: amount(raw.pass.trial) ?? 0, clear: amount(raw.pass.clear) ?? 0 };
@@ -165,6 +171,11 @@ function readSave(text) {
     };
   }
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
+  save.deeds = cleanMap(raw.deeds, (taken) => (taken === true ? true : undefined));
+  save.offers = cleanMap(raw.offers, (bought) => (bought === true ? true : undefined));
+  save.meals = readMeals(raw.meals);
+  save.shelf = readShelf(raw.shelf);
+  if (isRecord(raw.coin)) save.coin = { won: Math.min(100, count(raw.coin.won) ?? 0) };
   save.skip = amount(raw.skip) ?? 0;
   save.sweeps = amount(raw.sweeps) ?? 0;
   if (isRecord(raw.login)) save.login = { taken: count(raw.login.taken) ?? 0, day: word(raw.login.day) ?? '', cards: count(raw.login.cards) ?? 0 };

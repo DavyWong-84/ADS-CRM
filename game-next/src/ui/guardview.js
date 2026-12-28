@@ -104,6 +104,24 @@ export async function paintFoe(canvas, kind) {
   c.drawImage(sheet, x - cx * k, y - foot * k, w * k, h * k);
   adorn(c, kind, { x, y: y + 2, u: 0.36 * w * k, top: y - (foot - 8) * k, film: KINDS[kind].film ?? 0 });
 }
+/** One who has a face of his own (coinrun.js) comes in a chest full of coins: four pictures of a walk, side by side like the other bosses. */
+const FACES = new Map();
+async function loadFace(face) {
+  if (FACES.has(face)) return;
+  const pic = (src) => new Promise((done, fail) => { const one = new Image(); one.onload = () => done(one); one.onerror = () => fail(new Error(src)); one.src = src; });
+  const [who, chest] = await Promise.all([pic(`assets/boss/${face}.webp`), pic('assets/ui/chest-open.webp')]);
+  FACES.set(face, paper(KING.w * 4, KING.h, (c) => {
+    c.imageSmoothingQuality = 'high';
+    for (let i = 0; i < 4; i++) {
+      const box = () => c.drawImage(chest, 17, 18, 166, 181, 10, KING.foot - 304, 279, 304);
+      c.save(); c.beginPath(); c.rect(i * KING.w, 0, KING.w, KING.h); c.clip(); c.translate(i * KING.w, 0);
+      box();
+      c.save(); c.translate(140, 262); c.rotate([-0.05, 0, 0.05, 0][i]); c.drawImage(who, 560, 560, 560, 560, -160, -306 + (i % 2) * 6, 318, 318); c.restore();
+      c.beginPath(); c.moveTo(0, 214); c.quadraticCurveTo(60, 196, 110, 214); c.quadraticCurveTo(170, 236, 220, 208); c.lineTo(300, 176); c.lineTo(300, 343); c.lineTo(0, 343); c.closePath(); c.clip(); box();
+      c.restore();
+    }
+  }));
+}
 /** A boss alone, on a small canvas (the lobby). */
 export async function paintBoss(canvas, { body, hex }) {
   const pics = await loadGuardArt(), sheet = dyed(pics.bosses, 0, KING.h * KING.row[body], KING.w, KING.h, hex), k = Math.min(canvas.width / KING.w, canvas.height / KING.h);
@@ -150,7 +168,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     c.drawImage(box, -EDGE, -EDGE, box.width / dpr, box.height / dpr);
   }
   const foe = (body, hex) => { const key = body + hex; if (!sheets.has(key)) { const [x, w, h] = FOES[body]; sheets.set(key, dyed(pics.foes, x, 0, w * 4, h * 3, hex, body === 'box' ? 1.5 : 1.1)); } return sheets.get(key); };
-  const kingSheet = ({ body, hex }) => { const key = 'king' + body + hex; if (!sheets.has(key)) sheets.set(key, dyed(pics.bosses, 0, KING.h * KING.row[body], KING.w * 4, KING.h, hex)); return sheets.get(key); };
+  const kingSheet = ({ body, hex, face }) => { if (FACES.has(face)) return FACES.get(face); const key = 'king' + body + hex; if (!sheets.has(key)) sheets.set(key, dyed(pics.bosses, 0, KING.h * KING.row[body], KING.w * 4, KING.h, hex)); return sheets.get(key); };
   /** Everything a stage needs, before it begins. bosses, kinds: who may come. */
   async function load(bosses = [], ids = []) {
     pics = await loadGuardArt();
@@ -159,6 +177,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     for (const body of BODY) { foe(body, PLAIN[body]); foe(body, FROZEN); await null; }
     foe('hurry', FROZEN);
     for (const id of ids) if (LOOK[id]) foe(...LOOK[id]);
+    for (const { face } of bosses) if (face) await loadFace(face);
     for (const boss of bosses) kingSheet(boss);
   }
   /** Which place on the ground is under a finger. */

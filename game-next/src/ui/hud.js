@@ -646,6 +646,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (flat) { const pos = inTurn() ? plan.serves.get(slot.id) : null, no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
       if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); }
       if (ring.shown) place(ring, a.x, a.y, s);
+      // the sign under a pot (上桌) lies over the ring of the pot in front of it, never under it
+      const over = String(Math.max(1, 3000 - Math.round(a.y))); if (ring.shown && ring.over !== over) { ring.over = over; ring.el.style.zIndex = over; }
     });
   }
 

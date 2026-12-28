@@ -2,7 +2,7 @@
 // 月卡 or a 免广告卡 it gives at once. No advertisement is connected: until then a card with a short countdown stands in.
 import { h, glyph } from './dom.js';
 import { giftTile } from './got.js';
-import { ADS_SHOWN } from '../upcoming.js';
+import { ADS_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const SECONDS = 3;
@@ -23,12 +23,14 @@ export function createAdKey({ data, icons, plus, on, getSave, toast, sfx }) {
     let n = SECONDS;
     const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } n--; left.textContent = String(n); if (n <= 0) { clearInterval(timer); box.remove(); done(); } }, 1000);
   }
-  return function adKey(place, { what = null, wide = false, give = '+1', then = null, plain = false } = {}) {
+  return function adKey(place, { what = null, wide = false, give = '+1', then = null, plain = false, word = false } = {}) {
     if (!ADS_SHOWN) return null;
     const { left, free } = plus.ads.adState(getSave(), on.now(), place);
     if (!left) return null;
     const go = (event) => { event.stopPropagation(); if (free) { take(place, what, then); return; } sfx('tap'); watch(event.currentTarget.closest('.nt'), () => take(place, what, then)); };
-    const words = wide ? [h('b', null, free ? t`再来 ${give} 次` : t`看广告 ${give} 次`), h('small', null, t`今天还有 ${left} 次`)] : [h('b', null, give), h('small', null, t`剩 ${left} 次`)];
+    // word: an ordinary key beside the others, where a row says itself how often it can still be done
+    if (word) return h('button', { class: 'nt-btn tk-on mo-key mo-ad' + (free ? ' is-free is-red' : ''), type: 'button', 'aria-label': (free ? t`再来 ${give} 次` : t`看广告 ${give} 次`) + t('，') + t`今天还有 ${left} 次`, onclick: go }, !free && film(), free ? t('免费') : t('看广告'));
+    const words = wide ? [h('b', null, free ? t`再来 ${give} 次` : t`看广告 ${give} 次`), h('small', null, t`今天还有 ${left} 次`)] : [h('b', null, give), h('small', null, LOOK_SHOWN ? String(left) : t`剩 ${left} 次`)];
     return h(plain ? 'span' : 'button', { class: 'nt-ad tk-on' + (wide ? ' is-wide' : '') + (free ? ' is-free' : ''), ...(plain ? {} : { type: 'button' }), 'aria-label': (free ? t`再来 ${give} 次` : t`看广告 ${give} 次`) + t('，') + t`今天还有 ${left} 次`, onclick: go }, !free && film(), h('span', null, words));
   };
 }

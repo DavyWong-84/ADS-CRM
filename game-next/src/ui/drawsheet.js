@@ -29,16 +29,12 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const { GRADES, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
   const lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
-  const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`第 ${levelNumber(data, at.stageId, at.index)} 关开`; };
-  const hireFrom = () => { if (staff.hireOpen(getSave())) return null; const at = stageOfLevel(data, staff.HIRE_FROM); return t`打赢第 ${levelNumber(data, at.stageId, at.index)} 关就开`; };
+  const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`打到 ${levelNumber(data, at.stageId, at.index)} 就开`; };
+  const hireFrom = () => { if (staff.hireOpen(getSave())) return null; const at = stageOfLevel(data, staff.HIRE_FROM); return t`打赢 ${levelNumber(data, at.stageId, at.index)} 就开`; };
   // what a row says: how much is missing till the next thing, a picture and a few words
   const till = (icon, missing) => (missing ? [icon, t`还差 ${missing}`] : [icon, h('b', { class: 'nt-up' }, t('可以升级'))]);
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
-  // what stands on the poster of a draw: [node, x from the middle in parts of a hundred, width, how high, in front]; light: in a ball of light
-  const put_ = (node, x, w, b = 0, z = 1, cls = '') => h('i', { class: cls, style: { '--x': String(x), '--w': w + 'px', '--b': b + 'px', '--z': String(z) } }, node);
-  const light = (node, x, w, b) => put_(node, x, w, b, 1, 'is-light');
-  const stands = (list) => list.map(([grade, face, x, w, z]) => h('i', { class: `is-one nt-g${grade}`, style: { '--x': String(x), '--w': w + 'px', '--z': String(z) } }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter)));
 
   const person = (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.staffName(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
   const hiring = (how, faces) => ({
@@ -53,7 +49,6 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const KINDS = {
     bag: {
       name: t('福袋'), picture: bagPicture, icon: bagPicture,
-      poster: () => [light(giftIcon('jokerA'), -42, 46, 14), light(clay('score'), -23, 38, 46), put_(clay('fubag'), 2, 84, 5, 3), light(giftIcon('jokerS'), 31, 50, 32), light(lookPart(plus.fests.FEST.look), 44, 40, 2), light(clay('coin'), 24, 32, 5)],
       inside: () => (FESTS_SHOWN ? [clay('score'), giftIcon('jokerS'), lookPart(plus.fests.FEST.look), giftIcon('jokerA'), pieceIcon('wok'), clay('coin')] : [clay('coin'), pieceIcon('wok'), pieceIcon('outfit'), lookPart('enamel'), lookPart('apron')]),
       closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
       pay: 'ticket', ticket: BAG.ticket, cost: (count) => count,
@@ -72,7 +67,6 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     },
     skill: {
       name: t('技能碎片'), picture: () => (LOOK_SHOWN ? clay('shard') : skillIcon('boost')), icon: () => shardIcon('freeze'),
-      poster: () => [light(shardIcon('boost'), -43, 42, 8), light(shardIcon('freeze'), -27, 46, 40), put_(clay('shard'), 2, 84, 5, 3), light(shardIcon('tea'), 29, 44, 42), light(shardIcon('double'), 45, 40, 6), light(shardIcon('helper'), 25, 34, 4)],
       inside: () => SKILL_ORDER.map((id) => shardIcon(id)),
       closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
       pay: 'gems', ticket: SHARD_DRAW.ticket, cost: collection.shardCost,
@@ -81,8 +75,8 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
       // a whole card shows the skill itself in the colour of the card, and what it turned into
       tile: (gift) => (gift.kind === 'coins' ? { icon: clay('coin'), name: `+${big(gift.amount)}`, prize: gift.size } : { icon: gift.grade === undefined ? shardIcon(gift.skill) : LOOK_SHOWN ? shardIcon(gift.skill) : h('i', { class: `nd-skill nt-g${gift.grade}` }, skillIcon(gift.skill)), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: gift.size ?? 0, tint: gift.grade }),
     },
-    staff: { sure: () => { const near = staff.mergeState(getSave()).slice(0, 2).map(({ grade, have, need }) => ({ grade, missing: Math.max(0, need - have) })).sort((a, b) => a.missing - b.missing)[0]; return near.missing ? [[letter(near.grade), t`还差 ${near.missing}`, glyph('next'), letter(near.grade + 1)]] : [[letter(near.grade), glyph('next'), letter(near.grade + 1), h('b', { class: 'nt-up' }, t('可以合成'))]]; }, name: t('普通招聘'), poster: () => stands([[0, 8, -38, 76, 1], [1, 5, -13, 82, 2], [2, 7, 13, 88, 3], [1, 1, 38, 76, 4]]), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
-    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`再 ${left.star} 抽`, letter(4)], [t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), poster: () => stands([[3, 1, -34, 82, 1], [4, 4, 0, 94, 3], [4, 9, 34, 88, 2]]), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
+    staff: { sure: () => { const near = staff.mergeState(getSave()).slice(0, 2).map(({ grade, have, need }) => ({ grade, missing: Math.max(0, need - have) })).sort((a, b) => a.missing - b.missing)[0]; return near.missing ? [[letter(near.grade), t`还差 ${near.missing}`, glyph('next'), letter(near.grade + 1)]] : [[letter(near.grade), glyph('next'), letter(near.grade + 1), h('b', { class: 'nt-up' }, t('可以合成'))]]; }, name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
+    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`再 ${left.star} 抽`, letter(4)], [t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
   };
 
   /* ----------------------------------------------------------- behind the ! */
@@ -214,7 +208,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function kindRow(kind) {
     const rule = KINDS[kind], held = rule.ticket ? staff.stockOf(getSave(), rule.ticket) : 0, closed = rule.closed(), sure = closed || (LOOK_SHOWN && kind !== 'fine') ? [] : rule.sure?.() ?? [];
     const keys = h('div', { class: 'nd-row__go' }, closed ? h('p', { class: 'nd-when' }, glyph('lock'), closed) : [drawButton(kind, 1, LOOK_SHOWN ? 'is-gold' : ''), drawButton(kind, MANY, 'is-gold')]);
-    if (LOOK_SHOWN) return h('li', { class: `nd-poster is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('div', { class: 'nd-poster__art' }, h('i', { class: 'nd-poster__rays' }), h('div', { class: 'nd-poster__show', 'aria-hidden': 'true' }, rule.poster()), h('h2', null, rule.name), sure.length > 0 && h('p', { class: 'nd-poster__till' }, sure.map((part) => h('span', null, part)))), keys);
+    if (LOOK_SHOWN) return h('li', { class: `nd-poster is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('div', { class: 'nd-poster__art', 'aria-hidden': 'true' }, h('i')), h('div', { class: 'nd-poster__say' }, h('h2', null, rule.name), sure.length > 0 && h('p', { class: 'nd-poster__till' }, sure.map((part) => h('span', null, part)))), keys);
     return h('li', { class: `nt-card nd-row is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('i', { class: 'nd-row__pic' }, rule.picture()),
       h('div', null, h('h2', null, rule.name, rule.most !== undefined && h('small', { class: 'nd-most' }, t('最高'), letter(rule.most)), held > 0 && h('small', { class: 'nd-have' }, stockIcon(rule.ticket), big(held))), h('div', { class: 'nd-inside' }, rule.inside().map((one) => h('i', null, one))),
         sure.length > 0 && h('p', { class: 'nd-sure' }, sure.map((part) => h('span', null, part)))),

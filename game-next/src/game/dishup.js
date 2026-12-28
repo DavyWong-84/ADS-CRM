@@ -57,6 +57,11 @@ export function raiseMany(save, id, data) {
   while (last.ok && last.colour === null) { const more = raiseDish(save, id, data); if (!more.ok) break; last = more; price += more.price; n++; }
   return n ? { ...last, ok: true, steps: n, price } : last;
 }
+/** What raiseMany would do now, without doing it: { n, price }. */
+export function manyAhead(save, id, data) {
+  const res = raiseMany({ ...save, kit: { ...save.kit, cards: { ...save.kit.cards }, dishes: { ...save.kit.dishes } } }, id, data);
+  return res.ok ? { n: res.steps, price: res.price } : { n: 0, price: 0 };
+}
 /** 食材卡 for the dish of his choice, as many of each of what is in it. */
 export function cardsFor(save, id, count, data) {
   const kinds = [...new Set(data.RECIPES[id].steps)], each = Math.ceil(count / kinds.length);

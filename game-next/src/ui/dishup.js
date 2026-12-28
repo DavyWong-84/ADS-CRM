@@ -1,7 +1,8 @@
 // 菜升级 in the kitchen (game/dishup.js): the dishes by their three kinds, each on the stand of its colour, and one dish
 // on a page of its own: large, what it is worth now and with a level more, what the next colour brings, what it asks for.
 import { h, glyph, rm } from './dom.js';
-import { win, main, btn, progress, pic, goBack, sparks } from './neat.js';
+import { win, main, btn, progress, pic, goBack, sparks, raise } from './neat.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { clay, big } from './lifeparts.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { t } from '../lang/lang.js';
@@ -40,18 +41,19 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
     ];
   }
 
-  const row = (icon, name, small, now, next, cls = '') => h('div', { class: 'nk-urow ' + cls }, h('i', { class: 'nk-urow__pic' }, icon), h('div', null, h('b', null, name), small && h('small', null, small)), now && h('span', null, now), next && [h('i', { class: 'nt-then' }, glyph('next')), h('b', { class: 'nt-up' }, next)]);
+  const row = (icon, name, small, now, next, cls = '') => LOOK_SHOWN && next ? h('div', { class: 'nk-urow ' + cls }, h('i', { class: 'nk-urow__pic' }, icon), h('div', null, raise(name, now, next))) : h('div', { class: 'nk-urow ' + cls }, h('i', { class: 'nk-urow__pic' }, icon), h('div', null, h('b', null, name), small && h('small', null, small)), now && h('span', null, now), next && [h('i', { class: 'nt-then' }, glyph('next')), h('b', { class: 'nt-up' }, next)]);
   const KIND_ICON = { attack: 'delivery', aid: 'delivery', life: 'shop' };
   /** One dish. { back, open(id): another one, how(id): the window with how it is cooked, from(ingredient), lit: it has just gone up, level: as it was drawn before } */
   function one(id, { back, open, how, from, lit, again }) {
-    const at = info(id), { kind } = DISH[id], brothers = ofKind(kind).filter(known), spot = brothers.indexOf(id), gain = rules.gainOf(id, at.level), nextColour = at.colour + 1, brings = BRINGS[kind]();
+    const at = info(id), { kind } = DISH[id], brothers = ofKind(kind).filter(known), spot = brothers.indexOf(id), gain = rules.gainOf(id, at.level), nextColour = at.colour + 1, brings = BRINGS[kind](), many = rules.manyAhead(getSave(), id, data);
     const turn = (step) => open(brothers[(spot + step + brothers.length) % brothers.length]);
     const arrow = (step, name) => brothers.length > 1 && h('button', { class: `ns-turn tk-on ${step < 0 ? 'is-left' : 'is-right'}`, type: 'button', 'aria-label': name, onclick: () => turn(step) }, glyph(step < 0 ? 'back' : 'next'));
     const raise = (many) => {
-      const res = many ? on.raiseMany(id) : on.raiseDish(id);
+      const worth = () => { const now = info(id), much = rules.gainOf(id, now.level); return [now.level, price(id, now.level), much.now, much.what]; }, was = worth(), res = many ? on.raiseMany(id) : on.raiseDish(id);
       if (!res?.ok) { sfx('error'); toast(res?.reason === 'coins' ? t`还差 ${big(at.coins - getSave().coins)} 金币` : t('食材卡不够，大客人会留下')); return; }
       sfx(res.colour === null ? 'star' : 'perfect');
-      again(res);
+      const now = worth();
+      again(res, [[t('等级'), was[0], now[0]], [t('店里卖'), was[1], now[1]], [now[3], was[2], now[2]]]);
     };
     return h('div', { class: `ns-god nk-uone nt-g${at.colour}` + (lit ? ' is-shine' : '') },
       h('div', { class: 'ns-god__stage' }, h('i', { class: 'ns-god__rays' }), h('i', { class: 'ns-god__wave' }), plate(id, at.colour, 'is-large'), arrow(-1, t('上一道')), arrow(1, t('下一道')),
@@ -65,8 +67,8 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
             row(clay(KIND_ICON[kind]), gain.what, gain.where, gain.now, !at.top && gain.next),
             nextColour < COLOURS.length ? row(colourTag(nextColour), brings[nextColour - 1], t`${nextColour * PER_COLOUR + 1} 级变${COLOURS[nextColour].name}色`, null, null, 'is-gift') : null),
           at.top ? h('p', { class: 'nt-none' }, t('已经到顶了')) : h('div', { class: 'nt-card nk-uneeds' }, at.needs.map(({ id: what, need, have }) => h('button', { class: 'tk-on', type: 'button', 'aria-label': `${ingredientName(data, what)} ${have}/${need}`, onclick: () => from(what) }, h('i', null, food(what)), h('div', null, h('small', null, ingredientName(data, what)), h('span', null, h('b', { class: have < need ? 'nt-no' : 'nt-up' }, big(have)), `/${big(need)}`)))))),
-        h('div', { class: 'nt-foot' }, !at.top && [btn(t('连升'), { cls: 'is-big nk-umany', go: () => raise(true), off: at.ready ? false : 'soft' }),
-          main(at.turn ? t`升成${COLOURS[nextColour].name}色` : t('升级'), () => raise(false), { off: false, cost: h('span', { class: 'nt-cost' }, COIN(), h('b', null, big(at.coins))) })])),
+        h('div', { class: 'nt-foot' }, !at.top && [btn(LOOK_SHOWN && many.n > 1 ? [h('b', null, t`升到 ${at.level + many.n} 级`), h('span', { class: 'nt-cost' }, COIN(), h('b', null, big(many.price)))] : t('连升'), { cls: 'is-big nk-umany', name: t('连升'), go: () => raise(true), off: at.ready ? false : 'soft' }),
+          main(at.turn ? t`升成${COLOURS[nextColour].name}色` : t('升级'), () => raise(false), { off: LOOK_SHOWN && !at.ready && 'soft', cost: h('span', { class: 'nt-cost' }, COIN(), h('b', { class: LOOK_SHOWN && getSave().coins < at.coins ? 'nt-no' : null }, big(at.coins))) })])),
       goBack(back, { label: t('返回') }));
   }
   /** A new colour: the dish on its new stand, and what that brought. */

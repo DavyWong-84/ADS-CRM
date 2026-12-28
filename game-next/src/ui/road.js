@@ -17,7 +17,7 @@ import { t } from '../lang/lang.js';
 
 const PIC = 'assets/road/', WIDE = 900, STEP = 400, SWAY = 200;      // px of the street's picture: its width, from stop to stop, how far the road swings
 const AHEAD = 3;                          // stops shown beyond the next one
-const STAND = 0.62;                       // where on the page the 头家 comes to stand, from the top
+const STAND = ORDER_SHOWN ? 0.55 : 0.62;                       // where on the page the 头家 comes to stand, from the top
 const WALK_MS = 1250, THEN_MS = 420, HOPS = 3;
 const xOf = (p) => 0.5 + (SWAY / WIDE) * Math.cos(Math.PI * p);
 const img = (src, cls = '') => h('img', { class: cls, src, alt: '', draggable: 'false', decoding: 'async' });
@@ -34,6 +34,7 @@ export function createRoad(ctx, of) {
   const rowOf = (stageId) => [...decorSlots(data, stageId).map((slot) => ({ slot, decor: true })), ...chestSlots(data, stageId).map((slot) => ({ slot }))];
   const bossAt = (stageId) => new Set(bossLevels(stageId).map(([number]) => number));
   const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(400 - Math.round(p * 10) + z); return node; };
+  const short = (gate) => Math.max(0, ctx.plus.hero.xpFor(gate) - getSave().hero.xp).toLocaleString('en-US');
   const start = (level) => { if (walking()) return; clearTimeout(timer); show('intro', { level }); };
 
   /** The level the 头家 needs for a stop of an open venue whose turn has come; 0 when it is not that. */
@@ -42,7 +43,7 @@ export function createRoad(ctx, of) {
   function plate(stageId, stage, i, now) {
     const level = stage.levels[i], stars = of.starsOf(level.id), open = of.isLevelOpen(stage, i), number = levelNumber(data, stageId, i), done = stars > 0, gate = !open && gateOf(stageId, stage, i);
     return place(h('button', { class: `nw-stop tk-on ${now ? 'is-now' : done ? 'is-done' : open ? 'is-open' : 'is-ahead'}`, type: 'button', 'data-i': i, 'aria-label': t`第 ${number} 关 ${level.name}` + (open ? '' : t('（未解锁）')),
-      onclick: () => { if (walking()) return; if (open) start(level); else { sfx('tap'); toast(gate ? t`头家 ${gate} 级，就开 ${number}` : t('先在上一关拿到一颗星')); } } },
+      onclick: () => { if (walking()) return; if (open) start(level); else { sfx('tap'); toast(gate ? t`头家 ${gate} 级，就开 ${number}` + (ORDER_SHOWN ? ` · ${t`还差 ${short(gate)} 经验`}` : '') : t('先在上一关拿到一颗星')); } } },
       h('b', null, String(number)), done && !now && h('span', { class: 'nw-stars' }, [0, 1, 2].map((k) => h('i', { class: k < stars ? 'is-on' : '' }, glyph('star')))),
       gate ? h('em', null, glyph('lock'), t`${gate} 级`) : bossAt(stageId).has(i + 1) && !done && !now && h('u', null, glyph('flame'))), i);
   }
@@ -146,7 +147,7 @@ export function createRoad(ctx, of) {
       const chapters = [1, 2].filter((turn) => roundStart(id, turn) - 1 <= last).map((turn) => chapter(id, turn));
       const at = next < 0 && wait < 0 ? count : now, end = at >= count - 1 ? grown(id, count + 1.1) : null;       // everything passed: he stands behind the last stop
       const you = access.open ? person(level) : null, road = h('div', { class: 'nw-street', style: { '--stops': Math.max(last, at) + (end ? 2.45 : 1.25) } }, h('i', { class: 'nw-pave', style: { 'background-image': `url("${PIC}${id}.webp")` } }), chapters, gifts, stops, end, you);
-      const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), price = cost('drum', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
+      const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), idle = ORDER_SHOWN && next < 0 && wait > 0 && endless && of.starsOf(level.id) === 3, price = cost('drum', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
       price.classList.toggle('is-short', have < STAMINA.level);
       view = { road, pin, you, at };
       scroller.replaceChildren(road);
@@ -159,9 +160,9 @@ export function createRoad(ctx, of) {
         !access.open && h('div', { class: 'nt-card nw-shut' }, img(shopPicture(id, null, true)), h('b', null, t`「${access.need.name}」` + t`${access.need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`), progress(access.need.have, access.need.levels, 'is-green'), h('small', null, `${access.need.have}/${access.need.levels}`)),
         !access.open && h('i', { class: 'nt-gap' }),
         h('div', { class: 'nt-foot nw-foot' },
-          access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && tool('clock', endless.name, () => start(endless))),
+          access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && !idle && (next >= 0 || wait > 0) && tool('clock', endless.name, () => start(endless))),
           !access.open ? main(t`回${access.need.name}`, () => show('map', { stageId: access.need.stageId }))
-            : next >= 0 || wait > 0 ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
+            : next >= 0 || (wait > 0 && !idle) ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
           access.open && h('nav', { class: 'nh-side nw-tools is-right' }, guestsOf(id).length > 0 && tool(bossPic('dato'), t('大客人'), () => show('guests', { stageId: id })), tool('map', t('地图'), () => show('journey')))),
         goBack(() => on.toHome(), { label: t('回主页') }),
       ].filter(Boolean));

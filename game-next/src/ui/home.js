@@ -9,7 +9,8 @@ import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
 import { levelGate } from '../game/save.js';
 import { BAG, SHARD_DRAW } from '../game/powers.js';
-import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN, ORDER_SHOWN, LOOK_SHOWN } from '../upcoming.js';
+import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN, ORDER_SHOWN, LOOK_SHOWN, MORE_SHOWN, RANK_SHOWN } from '../upcoming.js';
+import { moreIcon } from './skillicons.js';
 import { TOWN, shopPicture } from './townplan.js';
 import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
@@ -64,7 +65,7 @@ export function createHome(ctx) {
     }));
   }
 
-  const side = (icon, label, go, dot = null) => h('button', { class: 'nh-side__one tk-on', type: 'button', 'data-side': icon, onclick: go }, pic(icon, null), h('span', null, label), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
+  const side = (icon, label, go, dot = null) => h('button', { class: 'nh-side__one tk-on', type: 'button', 'data-side': Array.isArray(icon) ? icon[0] : icon, onclick: go }, pic(Array.isArray(icon) ? icon[1] : icon, null), h('span', null, label), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': dot }));
 
   // 新手礼: the time to the next one under its picture, until the last one is taken
   function starter() {
@@ -88,7 +89,7 @@ export function createHome(ctx) {
   // 活动: the one that runs, by its name; before the first one begins how long it still takes
   function fest(save) {
     if (!FESTS_SHOWN || !plus.fests.festShown(save, on.now())) return null;
-    const { at, begun, left, waiting, owed } = plus.fests.festState(save, on.now()), one = side('fest', begun ? plus.fests.FESTS[at].name : t`还有 ${Math.ceil(left / 86400)} 天`, () => show('fest'), (waiting > 0 || owed > 0) && t('有礼物可以拿'));
+    const { at, begun, left, waiting, owed } = plus.fests.festState(save, on.now()), one = side('fest', begun ? plus.fests.FESTS[at].name : t`还有 ${Math.ceil(left / 86400)} 天`, () => show('fest'), (waiting > 0 || owed > 0 || (MORE_SHOWN && begun && plus.fests.packState(save, on.now()).some(({ ready }) => ready)) || (RANK_SHOWN && save.login.cards > 0)) && t('有礼物可以拿'));
     one.setAttribute('aria-label', t('活动'));
     return one;
   }
@@ -97,7 +98,7 @@ export function createHome(ctx) {
   const tickets = (save) => [BAG.ticket, SHARD_DRAW.ticket, ...(plus.staff.hireOpen(save) ? Object.values(plus.staff.HIRE).map(({ ticket }) => ticket) : [])].some((id) => plus.staff.stockOf(save, id) > 0);
   function draws(save) {
     if (collection.bagOpen(save, data)) return side('cards', t('抽卡'), () => show('draw'), tickets(save) && t('有券可以抽'));
-    const { stageId, index } = stageOfLevel(data, BAG.from), one = side('cards', t('抽卡'), () => { sfx('error'); toast(t`「${t('抽卡')}」` + t`第 ${levelNumber(data, stageId, index)} 关开`); });
+    const { stageId, index } = stageOfLevel(data, BAG.from), one = side('cards', t('抽卡'), () => { sfx('error'); toast(t`「${t('抽卡')}」` + t`打到 ${levelNumber(data, stageId, index)} 就开`); });
     one.classList.add('is-shut');
     return one;
   }
@@ -120,10 +121,14 @@ export function createHome(ctx) {
     playCost.classList.toggle('is-short', have < daily.STAMINA.level);
   }
 
+  const coinWaits = (save) => { const { open, left } = plus.coinrun.coinState(save, on.now()); return open && left > 0; };
   // Left: what there is to take, the lasting ones first, so that they keep their place when those of the first weeks go. Right: what costs something.
   function sides(save, { begun, dailyOpen, letters, offered }) {
     if (!begun) return [];
     const login = LOGIN_SHOWN && plus.login.loginState(save, on.now());
+    if (MORE_SHOWN) return [h('div', { class: 'nh-side is-left' }, dailyOpen && side('daily', t('任务'), () => show('daily'), plus.tasksWaiting(plus, save, data, on.now()) && t('有礼物可以拿')), dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), dailyOpen && side(['best', moreIcon('cup')], t('最强榜'), () => show('best')),
+      login && !login.over && side('login', t('登录送礼'), () => show('login'), login.ready && t('有礼物可以拿')), starter()),
+    h('div', { class: 'nh-side is-right' }, draws(save), fest(save), plus.coinrun.coinState(save, on.now()).open && side(['dailies', 'cash'], t('日常'), () => show('dailies'), coinWaits(save) && t('可以挑战')), offered && member(), TRIAL && side('shard', t('试玩'), () => show('tryout')))];
     return [h('div', { class: 'nh-side is-left' }, dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')),
       login && !login.over && side('login', t('登录送礼'), () => show('login'), login.ready && t('有礼物可以拿')), starter()),
     h('div', { class: 'nh-side is-right' }, draws(save), fest(save), offered && member(), TRIAL && side('shard', t('试玩'), () => show('tryout')))];
@@ -134,7 +139,7 @@ export function createHome(ctx) {
     render() {
       const save = getSave(), level = nextLevel(), begun = Object.values(save.stars).some((count) => count > 0), who = heroRules.figureOf(save) ?? 'chen', mine = heroRules.heroLevel(save);
       const dailyOpen = daily.dailyOpen(save, data), letters = dailyOpen ? plus.mail.mailState(save, data, on.now()).letters.length : 0;
-      const offered = plus.pass.offered(save, data);
+      const offered = plus.pass.offered(save, data) && (!MORE_SHOWN || save.pass.trials > 0 || plus.pass.owned?.(save) || (stageIds[1] && access(stageIds[1]).open));
       const court = COURT_SHOWN && plus.foodcourt.courtOpen(save, data) && side('court', plus.foodcourt.COURT.name, () => show('court'));
       const delivery = DELIVERY_SHOWN && plus.guard.guardShown(save) && side('delivery', plus.guardData.GUARD.name, () => show('delivery'));
       me.who = who;
@@ -144,8 +149,8 @@ export function createHome(ctx) {
       put([
         top(null, { left: [
           h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), begun && MIGHT_SHOWN && h('span', { class: 'nh-might', role: 'img', 'aria-label': t('战斗力') }, clay('might'), h('b', null, plus.might.mightOf(save, data).total.toLocaleString('en-US'))), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
-          pill('drum', staminaText, { go: () => show('stamina'), label: t('体力') })],
-        right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
+          pill('drum', staminaText, { go: () => show('stamina'), label: t('体力'), more: MORE_SHOWN && begun && plus.meals.mealsWaiting(save, data, on.now()) ? h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有饭可以吃') }) : null })],
+        right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: [h('em', null, '+'), MORE_SHOWN && plus.gemsWaiting(plus, save, on.now()) && h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有礼物可以拿') })] }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
         ...(ORDER_SHOWN ? sides(save, { begun, dailyOpen, letters, offered }) : [h('div', { class: 'nh-side is-left' }, begun && starter(), begun && LOGIN_SHOWN && !plus.login.loginState(save, on.now()).over && side('login', t('登录送礼'), () => show('login'), plus.login.loginState(save, on.now()).ready && t('有礼物可以拿')), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
         h('div', { class: 'nh-side is-right' }, begun && draws(save), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout')))]),
         stage(level),
@@ -166,7 +171,7 @@ export function createHome(ctx) {
   function celebrate() {
     if (el.parentElement.querySelector('.tk-sheets > :not([hidden])')) { opening = setTimeout(celebrate, OPENING_AFTER_MS); return; }
     const fresh = stageIds.filter((id) => shopOf(id) && on.firstTime('opened:' + id)), save = getSave();
-    for (const [id, played] of [['delivery', save.guard.fed], ['court', save.court.best]]) { const button = () => el.querySelector(`[data-side="${id}"]`); if (button() && played < 1 && on.firstTime('opened:' + id)) { sfx('win'); cheer(button(), t('开张！'), fx, OPENING_MS); return; } }      // firstTime draws the page again
+    for (const [id, played] of [['delivery', save.guard.fed], ['court', save.court.best]]) { const button = () => el.querySelector(`[data-side="${id}"]`); if (button() && played < 1 && on.firstTime('opened:' + id)) { sfx('win'); cheer(button(), LOOK_SHOWN ? '' : t('开张！'), fx, OPENING_MS); button().classList.add('is-opened'); return; } }      // firstTime draws the page again
     if (!fresh.length) return;
     sfx('win');
     // the shop itself, or the place where it is looked after from now on

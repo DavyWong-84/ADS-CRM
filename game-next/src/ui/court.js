@@ -2,7 +2,8 @@
 // one), or the menu of the day is taken; the floors reached and what the next chest holds stand above
 // (game/foodcourt.js has the rules). The bill of a run is that of bill.js.
 import { h, glyph, shake, prefersLessMotion } from './dom.js';
-import { page, win, btn, main, cost, seg, pic } from './neat.js';
+import { page, win, btn, main, cost, seg, pic, heading } from './neat.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { gemIcon, stockIcon } from './lifeicons.js';
 import { shardIcon, skillIcon } from './skillicons.js';
@@ -63,14 +64,15 @@ export function createCourt({ data, icons, on, sfx, toast, closeSheet, getSave, 
     const shelf = shelfOpen && start.shelf(level, render), close = () => { shelfOpen = false; render(); };
     put([], null, shelf ? win(t('带技能'), close, shelf, { wide: 340, foot: btn(t('好了'), { kind: 'red', cls: 'is-big', go: close }) })
       : win(COURT.name, closeSheet, [
+        LOOK_SHOWN ? h('div', { class: 'nc-stage' }, h('img', { class: 'nc-stage__house', src: 'assets/court/house.webp', alt: '' }), h('b', { class: 'nc-stage__sign' }, t('美食中心')), h('p', { class: 'nc-stage__best' }, h('span', null, t('最高')), h('b', null, String(save.court.best)), h('span', null, t('层'))), h('div', { class: 'nc-stage__next' }, h('span', null, t`到 ${floor} 层`), h('img', { src: 'assets/ui/chest.webp', alt: '' }), h('div', null, prize(reward)))) :
         h('div', { class: 'nt-card nc-best' }, h('span', null, save.court.best > 0 ? [t('最高'), ' ', h('b', null, String(save.court.best)), ' ', t('层')] : t('还没有纪录')), h('i', { class: 'nt-gap' }), h('small', null, t`到 ${floor} 层`), h('img', { src: 'assets/ui/chest.webp', alt: '' }), prize(reward)),
-        h('div', { class: 'nc-pick' }, h('b', null, t`选 ${most} 样菜来卖`), seg([{ id: false, name: t('自己选') }, { id: true, name: t('今日菜单'), dot: !daily().done && t('还有奖') }], today, (to) => { today = to; sfx('tap'); render(); })),
+        h('div', { class: 'nc-pick' }, !LOOK_SHOWN && h('b', null, t`选 ${most} 样菜来卖`), seg([{ id: false, name: t('自己选') }, { id: true, name: t('今日菜单'), dot: !daily().done && t('还有奖') }], today, (to) => { today = to; sfx('tap'); render(); })), LOOK_SHOWN && heading(t`选 ${most} 样菜来卖`),
         h('div', { class: 'nc-slots', style: { '--n': String(most) } }, Array.from({ length: most }, (_, i) => slot(i))),
         today ? h('div', { class: 'nt-card nc-day' + (day.done ? ' is-done' : '') }, day.done ? [tick(), t('今天的奖拿到了')] : [t`过 ${day.floor} 层`, stockIcon('shardTicket'), h('b', null, `×${day.draws}`)])
           : h('div', { class: 'nt-card nc-all' }, known.map((id) => h('button', { class: 'tk-on' + (menu.includes(id) ? ' is-on' : ''), type: 'button', 'aria-pressed': String(menu.includes(id)), onclick: (event) => tap(id, event.currentTarget) }, h('i', null, picture(id), menu.includes(id) && tick()), h('span', null, data.RECIPES[id].name)))),
       ], { wide: 372, cls: 'nc-win', about, foot: [brought.length > 0 && h('button', { class: 'nc-skill tk-on', type: 'button', 'aria-label': t('带技能'), onclick: () => { sfx('tap'); shelfOpen = true; render(); } }, skillIcon(brought.at(-1)), brought.length > 1 && h('em', null, String(brought.length))),
         !today && btn(t('刷新'), { cls: 'is-big', go: deal }), main(busy ? t('备料中…') : missing > 0 ? t`还差 ${missing} 样菜` : t('开档'), begin, { cost: missing > 0 ? null : price, off: !checkMenu(shown(), data, most).ok })] }));
-    el.querySelector('.nc-win > header')?.prepend(h('img', { class: 'nc-house', src: 'assets/court/house.webp', alt: '' }));
+    if (!LOOK_SHOWN) el.querySelector('.nc-win > header')?.prepend(h('img', { class: 'nc-house', src: 'assets/court/house.webp', alt: '' }));
   }
   // opened anew: the dishes chosen last
   return { court: { el, render, opened() { menu = menuOf(getSave(), data); today = false; shelfOpen = false; render(); }, closed() { shelfOpen = false; busy = false; } } };

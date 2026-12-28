@@ -2,11 +2,12 @@
 // level and what they bring. They cannot be bought yet: the button says so until payment is connected.
 import { h, glyph } from './dom.js';
 import { page, top, btn, main, cost, pic } from './neat.js';
-import { GUIDE_SHOWN } from '../upcoming.js';
+import { GUIDE_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { sheetIcon, sweepIcon, manageIcon } from './lifeicons.js';
-import { skillIcon } from './skillicons.js';
+import { skillIcon, moreIcon } from './skillicons.js';
 import { big, clay, clockText, everySecond } from './lifeparts.js';
 import { gotWindow, cheerFor } from './got.js';
+import { thing } from './moreparts.js';
 import { t } from '../lang/lang.js';
 
 // The two emblems, drawn in gold: a cook's hat with a crown (for good), the moon over a cloud (a month).
@@ -20,7 +21,7 @@ const EMBLEMS = {
     + '<path d="M36 70H70.500A6.800 6.800 0 0 0 71 56.500A8.600 8.600 0 0 0 55.500 53.500A7 7 0 0 0 44.500 58.500A5.900 5.900 0 0 0 36 70Z" fill="#8E1512" stroke="url(#tkvmg)" stroke-width="2.200" stroke-linejoin="round"/><path d="M53 63.500A4.300 4.300 0 1 1 60.500 61.500" fill="none" stroke="url(#tkvmg)" stroke-width="2" stroke-linecap="round"/>'
     + '<path d="M63 28L64.800 32.700L69.500 34.500L64.800 36.300L63 41L61.200 36.300L56.500 34.500L61.200 32.700Z" fill="#FFF3BF"/>',
 };
-const emblem = (id) => { const box = h('span', { class: 'nv-emblem', 'aria-hidden': 'true' }); box.innerHTML = `<svg viewBox="0 0 96 94">${EMBLEMS[id]}</svg>`; return box; };
+const emblem = (id) => { if (LOOK_SHOWN) return h('span', { class: 'nv-emblem' }, moreIcon(id)); const box = h('span', { class: 'nv-emblem', 'aria-hidden': 'true' }); box.innerHTML = `<svg viewBox="0 0 96 94">${EMBLEMS[id]}</svg>`; return box; };
 
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx, adKey }) {
@@ -45,10 +46,11 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
 
   const NAMES = { life: t('终身卡'), month: t('月卡') };
   const gifts = (name, { gems, coins, stamina }) => h('div', { class: 'nv-gifts' }, h('span', null, name), [['gem', String(gems)], ['coin', big(coins)], ['drum', String(stamina)]].map(([icon, much]) => h('b', null, pic(icon, null), much)));
+  const boxes = (name, { gems, coins, stamina }) => h('div', null, h('b', null, name), h('div', { class: 'mo-things' }, [['gem', gems], ['coin', coins], ['drum', stamina]].map(([icon, much]) => thing([clay(icon), big(much)]))));
   const card = (one) => h('article', { class: `nt-card nv-card is-${one.id}`, 'aria-label': NAMES[one.id] },
     h('header', null, emblem(one.id), h('h2', null, NAMES[one.id], h('small', null, one.days ? (one.on ? t`还有 ${one.left} 天` : t`${one.days} 天`) : t('永久'))),
-      one.on ? h('b', { class: 'nv-on' }, glyph('check'), t('已开通')) : h('b', { class: 'nv-soon' }, t('敬请期待'))),
-    gifts(t('马上得'), one.now), gifts(t('每天得'), one.daily),
+      one.on ? h('b', { class: 'nv-on' }, glyph('check'), t('已开通')) : h('b', { class: 'nv-soon' }, LOOK_SHOWN && glyph('lock'), t('敬请期待'))),
+    LOOK_SHOWN ? h('div', { class: 'nv-boxes' }, boxes(t('马上得'), one.now), boxes(t('每天得'), one.daily)) : [gifts(t('马上得'), one.now), gifts(t('每天得'), one.daily)],
     h('ul', null, OWN[one.id](one).map(([icon, words, more]) => h('li', null, h('i', null, icon, more && h('em', null, more)), words))));
 
   const { el, put } = page('nv-pass');

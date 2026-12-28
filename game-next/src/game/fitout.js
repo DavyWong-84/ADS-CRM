@@ -59,6 +59,7 @@ const any = (counts) => Object.values(counts).some((n) => n > 0);
 /**
  * null while there is no shop, else
  * { level, share, after: the share a level on, opens, step: how many of the five are done, part: 0 to 1, needs: [{ id, need, in, have }], full, coins, hammers: { need, have } | null, ready, puts: how much can be put in now,
+ *   ahead: once this level has all its materials, the level that is filled next: { level, needs: [{ id, need, in }] } | null,
  *   looks: [{ id, at, name, own, on }], outfit: { id, at, own }, next: { at, id: a look or 'outfit' } | null }
  */
 export function fitState(save, id, now) {
@@ -69,11 +70,21 @@ export function fitState(save, id, now) {
   const goals = [...SHOP_LOOKS.slice(1), { id: 'outfit', at: FIT.outfit }].sort((a, b) => a.at - b.at);
   return {
     level: fit.lv, share: shareAt(fit.lv), after: shareAt(fit.lv + 1), opens, step: full ? FIT_STEPS.length : Math.min(FIT_STEPS.length - 1, Math.floor(part * FIT_STEPS.length + 1e-9)), part, needs, full, coins, hammers, ready: full && save.coins >= coins && !opens && (!hammers || hammers.have >= hammers.need), puts: opens ? 0 : Object.values(fits(save, id)).reduce((sum, n) => sum + n, 0),
+    ahead: full && !opens ? aheadOf(fit) : null,
     looks: SHOP_LOOKS.map(({ id: look, at }) => ({ id: look, at, name: LOOK_NAMES[id][look], own: fit.lv >= at, on: look === on })), outfit: { id: OWNER_LOOKS[id], at: FIT.outfit, own: fit.lv >= FIT.outfit },
     next: goals.find(({ at }) => fit.lv < at) ?? null,
   };
 }
 
+function aheadOf(fit) {
+  const left = { ...fit.in };
+  for (let k = 1; k <= FIT.ahead; k++) {
+    const needs = needsOf(fit.lv + k).map(({ id, need }) => ({ id, need, in: Math.min(need, left[id] ?? 0) }));
+    if (needs.some((one) => one.in < one.need)) return k > 1 ? { level: fit.lv + k, needs } : null;
+    for (const { id, need } of needs) left[id] -= need;
+  }
+  return null;
+}
 /** What would go in with one touch: what the next level still lacks, or if he has none of that, what the one after it lacks … */
 function fits(save, id) {
   const fit = fitOf(save, id);

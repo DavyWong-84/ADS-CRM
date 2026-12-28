@@ -6,7 +6,7 @@
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
-import { SS_SHOWN, DISH_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, DISH_SHOWN, MORE_SHOWN } from '../upcoming.js';
 import { dishLevel, colourOf, hitPoints, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
 import { whereabouts, addStock, STARS, starPlus, isHidden, recruit, PERKS } from './staff.js';
 import { strengthOf, hitOf } from './strength.js';
@@ -277,6 +277,12 @@ export function billOf({ counter, orders, tips }, steps, more = 1) {
   return { ...bill, net: Math.max(0, cent(food - COSTS.reduce((sum, id) => sum + bill[id], 0) + bill.tips)) };
 }
 
+/** What a run brings into the purse for what has been sold so far: (sold) => coins. The field shows it while the run goes on. */
+export function purseOf(save, stage) {
+  const steps = feeSteps(save), more = priceOf(teamOf(save).sums.charm), { rate } = stageAt(stage), share = incomeShare(save);
+  return (sold) => { const base = Math.round(billOf(sold, steps, more).net * rate); return base + Math.round(base * share); };
+}
+
 /* --------------------------------------------------------------- booking */
 
 /**
@@ -302,6 +308,7 @@ export function applyGuard(save, random, result, now = 0) {
   if (gems) { save.gems += gems; gifts.push({ what: 'gems', count: gems }); }
   const served = result.won || share >= TICKETS.from, plain = result.won ? TICKETS.won : served ? TICKETS.lost : 0, top = (served && random() < TICKETS.top ? 1 : 0) + (first && boss ? TICKETS[boss.size === 2 ? 'big' : 'small'] : 0);
   for (const [what, count] of [['hireTop', top], ['hire', plain]]) if (count) { addStock(save, what, count); gifts.push({ what, count }); }
+  if (MORE_SHOWN && result.stars >= 2 && before < 2) { addStock(save, FIRST.two.what, FIRST.two.count); gifts.push({ ...FIRST.two }); }
   const card = first ? FIRST.joker[stage] ?? 0 : 0;
   if (card) { addStock(save, STARS.joker, card); gifts.push({ what: STARS.joker, count: card }); }
   if (first && boss?.size === 2 && SS_SHOWN) { addStock(save, 'token', TOKENS); gifts.push({ what: 'token', count: TOKENS }); }

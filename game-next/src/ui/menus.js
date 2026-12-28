@@ -18,6 +18,7 @@ import { createBill } from './bill.js';
 import { titleScene, titleSign } from './titlescene.js';
 import { clay } from './lifeparts.js';
 import { TRIAL } from '../flags.js';
+import { MORE_SHOWN } from '../upcoming.js';
 import { t, LANGUAGES, otherLanguages } from '../lang/lang.js';
 
 /**
@@ -81,6 +82,8 @@ export function createMenus(given) {
 
   // the pages of what comes on top of cooking
   const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createGuardSheet(ctx), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createBuilding(ctx), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
-    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createLogin(ctx), ...plus.createFest(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
+    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createLogin(ctx), ...plus.createFest(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout,
+    // Davy's second batch: pages of their own in place of the window 体力, 钻石, 邮箱 and the page 领奖, and three new ones
+    ...(MORE_SHOWN && { ...plus.createTasks(ctx), ...plus.createMeals(ctx), ...plus.createGemShop(ctx), ...plus.createLetters(ctx), ...plus.createBest(ctx), ...plus.createDailies(ctx) }) };
   return { title, map, guests: map.guests, ...myShop.screens, intro: start.intro, ...createPauseMenu(ctx, () => playing), result, help, ...createSettings(ctx), ...more, takeBought: start.takeBought, levelStarted };
 }

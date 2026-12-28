@@ -5,6 +5,7 @@ import { h, glyph } from './dom.js';
 import { page, top, chips, main, btn } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const PICTURE = (id, version) => `assets/decor/${id}-${version}.webp`;
@@ -33,8 +34,7 @@ export function createMyShop(ctx) {
         top(t('装饰'), { back: () => ctx.turnTo('building', { stageId: id }), about: () => [h('p', null, t('第一轮每过 3 关，店里多一样东西。')), h('p', null, t('这 3 关的星星越多，能用的款式越好。')), h('p', null, t('拿到的款式都是你的，随时换。'))], right: h('span', { class: 'nt-tag' }, `${got}/${slots.length}`) }),
         ids.length > 1 && chips(ids.map((one) => ({ id: one, name: ctx.plus.shopname.shopName(getSave(), data, one) })), id, (one) => show('myshop', { stageId: one })),
         front,
-        h('div', { class: 'nt-card nq-places' }, slots.map(place)),
-        slot && versions(slot)]);
+        ...(LOOK_SHOWN ? [h('div', { class: 'nq-panel' }, h('div', { class: 'nq-places' }, slots.map(place)), slot && versions(slot))] : [h('div', { class: 'nt-card nq-places' }, slots.map(place)), slot && versions(slot)])]);
       on.front({ stageId: id, el: front, look: slot ? slot.id : 'shop' });
 
       // The three versions: a tap hangs one in the window; one of the player's own can stay there.
@@ -45,9 +45,9 @@ export function createMyShop(ctx) {
         const [first, last] = [one.at - one.levels.length + 1, one.at].map((at) => levelNumber(data, id, at));
         return h('div', { class: 'nq-foot' },
           h('div', { class: 'nq-versions' }, [0, 1, 2].map((version) => h('button', { class: `nt-card nt-g${[1, 2, 4][version]} tk-on` + (version === tried ? ' is-on' : '') + (mine(version) ? '' : ' is-shut'), type: 'button', onclick: () => { if (tried === version) return; tried = version; on.tryDecor(one.id, version); shop.el.classList.add('nt-still'); myshop.render({ stageId: id, slotId: one.id }); } },
-            picture(one.id, version), h('b', null, nameOf(one.id, version)), version === hung ? h('small', { class: 'is-now' }, t('现在用的')) : mine(version) ? h('small', null, VERSION_NAMES[version]) : stars(VERSION_STARS[version])))),
+            picture(one.id, version), h('b', null, nameOf(one.id, version)), LOOK_SHOWN && version === hung ? h('i', { class: 'nq-hung', role: 'img', 'aria-label': t('现在用的') }) : version === hung ? h('small', { class: 'is-now' }, t('现在用的')) : mine(version) ? !LOOK_SHOWN && h('small', null, VERSION_NAMES[version]) : stars(VERSION_STARS[version])))),
           h('div', { class: 'nq-act' }, tried !== null && tried !== hung && mine(tried) ? main(t('换上'), () => on.hangDecor(one.id, tried))
-            : target && (state.version === null || state.next !== null) ? h('span', { class: 'nq-need' }, t`第 ${first}～${last} 关的星星`, ' ', glyph('star'), `${state.stars}/9`) : h('span', null, t('最好的一款'))));
+            : target && (state.version === null || state.next !== null) ? h('span', { class: 'nq-need' }, t`第 ${first}～${last} 关的星星`, ' ', glyph('star'), `${state.stars}/9`) : !LOOK_SHOWN && h('span', null, t('最好的一款'))));
       }
     },
     leave() { where = null; front = null; },

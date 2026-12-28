@@ -3,14 +3,20 @@ import { h, glyph } from './dom.js';
 import { win, btn, main } from './neat.js';
 import { layoutPicker } from './layouts.js';
 import { dishIcon, plainDish, nameTag, variantIngredients } from './dishes.js';
+import { clay } from './lifeparts.js';
+import { moreIcon } from './skillicons.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** @param {object} ctx see createMenus (menus.js);  @param {() => object} playing  { endless, court }: the level in play */
 export function createPauseMenu(ctx, playing) {
   const { data, icons, on, sfx, getSettings, setSetting } = ctx;
   const resume = () => { ctx.show('hud'); on.resume(); };       // the window goes at once; main.js un-freezes the level
-  const one = (icon, label, go) => h('button', { class: 'nu-one tk-on', type: 'button', onclick: go }, h('i', null, glyph(icon)), h('span', null, label));
-  const setting = (key, icon, label) => { const value = getSettings()[key] === true; return h('button', { class: 'nu-set tk-on' + (value ? ' is-on' : ''), type: 'button', role: 'switch', 'aria-checked': String(value), 'aria-label': label, onclick: () => setSetting(key, !value) }, glyph(icon), h('span', null, label)); };
+  // in the look of a game these are clay things, not line drawings
+  const CLAY = { retry: () => moreIcon('again'), swap: () => moreIcon('board'), star: () => clay('cash'), home: () => clay('home'), sound: () => moreIcon('sound'), music: () => moreIcon('music'), bulb: () => moreIcon('bulb') };
+  const sign = (icon) => (LOOK_SHOWN ? CLAY[icon]() : glyph(icon));
+  const one = (icon, label, go) => h('button', { class: 'nu-one tk-on', type: 'button', onclick: go }, h('i', null, sign(icon)), h('span', null, label));
+  const setting = (key, icon, label) => { const value = getSettings()[key] === true; return h('button', { class: 'nu-set tk-on' + (value ? ' is-on' : ''), type: 'button', role: 'switch', 'aria-checked': String(value), 'aria-label': label, onclick: () => setSetting(key, !value) }, sign(icon), h('span', null, label)); };
 
   const pause = {
     el: h('section', { class: 'nt is-over nu-pause', hidden: true }),
@@ -60,8 +66,8 @@ export function createPauseMenu(ctx, playing) {
         h('header', null, h('h2', null, t('摆食材'))),
         level && dishes(level, chosen, (id) => { sfx('tap'); again({ chosen: id }); }),
         layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }, stageDef)),
-        // the two that end it: at the foot like everywhere, under the trays (the bar of the skills is away meanwhile)
-        h('div', { class: 'nu-done' }, btn(t('恢复原样'), { cls: 'is-big', go: () => on.arrangeReset() }), main(start ? t('摆好，开档') : t('摆好了'), () => on.arrangeDone()))].filter(Boolean));
+        // the two that end it: at the foot like everywhere; in the look of a game right under the board, for at the foot they lie on the trays
+        h('div', { class: 'nu-done' + (LOOK_SHOWN ? ' is-high' : '') }, btn(t('恢复原样'), { cls: 'is-big', go: () => on.arrangeReset() }), main(start ? t('摆好，开档') : t('摆好了'), () => on.arrangeDone()))].filter(Boolean));
     },
   };
   return { pause, arrange };

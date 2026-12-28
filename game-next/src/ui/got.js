@@ -9,6 +9,7 @@ import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon, staffIcon, sweepIcon } from './lifeicons.js';
 import { TRIAL_CARD } from '../game/cards.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { ticketIcon } from './guard.js';
 import { clearIcon } from './loginsheet.js';
 import { lookPicture } from './heropanel.js';
@@ -47,7 +48,10 @@ export const tiles = (list, cls = '') => h('ul', { class: 'nt-things ' + cls }, 
 
 /** The window. `more`: tiles that come before the gifts (a level, a shop that opened). It asks for nothing but to be put away. */
 export function gotWindow({ data, icons, title = t('领到了'), gifts, more = [], close, foot = null }) {
-  return win(title, close, tiles([...more, ...mergeGifts(gifts).map((gift) => giftTile(data, icons, gift))], 'is-got'), { cls: 'nt-gotwin', foot: foot ?? btn(t('收下'), { kind: 'red', cls: 'is-big', go: close }) });
+  if (LOOK_SHOWN) document.querySelector('.tk-toasts')?.replaceChildren();      // a word from before would lie over what was got
+  const box = win(title, close, [LOOK_SHOWN && h('i', { class: 'nt-raised__rays', 'aria-hidden': 'true' }), tiles([...more, ...mergeGifts(gifts).map((gift) => giftTile(data, icons, gift))], 'is-got')], { cls: 'nt-gotwin', foot: foot ?? btn(t('收下'), { kind: 'red', cls: 'is-big', go: close }) });
+  if (LOOK_SHOWN && close && !foot) box.addEventListener('click', (event) => { if (!event.target.closest('button')) close(); });      // a tap anywhere takes it
+  return box;
 }
 /** ... with its little stars, once it stands there. */
 export const cheerFor = (el) => requestAnimationFrame(() => { const at = el.querySelector('.nt-gotwin .nt-things'); if (at) sparks(el, at, ['#F5B21E', '#fff', '#E85630'], 2); });

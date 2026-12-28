@@ -9,6 +9,7 @@ import { facePicture } from './lifeparts.js';
 import { roundsDone } from '../game/growth.js';
 import { picture, shape, flat, line, disc, dot, INK, CREAM, GOLD, RED } from './skillicons.js';
 import { TOWN } from './townplan.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /* --------------------------------------------------------------- emblems */
@@ -158,6 +159,8 @@ const SIGHTS = {
 /** The map without its pins. `road`: the way from venue to venue, see wayThrough. */
 function mapArt(venues, road) {
   const lands = COASTS.map(coast).join(''), way = (d) => line(d, '#FFFDF6', 4.4) + line(d, '#E98B2A', 2.2, 'stroke-dasharray=".1 5.6"');
+  // the land itself is a picture (tools/kit/map3.py, assets/ui/land.webp): only the way is drawn over it
+  if (LOOK_SHOWN) return svg(way(road.west) + way(road.east) + line(road.flights, '#1C7FB4', 3.4, 'opacity=".55" stroke-dasharray="5 5"') + line(road.flights, '#fff', 2, 'stroke-dasharray="5 5"') + way(road.lens) + dot(...KL.map(at), 5, '#8A3A10') + dot(...KL.map(at), 3.4, GOLD));
   return svg(
     '<radialGradient id="nj-glow"><stop offset="0" stop-color="#FFC766" stop-opacity=".45"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/></radialGradient>'
     + line([[10, 104], [18, 132], [40, 178], [212, 184], [252, 166], [234, 212], [214, 206], [286, 180], [362, 160], [262, 200], [22, 44], [118, 236]].map(([x, y]) => wave(x, y)).join(''), '#A6D3E2', 1.4, 'opacity=".55"')
@@ -216,7 +219,8 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
   const pictureOf = (id) => TOWN.shops[id][done(id) ? 'open' : 'site'];
   const image = (src) => h('img', { src, alt: '', draggable: 'false', decoding: 'sync' });
   const me = () => h('span', { class: 'nj-me' }, image(facePicture(getSave().hero.who ?? plus.hero.CHARACTER_ORDER[0])));
-  const emblem = (id) => picture('nj-emblem', EMBLEMS[id]?.() ?? '');
+  const PLACES = ['alor', 'ipoh', 'penang', 'melaka', 'ketam', 'gaya', 'kuching', 'ktv', 'genting', 'kltower', 'sky118'];      // the order in assets/ui/land.webp, under the map
+  const emblem = (id) => { const i = PLACES.indexOf(id); return LOOK_SHOWN && i >= 0 ? h('span', { class: 'nj-emblem is-real', style: { '--x': i % 6, '--y': Math.floor(i / 6) } }) : picture('nj-emblem', EMBLEMS[id]?.() ?? ''); };
 
   /** The venue the player is at: the first open one with a level still to win, or the last open one. */
   function here() {

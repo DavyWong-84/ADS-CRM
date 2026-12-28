@@ -12,7 +12,7 @@ import { countOver, takeMail } from './game/mail.js';
 import * as fests from './game/fests.js';
 import { rankLetter, standing } from './game/ranks.js';
 import { board } from './game/rankboard.js';
-import { FESTS_SHOWN, RANK_SHOWN, DISH_SHOWN } from './upcoming.js';
+import { FESTS_SHOWN, RANK_SHOWN, DISH_SHOWN, MORE_SHOWN } from './upcoming.js';
 import { learn, carryGrades, TOP, PER_COLOUR } from './game/dishup.js';
 import { remember } from './game/records.js';
 import { buyGood, swapCoins } from './game/gems.js';
@@ -30,6 +30,10 @@ import { GUARD, forceAt } from './game/guard-data.js';
 import { SKILL_ORDER } from './game/powers.js';
 import { COURT, courtOpen, learnedDishes } from './game/foodcourt.js';
 import { renameShop } from './game/shopname.js';
+import { takeDeed } from './game/deeds.js';
+import { eatMeals, settleMeals } from './game/meals.js';
+import { buyOffer, buyShelf } from './game/offers.js';
+import { applyCoin, sweepCoin } from './game/coinrun.js';
 import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
@@ -55,7 +59,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     if (!res.ok) return res;
     const done = counts ? noted(counts(res)) : null;
     keep();
-    return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
+    // what the tasks brought is experience of the same moment: the window names all of it
+    return done?.tasks.length ? { ...res, ...(res.xp > 0 && done.xp ? { xp: res.xp + done.xp.xp } : {}), tasks: done.tasks } : res;
   };
 
   /** 菜升级: what he has cooked he knows, and it has a level from then on. True when there is a new one. */
@@ -96,7 +101,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     buySnack: () => run((save) => daily.buySnack(save, data, now())),
     swapCoins: () => run((save) => swapCoins(save, now())),
     takeMail: () => run((save) => takeMail(save, data, now())),
-    drawShards: (count) => run(pointed((save) => drawShards(save, count, data, random), () => ({ draw: count }))),
+    drawShards: (count) => run(pointed((save) => drawShards(save, count, data, random), () => ({ draw: count })), () => ({ draw: count })),
     openBags: (count) => run((save) => openBags(save, count, data, random, { lucky: FESTS_SHOWN ? fests.luckyGift : null })),
     festTake: (only = null) => run((save) => fests.takeFest(save, data, now(), random, only)),
     festPick: (letter, face) => run((save) => fests.choosePick(save, random, letter, face)),
@@ -105,7 +110,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // 终身卡 (game/pass.js)
     sweep: (levelId, times, card = false) => {
       const level = data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels).find(({ id }) => id === levelId);
-      const res = run((save) => sweep(save, data, now(), random, level, times, card), (done) => ({ play: done.times, serve: done.served, star3: done.times }));
+      const res = run((save) => sweep(save, data, now(), random, level, times, card), (done) => ({ play: done.times, win: done.times, serve: done.served, star3: done.times, guest: level.boss ? done.times : 0 }));
       if (res.ok && takePresents(getSave(), data, now(), random).length) keep();
       return res;
     },
@@ -131,7 +136,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     raiseGear: (slot) => run((save) => hero.raiseGear(save, slot)),
     raiseTalent: () => run((save) => hero.raiseTalent(save), ({ price }) => ({ spend: price })),
     // staff (game/staff.js)
-    hireStaff: (count, how = 'coins') => run(pointed((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'gems' ? { hireTop: count } : price ? {} : { hire: count })), ({ price }) => (how === 'coins' && price ? { spend: price } : {})),
+    hireStaff: (count, how = 'coins') => run(pointed((save) => { const res = staff.hire(save, drawPrice(save, data), random, count, how); return res.ok ? { ...res, list: res.list.map((one) => { if (!one.look) return one; const gift = sureLook(save); keepGift(save, gift); return gift; }) } : res; }, ({ price }) => (how === 'gems' ? { hireTop: count } : price ? {} : { hire: count })), ({ price }) => (how === 'coins' && price ? { spend: price } : { hire: count })),
     mergeStaff: (grade, face, picked, card, lead) => run((save) => staff.merge(save, grade, face, picked, card, lead), ({ price }) => ({ spend: price })),
     starStaff: (id, picks) => run((save) => staff.starUp(save, id, picks), ({ price }) => ({ spend: price })),
     riseStaff: (id) => run((save) => { const before = staff.whereabouts(save, id)?.post; return banked(save, before, before ? shopState(save, before, now()) : null, () => staff.rise(save, id)); }, ({ price }) => ({ spend: price })),
@@ -154,7 +159,15 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // 外卖守店 (game/guard.js): a run is paid with a ticket; whoever minds a shop learns while the player is away
     guardLook: () => { if (guard.settlePosts(getSave(), now())) keep(); },
     guardStart: () => run((save) => takeTicket(save, now())),
-    guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result, now()) })),
+    guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result, now()) }), () => ({ guard: result.won ? 1 : 0 })),
+    // Davy's second batch: 成就, 三餐, 关卡礼包, the shelf for the week and the month, 礼包 of an event, 金币挑战
+    takeDeed: (id) => run((save) => takeDeed(save, id)),
+    eatMeals: (index = null) => run((save) => eatMeals(save, data, now(), index)),
+    buyOffer: (at) => run((save) => buyOffer(save, at)),
+    buyShelf: (which, id) => run((save) => buyShelf(save, now(), which, id)),
+    buyPack: (id) => run((save) => { settle(save); return fests.buyPack(save, now(), id); }),
+    coinDone: (result) => run((save) => ({ ok: true, ...applyCoin(save, result, now()) })),
+    coinSweep: () => run((save) => sweepCoin(save, now())),
     guardDish: (id, instead, stage) => run((save) => guard.chooseDish(save, data, id, instead, stage)),
     guardSkill: (id, stage) => run((save) => guard.chooseSkill(save, id, stage)),
     guardBest: () => run((save) => guard.placeBest(save)),
@@ -291,6 +304,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...findMaterials(save, stageId, random), ...(guest?.won ? [...findHammers(save, level, stageId, random), ...findEmbers(save, level, stageId, random)] : []), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
+      win: !level.endless && result.stars > 0 ? 1 : 0, guest: guest?.won ? 1 : 0,
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
@@ -300,5 +314,5 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     return { page, xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, places, presents: [...found, ...takePresents(save, data, now(), random)] };
   }
 
-  return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), finished };
+  return { callbacks, now, begin, payForLevel, refundLevel, enough, spent: (coins) => noted({ spend: coins }), raised: ({ steps = 1, price = 0 }) => { if (MORE_SHOWN) noted({ dish: steps, spend: price }); }, finished };
 }

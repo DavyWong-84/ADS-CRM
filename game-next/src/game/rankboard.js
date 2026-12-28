@@ -16,3 +16,20 @@ export function board(save, now, { count = 160, over = false } = {}) {
     return { name, who: PEOPLE[Math.floor(random() * 4)], points: Math.round((whole * Math.min(1, gone ** pace)) / 5) * 5, at: i };
   });
 }
+
+/* ---------------------------------------------------------------- 最强榜 */
+
+// Who is the strongest of all, for the honour of it: no prizes. Made up like the board above, by the same shops; each has come so far (0 … 1), and what he has goes by that.
+/** 战斗力, the levels that were won, the stage of 外卖, the level of the 头家. */
+export const BESTS = ['might', 'levels', 'guard', 'hero'];
+/** `mine`: what the player has of it; `most`: { levels: how many there are, might: (stage of 外卖) => the 战斗力 it is made for }. Returns [{ place, name, who, value, mine }], the hundred best and the player, whatever place he has. */
+export function strongest(kind, mine, me, most) {
+  const random = dice(4211);
+  const others = Array.from({ length: 160 }, (_, i) => {
+    const far = random() ** 1.7, more = 0.9 + random() * 0.2, at = Math.min(1, far * more), other = (i - NAMES.length) * 7, name = NAMES[i] ?? MORE[other % MORE.length] + KIND[Math.floor(other / MORE.length) % KIND.length], stage = Math.max(1, Math.round(66 * at));
+    const value = { might: Math.round(most.might(stage) * (0.95 + random() * 0.5)), levels: Math.max(6, Math.round(most.levels * 0.93 * at)), guard: stage, hero: Math.max(5, Math.round(58 * at)) }[kind];
+    return { name, who: PEOPLE[Math.floor(random() * 4)], value };
+  });
+  const all = [...others, { ...me, value: mine, mine: true }].sort((a, b) => b.value - a.value || !!b.mine - !!a.mine).map((one, i) => ({ ...one, place: i + 1, mine: !!one.mine }));
+  return all.filter(({ place, mine: own }) => place <= 100 || own);
+}

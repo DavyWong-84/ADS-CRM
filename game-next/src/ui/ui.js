@@ -23,12 +23,12 @@ import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
 import { createShowMe } from './showme.js';
-import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN, LOOK_SHOWN } from '../upcoming.js';
-import { clay } from './lifeparts.js';
+import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, MORE_SHOWN } from '../upcoming.js';
+import { clay, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'result', 'reward', 'hud'];
-const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'login', 'fest', 'pass', 'court', 'delivery', 'tryout'];
+const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'login', 'fest', 'pass', 'court', 'delivery', 'tryout', ...(MORE_SHOWN ? ['best', 'dailies', 'coinrun'] : [])];
 // What used to be a page of its own and is now a part of another one.
 const MOVED = {
   shop: (params) => ['kitchen', { ...params, tab: 'tools' }], recipes: (params) => ['kitchen', { ...params, tab: 'recipes' }], friends: () => ['kitchen', { tab: 'recipes' }],
@@ -153,14 +153,27 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   let cheerTimer = 0;
   const endCheer = () => { clearTimeout(cheerTimer); cheerBox.hidden = true; cheerBox.replaceChildren(); };
   cheerBox.addEventListener('pointerdown', () => { endCheer(); holdTaps(); });       // the tap that sends it away does nothing else
+  let cheerWaits = null;       // { level, points }: another moment is on (what was got, a sign, a new face): this one comes after it
+  const busy = () => [...root.querySelectorAll('.nt-dim, .nt-raised, .nd-show, .tk-might')].some((node) => node.getClientRects().length > 0);
   function levelUp(level, points) {
+    if (LOOK_SHOWN && base?.name !== 'result' && busy()) {
+      const first = !cheerWaits;
+      cheerWaits = { level, points: points + (cheerWaits?.points ?? 0) };
+      const wait = () => { if (busy()) { setTimeout(wait, 200); return; } const next = cheerWaits; cheerWaits = null; levelUp(next.level, next.points); };
+      if (first) setTimeout(wait, 200);
+      return;
+    }
     clearTimeout(cheerTimer);
     const opened = openedBy(save, data, level - points / plus.hero.POINTS_PER_LEVEL, level), codes = opened && [...new Set([opened.from, opened.to].map(({ stageId, index }) => levelNumber(data, stageId, index)))];
     const bits = prefersLessMotion() ? [] : Array.from({ length: 34 }, (_, i) => {
       const turn = (i / 34) * Math.PI * 2, out = 90 + ((i * 53) % 110);
       return h('i', { class: 'tk-levelup__bit', style: { background: CHEER_COLOURS[i % CHEER_COLOURS.length], '--x': `${Math.round(Math.cos(turn) * out)}px`, '--y': `${Math.round(Math.sin(turn) * out - 60)}px`, '--turn': `${(i * 131) % 720 - 360}deg`, 'animation-delay': `${(i % 6) * 28}ms` } });
     });
-    cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
+    if (LOOK_SHOWN) {
+      const from = level - points / plus.hero.POINTS_PER_LEVEL, row = (name, was, now) => h('p', null, h('span', null, name), h('s', null, was), h('i', { class: 'nt-then' }), h('b', null, now));
+      cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits, h('div', { class: 'tk-levelup__sign' }, h('img', { src: personPicture(plus.hero.figureOf(save), plus.hero.wornLook(save, 'outfit')), alt: '', draggable: 'false' }), h('h2', null, t('头家升级')),
+        h('div', null, row(t('等级'), String(from), String(level)), h('p', { class: 'is-one' }, h('span', null, t('技能点')), h('b', null, `+${points}`)), codes && h('p', { class: 'is-one' }, h('span', null, t('新关卡')), h('b', null, codes.join(' ~ '))))));
+    } else cheerBox.replaceChildren(h('i', { class: 'tk-levelup__rays' }), ...bits,
       h('div', { class: 'tk-levelup__card' }, h('small', null, t('升级！')), h('b', null, t`头家 ${level} 级`), codes && h('span', null, t`新开 ${codes.join(' ~ ')}`)));
     cheerBox.hidden = false;
     sfx('levelup');
@@ -168,7 +181,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   }
   // Experience from outside a level (a daily task, a chest): a chip that rises and fades.
   const xpBox = h('div', { class: 'tk-xpchips', 'aria-hidden': 'true' });
+  let xpWaits = 0;             // with the look of a game: said after the sign of what was raised, not over it
+  const signOn = () => LOOK_SHOWN && [...root.querySelectorAll('.nt-raised, .ns-born, .nd-show')].some((node) => node.getClientRects().length > 0);
   function xpChip(amount) {
+    if (signOn() || (LOOK_SHOWN && !mightBox.hidden)) { const first = !xpWaits; xpWaits += amount; const wait = () => { if (signOn() || !mightBox.hidden) { setTimeout(wait, 150); return; } const sum = xpWaits; xpWaits = 0; xpChip(sum); }; if (first) setTimeout(wait, 150); return; }
     const chip = h('b', { class: 'tk-xpchip' }, t`经验 +${amount}`);
     xpBox.replaceChildren(chip);
     sfx('xp');
@@ -182,7 +198,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     const before = heroSeen, { level } = plus.hero.heroLevel(save), xp = save.hero.xp;
     heroSeen = { level, xp };
     if (!before || xp <= before.xp || !base || base.name === 'hud' || base.name === 'result' || base.name === 'title' || base.name === 'who' || sheets.some(({ name }) => name === 'settings')) return;
-    xpChip(xp - before.xp);
+    if (LOOK_SHOWN) setTimeout(() => xpChip(xp - before.xp), 90); else xpChip(xp - before.xp);
     if (level > before.level) setTimeout(() => levelUp(level, (level - before.level) * plus.hero.POINTS_PER_LEVEL), 450);
   }
 
@@ -196,7 +212,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const dock = createDock({ data, plus, on, getSave: () => save, toast: (text) => toast(text), sfx, turnTo });
 
   const menus = createMenus({
-    dock, turnTo,
+    dock, turnTo, leadBack: (name, params) => leadBack(name, params),
     data, icons, on, sfx, plus, giftLabel: extras.giftLabel,
     holdTaps: (ms) => holdTaps(ms),
     markTrays: (steps) => hud.markTrays(steps),
@@ -269,7 +285,15 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (value) { toastBox.replaceChildren(); menus.arrange.render(params); }     // the board stands where toasts appear
   }
 
+  // a word said on the page before stays there; what a tap has just said about itself is kept
+  const hushOld = () => { if (LOOK_SHOWN && performance.now() - toastAt > 400) toastBox.replaceChildren(); };
+  // Where 「去做」 and 「去招聘」 lead away from: the back key of the page they open leads there again.
+  let cameFrom = null;
+  let mapFrom = null;      // the same for the map, which is no sheet: gone as soon as another page than 主页 follows
+  const leadBack = (name, params) => { cameFrom = MORE_SHOWN && base?.name === 'home' && sheets.length ? { name, params } : null; if (MORE_SHOWN && base?.name === 'map' && !sheets.length) mapFrom = { name, params }; };
+
   function openSheet(name, params) {
+    hushOld();
     // A sheet is open at most once: showing it again (the shop for another venue) redraws
     // it with the new params and brings it to the top.
     sheets = sheets.filter((sheet) => sheet.name !== name);
@@ -288,7 +312,9 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (!top) return;
     menus[top.name].el.hidden = true;
     menus[top.name].closed?.();
+    hushOld();
     holdTaps();
+    if (!sheets.length && cameFrom && base?.name === 'home') { const { name, params } = cameFrom; cameFrom = null; openSheet(name, params); return; }
     // A sheet opened with nothing underneath (e.g. straight from main.js) has nowhere to
     // return to: the home page is the natural place.
     if (!sheets.length && !base) on.toHome();
@@ -297,6 +323,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   function closeAllSheets() {
     for (const sheet of sheets) { menus[sheet.name].el.hidden = true; menus[sheet.name].closed?.(); }
     sheets = [];
+    cameFrom = null;
   }
 
   // A second tap of a hasty finger must not land on whatever has just appeared under it.
@@ -319,17 +346,19 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   function watchMight() {
     if (!MIGHT_SHOWN || !plus.might) return;
     clearTimeout(mightDue);
-    mightDue = setTimeout(() => {
+    const say = () => {
       if (!save?.hero.who || base?.name === 'hud') return;
+      if (signOn()) { mightDue = setTimeout(say, 150); return; }
       const now = plus.might.mightOf(save, data).total, more = might === null ? 0 : now - might;
       might = now;
-      if (more < 1 || !(sheets.length || base?.name === 'myshop')) return;
+      if (more < 1 || !(sheets.length || base?.name === 'myshop') || root.querySelector('.gd-bill')?.getClientRects().length) return;
       mightSum = mightBox.hidden ? more : mightSum + more;
       mightBox.replaceChildren(h('div', { class: 'tk-might__plate' }, clay('might'), h('span', null, t('战斗力')), h('b', null, now.toLocaleString('en-US')), h('u', null, '+' + mightSum.toLocaleString('en-US'))));
       mightBox.hidden = false;
       clearTimeout(mightTimer);
       mightTimer = setTimeout(() => { mightBox.hidden = true; }, MIGHT_MS);
-    }, 60);
+    };
+    mightDue = setTimeout(say, 60);
   }
 
   function show(screen, params = {}) {
@@ -374,7 +403,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
         menus[screen].render(params);
         menus[screen].arrive?.();
       }
+      const back = screen === 'home' && base?.name === 'map' && mapFrom;
+      if (screen !== 'map') mapFrom = null;
       base = { name: screen, params };
+      if (back) openSheet(back.name, back.params);
     }
     if (screen !== 'hud') coach.hide();
   }

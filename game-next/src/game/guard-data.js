@@ -109,11 +109,11 @@ export const BODIES = [{ id: 'box', life: 86 }, { id: 'cup', life: 35 }, { id: '
  * `pour` seconds to come, in the last round `more` longer; so much of them (hole) out of holes in the ground, from the second
  * round on, `heap` at once in the last. rest: seconds between two rounds. few: so much of a round may still walk about when the next begins; alone: so long a boss has the ground to himself before it does.
  */
-export const FLOW = { first: 12, last: { 8: 90, 12: 130, 15: 160, 20: 200 }, bend: 1.15, pour: 11, more: 3, hole: 0.4, heap: 8, rest: 0.9, few: 0.06, alone: 10 };
+export const FLOW = { first: 12, last: { 6: 72, 8: 90, 12: 130, 15: 160, 20: 200 }, bend: 1.15, pour: 11, more: 3, hole: 0.4, heap: 8, rest: 0.9, few: 0.06, alone: 10 };
 /** Steps a second. */
 export const PACE = 1.8;
 /** So much more they stand at the end of a run than at its beginning, and how late it comes: the first half leaves time to collect cards for one dish, the second asks for them. By how many rounds the run has. */
-export const HARDER = { 8: { by: 8, bend: 1.6 }, 12: { by: 16, bend: 1.9 }, 15: { by: 26, bend: 2.1 }, 20: { by: 30, bend: 2.2 } };
+export const HARDER = { 6: { by: 6, bend: 1.5 }, 8: { by: 8, bend: 1.6 }, 12: { by: 16, bend: 1.9 }, 15: { by: 26, bend: 2.1 }, 20: { by: 30, bend: 2.2 } };
 /** The first rounds are lighter: there is only the 飞饼 and one dish, and who loses has seen his dish grow. `share` of what they would stand at the start, all of it after `until` of the run. */
 export const LIGHT = { from: 5, share: 0.25, until: 0.5 };
 
@@ -498,7 +498,7 @@ export const FEE_ORDER = Object.keys(FEES);
 /* --------------------------------------------------------------- rewards */
 
 /** The first time a stage is won, and the first time with three stars. */
-export const FIRST = { small: { gems: 100 }, big: { gems: 200 }, three: { gems: 100 }, coins: 1, joker: { 50: 1, 100: 1 } };
+export const FIRST = { small: { gems: 100 }, big: { gems: 200 }, two: { what: 'shardTicket', count: 1 }, three: { gems: 100 }, coins: 1, joker: { 50: 1, 100: 1 } };
 /** 厨神令 (staff.js RISE) of the big boss of every tenth stage, the first time he is beaten. */
 export const TOKENS = 2;
 /** 辣椒佬 comes by himself when all three are done: the stage of the third big boss, so many 小炒 delivered, so many in a row. */

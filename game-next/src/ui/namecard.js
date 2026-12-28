@@ -34,6 +34,8 @@ export function createNameCard({ data, plus, on, getSave, closeSheet, sfx }) {
   }
   // 战斗力 and what it is made of. A tap on a value: the line at the foot, always as high, says where it comes from.
   const shownAs = (value, unit) => (unit.endsWith('%') ? `${unit === '+%' && value > 0 ? '+' : ''}${(value * 100).toFixed(value > 0 && value < 0.1 ? 1 : 0)}%` : Math.round(value).toLocaleString('en-US'));
+  // digits stand under digits; what comes behind them (%) has a place of its own
+  const digits = ({ value, unit }) => { const said = shownAs(value, unit), share = said.endsWith('%'); return [share ? said.slice(0, -1) : said, h('i', { class: 'nr-pc' }, share ? '%' : '')]; };
   function whole(save, { level, into, need, left, more, talent, gear }) {
     const might = plus.might.mightOf(save, data), n = (value) => value.toLocaleString('en-US'), rows = might.groups.flatMap((group) => group.rows), now = rows.find(({ id }) => id === chosenRow);
     const tap = (id) => { chosenRow = chosenRow === id ? null : id; sfx('tap'); render(); };
@@ -44,7 +46,7 @@ export function createNameCard({ data, plus, on, getSave, closeSheet, sfx }) {
       h('div', { class: 'nr-might' }, clay('might'), h('div', null, h('span', null, t('战斗力')), h('b', null, n(might.total))), h('p', null, h('span', null, t('外卖')), h('b', null, n(might.fight)), h('span', null, t('煮菜')), h('b', null, n(might.cook)))),
       h('ul', { class: 'nr-gear' }, ['wok', 'outfit'].map((slot) => h('li', null, h('img', { src: lookPicture(hero.wornLook(save, slot), hero.figureOf(save)), alt: '', draggable: 'false' }), h('span', null, kind(gear(slot))))), talent && h('li', null, h('i', null, glyph('star')), h('span', null, t`天赋 ${talent.level} 级`))),
       might.groups.map(({ id, name, rows: list }) => h('section', { class: 'nr-group is-' + id }, h('h3', null, name),
-        h('div', null, list.map((one) => h('button', { class: 'tk-on' + (one.id === chosenRow ? ' is-on' : '') + (one.value ? '' : ' is-none'), type: 'button', 'aria-pressed': String(one.id === chosenRow), onclick: () => tap(one.id) }, h('span', null, one.name), h('b', null, shownAs(one.value, one.unit))))))),
+        h('div', null, list.map((one) => h('button', { class: 'tk-on' + (one.id === chosenRow ? ' is-on' : '') + (one.value ? '' : ' is-none'), type: 'button', 'aria-pressed': String(one.id === chosenRow), onclick: () => tap(one.id) }, h('span', null, one.name), h('b', null, digits(one))))))),
       h('div', { class: 'nr-from' }, now ? [h('b', null, now.name), now.from.length ? now.from.map(({ name, value, unit = now.unit }) => h('span', null, name + ' ', h('b', null, shownAs(value, unit)))) : h('span', null, t('还没有'))] : h('span', { class: 'is-hint' }, t('点一个数字，看它从哪里来'))),
     ];
   }

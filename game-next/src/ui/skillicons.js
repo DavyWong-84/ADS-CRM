@@ -6,6 +6,7 @@
 // Each picture has a silhouette of its own, not just a colour: an ice block with icicles, a
 // flame, a bowl with a leaf, a pair of packets, a kitchen glove in a chef's hat.
 import { svgEl } from './dom.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 
 export const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '#C98A06', RED = '#E5342B', RED_DARK = '#B01F19';
 
@@ -13,6 +14,12 @@ export const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '
 export const SKILL_COLOURS = { freeze: '#2FA8E6', boost: '#FF7A1A', tea: '#2F9E4F', double: '#E5342B', helper: '#8A56DB' };
 
 /** A little clay thing (assets/ui). */
+const MORE = ['strength', 'agility', 'craft', 'charm', 'broom', 'board', 'sheet', 'packet', 'life', 'month', 'again', 'cup', 'star', 'sound', 'music', 'bulb'];
+/** One of the small things in assets/ui/more.webp (tools/kit/icons4.py), four in a row: as big as every drawn picture. */
+export function moreIcon(name) {
+  const i = MORE.indexOf(name), x = i % 4, y = Math.floor(i / 4), side = (n) => `${25 * n}%`;
+  return picture('tkl-svg', `<image href="assets/ui/more.webp" x="${-48 * x}" y="${-48 * y}" width="192" height="192" style="clip-path: inset(${side(y)} ${side(3 - x)} ${side(3 - y)} ${side(x)})"/>`);      // only its own cell, whatever box it stands in
+}
 export function clayPicture(name) {
   const img = document.createElement('img');
   Object.assign(img, { className: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: false });
@@ -152,7 +159,7 @@ const LOOK_ART = {
 /* ---------------------------------------------------------------- exports */
 
 /** The picture of a skill: freeze | boost | tea | double | helper. */
-export const skillIcon = (id) => picture('tkx-svg', (SKILL_ART[id] ?? SKILL_ART.boost)());
+export const skillIcon = (id) => (LOOK_SHOWN ? clayPicture('s_' + (SKILL_ART[id] ? id : 'boost')) : picture('tkx-svg', (SKILL_ART[id] ?? SKILL_ART.boost)()));
 
 /** The mark of a customer with a temper: rush | easy | picky. */
 export const temperIcon = (id) => picture('tkx-svg', (TEMPER_ART[id] ?? TEMPER_ART.rush)());
@@ -161,11 +168,11 @@ export const temperIcon = (id) => picture('tkx-svg', (TEMPER_ART[id] ?? TEMPER_A
 export const shardIcon = (id) => clayPicture(SKILL_ART[id] ? 's_' + id : 'shard');
 
 /** A red packet, as a happy customer leaves it on the counter. */
-export const packetIcon = () => picture('tkx-svg',
+export const packetIcon = () => (LOOK_SHOWN ? moreIcon('packet') : picture('tkx-svg',
   shape('M12.5 2.5H35.5A3 3 0 0 1 38.5 5.5V42.5A3 3 0 0 1 35.5 45.5H12.5A3 3 0 0 1 9.5 42.5V5.5A3 3 0 0 1 12.5 2.5Z', RED, 2.4)
   + `<path d="M10.8 5.5C14 17 34 17 37.2 5.5V4.8C37 4 36.3 3.7 35.5 3.7H12.5C11.7 3.7 11 4 10.8 4.8Z" fill="#C9271F" stroke="${GOLD}" stroke-width="1.8"/>`
   + disc(24, 15.5, 5.6, GOLD, 2)
-  + shape('M24 24.5L32 32.5L24 40.5L16 32.5Z', GOLD, 1.8) + flat('M24 28.5L28 32.5L24 36.5L20 32.5Z', RED));
+  + shape('M24 24.5L32 32.5L24 40.5L16 32.5Z', GOLD, 1.8) + flat('M24 28.5L28 32.5L24 36.5L20 32.5Z', RED)));
 
 /** A lucky bag: red cloth, gathered at the neck with a gold string. */
 export const bagIcon = () => clayPicture('fubag');

@@ -7,13 +7,13 @@ import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon, sweepIcon } from './lifeicons.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { big, clay } from './lifeparts.js';
-import { DISH_SHOWN } from '../upcoming.js';
+import { DISH_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const COLUMNS = 6, ROWS = 4;             // so many rows stand there even when they are empty
 
 /** @param {object} ctx  see createMenus (menus.js) */
-export function createBag({ data, icons, plus, show, turnTo }) {
+export function createBag({ data, icons, plus, on, show, turnTo }) {
   const { SKILLS, SKILL_ORDER, LOOK_SLOTS } = plus.powers, { MATERIALS, MATERIAL_IDS, stockOf } = plus.staff;
   // { id, icon, name, count, use: what it is for, go: the page where that is }
   const things = (save) => [
@@ -23,7 +23,7 @@ export function createBag({ data, icons, plus, show, turnTo }) {
     ...SKILL_ORDER.map((id) => ({ id, icon: () => shardIcon(id), name: t`${SKILLS[id].short}碎片`, count: save.kit.shards[id] ?? 0, use: t`升级技能「${SKILLS[id].name}」用的`, go: ['hero', { skill: id }] })),
     ...Object.keys(LOOK_SLOTS).map((slot) => ({ id: slot, icon: () => pieceIcon(slot), name: LOOK_SLOTS[slot].piece, count: save.kit.pieces[slot] ?? 0, use: slot === 'wok' ? t('升级镬用的') : t('升级衣服用的'), go: ['hero', { slot }] })),
     ...Object.entries(save.kit.cards).map(([id, count]) => ({ id: 'card:' + id, icon: () => ingredientIcon(data, icons, id), name: t`${ingredientName(data, id)}卡`, count, use: DISH_SHOWN ? t('大客人留下的，菜升级用') : t('大客人留下的，合成更好的食材用'), go: ['kitchen', { tab: DISH_SHOWN ? 'recipes' : 'food' }] })),
-    { id: 'sweeps', icon: () => sweepIcon(), name: t('扫荡卡'), count: save.sweeps, use: t('拿过三颗星的关卡，扫一次不用体力'), go: ['home', {}] },
+    { id: 'sweeps', icon: () => sweepIcon(), name: t('扫荡卡'), count: save.sweeps, use: t('拿过三颗星的关卡，扫一次不用体力'), map: true },
     { id: 'trial', icon: () => clay('pass'), name: t`VIP ${plus.cards.TRIAL_CARD.hours} 小时卡`, count: save.pass.trials, use: t('试用终身卡和月卡的功能'), sheet: 'pass' },
   ].filter(({ count }) => count > 0);
 
@@ -37,7 +37,7 @@ export function createBag({ data, icons, plus, show, turnTo }) {
   function thingWindow(save, id, close) {
     const one = things(save).find((thing) => thing.id === id);
     if (!one) return null;
-    return win(one.name, close, h('div', { class: 'nb-one' }, h('i', null, one.icon()), h('div', null, h('p', null, t('有 '), h('b', null, big(one.count))), h('small', null, one.use))), { wide: 270, foot: btn(t('去用'), { kind: 'red', cls: 'is-big', go: () => { close(); if (one.sheet) show(one.sheet); else turnTo(...one.go); } }) });
+    return win(one.name, close, h('div', { class: 'nb-one' }, LOOK_SHOWN && h('i', { class: 'nb-one__rays' }), LOOK_SHOWN && h('i', { class: 'nb-one__stand' }, clay('podium')), h('i', null, one.icon()), h('div', null, h('p', null, t('有 '), h('b', null, big(one.count))), h('small', null, one.use))), { wide: 270, foot: btn(t('去用'), { kind: 'red', cls: 'is-big', go: () => { close(); if (one.map) on.toMap(); else if (one.sheet) show(one.sheet); else turnTo(...one.go); } }) });
   }
   return { grid, thingWindow };
 }

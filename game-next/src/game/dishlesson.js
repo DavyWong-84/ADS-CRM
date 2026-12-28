@@ -11,7 +11,7 @@ const MOST_SERVED = 3;     // the lesson ends here at the latest, whatever was c
 export function createDishLesson({ sim, data, recipe }) {
   const name = data.RECIPES[recipe].name, flags = sim.state.flags;
   let phase = 'wait';      // wait (for the first customer) | hello | guide | done
-  let served = 0, quiet = false, ticking = false, kept = null;
+  let served = 0, quiet = false, ticking = false, kept = null, seat = 0;      // seat: where the first customer sits
 
   const step = (id, text, target, more = {}) => (kept && kept.id === id ? kept : (kept = { id, text, target, until: { type: 'never' }, ...more }));
   const slotOf = (id) => sim.state.slots.find((slot) => slot.id === id);
@@ -36,14 +36,14 @@ export function createDishLesson({ sim, data, recipe }) {
 
   return {
     get current() {
-      if (phase === 'hello') return step('dish:hello', t`新菜来了：「${name}」！第一份我带你做，照着亮着的那一样点就行。`, 'customer:0', { until: 'tap' });
+      if (phase === 'hello') return step('dish:hello', t`新菜来了：「${name}」！第一份我带你做，照着亮着的那一样点就行。`, 'customer:' + seat, { until: 'tap' });
       if (phase === 'guide') return guide();
       return null;
     },
     get done() { return phase === 'done'; },
     get open() { return true; },
     onEvent(evt) {
-      if (phase === 'wait' && evt.type === 'customerArrive') phase = 'hello';
+      if (phase === 'wait' && evt.type === 'customerArrive') { phase = 'hello'; seat = evt.customer?.pos ?? 0; }
       else if (evt.type === 'itemServed' && (phase === 'guide' || phase === 'hello')) {
         served++;
         if (evt.dish.recipe === recipe || served >= MOST_SERVED) finish();   // no more words: the coins say it

@@ -4,9 +4,9 @@
 //   save.stamina { have: 42, at: 1766700000000 }      `have` as it was at the time `at`
 //   save.daily   { day: '2026-12-26', done: { play: 2 }, chests: [true], gift: true, snacks: 1, swaps: 3, runs: {} }   runs: guestbook.js
 //   save.gifts   how many gifts of the day were taken so far (the week starts over after seven)
-//   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
-import { heroEffects, addXp, gearLevel } from './hero.js';
-import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN } from '../upcoming.js';
+//   save.week    { id: '2026-12-21', points: 340, chests: [true], done: { win: 12 }, spend: 10000 }      id: the Monday of the week; spend: what the task about coins asks for in it
+import { heroEffects, addXp, gearLevel, heroLevel } from './hero.js';
+import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN, MORE_SHOWN, DISH_SHOWN } from '../upcoming.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
 import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
@@ -184,6 +184,24 @@ export const WEEK_CHESTS = [
   { at: 600, ...bagsOr(5), gems: 100, nest: 15 },
 ];
 
+/**
+ * What takes a week, each worth the points of a daily task: with them half an hour a day comes to the last chest as well. What needs a thing
+ * the player has not got yet is left out. `from`: open from this level on.
+ */
+export const WEEK_TASKS = !MORE_SHOWN ? [] : [
+  { id: 'win', goal: 40, text: '打赢 40 关', from: 'hawker-1' },
+  { id: 'star3', goal: 15, text: '拿 15 次三颗星', from: 'hawker-1' },
+  { id: 'guest', goal: 5, text: '招待 5 位大客人', from: 'hawker-5' },
+  { id: 'guard', goal: 7, text: '外卖打赢 7 次', from: 'hawker-11' },
+  { id: 'hire', goal: 20, text: '用 20 张招聘券', from: 'hawker-26' },
+  { id: 'draw', goal: 20, text: '抽 20 次技能碎片', from: 'hawker-7' },
+  ...(DISH_SHOWN ? [{ id: 'dish', goal: 5, text: '菜升级 5 次', from: 'hawker-7' }] : []),
+  { id: 'spend', goal: null, text: '花金币', from: 'hawker-1' },
+];
+export const WEEK_XP = 200;
+/** Coins of a week for the last of them, by how far he is when it begins. */
+const spendGoal = (save) => { const { level } = heroLevel(save); return level < 10 ? 2000 : level < 20 ? 10000 : 50000; };
+
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);
 // two that need something the player may not have yet
 const taskOpen = (save, data, id) => (id === 'income' ? shopsOpen(save, data).length > 0 : id === 'endless' ? endlessOpen(save, data.STAGE_ORDER[0], data) : true);
@@ -210,7 +228,8 @@ export function note(save, data, now, counts) {
   }
   const tasks = TASKS.filter(({ id, count, goal }) => !before.has(id) && (done[count] ?? 0) >= goal).map(({ id }) => id);
   if (tasks.length) week(save, now).points += tasks.length * TASK_POINTS;
-  return { tasks, xp: tasks.length ? addXp(save, tasks.length * TASK_XP) : null };
+  const more = noteWeek(save, data, now, counts);
+  return { tasks: [...tasks, ...more], xp: tasks.length + more.length ? addXp(save, tasks.length * TASK_XP + more.length * WEEK_XP) : null };
 }
 
 export function openChest(save, data, now, index, random) {
@@ -230,8 +249,22 @@ export function weekOf(now) {
 /** save.week of this week; a new week begins empty. A clock that was set back does not begin one. */
 export function week(save, now) {
   const id = weekOf(now);
-  if (id > save.week.id) save.week = { id, points: 0, chests: [] };
+  if (id > save.week.id) save.week = { id, points: 0, chests: [], ...(MORE_SHOWN && { done: {}, spend: spendGoal(save) }) };
+  if (MORE_SHOWN && !save.week.done) Object.assign(save.week, { done: {}, spend: spendGoal(save) });          // a week that began before there were tasks in it
   return save.week;
+}
+/** The tasks of the week: [{ id, text, have, goal, done }] */
+export function weekTasks(save, data, now) {
+  const { done = {}, spend } = week(save, now);
+  return WEEK_TASKS.filter(({ from }) => cameTo(save, from, data)).map(({ id, text, goal }) => { const need = goal ?? spend, have = Math.min(need, done[id] ?? 0); return { id, text, have, goal: need, done: have >= need }; });
+}
+function noteWeek(save, data, now, counts) {
+  if (!WEEK_TASKS.length) return [];
+  const before = new Set(weekTasks(save, data, now).filter(({ done }) => done).map(({ id }) => id)), own = week(save, now);
+  for (const { id } of WEEK_TASKS) if (counts[id] > 0) own.done[id] = (own.done[id] ?? 0) + counts[id];
+  const now_ = weekTasks(save, data, now).filter(({ id, done }) => done && !before.has(id)).map(({ id }) => 'week:' + id);
+  own.points += now_.length * TASK_POINTS;
+  return now_;
 }
 /** { points, top, chests: [{ at, ready, taken, reward }] } */
 export function weekState(save, data, now) {

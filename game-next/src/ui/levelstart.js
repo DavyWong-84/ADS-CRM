@@ -15,7 +15,7 @@ import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
 import { MATE } from '../game/staff.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
-import { DISH_SHOWN, ORDER_SHOWN } from '../upcoming.js';
+import { DISH_SHOWN, ORDER_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const GUARD_MS = 450;                    // a hasty second tap does not start the level before its card was seen
@@ -70,9 +70,10 @@ export function createLevelStart(ctx) {
     if (layout) return news(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, say(t('点「摆食材」就能换')));
     return null;
   }
+  const bossFacts = () => ({ ...level.boss, ...BOSSES[level.boss.who], ...plus.guestbook.guestState(getSave(), on.now(), level), page: plus.grandma.leavesPage(getSave(), level) && !plus.grandma.hasAma(getSave(), data), gems: plus.guestbook.gemsFor(getSave(), on.now(), level) });
   /** Who comes at the end of it, what he is like and what he leaves. */
   function bossCard() {
-    const { who, rounds } = level.boss, { name, line } = BOSSES[who], { won, left } = plus.guestbook.guestState(getSave(), on.now(), level), page = plus.grandma.leavesPage(getSave(), level) && !plus.grandma.hasAma(getSave(), data), gems = plus.guestbook.gemsFor(getSave(), on.now(), level);
+    const { who, rounds, name, line, won, left, page, gems } = bossFacts();
     return h('div', { class: 'nl-boss' }, bossPic(who, 'ok'), h('span', { class: 'nt-tag' }, t('大客人')), won && h('span', { class: 'nt-tag nl-left' }, left ? t`今天还来 ${left} 次` : t('明天再来')), h('div', null,
       h('p', null, h('b', null, name), rounds > 1 && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${rounds} 轮` }, Array.from({ length: rounds }, () => h('i')))),
       h('span', { class: 'nl-say' }, line),
@@ -142,6 +143,19 @@ export function createLevelStart(ctx) {
       count > 0 && (has.includes(id) ? h('span', { class: 'nl-has' }, '1 2 3') : btn(t('小抄'), { go: () => take(id) }))))), { wide: 340, about: () => [h('p', null, t('有小抄的菜，客人点到时，要下的料会变蓝，还有 1、2、3 的先后。')), h('p', null, t`一共可以有 ${count} 道菜。终身卡和月卡各多 1 道。`)] });
   }
 
+  /** The stage on top: the street of this venue, on it the big guest of the level or the people who will come, and how many. */
+  function stageCard(stageId, tag) {
+    const backdrop = { 'background-image': `url(assets/title/bg-${stageId}.webp)` };
+    if (level.boss) {
+      const { who, name, rounds, won, left, page, gems } = bossFacts();
+      return h('div', { class: 'nl-stage is-boss', style: backdrop }, bossPic(who, 'ok'), rounds > 1 && h('span', { class: 'nl-rounds', role: 'img', 'aria-label': t`${rounds} 轮` }, Array.from({ length: rounds }, () => h('i'))), h('div', { class: 'nl-stage__say' }, h('b', { class: 'nl-stage__name' }, name), won && h('span', { class: 'nl-stage__left' }, left ? t`今天还来 ${left} 次` : t('明天再来')),
+        h('div', { class: 'nl-drops' }, dropsOf(level, data).map((id) => h('i', null, ingredientIcon(data, icons, id))), page && h('i', null, clay('page')), gems > 0 && h('i', { class: 'nl-gem', 'aria-label': t`钻石 ${gems}` }, clay('gem'), h('u', null, String(gems))))));
+    }
+    const line = [...new Set([...(level.types ?? []), 'uncle', 'student', 'auntie'])].slice(0, 3);
+    return [h('div', { class: 'nl-stage', style: backdrop }, line.map((type) => h('img', { class: 'nl-stage__guest', src: `assets/kitchen/guest-${type}-a.webp`, alt: '', draggable: 'false' })), h('p', { class: 'nl-stage__many' }, h('b', null, String(level.customers)), h('span', null, t('位客人'))), tag && h('span', { class: 'nl-stage__left' }, tag)),
+      level.story && h('p', { class: 'nl-story' }, level.story)];
+  }
+
   /* ----------------------------------------------------------------- drawing */
   function render(params = null) {
     if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); on.prepare?.(level.id); }
@@ -151,15 +165,15 @@ export function createLevelStart(ctx) {
     const has = plus.cheatsheet.sheetCount(save, on.now()).count ? plus.cheatsheet.sheetsFor(save, level, on.now(), data) : [], fresh = first && !level.endless ? [newDish(stageId), newThing()].filter(Boolean) : [];
     const offer = fresh.length && level.id !== WOK_FROM ? null : wokOffer(stageId), tip = first && !fresh.length && !offer && !level.boss && level.intro?.tip, kit = shelf(level, () => render()), record = level.endless && endlessRecord(save, level.id.replace(/-endless$/, ''));
     const spent = !!level.boss && plus.guestbook.guestState(save, on.now(), level).left === 0, tag = level.theme ? THEMES[level.theme].name : null, number = level.endless ? stage.name : levelNumber(data, stageId, index);
-    put([], null, over === 'dishes' ? dishesWindow(stageId) : win(null, closeSheet, [
-      h('div', { class: 'nl-head' }, h('h2', null, `${number} ${level.name}`), h('p', null, level.endless ? ENDLESS.line : [t`${level.customers} 位客人`, tag && h('span', { class: 'nt-tag is-red' }, tag)]), !level.endless && level.story && h('p', { class: 'nl-story' }, level.story)),
+    put([], null, over === 'dishes' ? dishesWindow(stageId) : win(LOOK_SHOWN ? `${number} ${level.name}` : null, closeSheet, [
+      LOOK_SHOWN && !level.endless ? stageCard(stageId, tag) : h('div', { class: 'nl-head' }, h('h2', null, `${number} ${level.name}`), h('p', null, level.endless ? ENDLESS.line : [t`${level.customers} 位客人`, tag && h('span', { class: 'nt-tag is-red' }, tag)]), !level.endless && level.story && h('p', { class: 'nl-story' }, level.story)),
       level.endless ? h('div', { class: 'nt-card nl-record' }, h('small', null, t('最高纪录')), h('b', null, record.money > 0 ? rm(record.money, 0) : '—'), record.money > 0 && h('small', null, t`${record.served} 位客人`))
         : h('div', { class: 'nt-card nl-goals' }, level.stars.map((goal, i) => h('div', { class: starsOf(level.id) > i ? 'is-got' : '' }, h('span', null, [0, 1, 2].map((k) => h('i', { class: k <= i ? 'is-on' : '' }, glyph('star')))), h('b', null, rm(goal, 0))))),
-      level.boss && bossCard(), fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
+      level.boss && !LOOK_SHOWN && bossCard(), fresh, offer, tip && h('p', { class: 'nl-tip' }, glyph('bulb'), tip),
       heading(t('今晚的菜'), amaSwitch(), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
       h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
       kit && [heading(t('带技能')), kit],
-    ], { low: ORDER_SHOWN, wide: ORDER_SHOWN ? 460 : 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), (spent && ctx.adKey('guest', { what: level.id, wide: true })) || main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
+    ], { low: ORDER_SHOWN, wide: ORDER_SHOWN ? 460 : 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), about: LOOK_SHOWN && level.boss ? () => h('p', null, h('b', null, BOSSES[level.boss.who].name), ' ', BOSSES[level.boss.who].line) : null, foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), (spent && ctx.adKey('guest', { what: level.id, wide: true })) || main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
     // a card with much on it is drawn tighter, so that nobody has to scroll (measured once more when it stands on the screen: before that it has no height)
     const card = el.querySelector('.nl-win'), inside = card?.querySelector('.nt-in-win'), fit = () => { for (const cls of ['is-tight', 'is-tighter']) if (inside && inside.scrollHeight > inside.clientHeight + 1) card.classList.add(cls); };
     fit(); requestAnimationFrame(fit);

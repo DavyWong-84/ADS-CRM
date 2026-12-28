@@ -45,10 +45,11 @@ const edges = ({ w, h, at }) => Array.from({ length: 64 }, (_, i) => { const a =
  *  menu[].up: what its level gives a dish (guard.js dishUp); help: what all the dishes he knows give by themselves (dishup.js helpOf)
  *  lead: what the level of the 头家 does (leadOf in guard-data.js); attack: what an ordinary order hits with
  *  tough, crowd, usual: instead of what STAGES says (tools)
+ *  rounds, levels, bosses: a run of another length and with another boss than the stage has (coinrun.js)
  */
-export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage) }) {
+export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage), rounds = roundsAt(stage), levels = levelsAt(stage), bosses = bossesAt(stage) }) {
   const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), trait = TRAITS[traitAt(stage)], shares = Object.entries(sharesAt(stage));
-  const waves = roundsAt(stage), top = levelsAt(stage), pickOne = (list) => list[floor(roll() * list.length)];
+  const waves = rounds, top = levels, pickOne = (list) => list[floor(roll() * list.length)];
   const graded = (key, grade = 0) => lerp(GRADED[key][floor(grade)], GRADED[key][min(2, floor(grade) + 1)], grade % 1);
   // what those on duty add to the crits of every dish, and the 拿手菜 of the SS who goes along
   const crits = { by: (help.crit ?? 0) + (force.crit ?? 0), hurt: force.hurt ?? 0 }, strong = (hit = force.hit) => (hit / FORCE.hit) * lead, master = skills.find(({ id, grade }) => grade >= HIGH && SIGNS[id]);
@@ -80,7 +81,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   const say = (type, data) => { events.push(data ? { type, ...data } : { type }); };
 
   /* ------------------------------------------------- how many come, and when */
-  const far = (w) => max(0, w - 1) / (waves - 1), gentle = (w) => (stage < LIGHT.from ? 1 : min(1, LIGHT.share + (1 - LIGHT.share) * far(w) / LIGHT.until)), harder = (w) => (1 + HARDER[waves].by * far(w) ** HARDER[waves].bend) * gentle(w), comers = bossesAt(stage), bossIn = (w) => comers.some(({ at }) => at === w);
+  const far = (w) => max(0, w - 1) / (waves - 1), gentle = (w) => (stage < LIGHT.from ? 1 : min(1, LIGHT.share + (1 - LIGHT.share) * far(w) / LIGHT.until)), harder = (w) => (1 + HARDER[waves].by * far(w) ** HARDER[waves].bend) * gentle(w), comers = bosses.map((one) => ({ ...one })), bossIn = (w) => comers.some(({ at }) => at === w);
   // how many ordinary ones come in a round: the élites take the place of as many as they count for
   const share = (w) => FLOW.first + (FLOW.last[waves] - FLOW.first) * far(w) ** FLOW.bend;
   const size = (w) => { const n = share(w) * (form(w)?.many ?? 1), big = elites.reduce((sum, one) => sum + (one.at === w ? KINDS[one.kind].exp : 0), 0); return max(6, round(crowd * trait.many * max(n * 0.5, n - big))); };

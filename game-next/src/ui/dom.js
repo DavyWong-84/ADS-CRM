@@ -72,6 +72,7 @@ export function glyph(name, size) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('class', 'tk-glyph');
+  svg.setAttribute('data-g', name);
   svg.setAttribute('aria-hidden', 'true');
   if (size) { svg.style.width = size + 'px'; svg.style.height = size + 'px'; }
   const path = document.createElementNS(SVG_NS, 'path');
