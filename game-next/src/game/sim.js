@@ -74,25 +74,7 @@ export function levelVariants(level, data) {
   return variants;
 }
 
-/**
- * All orders in which a variant's ingredients may go in: base steps keep their order,
- * extras fit anywhere after the first base ingredient.
- * @returns {string[][]}
- */
-export function variantSequences({ base, extras }) {
-  const sequences = [];
-  const walk = (sequence, baseIn, extrasLeft) => {
-    if (baseIn === base.length && extrasLeft.length === 0) { sequences.push(sequence); return; }
-    if (baseIn < base.length) walk([...sequence, base[baseIn]], baseIn + 1, extrasLeft);
-    if (baseIn > 0) {
-      extrasLeft.forEach((extra, i) => walk([...sequence, extra], baseIn, extrasLeft.filter((_, j) => j !== i)));
-    }
-  };
-  walk([], 0, extras);
-  return sequences;
-}
-
-// One trie per station type over every allowed ingredient order. A slot's contents are
+// One trie per station type over what goes into every variant, in the order the card shows it. A slot's contents are
 // always a path from the root: `children` are the ingredients it accepts next, `dish`
 // is set where a variant is complete, `leadsTo` holds the keys of the variants that can
 // still be reached from here.
@@ -101,17 +83,15 @@ function buildTries(stage, variants) {
   const roots = Object.fromEntries(stage.stations.map((station) => [station.type, newNode()]));
   for (const variant of variants) {
     if (!roots[variant.station]) continue;
-    for (const sequence of variantSequences(variant)) {
-      let node = roots[variant.station];
-      for (const ingredient of sequence) {
-        if (!node.children.has(ingredient)) node.children.set(ingredient, newNode());
-        node = node.children.get(ingredient);
-        node.leadsTo.add(variant.key);
-      }
-      // tools/simtest.cjs checks that no two variants of a level share an ingredient
-      // list; should content ever break that, the first variant keeps the spot.
-      node.dish ??= makeDish(variant.recipe, variant.mods);
+    let node = roots[variant.station];
+    for (const ingredient of [...variant.base, ...variant.extras]) {
+      if (!node.children.has(ingredient)) node.children.set(ingredient, newNode());
+      node = node.children.get(ingredient);
+      node.leadsTo.add(variant.key);
     }
+    // tools/simtest.cjs checks that no two variants of a level share an ingredient
+    // list; should content ever break that, the first variant keeps the spot.
+    node.dish ??= makeDish(variant.recipe, variant.mods);
   }
   return roots;
 }
@@ -887,7 +867,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   const isOpen = (slot) => (slot.state === 'empty' || slot.state === 'building') && !slot.dish;
   const isSettled = (slot) => slot.addT >= 1 && slot.pending.length === 0;
 
-  // Trie node for what the slot holds once its queued taps have landed.
+  // Trie node for what the slot holds once what is `pending` has landed (帮手 puts in one thing after the other).
   function nodeOf(slot) {
     let node = roots[slot.station];
     for (const ingredient of slot.contents) node = node.children.get(ingredient);
@@ -895,7 +875,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     return node;
   }
 
-  // `match` and `next` describe the slot including queued taps, and go blank once the
+  // `match` and `next` describe the slot including what is pending, and go blank once the
   // dish is committed: from then on the slot takes no more ingredients.
   function refresh(slot) {
     const open = isOpen(slot);
@@ -1085,8 +1065,11 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   // The slot a tapped ingredient goes to. Best first: a slot whose order needs it, an
   // empty slot when it starts a dish somebody is waiting for, any other slot under way,
   // an empty slot. Ties go to the slot that is furthest along, then the lower index.
+  // An ingredient whose turn has not come in the dish a slot is making stays out of it (the egg of 加蛋 goes in last),
+  // and does not begin a dish nobody asked for instead.
   function routeIngredient(ingredient) {
     const { targets, uncovered } = planKitchen();
+    let early = false;
     const startsOrder = (stationType) => [...uncovered].some((item) => {
       const variant = variantByKey.get(item.key);
       return variant.station === stationType && (anyOrder ? variant.base.includes(ingredient) || variant.extras.includes(ingredient) : variant.base[0] === ingredient);
@@ -1096,9 +1079,12 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     let bestLength = -1;
     for (const slot of state.slots) {
       if (!isOpen(slot)) continue;
-      const node = nodeOf(slot).children.get(ingredient);
+      const node = nodeOf(slot).children.get(ingredient), target = targets.get(slot);
+      if (target && !anyOrder && !node?.leadsTo.has(target.key) && stepsToward(slot, target.key).includes(ingredient)) {
+        early = true;
+        if (![...uncovered].some((item) => node?.leadsTo.has(item.key))) continue;      // unless it is just what somebody else waits for
+      }
       if (!node) continue;
-      const target = targets.get(slot);
       if (anyOrder && target && !node.leadsTo.has(target.key)) continue;      // 阿嬷 keeps out what the order does not ask for
       const rank = slot.state === 'building'
         ? (target && node.leadsTo.has(target.key) ? 4 : 2)
@@ -1106,7 +1092,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       const length = slot.contents.length + slot.pending.length;
       if (rank > bestRank || (rank === bestRank && length > bestLength)) { best = slot; bestRank = rank; bestLength = length; }
     }
-    return best;
+    return early && bestRank === 1 ? null : best;
   }
 
   // Ingredients a slot still needs to become the dish `key`, base steps before extras.
@@ -1149,12 +1135,10 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     if (!usedIngredients.has(id)) return refuse('ingredient', id, 'not-used');
     const slot = routeIngredient(id);
     if (!slot) return refuse('ingredient', id, 'no-slot');
-    const queued = slot.state === 'building' && !isSettled(slot);
-    if (queued) slot.pending.push(id);
-    else enter(slot, id);
+    enter(slot, id);            // at once, however quickly the taps follow each other
     refresh(slot);
     state.touched = slot.id;
-    return { ok: true, slotId: slot.id, queued };
+    return { ok: true, slotId: slot.id };
   }
 
   function tapSlot(slotId) {
@@ -1170,7 +1154,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     if (!slot.match) return refuse('slot', slotId, 'incomplete', { missing: missingFor(slot) });
 
     // Commit. The tap is accepted even while ingredients are still settling; the dish
-    // fires when the last one is in, like any other queued tap.
+    // fires when the last one is in.
     const heat = data.STATIONS[slot.station].heat;
     const outlet = heat ? null : findOutlet(slot.match.key);
     if (!heat && !outlet) return refuse('slot', slotId, 'no-taker');

@@ -343,6 +343,7 @@
 /* -------------------------------------------------------------------- HUD */
 
 .tk-hud, .tk-layer, .tk-fever-edge, .tk-banner-box { position: absolute; inset: 0; }
+.tk-tags { isolation: isolate; }      /* a blue number never lies over a word that floats up */
 .tk-hud { isolation: isolate; }          /* a marked name plate stays in the kitchen: under the lesson bubble and the windows */
 .tk-hud.is-ended::before { content: ''; position: absolute; inset: 0; background: rgba(12, 8, 28, 0.5); animation: tk-fade-in 0.4s both; }
 

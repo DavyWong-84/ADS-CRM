@@ -22,6 +22,7 @@ import { stageOfLevel } from './venues.js';
 import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
+import { createShowMe } from './showme.js';
 import { BRIGHT, KEYS_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
@@ -215,6 +216,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   const sheetLayer = h('div', { class: 'tk-sheets' }, SHEETS.map((name) => menus[name].el));
   root.append(hud.el, menus.title.el, menus.who.el, menus.home.el, menus.journey.el, menus.map.el, menus.myshop.el, menus.result.el, menus.reward.el,
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
+  // 带教 (showme.js): told on the page that lies on top; not while cooking, on a bill or under a cheer
+  const showMe = createShowMe({ root, getSave: () => save, sfx, keep: (keys) => on.told(keys),
+    where: () => { const name = sheets.at(-1)?.name ?? (base?.name === 'home' ? 'home' : null); return !name || paused || !cheerBox.hidden ? null : { name, el: menus[name].el }; } });
+  coach.el.after(showMe.el);
 
   // One place for the button click sound instead of a call in every handler.
   root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });

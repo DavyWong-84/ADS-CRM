@@ -644,7 +644,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     for (const h of live) UNDER[h.mode]?.(h, h.t / h.T);
     // 满堂镬气: a ring of fire around the shop as long as it lasts; the 拿手菜 of an SS of three stars has his light behind it
     if (st.hall > 0) { c.globalCompositeOperation = 'lighter'; const u = clamp(st.hall * 2), n = easy ? 9 : 18; glow(mid.x, mid.y, 7 * mid.k, '#FF8A2E', 0.45 * u); for (let i = 0; i < n; i++) { const a = (i * PI2) / n + now * 0.9, p = at(cos(a) * 4.4, sin(a) * 4.4, 0); fire(p.x, p.y, p.k * 2.1 * u, i, 0.8); } c.globalCompositeOperation = 'source-over'; }
-    for (const h of live) if (h.d?.light !== undefined && !easy) shine(h);
+    for (const h of live) if ((h.d?.light !== undefined || h.d?.shine) && !easy) shine(h);
     for (const r of rings) { const q = r.t / r.T; lies(r.x, r.y, r.z, (k) => { c.globalAlpha = (1 - q) * 0.9; c.strokeStyle = r.hex; c.lineWidth = (r.wide ? 15 : 4.5) * (1 - q) + 0.8; c.beginPath(); c.arc(0, 0, r.r * k * (1 - (1 - q) ** 3), 0, PI2); c.stroke(); }); c.globalAlpha = 1; }
     // everything that stands, from the back to the front
     const list = st.mons.map((m) => [m.y, monster, m]);
@@ -694,13 +694,13 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     }
     c.globalAlpha = 1;
   }
-  /** The light of an SS behind his 拿手菜. */
+  /** The light behind a dish: of an SS behind his 拿手菜, and of its own from the purple level on (with gold in it at the last). */
   const shine = (h) => {
-    const hex = LIGHTS[h.d.light], r = h.mode === 'spout' ? 2 + chance() * 9 : 0, x = r ? cos(h.a + h.off) * r : h.x, y = r ? sin(h.a + h.off) * r : h.y;
+    const hex = LIGHTS[h.d.light] ?? h.d.hex, best = h.d.shine > 3, r = h.mode === 'spout' ? 2 + chance() * 9 : 0, x = r ? cos(h.a + h.off) * r : h.x, y = r ? sin(h.a + h.off) * r : h.y;
     if (x === undefined) return;
     const z = high(x, y) + (h.z ?? 0.6), p = at(x, y, z), w = 2.6 * p.k;
-    c.globalCompositeOperation = 'lighter'; glow(p.x, p.y, w * 1.5, hex, 0.55); c.globalCompositeOperation = 'source-over';
-    if (chance() < 0.25 && room(260)) burst(x, y, z, hex, 1, 0.5);
+    c.globalCompositeOperation = 'lighter'; glow(p.x, p.y, w * 1.5, hex, 0.55); if (best) glow(p.x, p.y, w * 0.9, '#FFD84A', 0.6); c.globalCompositeOperation = 'source-over';
+    if (chance() < (best ? 0.4 : 0.25) && room(260)) burst(x, y, z, best && chance() < 0.6 ? '#FFD84A' : hex, 1, 0.5);
   };
   /** Too slow for this phone: a little less sharp, and when that does not help fewer sparks. gone: ms since the last picture. */
   function pace(gone) {

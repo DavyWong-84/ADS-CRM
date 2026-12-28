@@ -89,7 +89,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   // Where a task is done. Coins go into the shop as long as they are enough for something there.
   const PLACES = {
     gift: () => take([() => on.claimGift()]), income: () => turnTo('building'),
-    spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && Object.keys(save.shops).length) turnTo('draw', { kind: 'staff' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
+    spend: () => { const save = getSave(), stageId = homeStageId(data, save); if (!canAffordUpgrade(data, save, stageId) && plus.staff.hireOpen(save)) turnTo('draw', { kind: 'staff' }); else turnTo('kitchen', { tab: 'tools', stageId }); },
   };
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0]));       // both are rules of the first venue
   function task({ id, text, have, goal, done, open }) {

@@ -123,7 +123,7 @@ export const REGULARS = {
 // takings are the record to beat.
 export const ENDLESS = {
   openAfter: 5,                              // opens when this level of the venue has a star
-  strikes: 3, customers: 400, wave: 6,       // customers in a wave
+  strikes: 3, customers: 600, wave: 6,       // customers in a wave
   gapMul: 0.86, gapMin: 0.15, patienceMul: 0.9, patienceMin: 0.2,
   arrive: 1.2, patience: 1.0,                // how much gentler than the venue's tenth level it starts
   twoItems: 0.3, mods: 0.6, coinShare: 0.35, packets: 60, regularsAmong: 40,

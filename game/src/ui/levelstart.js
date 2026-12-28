@@ -142,7 +142,7 @@ export function createLevelStart(ctx) {
 
   /* ----------------------------------------------------------------- drawing */
   function render(params = null) {
-    if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); }
+    if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); on.prepare?.(level.id); }
     else if (params) level = params.level;
     const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('drum', STAMINA.level);
     price.classList.toggle('is-short', staminaState(save, data, on.now()).have < STAMINA.level);

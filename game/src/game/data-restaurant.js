@@ -29,8 +29,8 @@ export const INGREDIENTS = {
 };
 
 export const STATIONS = {
-  roaster: { name: '烧腊炉', heat: true, addTime: 0.45, doneWindow: 8, perfectWindow: 2.4, cleanTime: 0.9, cookVerb: '开烤', serveVerb: '斩件', burnText: '烤焦了！' },
-  platter: { name: '冷盘台', heat: false, addTime: 0.4, cleanTime: 0, cookVerb: '', serveVerb: '上桌' },
+  roaster: { name: '烧腊炉', heat: true, addTime: 0.2, doneWindow: 8, perfectWindow: 2.4, cleanTime: 0.9, cookVerb: '开烤', serveVerb: '斩件', burnText: '烤焦了！' },
+  platter: { name: '冷盘台', heat: false, addTime: 0.2, cleanTime: 0, cookVerb: '', serveVerb: '上桌' },
   // 'wok' is shared with stage 1, 'steamer' with stage 3
 };
 

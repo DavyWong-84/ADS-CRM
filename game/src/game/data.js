@@ -36,11 +36,11 @@ export const INGREDIENTS = {
 /* --------------------------------------------------------------- stations */
 
 // heat: food cooks after you commit it and BURNS if left too long once done.
-// addTime: seconds an ingredient needs to settle before the next one goes in.
+// addTime: seconds an ingredient needs to settle before the cooking may begin (its picture flies about as long).
 // doneWindow: seconds a finished dish survives on the fire. perfectWindow: the first
 // seconds of that window, which count as a perfect ("刚刚好") serve.
 export const STATIONS = {
-  wok: { name: '炒镬', heat: true, addTime: 0.45, doneWindow: 6.5, perfectWindow: 1.8, cleanTime: 0.9, cookVerb: '开炒', serveVerb: '起镬' },
+  wok: { name: '炒镬', heat: true, addTime: 0.2, doneWindow: 6.5, perfectWindow: 1.8, cleanTime: 0.9, cookVerb: '开炒', serveVerb: '起镬' },
   ...kopitiam.STATIONS,
   ...daichow.STATIONS,
   ...restaurant.STATIONS,
@@ -50,8 +50,8 @@ export const STATIONS = {
 
 // steps: base ingredients in the order they go in (the real cooking order, simplified).
 // cook: seconds on the fire after the player commits the dish (heat stations).
-// mods: what a customer may ask for. add = one extra ingredient (any time after the
-// first step); skip = leave a base ingredient out.
+// mods: what a customer may ask for. add = one extra ingredient (after all the
+// steps); skip = leave a base ingredient out.
 const SPICY = { label: '加辣', add: 'sambal', price: 0.5 };
 
 export const RECIPES = {

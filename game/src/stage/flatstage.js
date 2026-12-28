@@ -39,6 +39,37 @@ const box = (el, x, y, w, h) => { el.style.left = `${x - w / 2}px`; el.style.top
 const nameOf = (dish) => lookOf(dish.recipe, dish.mods);
 const plateOf = (dish) => `./assets/food/${nameOf(dish)}.webp`;
 
+// Pictures fetched and unpacked before they are needed. They are held here, the latest used last, so that the browser
+// does not let go of them; the oldest leave when there are many.
+const held = new Map(), HELD = 180;
+function fetchPic(src) {
+  let one = held.get(src);
+  if (one) held.delete(src);
+  else {
+    const img = new Image();
+    img.src = src;
+    one = { img, there: false };
+    one.ready = (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => { one.there = true; }, () => { if (held.get(src) === one) held.delete(src); });
+  }
+  held.set(src, one);
+  if (held.size > HELD) held.delete(held.keys().next().value);
+  return one.ready;
+}
+
+/** Everything a level can show, so that nobody and nothing appears late. types: who else may come (regulars, guests). */
+function picturesOf({ stageId, stageDef, level, data, wok = 'iron', types = [], happening = false }) {
+  const art = DRAWN[stageId], out = new Set([art.room, art.roof, art.table, `wok-${WOKS.includes(wok) ? wok : 'iron'}`, 'stove', 'fire-a', 'fire-b', 'shelf', ...stageDef.stations.filter(({ type }) => type !== 'wok').map(({ type }) => `st-${type}`)].map((name) => `${DIR}${name}.webp`));
+  if (level.boss) out.add(bossSheet(level.boss.who));
+  else for (const type of new Set([...level.types, ...types])) for (const src of customerSpots.all(DIR, type)) out.add(src);
+  if (happening) out.add(HAPPEN_SHEET);
+  for (const id of level.recipes) {
+    const { station, steps, mods = {} } = data.RECIPES[id], asked = Object.keys(mods).filter((mod) => level.mods.includes(`${id}.${mod}`));
+    for (const one of [...steps, ...asked.map((mod) => mods[mod].add).filter(Boolean)]) out.add(rawOf(one, station)).add(`./assets/food/${trayOf(one)}.webp`);
+    for (const look of [id, ...asked.map((mod) => lookOf(id, [mod]))]) out.add(`${DIR}on-${look}.webp`).add(`./assets/food/${look}.webp`);
+  }
+  return [...out];
+}
+
 export function createFlatKitchen({ host, before, calm = () => false }) {
   const street = div('fk-street'), scene = div('fk-scene'), veil = div('fk-veil'), people = div('fk-people'), awning = div('fk-awning'), counter = div('fk-counter'), shelf = div('fk-layer'), stoves = div('fk-layer'), trayBox = div('fk-layer'), flying = div('fk-layer');
   const fxCanvas = document.createElement('canvas'); fxCanvas.className = 'fk-fx';
@@ -53,7 +84,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
 
   /* ---------------------------------------------------------------- building */
 
-  function load({ stageId, stageDef, level, loadout, data, wok = 'iron', greets = false, trayOrder = stageDef.trays, layout = 'rows', happening = false }) {
+  function load({ stageId, stageDef, level, loadout, data, wok = 'iron', greets = false, trayOrder = stageDef.trays, layout = 'rows' }) {
     clear();
     const art = DRAWN[stageId], used = new Set();
     for (const id of level.recipes) {
@@ -61,7 +92,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
       recipe.steps.forEach((step) => used.add(step));
       for (const [mod, { add }] of Object.entries(recipe.mods || {})) if (add && level.mods.includes(`${id}.${mod}`)) used.add(add);
     }
-    b = { stageId, level, art, greets, layout, used, order: [...trayOrder], trays: new Map(), slots: [], slotById: new Map(), holds: [], guests: new Map(), atPos: [], people: level.maxWaiting, wok: WOKS.includes(wok) ? wok : 'iron', soon: [] };
+    b = { stageId, level, art, greets, layout, used, order: [...trayOrder], trays: new Map(), slots: [], slotById: new Map(), holds: [], guests: new Map(), atPos: [], people: level.maxWaiting, wok: WOKS.includes(wok) ? wok : 'iron' };
     for (const [el, name] of [[street, art.room], [awning, art.roof], [counter, art.table]]) el.style.backgroundImage = `url('${DIR}${name}.webp')`;
     for (const id of trayOrder) {
       if (!used.has(id)) continue;
@@ -75,13 +106,6 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     }
     const kept = clamp(loadout.holds || 0, 0, 3);
     for (let i = 0; i < kept; i++) { const el = div('fk-hold', pic(DIR + 'shelf.webp', 'fk-hold__stand')); shelf.append(el); b.holds.push({ el, plate: null }); }
-    if (happening) { const one = new Image(); one.src = HAPPEN_SHEET; b.soon.push(one); }
-    if (level.boss) { const one = new Image(); one.src = bossSheet(level.boss.who); one.decode?.().catch(() => {}); b.soon.push(one); }
-    // everything this level can show is fetched now, so that nothing appears late in the pan
-    for (const id of level.recipes) {
-      const { station, steps, mods = {} } = data.RECIPES[id], looks = new Set([id, ...Object.keys(mods).map((mod) => lookOf(id, [mod]))]), raw = [...steps, ...Object.entries(mods).filter(([mod, { add }]) => add && level.mods.includes(`${id}.${mod}`)).map(([, { add }]) => add)];
-      for (const src of [...raw.map((one) => rawOf(one, station)), ...[...looks].flatMap((look) => [`${DIR}on-${look}.webp`, `./assets/food/${look}.webp`])]) { const one = new Image(); one.src = src; one.decode?.().catch(() => {}); b.soon.push(one); }
-    }
     root.hidden = false;
     arrange();
   }
@@ -153,6 +177,20 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     guest.face.style.objectPosition = customerSpots.part(mood);
   }
 
+  // he hops in; should his picture still be on its way (a slow line), a shade stands there until it has come
+  function hopIn({ el, face, side }) {
+    if (!face.complete) {
+      el.classList.add('is-late');
+      face.addEventListener('load', () => { el.classList.remove('is-late'); if (!calm()) face.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); }, { once: true });
+    }
+    if (!calm()) face.animate([
+      { transform: `translate(${side * 90}%, 24%) scale(0.86)`, opacity: 0 },
+      { transform: `translate(${side * 36}%, 0) rotate(${side * 5}deg)`, opacity: 1, offset: 0.5 },
+      { transform: `translate(${side * -3}%, -9%) rotate(${side * -3}deg)`, offset: 0.78 },
+      { transform: 'none' },
+    ], { duration: 640, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' });
+  }
+
   function arrive(customer) {
     const look = customerSpots.lookFor(customer, [...b.guests.values()].map((one) => one.look));
     const face = pic(customerSpots.src(DIR, look), 'fk-guest__pic'), el = div('fk-guest', face), guest = { uid: customer.uid, pos: customer.pos, look, el, face, mood: '', greet: 1.7, leaving: false, sway: Math.random() * 6 };
@@ -163,12 +201,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     stand(guest);
     const side = guest.x < view.w * 0.45 ? -1 : guest.x > view.w * 0.55 ? 1 : customer.uid % 2 ? 1 : -1;
     guest.side = side;
-    if (!calm()) face.animate([
-      { transform: `translate(${side * 90}%, 24%) scale(0.86)`, opacity: 0 },
-      { transform: `translate(${side * 36}%, 0) rotate(${side * 5}deg)`, opacity: 1, offset: 0.5 },
-      { transform: `translate(${side * -3}%, -9%) rotate(${side * -3}deg)`, offset: 0.78 },
-      { transform: 'none' },
-    ], { duration: 640, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' });
+    hopIn(guest);
   }
 
   function leave(guest, happy) {
@@ -306,7 +339,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
         slot.flying++;
         const w = WOK.w * slot.u, mid = { x: slot.x, y: slot.y + (0.5 - WOK.cy) * WOK.h * slot.u };      // the picture lies exactly where it will stay
         fly(rawOf(evt.ingredient, slot.type), WOK.w / WOK.h, { x: tray.x, y: tray.y, w: w * 0.92 }, { ...mid, w }, {
-          dur: 210, up: 46 * plan.s, swell: 0.22,
+          dur: 180, up: 46 * plan.s, swell: 0.22,
           done: () => {
             if (!b) return;
             slot.flying = Math.max(0, slot.flying - 1);
@@ -533,7 +566,10 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     layOut(layout) { b.layout = layout; setHint(null); home(); arrange(); },
   };
 
-  return { load, clear, resize, frame, onEvent, pick, anchor, setHint, trays, show(on) { root.hidden = !on; }, get loaded() { return !!b; }, get plan() { return plan; } };
+  /** Fetches what a level will show; the promise is kept when all of it is there (or could not be had). */
+  const prepare = (ask) => Promise.all(picturesOf(ask).map(fetchPic));
+
+  return { load, prepare, clear, resize, frame, onEvent, pick, anchor, setHint, trays, show(on) { root.hidden = !on; }, get loaded() { return !!b; }, get plan() { return plan; } };
 }
 
 /**
@@ -547,6 +583,7 @@ export function createKitchen(stage, { host, before, calm }) {
   const either = (name) => (...args) => (on ? flat[name] : stage[name])(...args);
   const kitchen = {
     load(ask) { use(!!ask.level && !!DRAWN[ask.stageId]); (on ? flat : stage).load(ask); },
+    prepare: (ask) => (DRAWN[ask.stageId] ? flat.prepare(ask) : Promise.resolve()),
     showFront(yes) { if (yes) use(false); stage.showFront(yes); },
     resize(w, h, safe) { stage.resize(w, h, safe); flat.resize(w, h, safe); },
     frame: either('frame'), onEvent: either('onEvent'), pick: either('pick'), anchor: either('anchor'), setHint: either('setHint'),

@@ -15,6 +15,7 @@ import { bossPic } from './bosspic.js';
 import { THEMES } from '../game/rounds.js';
 import { MATE } from '../game/staff.js';
 import { upgradesOn, computeLoadout } from '../game/save.js';
+import { DISH_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const GUARD_MS = 450;                    // a hasty second tap does not start the level before its card was seen
@@ -64,6 +65,7 @@ export function createLevelStart(ctx) {
     if (fresh.bag) return news(t('新玩意'), clay('fubag'), t('福袋'), say(t('在「抽卡」里，一张福袋券抽一个')));
     if (fresh.greet) return news(t('新玩意'), h('b', { class: 'nl-shout' }, t('来！')), GREET.name, say(GREET.line));
     if (fresh.regulars) return news(t('新客人'), clay('friends'), REGULARS.name, say(REGULARS.line));
+    if (fresh.craft && DISH_SHOWN) return news(t('新玩意'), clay('baskets'), t('菜升级'), say(t('大客人留下的食材卡，拿去厨房把菜升级，卖得更贵。')));
     if (fresh.craft) return news(t('新玩意'), clay('baskets'), t('合成食材'), say(t`大客人留下的食材卡，${GRADES[1].need} 张一样的合成「${GRADES[1].name}」，菜就卖得贵。`));
     if (layout) return news(t('新阵型'), layoutPicture(layout, data.STAGES[level.id.split('-')[0]]), LAYOUTS[layout].name, say(t('点「摆食材」就能换')));
     return null;
@@ -142,7 +144,7 @@ export function createLevelStart(ctx) {
 
   /* ----------------------------------------------------------------- drawing */
   function render(params = null) {
-    if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); }
+    if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); on.prepare?.(level.id); }
     else if (params) level = params.level;
     const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('drum', STAMINA.level);
     price.classList.toggle('is-short', staminaState(save, data, on.now()).have < STAMINA.level);

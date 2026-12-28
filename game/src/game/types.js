@@ -30,12 +30,13 @@
 //
 // Adding (the recipe rule)
 //   A dish variant = a recipe + a set of mods. Its ingredient list is the recipe's base
-//   steps in order, minus `skip` mods, plus the `add` mods' ingredients (extras), which may
-//   go in anywhere AFTER the first base ingredient. A slot's contents must always be a
+//   steps in order, minus `skip` mods, then the `add` mods' ingredients (extras), in the order
+//   the card shows them. A slot's contents must always be a
 //   prefix of at least one variant of a recipe enabled in the level (for that station);
 //   an ingredient that would break this is refused (nothing is ruined). Contents are
 //   "complete" when they equal one variant exactly: that is `slot.match`.
-//   Taps while the previous ingredient is still settling (addTime) are queued, not lost.
+//   A tapped ingredient goes in at once, also while the one before it is still settling (addTime):
+//   only the cooking waits for the last one.
 
 /**
  * @typedef {Object} ModDef
@@ -113,7 +114,7 @@
  * @property {number} index          index among slots of that station
  * @property {'empty'|'building'|'cooking'|'done'|'burnt'|'cleaning'} state
  * @property {string[]} contents     ingredients in the slot, in the order added
- * @property {string[]} pending      queued taps not applied yet
+ * @property {string[]} pending      what 帮手 still has to put in, one after the other
  * @property {number} addT           0..1 progress of the ingredient that is settling (1 = idle)
  * @property {number} cookT          0..1 cooking progress
  * @property {number} doneT          0..1 how far a done dish is toward burning (heat stations)
@@ -145,7 +146,7 @@
  *
  * Sim methods
  *   update(dt)                     advance by dt seconds (callers clamp dt to <= 0.1)
- *   tapIngredient(id)  -> { ok: true, slotId, queued } | { ok: false, reason: 'no-slot'|'not-used'|'ended' }
+ *   tapIngredient(id)  -> { ok: true, slotId } | { ok: false, reason: 'no-slot'|'not-used'|'ended' }
  *   tapSlot(slotId)    -> { ok: true, action: 'cook' } | { ok: true, action: 'serve', uid } |
  *                         { ok: true, action: 'hold', hold } | { ok: true, action: 'trash' } |
  *                         { ok: false, reason: 'empty'|'incomplete'|'cooking'|'no-taker'|'cleaning'|'ended', missing?: string[] }

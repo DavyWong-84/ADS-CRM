@@ -24,7 +24,7 @@ const { pathToFileURL } = require('node:url');
 const load = (file) => import(pathToFileURL(path.join(__dirname, '..', 'src', 'game', file)).href);
 
 let data;
-let createSim, levelVariants, variantSequences, dishIngredients;
+let createSim, levelVariants, dishIngredients;
 let saves;
 let growth;
 let createTutorial;
@@ -202,11 +202,9 @@ function sharedIngredientLists(variants) {
   const owner = new Map();
   const clashes = [];
   for (const variant of variants) {
-    for (const sequence of variantSequences(variant)) {
-      const list = `${variant.station}: ${sequence.join(' ')}`;
-      if (owner.has(list) && owner.get(list) !== variant.key) clashes.push(`${list} = ${owner.get(list)} and ${variant.key}`);
-      owner.set(list, variant.key);
-    }
+    const list = `${variant.station}: ${[...variant.base, ...variant.extras].join(' ')}`;
+    if (owner.has(list) && owner.get(list) !== variant.key) clashes.push(`${list} = ${owner.get(list)} and ${variant.key}`);
+    owner.set(list, variant.key);
   }
   return clashes;
 }
@@ -254,14 +252,6 @@ function recipeTests() {
     assert.deepEqual(dishIngredients({ recipe: 'ckt', mods: ['noSprout'] }, data), ['prawn', 'kwayteow']);
   });
 
-  test('variants: extras fit anywhere after the first base ingredient, never before it', () => {
-    const one = variantSequences({ base: ['a', 'b', 'c'], extras: ['x'] }).map((s) => s.join(''));
-    assert.deepEqual(one.sort(), ['abcx', 'abxc', 'axbc']);
-    const two = variantSequences({ base: ['a', 'b', 'c'], extras: ['x', 'y'] });
-    assert.equal(two.length, 12);
-    assert.ok(two.every((s) => s[0] === 'a' && s.join('').replace(/[xy]/g, '') === 'abc'));
-  });
-
   test('UNIQUENESS: no two variants of a level share an ingredient list', () => {
     for (const { level } of allLevels()) {
       assert.deepEqual(sharedIngredientLists(levelVariants(level, data)), [], level.id);
@@ -276,7 +266,7 @@ function recipeTests() {
 
   test('UNIQUENESS: the check does catch a clash', () => {
     const RECIPES = {
-      plain: { station: 'wok', steps: ['prawn', 'egg'], mods: { more: { add: 'sprout' } } },
+      plain: { station: 'wok', steps: ['prawn', 'sprout'], mods: { more: { add: 'egg' } } },
       other: { station: 'wok', steps: ['prawn', 'sprout', 'egg'], mods: {} },
     };
     const level = testLevel({ recipes: ['plain', 'other'], mods: ['plain.more'] });
@@ -291,7 +281,7 @@ function recipeTests() {
     assert.deepEqual(run.tap('yellowmee'), { ok: false, reason: 'not-used' });  // nor is 福建面
     assert.deepEqual(run.tap('kwayteow'), { ok: false, reason: 'no-slot' });    // used, but not first
     assert.equal(wok.state, 'empty');
-    assert.deepEqual(run.tap('prawn'), { ok: true, slotId: 'wok0', queued: false });
+    assert.deepEqual(run.tap('prawn'), { ok: true, slotId: 'wok0' });
     assert.equal(wok.state, 'building');
     run.wait(1);
     assert.deepEqual(run.tap('sprout'), { ok: false, reason: 'no-slot' });      // 粿条 comes before 豆芽
@@ -321,52 +311,28 @@ function recipeTests() {
     assert.equal(run.wok().match.key, 'hokkien');
   });
 
-  test('extras: accepted at any place after the first ingredient, once', () => {
-    const places = [['prawn', 'egg', 'kwayteow', 'sprout'], ['prawn', 'kwayteow', 'egg', 'sprout'], ['prawn', 'kwayteow', 'sprout', 'egg']];
-    for (const order of places) {
-      const run = start({ mods: ['ckt.egg'] });
-      for (const id of order) assert.ok(run.tap(id).ok, `${id} in ${order}`);
-      assert.equal(run.wok().match.key, 'ckt+egg', String(order));
-    }
+  test('extras: they go in after all the steps, once', () => {
     const run = start({ mods: ['ckt.egg'] });
     assert.equal(run.tap('egg').reason, 'no-slot', 'an extra is never the first ingredient');
-    run.tap('prawn');
+    for (const id of CKT) {
+      assert.ok(run.tap(id).ok);
+      if (id !== 'sprout') assert.equal(run.tap('egg').reason, 'no-slot', `not yet after ${id}`);
+    }
     assert.ok(run.tap('egg').ok);
+    assert.equal(run.wok().match.key, 'ckt+egg');
     assert.equal(run.tap('egg').reason, 'no-slot', 'one 加蛋 is one egg');
   });
 
-  test('skip mods: the dish is complete without the skipped ingredient, and mods combine', () => {
-    const plain = start();
-    plain.tap('prawn');
-    plain.tap('kwayteow');
-    assert.equal(plain.wok().match, null, 'without the mod two ingredients are not a dish');
-
-    const run = start({ mods: ['ckt.noSprout', 'ckt.egg', 'ckt.spicy'] });
-    run.tap('prawn');
-    run.tap('kwayteow');
-    assert.equal(run.wok().match.key, 'ckt+noSprout');
-    run.tap('sambal');
-    assert.equal(run.wok().match.key, 'ckt+noSprout+spicy');
-    run.tap('egg');
-    assert.equal(run.wok().match.key, 'ckt+egg+noSprout+spicy');
-    assert.deepEqual(run.wok().match.mods, ['egg', 'noSprout', 'spicy']);
-    run.tap('sprout');
-    assert.equal(run.wok().match.key, 'ckt+egg+spicy', 'adding the sprouts after all makes the unskipped dish');
-  });
-
-  test('incomplete: tapping a half-built slot is refused and says what is missing', () => {
-    const idle = start();
-    idle.tap('prawn');
-    assert.deepEqual(idle.slot(), { ok: false, reason: 'incomplete', missing: ['kwayteow', 'sprout'] });
-    assert.deepEqual(idle.of('reject')[0].missing, ['kwayteow', 'sprout'], 'the event carries the list too');
-
-    // with an order waiting, "missing" is about that order, not the shortest dish
-    const run = start({ mods: ['ckt.egg'], modChance: 1 });
-    run.untilEvent('customerArrive');
-    run.tap('prawn');
-    run.tap('kwayteow');
-    assert.deepEqual(run.slot().missing, ['sprout', 'egg']);
-    assert.deepEqual(run.sim.tapSlot('wok9'), { ok: false, reason: 'empty' });
+  test('an ingredient whose turn has not come neither spoils the dish nor begins another', () => {
+    // 不要豆芽 is on the menu as well: an egg after the noodles would make that dish, which nobody ordered; and the free wok could start 蚝煎
+    const alone = (seed) => { const run = start({ recipes: ['ckt', 'ohchien'], mods: ['ckt.egg', 'ckt.noSprout'], modChance: 0.5, customers: 8, maxWaiting: 1, patience: 1000 }, { seed }); run.until(() => run.state.customers[0]?.state === 'waiting'); return run; };
+    const run = Array.from({ length: 60 }, (_, i) => alone(i + 1)).find(({ state }) => state.customers[0].items.length === 1 && state.customers[0].items[0].key === 'ckt+egg');
+    assert.ok(run, 'somebody wants the egg');
+    run.tap('prawn'); run.tap('kwayteow');
+    assert.equal(run.tap('egg').reason, 'no-slot');
+    assert.ok(run.tap('sprout').ok);
+    assert.ok(run.tap('egg').ok);
+    assert.equal(run.wok().match.key, 'ckt+egg');
   });
 }
 
@@ -376,24 +342,21 @@ function slotTests() {
   const { addTime, doneWindow, perfectWindow, cleanTime } = data.STATIONS.wok;
   const cktCook = data.RECIPES.ckt.cook;
 
-  test('queued taps: fast taps wait their turn, none is lost', () => {
+  test('fast taps: every one goes in at once, none is lost', () => {
     const run = start();
     const taps = CKT.map((id) => run.tap(id));
-    assert.deepEqual(taps.map((t) => t.queued), [false, true, true]);
-    assert.deepEqual(run.wok().contents, ['prawn']);
-    assert.deepEqual(run.wok().pending, ['kwayteow', 'sprout']);
-    assert.equal(run.wok().addT, 0);
-    assert.equal(run.wok().match.key, 'ckt', 'match already counts the queued taps');
-    run.wait(3 * addTime + 0.2);
+    assert.ok(taps.every((t) => t.ok));
     assert.deepEqual(run.wok().contents, CKT);
-    assert.deepEqual(run.wok().pending, []);
+    assert.equal(run.wok().addT, 0);
+    assert.equal(run.wok().match.key, 'ckt');
+    run.wait(addTime + 0.1);
     assert.equal(run.wok().addT, 1);
     const adds = run.of('add');
     assert.deepEqual(adds.map((evt) => [evt.slotId, evt.ingredient, evt.index]), [['wok0', 'prawn', 0], ['wok0', 'kwayteow', 1], ['wok0', 'sprout', 2]]);
-    adds.forEach((evt, i) => near(evt.at, i * addTime, TICK, `time of add ${i}`));
+    adds.forEach((evt, i) => near(evt.at, 0, TICK, `time of add ${i}`));
   });
 
-  test('queued taps: a commit while ingredients settle is accepted and fires when they are in', () => {
+  test('fast taps: a commit while the last ingredient settles is accepted and fires when it is in', () => {
     const run = start();
     CKT.forEach((id) => run.tap(id));
     assert.deepEqual(run.slot(), { ok: true, action: 'cook' });
@@ -406,11 +369,11 @@ function slotTests() {
     assert.deepEqual(run.tap('prawn'), { ok: false, reason: 'no-slot' }, 'a committed slot takes nothing more');
     assert.equal(run.of('cookStart').length, 0);
     const started = run.untilEvent('cookStart');
-    near(started.at, 3 * addTime, TICK, 'cooking starts when the third ingredient has settled');
+    near(started.at, addTime, TICK, 'cooking starts when the last ingredient has settled');
     assert.equal(started.dish.key, 'ckt');
     assert.equal(wok.state, 'cooking');
     assert.deepEqual(wok.contents, CKT);
-    near(run.untilEvent('cookDone').at, 3 * addTime + cktCook, TICK, 'done time');
+    near(run.untilEvent('cookDone').at, addTime + cktCook, TICK, 'done time');
   });
 
   test('timing does not depend on the frame rate', () => {
@@ -419,9 +382,9 @@ function slotTests() {
       CKT.forEach((id) => run.tap(id));
       run.slot();
       while (run.of('burn').length === 0) run.tick(dt);
-      near(run.of('cookStart')[0].at, 3 * addTime, dt + EXACT, `cook start at dt ${dt}`);
-      near(run.of('cookDone')[0].at, 3 * addTime + cktCook, dt + EXACT, `done at dt ${dt}`);
-      near(run.of('burn')[0].at, 3 * addTime + cktCook + doneWindow, dt + EXACT, `burn at dt ${dt}`);
+      near(run.of('cookStart')[0].at, addTime, dt + EXACT, `cook start at dt ${dt}`);
+      near(run.of('cookDone')[0].at, addTime + cktCook, dt + EXACT, `done at dt ${dt}`);
+      near(run.of('burn')[0].at, addTime + cktCook + doneWindow, dt + EXACT, `burn at dt ${dt}`);
     }
   });
 
@@ -998,9 +961,9 @@ function stationTests() {
     run.untilEvent('customerArrive');
     run.until(() => run.state.customers[0].state === 'waiting');
     assert.deepEqual(run.sim.hint(), { kind: 'ingredient', id: 'tea' });
-    assert.deepEqual(run.tap('tea'), { ok: true, slotId: 'bar0', queued: false });
+    assert.deepEqual(run.tap('tea'), { ok: true, slotId: 'bar0' });
     assert.deepEqual(run.slot('bar0'), { ok: false, reason: 'incomplete', missing: ['milk'] });
-    assert.deepEqual(run.tap('milk'), { ok: true, slotId: 'bar0', queued: true });
+    assert.deepEqual(run.tap('milk'), { ok: true, slotId: 'bar0' });
     assert.deepEqual(run.sim.hint(), { kind: 'slot', id: 'bar0' });
     assert.deepEqual(run.slot('bar0'), { ok: true, action: 'serve', uid: 1 });
     assert.equal(run.of('itemServed').length, 0, 'it goes out when the milk is in');
@@ -4120,8 +4083,7 @@ const LATE_SERVE = [1.5, 7];   // seconds a distracted player leaves a finished 
 const TIME_LIMIT = 1500;       // no level takes this long: the bot is stuck
 
 // Every way to put a dish of the level together: { station, key, sequence }.
-const waysToBuild = (level) => levelVariants(level, data).flatMap((variant) =>
-  variantSequences(variant).map((sequence) => ({ station: variant.station, key: variant.key, sequence })));
+const waysToBuild = (level) => levelVariants(level, data).map((variant) => ({ station: variant.station, key: variant.key, sequence: [...variant.base, ...variant.extras] }));
 
 // When the hint has nothing to offer although an order cannot even be started, something
 // useless sits in a slot of its station: a half-built dish nobody is waiting for, or a
@@ -4860,7 +4822,7 @@ function calibrationTests(careers, later) {
 async function loadAll() {
   globalThis.location ??= { search: '?debug=1&show=court,guide,fests' };     // what waits for its day (upcoming.js) is tested too
   data = await load('data.js');
-  ({ createSim, levelVariants, variantSequences, dishIngredients } = await load('sim.js'));
+  ({ createSim, levelVariants, dishIngredients } = await load('sim.js'));
   saves = await load('save.js');
   growth = await load('growth.js');
   ({ createTutorial } = await load('tutorial.js'));

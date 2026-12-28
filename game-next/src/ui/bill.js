@@ -116,7 +116,9 @@ export function createBill(ctx, of) {
     const { stageId, stage, index } = stageOfLevel(data, level.id), nextLevel = stage.levels[index + 1], nextVenue = of.stageIds[of.stageIds.indexOf(stageId) + 1];
     of.played(stageId);
     const passed = run.stars >= 1 || of.starsOf(level.id) >= 1, gate = nextLevel && passed ? levelGate(getSave(), data, stageId, index + 1) : 0, canGoOn = nextLevel && passed && !gate, moveOn = !nextLevel && nextVenue && of.accessOf(nextVenue).open ? nextVenue : null, goal = level.stars[run.stars];
-    const onward = canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
+    // after the very first level he sees the page of the house for the first time
+    const first = canGoOn && stageId === of.stageIds[0] && index === 0 && Object.values(getSave().stars).filter((n) => n > 0).length === 1;
+    const onward = first ? { label: t('回主页'), go: () => on.toHome() } : canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
     // the shop has grown into the next one: he sees that first
     const go = news?.grown ? () => show('reward', { news: { decor: null, grown: news.grown }, onward: { ...onward, map: () => on.toMap() } }) : onward.go;
     sheet({ stars: run.stars, happy: run.stars > 0, name: `${levelNumber(data, stageId, index)} ${level.name}`, amount: Math.round(run.money), best: reward.newBest && reward.hadBest,

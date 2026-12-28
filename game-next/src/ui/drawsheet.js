@@ -28,17 +28,16 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const { collection, daily, staff } = plus, { BAG, SHARD_DRAW, SKILLS, SKILL_ORDER, LOOKS, LOOK_SLOTS } = plus.powers;
   const { GRADES, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
-  const trades = () => Object.keys(getSave().shops).length > 0;
   const lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
   const bagFrom = () => { const at = stageOfLevel(data, BAG.from); return t`第 ${levelNumber(data, at.stageId, at.index)} 关开`; };
-  const shopFrom = () => (trades() ? null : t`第 ${levelNumber(data, data.STAGE_ORDER[0], plus.balance.levelsIn(data.STAGE_ORDER[0]) - 1)} 关开`);
+  const hireFrom = () => { if (staff.hireOpen(getSave())) return null; const at = stageOfLevel(data, staff.HIRE_FROM); return t`打赢第 ${levelNumber(data, at.stageId, at.index)} 关就开`; };
   // what a row says: how much is missing till the next thing, a picture and a few words
   const till = (icon, missing) => (missing ? [icon, t`还差 ${missing}`] : [icon, h('b', { class: 'nt-up' }, t('可以升级'))]);
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
   const person = (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.staffName(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
   const hiring = (how, faces) => ({
-    pay: how, ticket: HIRE[how].ticket, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: shopFrom,
+    pay: how, ticket: HIRE[how].ticket, most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: hireFrom,
     cost: (count) => staff.hireCost(collection.drawPrice(getSave(), data), count, how),
     act: (count) => { const res = on.hireStaff(count, how); return res.ok ? { ...res, gifts: res.list } : res; },
     tile: (one) => (one.kind ? KINDS.bag.tile(one) : person(one)),

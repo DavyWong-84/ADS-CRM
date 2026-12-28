@@ -9,7 +9,8 @@ import * as staff from './game/staff.js';
 import { findMaterials, findHammers, findEmbers, putIn, finishFit, wearShopLook } from './game/fitout.js';
 import { countOver, takeMail } from './game/mail.js';
 import * as fests from './game/fests.js';
-import { FESTS_SHOWN } from './upcoming.js';
+import { FESTS_SHOWN, DISH_SHOWN } from './upcoming.js';
+import { learn, carryGrades, TOP, PER_COLOUR } from './game/dishup.js';
 import { remember } from './game/records.js';
 import { buyGood, swapCoins } from './game/gems.js';
 import { takePresents } from './game/unlocks.js';
@@ -23,14 +24,14 @@ import { takeAd } from './game/ads.js';
 import { takeLogin, chooseCards } from './game/login.js';
 import { takeTicket, buyTicket } from './game/delivery.js';
 import { GUARD } from './game/guard-data.js';
-import { COURT, courtOpen } from './game/foodcourt.js';
+import { COURT, courtOpen, learnedDishes } from './game/foodcourt.js';
 import { renameShop } from './game/shopname.js';
 import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
 // 试玩版: with what somebody comes to the stages of the 外卖 after these, a little better off than by playing, so that they can be won:
-// [up to this stage, level of the 头家, 战力 of the team, grade of the people, their stars, levels of the shops]
-const FAR = [[10, 18, 850, 1, 0, 3], [20, 38, 2900, 3, 0, 8], [30, 50, 4600, 4, 0, 14], [40, 60, 5800, 4, 3, 18], [50, 72, 6600, 4, 5, 20], [60, 85, 7400, 4, 6, 22], [80, 100, 8800, 4, 8, 26], [99, 100, 10000, 4, 10, 30]];
+// [up to this stage, level of the 头家, 战力 of the team, grade of the people, their stars, levels of the shops, of the dishes]
+const FAR = [[10, 18, 850, 1, 0, 3, 8], [20, 38, 2900, 3, 0, 8, 14], [30, 50, 4600, 4, 0, 14, 20], [40, 60, 5800, 4, 3, 18, 25], [50, 72, 6600, 4, 5, 20, 29], [60, 85, 7400, 4, 6, 22, 32], [80, 100, 8800, 4, 8, 26, 36], [99, 100, 10000, 4, 10, 30, 40]];
 
 /**
  * @param {object} ctx  data, getSave(), keep() stores the save and redraws what shows it
@@ -52,6 +53,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     keep();
     return done?.tasks.length ? { ...res, tasks: done.tasks } : res;
   };
+
+  /** 菜升级: what he has cooked he knows, and it has a level from then on. True when there is a new one. */
+  const learned = (save) => DISH_SHOWN && learn(save, learnedDishes(save, data));
 
   // 活动 (game/fests.js): the page turns before anything is counted; points(res) = what the rule brought, by kind
   const settle = (save) => FESTS_SHOWN && fests.settleFest(save, data, now());
@@ -78,7 +82,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     takeOpening: () => run((save) => daily.takeOpening(save, data, now(), random)),
     buyGood: (id) => run((save) => buyGood(save, data, now(), id, random)),
     // 礼包码 (game/codes.js): what was typed, as it was typed
-    redeemCode: (text) => run((save) => redeem(save, data, now(), random, text)),
+    redeemCode: (text) => run((save) => { const res = redeem(save, data, now(), random, text); if (res.ok) learned(save); return res; }),
     buySnack: () => run((save) => daily.buySnack(save, data, now())),
     swapCoins: () => run((save) => swapCoins(save, now())),
     takeMail: () => run((save) => takeMail(save, data, now())),
@@ -148,6 +152,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     guardTrain: (id, attr, count) => run((save) => guard.trainStaff(save, id, attr, count)),
     guardTrainAll: () => run((save) => guard.trainTeam(save)),
     guardUntrain: (id) => run((save) => guard.untrain(save, id)),
+    /** 带教 (ui/showme.js): these have been told. */
+    told: (keys) => run((save) => { for (const key of keys) save.seen[key] = true; return { ok: true }; }),
     /** Something is shown to the player once: true the first time it is asked for. */
     firstTime: (key) => {
       const { seen } = getSave();
@@ -196,10 +202,11 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     happens: (save) => { if (save.seen.happensAlways) delete save.seen.happensAlways; else save.seen.happensAlways = true; },
     // ten stages on, with the 头家, the people and the ingredients of those who come that far by playing
     delivery: (save) => {
-      const own = save.guard, to = Math.min(99, own.stage + 10), [, level, power, rank, up, lv] = FAR.find(([stage]) => stage >= to);
+      const own = save.guard, to = Math.min(99, own.stage + 10), [, level, power, rank, up, lv, cooked] = FAR.find(([stage]) => stage >= to);
       own.stage = to; own.lost = 0; save.delivery.tickets += 5;
       save.hero.xp = Math.max(save.hero.xp, hero.xpFor(Math.min(hero.topLevel(save), level)));
-      for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of recipes.flatMap((id) => data.RECIPES[id].steps)) save.kit.grades[one] = Math.max(save.kit.grades[one] ?? 0, to < 20 ? 1 : 2);
+      if (DISH_SHOWN) { learned(save); for (const id of Object.keys(save.kit.dishes)) save.kit.dishes[id] = Math.max(save.kit.dishes[id], cooked); }
+      else for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of recipes.flatMap((id) => data.RECIPES[id].steps)) save.kit.grades[one] = Math.max(save.kit.grades[one] ?? 0, to < 20 ? 1 : 2);
       for (const shop of Object.values(save.shops)) shop.lv = Math.max(shop.lv, lv);
       const perks = Object.keys(staff.PERKS), there = () => guard.teamOf(save).list.filter((one) => one && !one.temp);
       const faces = staff.STAFF_NAMES.map((_, face) => face).filter((face) => guard.canGuard({ face })), count = (face) => guard.guards(save).filter((one) => one.face === face).length;
@@ -207,6 +214,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       for (const one of there()) { one.grade = Math.max(one.grade, rank); if (one.grade === 4 && up) one.up = Math.max(one.up ?? 0, up); }
       for (let i = 0; guard.teamOf(save).power < power && i < 400; i++) { for (const one of there()) one.gx = (one.gx ?? 0) + 60; guard.trainTeam(save); }
     },
+    // every dish he knows, up to its next colour and one level into it
+    dishes: (save) => { learned(save); for (const [id, lv] of Object.entries(save.kit.dishes)) save.kit.dishes[id] = Math.min(TOP, (Math.floor((lv - 1) / PER_COLOUR) + 1) * PER_COLOUR + 1); },
+    cards: (save) => { for (const { recipes } of data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels)) for (const one of new Set(recipes.flatMap((id) => data.RECIPES[id].steps))) save.kit.cards[one] = Math.max(save.kit.cards[one] ?? 0, 500); },
     // back to the first stage: everything else stays
     again: (save) => { save.guard.stage = 0; save.guard.lost = 0; save.guard.stars = {}; save.delivery.tickets += 5; },
   };
@@ -233,7 +243,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       save.seen.home = true;
       if (Object.values(save.stars).some((stars) => stars > 0) && !save.seen.newsDue) save.seen.newsDue = save.seen.newsHome = true;
     }
-    const turned = settle(save);
+    const turned = settle(save), graded = DISH_SHOWN && carryGrades(save), knows = learned(save);
     const opened = openShops(save, data, now()).length > 0, begun = beginStarter(save, now());
     // nobody minds a venue twice: those who did from before that rule are free again, and what they earned is paid
     const parted = Object.keys(save.staff.posts).filter((stageId) => banked(save, stageId, shopState(save, stageId, now()), () => staff.partTwins(save, stageId)).ok).length > 0;
@@ -241,7 +251,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     const carded = !!save.seen['code:tester1'] && !save.pass.life;      // (nothing is drawn yet: main.js keeps the save)
     if (carded) for (const id of CARD_IDS) turnOn(save, now(), id);
     // what opened before there were presents for it: given without a word
-    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || turned || !told;
+    return takePresents(save, data, now(), random).length > 0 || opened || caught || closed || parted || dated || begun || carded || turned || graded || knows || !told;
   }
 
   /** Takes the stamina for a level; false (and nothing taken) when there is not enough. */
@@ -268,6 +278,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
       packet: packets, skill: skills, endless: level.endless ? 1 : 0,
     }, result.dishes);
     const to = hero.heroLevel(save).level;
+    learned(save);
     const opened = openShops(save, data, now()), places = opening(save), have = pagesOf(save, data), page = leaves && have > before ? { have, need: AMA.pages, came: have === AMA.pages } : null;
     return { page, xp: own.xp + (xp?.xp ?? 0), from, to, points: (to - from) * hero.POINTS_PER_LEVEL, tasks, chest, guest, opened, places, presents: [...found, ...takePresents(save, data, now(), random)] };
   }

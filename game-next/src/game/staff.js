@@ -188,6 +188,9 @@ export function legendPowers(save) {
  * above a 厨神, and that one so seldom that making him (MERGE: about 90 draws) is the shorter way. `odds`: percent by grade, D to S. `sure`: at the latest the so many-th
  * draw since the last one is a 厨神 (star), or clothes (look) in the place of a person. `most`: room in the house.
  */
+export const HIRE_FROM = 'hawker-25';
+/** Whether he can hire people and has the page 员工: from that level on (before there is a shop to mind they go out for 外卖 and on errands). */
+export const hireOpen = (save) => (save.stars[HIRE_FROM] ?? 0) > 0 || Object.keys(save.shops).length > 0 || save.settings.unlockAll === true;
 export const HIRE = { most: 99, coins: { price: 1, ticket: 'hire', odds: [62, 28, 10, 0, 0] }, gems: { gems: 300, ticket: 'hireTop', odds: [0, 55.5, 40, 4, 0.5], sure: { star: 30, look: 200 } } };
 const STAR = 4;
 /** How many draws for 钻石 are left until then: { star, look }. */

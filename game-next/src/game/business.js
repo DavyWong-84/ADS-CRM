@@ -7,6 +7,7 @@ import { roundsDone } from './growth.js';
 import { ROUNDS } from './balance.js';
 import { staffOf, seatsOf, staffNeeded, welcome, sendHome } from './staff.js';
 import { lookOfShop, fitShare, freshFit } from './fitout.js';
+import { helpOf } from './dishup.js';
 
 const HOUR = 3600000;
 export const SHOP_MAX = 20;
@@ -60,10 +61,10 @@ function costOf(id, level) {
 export function shopState(save, id, now) {
   const own = save.shops[id];
   if (!own) return null;
-  const level = Math.min(SHOP_MAX, Math.max(1, own.lv)), team = staffOf(save, id), fit = fitShare(save, id), hour = hourly(id, level, team.income + fit), hours = tillHours(level) + team.hours, more = incomeShare(save);
+  const level = Math.min(SHOP_MAX, Math.max(1, own.lv)), team = staffOf(save, id), fit = fitShare(save, id), good = helpOf(save).shop, hour = hourly(id, level, team.income + fit + good), hours = tillHours(level) + team.hours, more = incomeShare(save);
   const past = Math.min(hours, Math.max(0, now - own.at) / HOUR);
   const next = level === SHOP_MAX ? null : {
-    hour: hourly(id, level + 1, team.income + fit), hours: tillHours(level + 1) + team.hours, cost: costOf(id, level), hero: level * HERO_STEP, ready: heroLevel(save).level >= level * HERO_STEP,
+    hour: hourly(id, level + 1, team.income + fit + good), hours: tillHours(level + 1) + team.hours, cost: costOf(id, level), hero: level * HERO_STEP, ready: heroLevel(save).level >= level * HERO_STEP,
     staff: { need: staffNeeded(level + 1), have: team.ids.length, ok: team.ids.length >= staffNeeded(level + 1) }, seat: seatsOf(level + 1) > seatsOf(level),
   };
   return {

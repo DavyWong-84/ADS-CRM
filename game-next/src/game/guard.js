@@ -6,7 +6,8 @@
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
-import { SS_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, DISH_SHOWN } from '../upcoming.js';
+import { dishLevel, colourOf, hitShare, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
 import { whereabouts, addStock, STARS, starPlus, isHidden, recruit, PERKS } from './staff.js';
 import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, DELIVERY } from './delivery.js';
@@ -93,7 +94,15 @@ export function settlePosts(save, now) {
 /* ------------------------------------------------------------------ team */
 
 export const passed = (save) => save.guard.stage;
-export const nextStage = (save) => Math.min(GUARD.stages, save.guard.stage + 1);
+/** The level of the 头家 that opens a stage: with every level of his there is one more. */
+export const heroFor = (n) => Math.max(1, n - 1);
+/** What the stage after the last one won waits for: { stage, need: the level of the 头家 } or null. */
+export function waitsFor(save) {
+  const stage = Math.min(GUARD.stages, save.guard.stage + 1), need = heroFor(stage);
+  return stage > 1 && heroLevel(save).level < need ? { stage, need } : null;
+}
+/** The furthest stage he can play. */
+export const nextStage = (save) => Math.min(GUARD.stages, save.guard.stage + (waitsFor(save) ? 0 : 1));
 export const stageOpen = (save, n) => n >= 1 && n <= nextStage(save);
 export const starsAt = (save, n) => save.guard.stars[n] ?? 0;
 export const threeStars = (save) => Object.values(save.guard.stars).filter((stars) => stars === 3).length;
@@ -125,7 +134,7 @@ export const rageNow = (save, stage, now) => (stage === save.guard.stage + 1 ? r
 /** [{ by, open }]: ×1 and ×1.5 for everybody, ×2 with one of the cards, ×3 with both. */
 export const speedsOf = (save, now) => { const top = 1 + cardsHeld(save, now); return SPEEDS.map((by, i) => ({ by, open: i <= top })); };
 /** 信誉 at the start of a run, always as things are now. */
-export const repOf = (save, energy) => Math.round(REP.base + energy * REP.energy + REP.shop * Object.values(save.shops).reduce((sum, { lv }) => sum + lv, 0));
+export const repOf = (save, energy) => Math.round((REP.base + energy * REP.energy + REP.shop * Object.values(save.shops).reduce((sum, { lv }) => sum + lv, 0)) * (1 + helpOf(save).trust));
 /** Puts somebody on a place (null: whoever is best). Who stands on another place changes with the one who was here. */
 export function placeGuard(save, index, id) {
   const { list, places } = teamOf(save), own = save.guard, ids = list.map((one) => (one && !one.temp ? one.id : 0));
@@ -190,7 +199,7 @@ export function guardOpen(save, data) {
 }
 /** The dishes of a stage: those the player chose as long as he has them, and for the rest of the places those that are good against its orders. */
 export function menuOf(save, data, stage = nextStage(save)) {
-  const { attack, aid } = larder(save, data), trait = traitAt(stage), own = save.guard.menu, worth = (id) => (FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(FOOD[id].role) && bossOf(stage) ? 2 : 0) + gradeOf(save, data, id);
+  const { attack, aid } = larder(save, data), trait = traitAt(stage), own = save.guard.menu, worth = (id) => (FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(FOOD[id].role) && bossOf(stage) ? 2 : 0) + (DISH_SHOWN && DISH[id] ? (dishLevel(save, id) - 1) / 8 : gradeOf(save, data, id));
   const holds = (id) => ['hold', 'holds'].includes(FOOD[id].role), fill = (list, most) => { const taken = own.filter((id) => list.includes(id)).slice(0, most); return [...taken, ...list.filter((id) => !taken.includes(id)).map((id, i) => [worth(id) - i * 0.01, id]).sort((a, b) => b[0] - a[0]).map(([, id]) => id)].slice(0, most); };
   // where the orders run (SPRINT) one that holds them back is among them, unless the player has filled all places himself
   const first = fill(attack, GUARD.attack), help = stage >= SPRINT.from && own.filter((id) => first.includes(id)).length < GUARD.attack && !first.some(holds) && attack.filter(holds).sort((a, b) => worth(b) - worth(a))[0];
@@ -215,6 +224,13 @@ export function gradeOf(save, data, id) {
   return steps.length ? steps.reduce((sum, one) => sum + Math.min(2, save.kit.grades[one] ?? 0), 0) / steps.length : 0;
 }
 
+/** What its level gives a dish that fights, for createGuard: more attack; green: crits; blue: its cards come more often; purple: a light of its own; gold: a card for nothing as it comes on. */
+export function dishUp(save, id) {
+  if (!DISH_SHOWN || DISH[id]?.kind !== 'attack') return null;
+  const level = dishLevel(save, id), colour = colourOf(level);
+  return { hit: hitShare(level), crit: colour >= GREEN ? COLOUR.crit : 0, lure: colour >= BLUE ? COLOUR.lure : 1, shine: colour >= PURPLE ? colour : 0, gift: colour >= GOLD };
+}
+
 /** 辣椒佬 comes by himself: { stage, fry, best: [have, need], ready, came }. */
 export function comesState(save) {
   const own = save.guard, of = (have, need) => [Math.min(have, need), need], list = { stage: of(own.stage, COMES.stage), fry: of(own.fry, COMES.fry), best: of(own.best, COMES.best) };
@@ -235,7 +251,7 @@ function letIn(save, random) {
 export function setUp(save, data, stage, seed, now = 0) {
   const team = teamOf(save), prices = new Map(dishesFor(save, data).map(({ id, price }) => [id, price]));
   return {
-    stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? FOOD[id].price, grade: gradeOf(save, data, id) })),
+    stage, seed, menu: menuOf(save, data, stage).map((id) => ({ id, price: prices.get(id) ?? FOOD[id].price, grade: gradeOf(save, data, id), up: dishUp(save, id) })), help: helpOf(save),
     team: { sums: team.sums, good: team.good }, rep: team.rep, skills: takenSkills(save, stage).map(({ id, grade, more }) => ({ id, grade, more })), hero: save.hero.who, lead: leadNow(save) * (1 + rageNow(save, stage, now)),
   };
 }

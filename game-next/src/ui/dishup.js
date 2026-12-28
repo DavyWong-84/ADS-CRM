@@ -9,13 +9,14 @@ import { t } from '../lang/lang.js';
 const COIN = () => h('i', null, clay('coin'));
 
 /**
- * ctx as in kitchen.js; `the`: what the kitchen knows { learned(id): null | the level it comes with, priceOf(id): in its shop without its level }
+ * ctx as in kitchen.js; `the`: what the kitchen knows { from(id): the level it comes with, priceOf(id): in its shop without its level }
  */
 export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the) {
   const rules = plus.dishup, { KINDS, DISH, COLOURS, BRINGS, TOP, PER_COLOUR, TOGETHER } = rules;
   const ids = data.STAGE_ORDER.flatMap((stage) => data.STAGES[stage]?.recipes ?? []).filter((id) => DISH[id]);
   const nameOf = (id) => data.RECIPES[id].name, food = (id) => ingredientIcon(data, icons, id);
-  const known = (id) => !the.learned(id), info = (id) => rules.dishInfo(getSave(), id, data);
+  // one he has cooked through once has a level from then on
+  const known = (id) => !!getSave().kit.dishes?.[id], info = (id) => rules.dishInfo(getSave(), id, data);
   const ofKind = (kind) => ids.filter((id) => DISH[id].kind === kind).sort((a, b) => known(b) - known(a));
   const waiting = () => ids.some((id) => known(id) && info(id).ready);
   /** A dish on the stand of its colour. */
@@ -24,14 +25,14 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
   const price = (id, level) => rm(Math.round((the.priceOf(id) + data.RECIPES[id].price * rules.priceShare(level)) * 100) / 100);
 
   function tile(id, open) {
-    const at = info(id), from = the.learned(id), part = at.top ? 1 : at.needs.reduce((sum, { have, need }) => sum + Math.min(1, have / need), 0) / at.needs.length;
-    return h('button', { class: `nk-utile tk-on nt-g${at.colour}` + (from ? ' is-shut' : ''), type: 'button', 'data-dish': id, 'aria-label': from ? `${nameOf(id)} ${from}` : `${nameOf(id)} ${t`${at.level} 级`}`, onclick: () => (from ? (sfx('error'), toast(t`打到 ${from} 就学会${nameOf(id)}`)) : open(id)) },
+    const at = info(id), from = known(id) ? null : the.from(id), part = at.top ? 1 : at.needs.reduce((sum, { have, need }) => sum + Math.min(1, have / need), 0) / at.needs.length;
+    return h('button', { class: `nk-utile tk-on nt-g${at.colour}` + (from ? ' is-shut' : ''), type: 'button', 'data-dish': id, 'aria-label': from ? `${nameOf(id)} ${from}` : `${nameOf(id)} ${t`${at.level} 级`}`, onclick: () => (from ? (sfx('error'), toast(t`打赢 ${from} 就学会${nameOf(id)}`)) : open(id)) },
       plate(id, at.colour), h('b', null, nameOf(id)), from ? h('span', { class: 'nk-ufrom' }, glyph('lock'), from) : [h('span', { class: 'nk-ulv' }, t`${at.level} 级`), at.top ? null : progress(part, 1, 'is-thin ' + (at.ready ? 'is-green' : ''))],
       !from && at.ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
   }
   /** The page with all of a kind. */
   function list(kind, turn, open) {
-    const sum = rules.allLevels(getSave(), ids.filter(known)), next = (Math.floor(sum / TOGETHER.every) + 1) * TOGETHER.every, have = rules.togetherShare(sum);
+    const sum = rules.allLevels(getSave()), next = (Math.floor(sum / TOGETHER.every) + 1) * TOGETHER.every, have = rules.togetherShare(sum);
     return [
       h('nav', { class: 'nt-seg nk-ukinds' }, KINDS.map(({ id, name }) => h('button', { class: 'tk-on' + (id === kind ? ' is-on' : ''), type: 'button', 'aria-pressed': String(id === kind), onclick: () => id !== kind && turn(id) }, name, id !== kind && ofKind(id).some((one) => known(one) && info(one).ready) && h('i', { class: 'nt-dot' })))),
       h('div', { class: 'nk-ulist is-' + kind }, ofKind(kind).map((id) => tile(id, open))),

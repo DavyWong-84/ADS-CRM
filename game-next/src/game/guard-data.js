@@ -480,7 +480,7 @@ export const JOIN = { odds: 0.65, wait: 1, aid: 0.4 };
  * while they run a hit does only `soft` of its work. Whoever has been slowed, stunned, blinded or blown about, or was hit `hits` times, is out of breath: he walks, and every hit counts in full.
  * So a dish or a skill that holds them back is worth its place in the later stages, and a dish that does aims at them first.
  */
-export const SPRINT = { from: 15, share: [0.12, 0.6], until: 60, r: 14, by: 2, soft: 0.1, hits: 8 };
+export const SPRINT = { from: 11, share: [0.08, 0.6], until: 60, r: 14, by: 2, soft: 0.1, hits: 8 };
 /** 搭配: an order that is frozen, stunned, blinded or caught in a whirl takes so much more from every dish that does not hold them itself. */
 export const HOLDS = ['hold', 'holds'], TOGETHER = 2;
 export const runnersAt = (n) => (n < SPRINT.from ? 0 : SPRINT.share[0] + (SPRINT.share[1] - SPRINT.share[0]) * Math.min(1, (n - SPRINT.from) / (SPRINT.until - SPRINT.from)));

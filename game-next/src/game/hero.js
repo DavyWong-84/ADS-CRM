@@ -8,6 +8,7 @@ import { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM, PER10, DE
 import { LOOKS, LOOK_SLOTS, GEAR_MAX_LEVEL, GEAR_PIECES, GEAR_NEEDS } from './powers.js';
 import { staffPoints, legendPowers } from './staff.js';
 import { ownedDecor, venuesDone } from './growth.js';
+import { helpOf, bookShare } from './dishup.js';
 import { t } from '../lang/lang.js';
 
 export { MAX_LEVEL, POINTS_PER_LEVEL, ATTR_MAX, GEAR_MAX, DOUBLE_FROM } from './balance.js';
@@ -67,7 +68,7 @@ export function playXp({ stars = 0, first = false, endless = false, served = 0 }
 }
 
 /** The same as a player gets it: more with 鹤仙 in the house (staff.js LEGENDS). */
-export const levelXp = (save, run) => Math.round(playXp(run) * (1 + legendPowers(save).xp));
+export const levelXp = (save, run) => Math.round(playXp(run) * (1 + legendPowers(save).xp + helpOf(save).xp));
 
 /** Experience it takes from nothing to a level. */
 export const xpFor = (level) => XP_NEXT.slice(1, level).reduce((sum, xp) => sum + xp, 0);
@@ -167,8 +168,8 @@ export function wornLook(save, slot) {
   return LOOKS[chosen]?.slot === slot && ownsLook(save, chosen) ? chosen : lookOf(slot, gearKind(gearLevel(save, slot)).rarity);
 }
 
-/** The share of coins that come on top because of what the 头家 wears, e.g. 0.06. */
-export const incomeShare = (save) => Math.round((gearGives('outfit', gearLevel(save, 'outfit')).income + Object.keys(save.kit.fancy).reduce((sum, id) => sum + (LOOKS[id]?.income ?? 0), 0)) * 1000) / 1000;
+/** The share of coins that come on top because of what the 头家 wears, and because of all the levels of his dishes (dishup.js 菜谱总等级), e.g. 0.06. */
+export const incomeShare = (save) => Math.round((bookShare(save) + gearGives('outfit', gearLevel(save, 'outfit')).income + Object.keys(save.kit.fancy).reduce((sum, id) => sum + (LOOKS[id]?.income ?? 0), 0)) * 1000) / 1000;
 
 /**
  * A slot's gear and its next level:

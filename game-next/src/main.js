@@ -15,6 +15,7 @@ import { createArranger } from './arrange.js';
 import { LAYOUTS, layoutOf, layoutOpen } from './game/layouts.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
+import { tellAgain } from './ui/showme.js';
 import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
 import { fontsReady } from './art/kit.js';
@@ -66,7 +67,7 @@ const LEVELS = new Map();
 for (const [stageId, stageDef] of Object.entries(data.STAGES)) {
   stageDef.levels.forEach((level, index) => LEVELS.set(level.id, { stageId, stageDef, level, index }));
 }
-const BUILT_STAGES = data.STAGE_ORDER.filter((id) => data.STAGES[id]);
+const BUILT_STAGES = data.STAGE_ORDER.filter((id) => data.STAGES[id]), FIRST_LEVEL = data.STAGES[BUILT_STAGES[0]].levels[0].id;
 
 const bootBar = boot.querySelector('.boot__fill');
 const bootText = boot.querySelector('.boot__text');
@@ -304,6 +305,20 @@ const bookEndless = (result) => (G.entry.level.court ? plus.foodcourt.applyCourt
   : plus.collection.applyEndless(G.save, G.entry.stageId, result));
 
 // paidUses: extra skill uses that were paid for already
+// The pictures of a level: fetched as soon as it is likely to be played (its window is open, or it is the next one).
+function preparePictures(entry, powers = null) {
+  if (!entry) return Promise.resolve();
+  const { stageId, stageDef, level } = entry, guest = powers?.happening?.type;
+  return stage.prepare({ stageId, stageDef, level, data, wok: plus.collection.worn(G.save, 'wok'), types: [...(powers?.regulars?.people ?? []).map(({ type }) => type), ...(guest ? [guest] : [])], happening: !!powers?.happening });
+}
+
+// The kitchen's clock stands still until they are there, but no longer than this.
+const PICTURES_MS = 3000;
+function waitForPictures(ready) {
+  const wait = G.fetching = { until: performance.now() + PICTURES_MS };
+  ready.then(() => { if (G.fetching === wait) G.fetching = null; });
+}
+
 function startLevel(levelId, paidUses = {}) {
   if (levelId.endsWith('-endless')) addEndless();     // the menu of today, should midnight have passed
   const entry = LEVELS.get(levelId);
@@ -344,7 +359,8 @@ function startLevel(levelId, paidUses = {}) {
   audio.music(true, court ? COURT_TUNE : stageId);          // each venue has its own tune
   stage.showFront(false);
   G.stall = null;
-  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data), wok: plus.collection.worn(G.save, 'wok'), happening: !!powers?.happening });
+  waitForPictures(preparePictures(entry, powers));
+  stage.load({ stageId, stageDef, level, loadout, data, makeWok: chosenWok(), upgrades: shownUpgrades(stageId), greets: !!(powers && powers.greet), trayOrder: court ? plus.foodcourt.courtTrays(G.save, entry) : trayOrder(G.save, stageId, data), layout: layoutOf(G.save, stageId, data), wok: plus.collection.worn(G.save, 'wok') });
   app.classList.toggle('is-flat', !!stage.flat);
   stage.setView('play');
   G.mode = 'play';
@@ -455,10 +471,12 @@ function stillComes(levelId) {
 }
 
 const callbacks = {
+  prepare: (levelId) => { preparePictures(LEVELS.get(levelId)); },
   ...life.callbacks,
   chooseWho: (who) => {
     const res = life.callbacks.chooseWho(who);
-    if (res.ok) { audio.play('star'); toMenu('home'); }
+    // a new player cooks at once; the page of the house comes after the first level
+    if (res.ok) { audio.play('star'); if (Object.values(G.save.stars).some((n) => n > 0) || !callbacks.play(FIRST_LEVEL)) toMenu('home'); }
     return res;
   },
   play: (levelId, { arrange = false } = {}) => {
@@ -600,6 +618,7 @@ const callbacks = {
   // the guided first steps run again the next time their levels are played
   replayTutorial: () => {
     for (const key of Object.keys(G.save.seen)) if (key.startsWith('tut:')) delete G.save.seen[key];
+    tellAgain(G.save);
     store.save(G.save);
   },
   takeAma: (along) => { const res = plus.grandma.takeAma(G.save, data, along); if (res.ok) keep(null); return res; },
@@ -868,7 +887,8 @@ function frame(now) {
     const step = G.tutorial && G.tutorial.current;
     const frozen = step && (step.until === 'tap' || step.still === true);      // still: only one thing can be tapped
     G.sim.state.flags.noHelp = !!G.tutorial && !G.tutorial.done;              // 帮手 stays out of a lesson
-    simDt = frozen ? 0 : dt;
+    if (G.fetching && now > G.fetching.until) G.fetching = null;
+    simDt = frozen || G.fetching ? 0 : dt;
     if (simDt) G.sim.update(simDt);
     if (G.tutorial) G.tutorial.update(dt);
     for (const evt of G.sim.drainEvents()) handle(evt);

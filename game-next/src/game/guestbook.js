@@ -4,7 +4,7 @@
 //   save.daily.runs { 'hawker-5': 2 }      today: big levels won or swept, other levels swept
 import { today } from './daily.js';
 import { A_DAY, GEMS, dropsOf, cardsFor } from './boss.js';
-import { materialInfo, shardGift, keepGift } from './collection.js';
+import { wantedOf, shardGift, keepGift } from './collection.js';
 import { legendPowers } from './staff.js';
 
 export const wonOver = (save, levelId) => (save.kit.guests[levelId] ?? 0) > 0;
@@ -20,10 +20,10 @@ export function guestState(save, now, level) {
   return { won, best: (save.kit.guests[level.id] ?? 0) / 100, today: Math.min(A_DAY.boss, runs(save, now, level.id)), most: A_DAY.boss, left: won ? sweepsLeft(save, now, level) : Infinity };
 }
 
-/** `n` cards of the one of his ingredients that is furthest behind; skill shards when all of them are at the top. More with 土豪老板 in the house. */
+/** `n` cards of the one of his ingredients that is wanted most; skill shards when all of them are at the top. More with 土豪老板 in the house. */
 function leave(save, data, random, level, n) {
   const { cards: more, double } = legendPowers(save), cards = Math.max(n + more, n * double);
-  const behind = dropsOf(level, data).map((id) => ({ id, ...materialInfo(save, id) })).filter(({ need }) => need !== null).sort((a, b) => a.grade - b.grade || a.cards - b.cards)[0];
+  const behind = wantedOf(save, dropsOf(level, data), data);
   const gift = behind ? { kind: 'card', ingredient: behind.id, count: cards } : shardGift(save, data, random, cards);
   keepGift(save, gift);
   return gift;

@@ -70,8 +70,8 @@ export function recipesTaking(data, level, id) {
 
 /**
  * What a slot holding `contents` still needs to become a dish, or null when it cannot
- * become that dish any more. The "Adding" rule of game/types.js: base ingredients go in in
- * the recipe's order, extras anywhere after the first of them.
+ * become that dish any more. The "Adding" rule of game/types.js: everything goes in in the
+ * order of the card, extras after the recipe's own steps.
  * @param {string[]} contents     ingredient ids in the order they went in
  * @param {{id: string, extra: boolean}[]} ingredients  variantIngredients() of the dish
  * @param {boolean} [anyOrder]   阿嬷 is at the stove: any order will do
@@ -83,16 +83,8 @@ export function stillNeeded(contents, ingredients, anyOrder = false) {
     for (const id of contents) { const at = left.indexOf(id); if (at < 0) return null; left.splice(at, 1); }
     return left;
   }
-  const base = ingredients.filter((ing) => !ing.extra).map((ing) => ing.id);
-  const extras = ingredients.filter((ing) => ing.extra).map((ing) => ing.id);
-  let baseIn = 0;
-  for (const id of contents) {
-    if (base[baseIn] === id) { baseIn++; continue; }
-    const at = baseIn > 0 ? extras.indexOf(id) : -1;
-    if (at < 0) return null;
-    extras.splice(at, 1);
-  }
-  return base.slice(baseIn).concat(extras);
+  const ids = ingredients.map((ing) => ing.id);
+  return contents.length <= ids.length && contents.every((id, i) => ids[i] === id) ? ids.slice(contents.length) : null;
 }
 
 /**

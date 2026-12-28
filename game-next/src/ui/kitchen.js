@@ -130,6 +130,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     const stage = data.STAGES[stageOf(id)], first = stage.levels.findIndex(({ recipes }) => recipes.includes(id));
     return levelOpen(getSave(), !!getSettings().unlockAll, stage, first, data) ? null : numberOf(stage.levels[first].id);
   }
+  const fromLevel = (id) => { const stage = data.STAGES[stageOf(id)]; return numberOf(stage.levels[stage.levels.findIndex(({ recipes }) => recipes.includes(id))].id); };
   const order = (ids) => h('span', { class: 'nk-order' }, ids.map((id, i) => [i > 0 && h('i', { class: 'nt-then' }, '›'), h('i', null, food(id))]));
   const recipeRow = (id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open({ dish: id }) }, h('i', { class: 'nk-dish' }, dish(id)), h('div', { class: 'nt-text' }, h('b', null, dishName(id)), order(data.RECIPES[id].steps)), h('b', { class: 'nk-price' }, rm(priceOf(id))));
   function guests(save) {
@@ -167,7 +168,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   }
 
   /* -------------------------------------------------------------- 菜升级: the page 菜谱 when the dishes have levels */
-  const up = DISH_SHOWN ? createDishUp({ data, icons, on, plus, getSave, toast, sfx }, { learned, priceOf: (id) => data.RECIPES[id].price + priceBonus(data, getSave(), stageOf(id), id) }) : null;
+  const up = DISH_SHOWN ? createDishUp({ data, icons, on, plus, getSave, toast, sfx }, { from: fromLevel, priceOf: (id) => data.RECIPES[id].price + priceBonus(data, getSave(), stageOf(id), id) }) : null;
   const dishesPage = () => [up.list(kind, (next) => { kind = next; sfx('tap'); render(); }, (id) => open({ up: id })), null, up.about];
   const back = (id) => ({ close: () => open({ up: id }) });
   function upPage({ up: id, lit, how, from, turned }) {
@@ -185,7 +186,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   function render(params = null) {
     if (params && params !== asked) {
       asked = params;
-      tab = PAGES[params.tab] ? params.tab : tab;
+      tab = PAGES[params.tab] ? params.tab : params.tab === 'food' ? 'recipes' : tab;
       if (data.STAGES[params.stageId]) venue = params.stageId;
       only = params.dishes ?? null;
       midLevel = !!params.midLevel; away = !!params.away;

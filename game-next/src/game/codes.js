@@ -13,6 +13,7 @@
 //   3. a test in tools/simtest.cjs beside those of the first code
 import { giveReward, staminaState } from './daily.js';
 import { keepGift, openIngredients } from './collection.js';
+import { DISH_SHOWN } from '../upcoming.js';
 import { openShops } from './business.js';
 import { recruit, STAFF_NAMES } from './staff.js';
 import { heroLevel, addXp, xpFor, topLevel } from './hero.js';
@@ -25,7 +26,7 @@ import { SS_SHOWN } from '../upcoming.js';
  *   reward      a reward table of daily.js giveReward: gems, stamina (up to STAMINA.most), bag (福袋券) ...
  *   coins       coins as a plain number (`coins` of a reward table would be counted in lucky bags)
  *   everySkill  shards for each skill of the game, open or not
- *   everyCard   cards for each ingredient of the venues that are open
+ *   everyCard   cards for each ingredient of the venues that are open; manyCards: so many since the dishes have levels
  *   pieces      { slot: count } of powers.js LOOK_SLOTS
  *   stock       { material: count } of staff.js MATERIALS
  *   staff       [grade, perk, face] of each who comes to work (staff.js GRADES, PERKS); without a face they go round by turns
@@ -42,7 +43,7 @@ const CODES = [
     reward: { gems: 30000, stamina: 500 },
     coins: 1000000,
     everySkill: 23900,
-    everyCard: 40,
+    everyCard: 40, manyCards: 2000,
     pieces: { wok: 800, outfit: 800 },
     stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50, hammer: 60, scroll: 60, ...(SS_SHOWN && { token: 30, ember: 30 }) },
     staff: [
@@ -116,7 +117,7 @@ export function redeem(save, data, now, random, text) {
   if (code.cards) for (const id of CARD_IDS) turnOn(save, now, id);
   if (code.coins) keep({ kind: 'coins', amount: code.coins });
   if (code.everySkill) for (const skill of SKILL_ORDER) keep({ kind: 'shards', skill, count: code.everySkill });
-  if (code.everyCard) for (const ingredient of openIngredients(save, data)) keep({ kind: 'card', ingredient, count: code.everyCard });
+  if (code.everyCard) for (const ingredient of openIngredients(save, data)) keep({ kind: 'card', ingredient, count: DISH_SHOWN ? code.manyCards : code.everyCard });
   for (const [slot, count] of Object.entries(code.pieces ?? {})) keep({ kind: 'pieces', slot, count });
   for (const [id, count] of Object.entries(code.stock ?? {})) keep({ kind: 'stock', id, count });
   (code.staff ?? []).forEach(([grade, perk, own], turn) => { if (recruit(save, { grade, perk, face: own ?? turn % STAFF_NAMES.length })) result.gifts.push({ kind: 'staff', grade, count: 1 }); });

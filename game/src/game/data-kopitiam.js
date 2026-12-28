@@ -28,9 +28,9 @@ export const INGREDIENTS = {
 
 // burnText: what the game says when a dish is left on this station too long.
 export const STATIONS = {
-  grill: { name: '炭炉', heat: true, addTime: 0.4, doneWindow: 4.8, perfectWindow: 1.6, cleanTime: 0.7, cookVerb: '开烤', serveVerb: '上碟', burnText: '烤焦了！' },
-  pot: { name: '汤锅', heat: true, addTime: 0.45, doneWindow: 8, perfectWindow: 2.2, cleanTime: 0.9, cookVerb: '下锅', serveVerb: '起锅', burnText: '煮烂了！' },
-  bar: { name: '水吧', heat: false, addTime: 0.35, cleanTime: 0, cookVerb: '', serveVerb: '上桌' },
+  grill: { name: '炭炉', heat: true, addTime: 0.2, doneWindow: 4.8, perfectWindow: 1.6, cleanTime: 0.7, cookVerb: '开烤', serveVerb: '上碟', burnText: '烤焦了！' },
+  pot: { name: '汤锅', heat: true, addTime: 0.2, doneWindow: 8, perfectWindow: 2.2, cleanTime: 0.9, cookVerb: '下锅', serveVerb: '起锅', burnText: '煮烂了！' },
+  bar: { name: '水吧', heat: false, addTime: 0.2, cleanTime: 0, cookVerb: '', serveVerb: '上桌' },
 };
 
 export const RECIPES = {

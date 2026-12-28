@@ -16,6 +16,7 @@ import { portrait } from './namecard.js';
 import { t } from '../lang/lang.js';
 
 const OPENING_AFTER_MS = 450, OPENING_MS = 2600;
+const PICTURES_AFTER_MS = 1500;      // the pictures of the next level are fetched once the page itself is there
 const STEPS = 5, BEHIND = 2;             // of the road under the shop: how many stops, how many of them passed
 
 /** @param {object} ctx as for createMenus, with `dock` */
@@ -41,7 +42,7 @@ export function createHome(ctx) {
   /* --------------------------------------------------------------------- home */
   const { el, put, column } = page('nt-home'), fx = h('div', { class: 'nh-fx nt-stay' });
   el.append(fx);
-  let ticks = [], day = null, opening = 0;
+  let ticks = [], day = null, opening = 0, fetching = 0;
 
   // The road under the shop: what has been passed, where one stands, what comes. A tap leads onto the road itself: the one way to the levels.
   function road(level) {
@@ -133,8 +134,8 @@ export function createHome(ctx) {
       ], dock('home'));
     },
     next: nextLevel,
-    arrive() { opening = setTimeout(celebrate, OPENING_AFTER_MS); },
-    leave() { clearTimeout(opening); fx.replaceChildren(); },
+    arrive() { opening = setTimeout(celebrate, OPENING_AFTER_MS); fetching = setTimeout(() => { const level = nextLevel(); if (level) on.prepare?.(level.id); }, PICTURES_AFTER_MS); },
+    leave() { clearTimeout(opening); clearTimeout(fetching); fx.replaceChildren(); },
   };
   everySecond(el, () => {
     if (daily.dayOf(on.now()) !== day) { home.render(); return; }     // a new day has its own gift

@@ -1,8 +1,8 @@
 // 菜升级: every dish has a level of its own, 1 to 50, and with every ten a new colour. What it costs are the 食材卡
 // of its own ingredients (they come from the big guests, collection.js) and coins. A dish is of one of three kinds: it fights
 // in 外卖, it helps there, or it makes life in the shops easier. Takes the place of the three grades of the ingredients.
-//   save.kit.dishes { ckt: 12 }      a dish that is not in it is of level 1
-// Pure functions on the Save object, like collection.js.
+//   save.kit.dishes { ckt: 12 }      every dish he has learned (learn); one that is not in it is not known yet
+// Pure functions on the Save object, like collection.js. No content tables where it can do without: hero.js, guard.js and the shops ask here.
 import { t } from '../lang/lang.js';
 
 export const TOP = 50, PER_COLOUR = 10;
@@ -63,12 +63,49 @@ export function cardsFor(save, id, count, data) {
   for (const one of kinds) save.kit.cards[one] = (save.kit.cards[one] ?? 0) + each;
   return kinds.map((ingredient) => ({ kind: 'card', ingredient, count: each }));
 }
+/** What the colours are worth (BRINGS says it in words): for a dish that fights, and how much more an aid or a dish of the kitchen gives. */
+export const COLOUR = { crit: 0.03, lure: 1.35, hit: 0.05, aid: [1, 1.05, 1.1, 1.15, 1.25], life: [1, 1.05, 1.1, 1.1, 1.25], tip: 0.03 };
+export const GREEN = 1, BLUE = 2, PURPLE = 3, GOLD = 4;
 export const priceShare = (level) => (level - 1) * PRICE_STEP;
-export const hitShare = (level) => (level - 1) * HIT_STEP;
-/** What an aid or a dish of the kitchen gives at this level, as a share. */
-export const aidShare = (id, level) => (DISH[id].per ?? 0) * (DISH[id].per >= 0.01 ? level - 1 : level);
-export const allLevels = (save, ids) => ids.reduce((sum, id) => sum + dishLevel(save, id), 0);
+export const hitShare = (level) => (level - 1) * HIT_STEP + (colourOf(level) >= PURPLE ? COLOUR.hit : 0);
+/** What an aid or a dish of the kitchen gives at this level, as a share, with what its colour adds. */
+export const aidShare = (id, level) => (DISH[id].per ?? 0) * (DISH[id].per >= 0.01 ? level - 1 : level) * COLOUR[DISH[id].kind][colourOf(level)];
+/** 菜谱总等级: the levels of all he has learned. */
+export const allLevels = (save) => Object.keys(save.kit.dishes ?? {}).reduce((sum, id) => sum + (DISH[id] ? dishLevel(save, id) : 0), 0);
 export const togetherShare = (sum) => Math.floor(sum / TOGETHER.every) * TOGETHER.income;
+/** What it adds to every coin that comes in (hero.js incomeShare). */
+export const bookShare = (save) => togetherShare(allLevels(save));
+
+const NOTHING = { heal: 0, hit: 0, crit: 0, trust: 0, slow: 0, fog: 0, fast: 0, money: 0, wait: 0, tip: 0, shop: 0, xp: 0 };
+/** What the dishes he has learned give by themselves, all of them together: in 外卖 { heal, hit, crit, trust, slow, fog, fast, money }, in the shops { wait, tip, shop, xp }. */
+export function helpOf(save) {
+  const all = { ...NOTHING };
+  for (const id of Object.keys(save.kit.dishes ?? {})) {
+    const { kind, does } = DISH[id] ?? {}, level = dishLevel(save, id);
+    if (does) all[does] += aidShare(id, level);
+    if (kind === 'life' && colourOf(level) >= PURPLE) all.tip += COLOUR.tip;
+  }
+  return all;
+}
+/** Writes down what he has learned by now: from then on it has a level. True when there is something new. */
+export function learn(save, ids) {
+  const fresh = ids.filter((id) => DISH[id] && !save.kit.dishes?.[id]);
+  for (const id of fresh) (save.kit.dishes ??= {})[id] = 1;
+  return fresh.length > 0;
+}
+/** What the grades of the ingredients had cost comes back as cards: 上等 ten, 极品 forty. */
+export const PAID = [0, 10, 40];
+export function carryGrades(save) {
+  const had = Object.entries(save.kit.grades ?? {}).filter(([, grade]) => grade > 0);
+  for (const [id, grade] of had) save.kit.cards[id] = (save.kit.cards[id] ?? 0) + PAID[Math.min(2, grade)];
+  save.kit.grades = {};
+  return had.length > 0;
+}
+/** Of these ingredients the one he should get cards of: used by a dish that still grows, and the one he has fewest of. null: none of them is of use any more. */
+export function wantedCard(save, ids, data) {
+  const used = (one) => Object.keys(DISH).some((id) => data.RECIPES[id]?.steps.includes(one) && dishLevel(save, id) < TOP);
+  return ids.filter(used).sort((a, b) => (save.kit.cards[a] ?? 0) - (save.kit.cards[b] ?? 0))[0] ?? null;
+}
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`;
 /** What it does, in words: [where it counts, what grows, how much at this level]. */

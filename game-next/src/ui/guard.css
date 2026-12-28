@@ -172,3 +172,7 @@
 .gd-list small.is-crit { color: #B4631A; }
 /* a skill that opens after a big boss */
 .gd-skills > .is-shut { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--n-bg2); box-shadow: none; color: #8B7B66; } .gd-skills > .is-shut > i { flex: none; display: inline-flex; width: 15px; height: 15px; } .gd-skills > .is-shut > i > * { width: 100%; height: 100%; } .gd-skills > .is-shut > small { font: 600 11.5px/15px var(--n-font); color: inherit; }
+/* 菜升级: the level of a dish on its picture, in its colour */
+.gd-dish__pic { position: relative; } .gd-lv { flex: none; padding: 0 6px; border-radius: 8px; background: var(--g); color: #fff; font: 700 10px/15px var(--n-font); white-space: nowrap; }
+.gd-dish__pic > .gd-lv { position: absolute; left: 50%; bottom: -3px; max-width: none; transform: translateX(-50%); box-shadow: 0 0 0 1.5px #fff; } .gd-dish.has-lv { box-shadow: inset 0 0 0 1.5px var(--g), 0 1px 0 #EADFCB, 0 2px 8px rgba(120, 85, 40, .07); }
+.gd-wait { position: absolute; right: 10px; top: 50%; margin-top: 26px; padding: 0 9px 0 7px; border-radius: 12px; background: rgba(29, 21, 64, .78); color: #FFE7A8; font: 700 11.5px/24px var(--n-font); display: flex; align-items: center; gap: 4px; white-space: nowrap; } .gd-wait .tk-glyph { width: 12px; height: 12px; }
