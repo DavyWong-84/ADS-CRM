@@ -127,7 +127,7 @@ async function buildScreens() {
 // kept: what the previous version of this page handed over when it was replaced while open
 async function start(kept) {
   const names = Object.values(data.RECIPES).map((r) => r.name).join('');     // for the menu boards, before they are translated
-  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings, { FESTS: plus.fests.FESTS, LOOK_NAMES: plus.fitout.LOOK_NAMES, FIT_STEPS: plus.fitout.FIT_STEPS });
+  localizeTables(data, { DECOR_NAMES, VERSION_NAMES }, plus.powers, plus.hero, plus.daily, plus.rounds, plus.coming, plus.staff, plus.gems, { LAYOUTS, COURT: plus.foodcourt.COURT }, plus.guardData, plus.boss, plus.happenings, { FESTS: plus.fests.FESTS, LOOK_NAMES: plus.fitout.LOOK_NAMES, FIT_STEPS: plus.fitout.FIT_STEPS }, { COLOURS: plus.dishup.COLOURS, KINDS: plus.dishup.KINDS });
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
@@ -610,6 +610,8 @@ const callbacks = {
   // (the sheets play the sound of these two themselves)
   upgradeSkill: (id) => { const res = plus.collection.upgradeSkill(G.save, id); if (res.ok) keep(null); return res; },
   craft: (id) => { const res = plus.collection.craft(G.save, id); if (res.ok) keep(null); return res; },
+  raiseDish: (id) => { const res = plus.dishup.raiseDish(G.save, id, data); if (res.ok) keep(null); return res; },
+  raiseMany: (id) => { const res = plus.dishup.raiseMany(G.save, id, data); if (res.ok) keep(null); return res; },
   craftAll: () => { const done = plus.collection.craftAll(G.save, data); if (done.length) keep(null); return done; },
   upgradeAll: () => { const done = plus.collection.upgradeAll(G.save, data); if (done.length) keep(null); return done; },
   wear: (id) => {

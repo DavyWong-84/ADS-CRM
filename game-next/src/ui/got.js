@@ -10,6 +10,7 @@ import { pieceIcon, stockIcon, staffIcon, sweepIcon } from './lifeicons.js';
 import { TRIAL_CARD } from '../game/cards.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { ticketIcon } from './guard.js';
+import { clearIcon } from './loginsheet.js';
 import { lookPicture } from './heropanel.js';
 import { t } from '../lang/lang.js';
 
@@ -33,6 +34,8 @@ export function giftTile(data, icons, gift) {
     case 'stock': return [giftIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
     case 'sweeps': return [sweepIcon(), `×${gift.count}`, t('扫荡卡')];
     case 'ticket': return [ticketIcon(), `×${gift.count}`, t('外卖券')];
+    case 'clear': return [clearIcon(), t`${gift.count} 天`, t('免广告卡')];
+    case 'month': return [clay('pass'), t`${gift.count} 天`, t('月卡')];
     case 'trial': return [clay('pass'), `×${gift.count}`, t`VIP ${TRIAL_CARD.hours} 小时卡`];
     default: return [clay('gift'), gift.text ?? '', gift.name ?? ''];
   }

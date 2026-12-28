@@ -30,7 +30,9 @@ const onTile = (reward) => { const all = rewardParts(reward), gem = reward.gems 
 const inWords = (reward) => rewardParts(reward).map(([, much, name]) => `${name} ${much}`).join(t('、'));
 
 /** @param {object} ctx  see createMenus (menus.js) */
-export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo }) {
+export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo, adKey }) {
+  // the button that costs something and the one for an advertisement, side by side
+  const acts = (one, place) => { const ad = adKey(place); return ad ? h('div', { class: 'nt-acts' }, one, ad) : one; };
   const rules = plus.daily, { STAMINA, GIFTS, WEEK_CHESTS } = rules;
   const staminaNow = () => rules.staminaState(getSave(), data, on.now());
   const staminaPill = () => { const at = staminaNow(), pillEl = pill('drum', String(at.have), { label: t`体力 ${at.have}`, go: () => show('stamina') }); return pillEl; };
@@ -104,7 +106,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     const from = stageOfLevel(data, rules.DAILY_FROM), waiting = takers().length;
     put([
       top(t('领奖'), { back: closeSheet, about, right: [staminaPill(), save.gems > 0 || open ? gemPill(save, show) : null] }),
-      h('div', { class: 'nt-body' }, days(), heading(t('任务'), open && left),
+      h('div', { class: 'nt-body' }, !rules.loginRuns(save) && days(), heading(t('任务'), open && left),
         open ? [points(state), h('div', { class: 'ny-tasks' }, state.tasks.map(task))] : h('p', { class: 'nt-card nt-none' }, glyph('lock'), ' ', t`第 ${levelNumber(data, from.stageId, from.index)} 关开始有任务`)),
       waiting > 0 && h('div', { class: 'nt-foot' }, main(t('全部领取'), takeAll)),
     ], dock(null), got && gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }));
@@ -123,12 +125,12 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   let needed = false;
   function snackRow() {
     const left = rules.snacksLeft(getSave(), on.now()), { gives, gems } = STAMINA.snack, name = t('吃点心');
-    if (left <= 0) return row(clay('court'), name, t('今天吃饱了，明天再来'), null, 'is-over');
-    return row(clay('court'), name, leftToday(`+${gives}`, left), gemPrice(name, gems, getSave().gems < gems, (button) => {
+    if (left <= 0) return row(clay('court'), name, t('今天吃饱了，明天再来'), acts(null, 'stamina'), adKey('stamina') ? '' : 'is-over');
+    return row(clay('court'), name, leftToday(`+${gives}`, left), acts(gemPrice(name, gems, getSave().gems < gems, (button) => {
       const res = on.buySnack();
       if (res.ok) { sfx('buy'); sparks(over.el, over.el.querySelector('.ny-have'), undefined, 1); return; }
       sfx('error'); shake(button); toast(refused(res));
-    }));
+    }), 'stamina'));
   }
   // not before the player has seen 钻石 (the rule of the pill at the top of the home page)
   const buys = () => getSave().gems > 0 || rules.dailyOpen(getSave(), data);
@@ -144,7 +146,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     say(state);
     over.put([], null, win(needed && !enough ? t('体力不够开档') : t('体力'), closeSheet, [
       h('div', { class: 'ny-have' }, pic('drum', null), h('div', null, h('p', null, have, h('small', null, `/${state.max}`), next), bar)),
-      buys() && h('ul', { class: 'nt-card nt-rows' }, snackRow())], { wide: 300, foot: needed && enough && btn(t('够了，回去开档！'), { kind: 'red', cls: 'is-big', go: closeSheet }) }));
+      buys() && h('ul', { class: 'nt-card nt-rows' }, snackRow())], { wide: adKey('stamina') ? 344 : 300, foot: needed && enough && btn(t('够了，回去开档！'), { kind: 'red', cls: 'is-big', go: closeSheet }) }));
     everySecond(have, tick);
   }
   /** need: a level could not be started for lack of stamina */
@@ -165,20 +167,20 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   // 换金币: a few times a day for nothing, then for 钻石 (gems.js SWAP)
   function swapRow(save) {
     const { coins, free, more, gems: cost, short } = plus.gems.swapState(save, on.now()), left = free || more, name = t('换金币');
-    if (!left) return row(clay('cash'), name, t('今天换完了，明天再来'), null, 'is-over');
+    if (!left) return row(clay('cash'), name, t('今天换完了，明天再来'), acts(null, 'coins'), adKey('coins') ? '' : 'is-over');
     const act = (button) => { const res = on.swapCoins(); if (res.ok) { sfx('coin'); toast(t`金币 +${big(res.coins)}`); return; } sfx('error'); if (button) shake(button); toast(refused(res)); };
-    return row(clay('cash'), name, leftToday(`+${big(coins)}`, left), free ? btn(t('免费'), { kind: 'red', go: () => act(null) }) : gemPrice(name, cost, short, act));
+    return row(clay('cash'), name, leftToday(`+${big(coins)}`, left), free ? btn(t('免费'), { kind: 'red', go: () => act(null) }) : acts(gemPrice(name, cost, short, act), 'coins'));
   }
   // 外卖券: two a day, for whoever has the 外卖 (delivery.js ticketShop)
   function ticketRow(save) {
     if (!plus.guard.guardOpen(save, data).open) return null;
     const { gems: cost, left, short } = plus.delivery.ticketShop(save, on.now()), name = t('外卖券');
-    if (!left) return row(ticketIcon(), name, t('今天买完了，明天再来'), null, 'is-over');
-    return row(ticketIcon(), name, leftToday('+1', left), gemPrice(name, cost, short, (button) => {
+    if (!left) return row(ticketIcon(), name, t('今天买完了，明天再来'), acts(null, 'ticket'), adKey('ticket') ? '' : 'is-over');
+    return row(ticketIcon(), name, leftToday('+1', left), acts(gemPrice(name, cost, short, (button) => {
       const res = on.buyTicket();
       if (res.ok) { sfx('buy'); toast(t`外卖券 +${1}`); return; }
       sfx('error'); shake(button); toast(refused(res));
-    }));
+    }), 'ticket'));
   }
   const gems = {
     el: shelf.el,

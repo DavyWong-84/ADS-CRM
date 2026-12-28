@@ -12,7 +12,7 @@ import { giveReward, rewardOf, dayOf } from './daily.js';
 import { keepGift } from './collection.js';
 import { addStock, stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
 import { ownsLook } from './hero.js';
-import { SS_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, RICH_SHOWN } from '../upcoming.js';
 
 const DAY = 86400000;
 /** days: an event; first: the day of the player the first one begins on; soon: so many days before it is announced. */
@@ -46,9 +46,9 @@ export const FESTS = [
 export const STAGES = [[45, 90, 135, 210, 300], [345, 390, 435, 510, 600], [675, 750, 825, 950, 1100], [1220, 1340, 1460, 1660, 1900], [2065, 2230, 2395, 2670, 3000]];
 // ... and what else it gives, whatever the event: coins as in daily.js (by the price of a draw), and one of stamina, 外卖券 (ticket), 钻石
 const COINS = [[1, 1, 1, 2, 3], [1, 1, 2, 2, 4], [2, 2, 2, 3, 5], [2, 2, 3, 4, 6], [3, 3, 4, 5, 8]];
-const THIRD = [[20, 1, 20, 1, 100], [20, 1, 20, 2, 150], [30, 1, 30, 2, 200], [30, 2, 30, 2, 300], [40, 2, 40, 3, 500]].map((round) => round.map((n, i) => ({ [['stamina', 'ticket', 'stamina', 'ticket', 'gems'][i]]: n })));
+const THIRD = (RICH_SHOWN ? [[100, 2, 100, 3, 100], [100, 3, 100, 3, 150], [120, 3, 120, 4, 200], [120, 4, 120, 5, 300], [150, 5, 150, 6, 500]] : [[20, 1, 20, 1, 100], [20, 1, 20, 2, 150], [30, 1, 30, 2, 200], [30, 2, 30, 2, 300], [40, 2, 40, 3, 500]]).map((round) => round.map((n, i) => ({ [['stamina', 'ticket', 'stamina', 'ticket', 'gems'][i]]: n })));
 /** A finished round, whatever the event: 福袋券. */
-export const BAGS = [5, 6, 8, 10, 12];
+export const BAGS = RICH_SHOWN ? [10, 10, 12, 15, 20] : [5, 6, 8, 10, 12];
 /** The grades of staff.js GRADES that can be chosen, and the one that comes by lot. */
 export const PICKS = { A: 3, S: 4 };
 export const PER_ROUND = 5, ROUNDS = STAGES.length;

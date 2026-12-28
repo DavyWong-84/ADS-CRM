@@ -7,7 +7,7 @@
 //   save.week    { id: '2026-12-21', points: 340, chests: [true] }      id: the Monday of the week
 //   save.opening { taken: 3, day: '2026-12-26' }      the fourteen days of free bags: how many were taken, the day of the last
 import { heroEffects, addXp, gearLevel } from './hero.js';
-import { FESTS_SHOWN } from '../upcoming.js';
+import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN } from '../upcoming.js';
 import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
 import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
@@ -92,19 +92,24 @@ export function today(save, now) {
 
 // 福袋券 come from the events (fests.js); before there are any, from these gifts. In their place: pieces of the wok or the clothes, whichever lies behind.
 const bagsOr = (n) => (FESTS_SHOWN ? { gear: 1 + 2 * n } : { bag: n });
+/** 体力 is never given in small numbers. */
+const rich = (much, before) => (RICH_SHOWN ? much : before);
 // Seven days in a row, then from the start. A day that was missed is not lost: the next gift waits.
 export const GIFTS = [
-  { stamina: 30 },
-  { stamina: 30, coins: 1 },           // coins: in lucky bags, so that they keep their worth
-  { stamina: 30, shards: 2 },
-  { stamina: 40, coins: 2 },
-  { stamina: 40, shards: 3 },
-  { stamina: 40, coins: 3 },
-  { stamina: 60, ...bagsOr(1), gems: 100 },
+  { stamina: rich(60, 30) },
+  { stamina: rich(60, 30), coins: 1 },           // coins: in lucky bags, so that they keep their worth
+  { stamina: rich(60, 30), shards: 2 },
+  { stamina: rich(80, 40), coins: 2 },
+  { stamina: rich(80, 40), shards: 3 },
+  { stamina: rich(80, 40), coins: 3 },
+  { stamina: rich(100, 60), ...bagsOr(1), gems: 100 },
 ];
 
 /** { day: 0..6, ready }: the gift that comes next, and whether it can be taken today. */
-export const giftState = (save, now) => ({ day: save.gifts % GIFTS.length, ready: !today(save, now).gift });
+export const giftState = (save, now) => ({ day: save.gifts % GIFTS.length, ready: !loginRuns(save) && !today(save, now).gift });
+/** 登录送礼 (login.js) comes first, for fourteen days; then this one. */
+export const LOGIN_DAYS = 14;
+export const loginRuns = (save) => LOGIN_SHOWN && save.login.taken < LOGIN_DAYS;
 
 export function takeGift(save, data, now, random) {
   const { day, ready } = giftState(save, now);
@@ -165,14 +170,14 @@ export const TASKS = [
 ];
 // 钻石 are given a hundred at a time or more, wherever it is; a hundred of them every day, for six of the twelve tasks.
 export const CHESTS = [
-  { at: 30, stamina: 20 },
+  { at: 30, stamina: rich(60, 20) },
   { at: 60, shards: 2, gems: 100 },
-  { at: 80, stamina: 30 },
+  { at: 80, stamina: rich(60, 30) },
   { at: 100, draws: 1 },
 ];
 // The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day. Five hundred 钻石 a week.
 export const WEEK_CHESTS = [
-  { at: 100, stamina: 30, gems: 100 },
+  { at: 100, stamina: rich(100, 30), gems: 100 },
   { at: 200, shards: 4, gems: 100 },
   { at: 300, ...bagsOr(2), gems: 100 },
   { at: 450, shards: 6, gems: 100 },

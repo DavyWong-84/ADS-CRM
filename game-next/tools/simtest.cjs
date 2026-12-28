@@ -1188,7 +1188,7 @@ const EMPTY_LIFE = {
   decor: {},
   hero: { who: null, xp: 0, spent: {}, talent: 1, face: null }, stamina: { have: null, at: 0 }, daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} }, mail: { day: '', at: 0, over: 0, box: [] },
   gifts: 0, shops: {}, ever: { counts: {}, dishes: {} }, skip: 0, road: 90, pace: 2, ahead: 0,
-  since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+  since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0, clear: 0 }, login: { taken: 0, day: '', cards: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
   stock: {}, staff: { next: 1, list: [], posts: {}, jobs: [], day: '', done: [], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },
   fest: { from: '', n: 0, points: 0, stages: 0, rounds: 0, score: 0, picks: { A: 0, S: 0 }, lot: 0, lap: 0, bought: {} },
 };
@@ -1202,7 +1202,7 @@ function saveTests() {
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
       v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, seen: {}, trays: {}, layouts: {}, opened: [],
-      kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+      kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, dishes: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       ...EMPTY_LIFE,
     });
     assert.notEqual(saves.defaultSave().stars, saves.defaultSave().stars, 'every call gives a fresh object');
@@ -1276,10 +1276,10 @@ function saveTests() {
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
       settings: { sfx: true, music: false, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, pace: 1, ahead: 0, decor: {}, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
-      kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+      kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, dishes: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1, face: null }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0, runs: {} }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
       gifts: 3, fest: EMPTY_LIFE.fest, shops: { hawker: { lv: 2, at: 5, fit: { lv: 0, in: {}, look: null } } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,
-      since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
+      since: '', delivery: { tickets: 0, day: '' }, guard: { stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} }, gems: 0, week: { id: '', points: 0, chests: [] }, opening: { taken: 0, day: '' }, sheets: [], court: { best: 0, paid: 0, menu: [], day: '' }, pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0, clear: 0 }, login: { taken: 0, day: '', cards: 0 }, sweeps: 0, starter: { taken: 0, since: 0 },
       stock: { brick: 4 }, staff: { next: 6, list: [{ id: 1, grade: 2, perk: 'buyer', face: 3, attr: 'charm' }, { id: 5, grade: 0, perk: 'runner', face: 0, attr: 'craft' }], posts: { hawker: [1] }, jobs: [{ task: 'yard', who: 5, until: 99 }], day: '2026-01-02', done: ['yard'], sent: { day: '', week: '' }, met: [], drawn: { star: 0, look: 0 } },
     });
   });

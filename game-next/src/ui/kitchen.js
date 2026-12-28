@@ -10,6 +10,8 @@ import { upgradesOn, cheapestSteps } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { BOSSES, sourcesOf } from '../game/boss.js';
 import { bossPic } from './bosspic.js';
+import { createDishUp } from './dishup.js';
+import { DISH_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`, whole = (share) => `${Math.round(share * 100)}%`;
@@ -39,7 +41,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const food = (id) => ingredientIcon(data, icons, id), dish = (id) => dishIcon(data, icons, plainDish(id)), dishName = (id) => data.RECIPES[id].name;
   const access = (id) => stageAccess(data, getSave(), !!getSettings().unlockAll, id), numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
 
-  let tab = 'tools', venue = null, over = null, asked = null, only = null, midLevel = false, away = false;      // over: { food } | { dish } | { better: id, grade, gain } | { many: done } | { guest }
+  let kind = 'attack', tab = 'tools', venue = null, over = null, asked = null, only = null, midLevel = false, away = false;      // over: { food } | { dish } | { better: id, grade, gain } | { many: done } | { guest }
   const open = (next) => { over = next; sfx('tap'); render(); }, close = () => { over = null; render(); };
   const turn = (next) => { tab = next; over = null; sfx('tap'); render(); el.querySelector('.nt-body').scrollTop = 0; };
   const placeOf = () => (venue && access(venue).open ? venue : stageIds.filter((id) => access(id).open).at(-1) ?? stageIds[0]);
@@ -146,9 +148,9 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
       null, () => [h('p', null, t('从左到右照顺序下料，带「+」的是客人加的料。')), collection.regularsOpen(getSave(), data) && h('p', null, REGULARS.line)],
     ];
   }
-  function dishWindow(id) {
+  function dishWindow(id, shut = close) {
     const recipe = data.RECIPES[id], station = data.STATIONS[recipe.station], asks = Object.values(recipe.mods), fans = Object.values(REGULARS.people).filter(({ likes }) => likes.includes(id));
-    return win(null, close, [
+    return win(null, shut, [
       h('div', { class: 'np-win' }, h('i', { class: 'nk-plate' }, dish(id)), h('div', null, h('h2', null, recipe.name), h('p', null, h('b', { class: 'nk-price' }, rm(priceOf(id)))), h('small', null, station.name, station.heat ? ` · ${t`${recipe.cook.toFixed(1)} 秒`}` : ''))),
       h('ol', { class: 'nt-card nk-steps' }, recipe.steps.map((one, i) => h('li', null, h('u', null, String(i + 1)), h('i', null, food(one)), h('b', null, ingredientName(data, one))))),
       asks.length > 0 && [h('h3', { class: 'ns-where' }, t('客人有时会说')), h('ul', { class: 'nk-asks' }, asks.map((mod) => h('li', null, h('span', { class: 'nt-tag ' + (mod.add ? 'is-green' : 'is-red') }, mod.label), h('i', null, food(mod.add ?? mod.skip)), h('span', null, mod.add ? t`多放${ingredientName(data, mod.add)}` : t`不放${ingredientName(data, mod.skip)}`), mod.price > 0 && h('b', { class: 'nt-up' }, `+${rm(mod.price)}`))))],
@@ -164,8 +166,21 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     ]);
   }
 
+  /* -------------------------------------------------------------- 菜升级: the page 菜谱 when the dishes have levels */
+  const up = DISH_SHOWN ? createDishUp({ data, icons, on, plus, getSave, toast, sfx }, { learned, priceOf: (id) => data.RECIPES[id].price + priceBonus(data, getSave(), stageOf(id), id) }) : null;
+  const dishesPage = () => [up.list(kind, (next) => { kind = next; sfx('tap'); render(); }, (id) => open({ up: id })), null, up.about];
+  const back = (id) => ({ close: () => open({ up: id }) });
+  function upPage({ up: id, lit, how, from, turned }) {
+    const page = up.one(id, { back: close, open: (next) => open({ up: next }), how: () => open({ up: id, how: true }), from: (what) => open({ up: id, from: what }), lit,
+      again: (res) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); } });
+    if (how) page.append(dishWindow(id, back(id).close));
+    if (from) page.append(win(null, back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('div', null, h('h2', null, ingredientName(data, from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`))), h('h3', { class: 'ns-where' }, t('谁会留下')), sources(from)]));
+    if (turned) page.append(up.turned(id, turned, back(id).close));
+    return page;
+  }
+
   /* -------------------------------------------------------------- drawing */
-  const PAGES = { tools: toolsPage, food: foodPage, recipes: recipesPage };
+  const PAGES = { tools: toolsPage, ...(up ? {} : { food: foodPage }), recipes: (save) => (up && !only ? dishesPage() : recipesPage(save)) };
   // `stageId`: this shop's; `dishes`: only these, as sold in 美食中心; `midLevel`: from a break; `away`: not from the home page
   function render(params = null) {
     if (params && params !== asked) {
@@ -178,12 +193,12 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
       if (only) tab = 'recipes';
     }
     const save = getSave(), [inside, button, about] = PAGES[tab](save);
-    const ready = crafting(save) && collection.openIngredients(save, data).some((id) => collection.materialInfo(save, id).ready);
+    const ready = up ? up.waiting() : crafting(save) && collection.openIngredients(save, data).some((id) => collection.materialInfo(save, id).ready);
     put([
       top(only ? t('菜谱') : t('厨房'), { back: away || midLevel || only ? closeSheet : null, about: () => about(), right: !only && coinPill(save) }),
-      !only && seg([{ id: 'tools', name: t('厨具') }, { id: 'food', name: t('食材'), dot: ready && t('有食材可以合成') }, { id: 'recipes', name: t('菜谱') }], tab, turn),
+      !only && seg([{ id: 'tools', name: t('厨具') }, ...(up ? [] : [{ id: 'food', name: t('食材'), dot: ready && t('有食材可以合成') }]), { id: 'recipes', name: t('菜谱'), dot: up && ready && t('有菜可以升级') }], tab, turn),
       h('div', { class: 'nt-body is-' + tab }, inside), button && h('div', { class: 'nt-foot' }, button),
-    ], away || midLevel || only ? null : dock('kitchen'), over && (over.food ? foodWindow(over.food) : over.dish ? dishWindow(over.dish) : over.better ? bornWindow(over) : over.many ? manyWindow(over) : guestWindow(over.guest)));
+    ], away || midLevel || only ? null : dock('kitchen'), over && (over.up ? upPage(over) : over.food ? foodWindow(over.food) : over.dish ? dishWindow(over.dish) : over.better ? bornWindow(over) : over.many ? manyWindow(over) : guestWindow(over.guest)));
     icons.release?.();
   }
   return { kitchen: { el, render, closed() { over = null; asked = null; only = null; away = midLevel = false; } } };

@@ -18,6 +18,15 @@ const TAB_ICON = { hire: 'hire', skill: 'shardticket', build: 'm_brick', [SHOP]:
 /** 5 天 3 小时, 3 小时 20 分 */
 export const daysText = (seconds) => (seconds >= DAY ? t`${Math.floor(seconds / DAY)} 天 ${Math.floor((seconds % DAY) / 3600)} 小时` : t`${Math.floor(seconds / 3600)} 小时 ${Math.floor((seconds % 3600) / 60)} 分`);
 
+/** The window for one of the staff of his choice: any of the twelve, of that grade. */
+export function pickStaff({ plus, getSave, letter, wanted, want, close, choose }) {
+  const { STAFF_NAMES, legendOf, staffName } = plus.staff, grade = plus.fests.PICKS[letter];
+  return win(t`选一位 ${letter} 级员工`, close, h('div', { class: 'nf-people' }, STAFF_NAMES.map((_, i) => {
+    const one = { grade, face: i }, have = getSave().staff.list.filter((mine) => mine.grade === grade && mine.face === i).length;
+    return h('button', { class: 'tk-on' + (wanted === i ? ' is-on' : ''), type: 'button', 'aria-pressed': String(wanted === i), onclick: () => want(i) }, face(one, { size: 52, count: have > 1 ? have : 0 }), h('b', null, staffName(one)), h('small', null, have ? t('已有') : legendOf(one)?.title ?? ''));
+  })), { wide: 356, cls: 'nf-pick', foot: btn(t('就选这位'), { kind: 'red', cls: 'is-big', off: wanted === null, go: choose }) });
+}
+
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createFest({ data, icons, plus, on, getSave, closeSheet, toast, sfx }) {
   const { FESTS, FEST, STAGES, PER_ROUND, ROUNDS, PICKS, LUCK, BAGS, festState, stageGives, roundGives, giftsIn, savedFor, scoreShop, shift } = plus.fests, { STAFF_NAMES, GRADES, legendOf, staffName } = plus.staff;
@@ -68,11 +77,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, toast, 
     sfx('error');
     toast(res.reason === 'limit' ? t('这一轮换完了') : res.reason === 'full' ? t('员工住满了，先去合成') : t`还差 ${res.missing} 分`);
   }
-  /** Any of the twelve, of that grade. */
-  const pickWindow = () => win(t`选一位 ${picking} 级员工`, () => { picking = null; wanted = null; draw(); }, h('div', { class: 'nf-people' }, STAFF_NAMES.map((_, i) => {
-    const one = { grade: PICKS[picking], face: i }, have = getSave().staff.list.filter((mine) => mine.grade === one.grade && mine.face === i).length;
-    return h('button', { class: 'tk-on' + (wanted === i ? ' is-on' : ''), type: 'button', 'aria-pressed': String(wanted === i), onclick: () => { wanted = i; sfx('tap'); draw(); } }, face(one, { size: 52, count: have > 1 ? have : 0 }), h('b', null, staffName(one)), h('small', null, have ? t('已有') : legendOf(one)?.title ?? ''));
-  })), { wide: 356, cls: 'nf-pick', foot: btn(t('就选这位'), { kind: 'red', cls: 'is-big', off: wanted === null, go: choose }) });
+  const pickWindow = () => pickStaff({ plus, getSave, letter: picking, wanted, want: (i) => { wanted = i; sfx('tap'); draw(); }, close: () => { picking = null; wanted = null; draw(); }, choose });
 
   /* ------------------------------------------------------------------ the page */
   const tabs = (state, now) => h('nav', { class: 'nf-tabs' }, [...FESTS.map(({ id, name }, i) => {

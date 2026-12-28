@@ -36,6 +36,15 @@
 .nt-back::after { content: ''; position: absolute; inset: -8px -6px -12px -12px; border-radius: 12px; } .nt-back .tk-icon { width: 1em; height: 1em; }
 .nt-in > .nt-back { left: 12px; }
 .nt-foot.is-bare { min-height: 66px; }
+/* thick keys, all from one picture: back, cross, home, pause, left, right (upcoming.js KEYS_SHOWN) */
+.has-keys .nt-back { width: 54px; height: 54px; left: calc(max(0px, 50% - 230px) + 9px); bottom: calc(var(--tk-safe-b) + 8px); }
+.has-keys .nt-in > .nt-back, .has-keys .ns-god > .nt-back { left: 9px; }
+.has-keys :is(.nt-back, .ns-turn, .ng-turn, .gd-turn, .tk-topbar .tk-iconbtn) { border-radius: 0; box-shadow: none; background: url(../../assets/ui/keys.webp) 0 0 / 600% 100% no-repeat !important; filter: drop-shadow(0 2px 2px rgba(80, 40, 5, .28)); transition: scale .09s, translate .09s; }
+.has-keys :is(.nt-back, .ns-turn, .ng-turn, .gd-turn, .tk-topbar .tk-iconbtn):active { scale: .92; translate: 0 2px; }
+.has-keys :is(.nt-back, .ns-turn, .ng-turn, .gd-turn, .tk-topbar .tk-iconbtn) > :is(.tk-icon, .tk-glyph) { display: none; }
+.has-keys .nt-back.is-cross { background-position-x: 20% !important; } .has-keys .nt-back.is-home { background-position-x: 40% !important; } .has-keys :is(.nt-back.is-pause, .tk-topbar .tk-iconbtn) { background-position-x: 60% !important; }
+.has-keys :is(.ns-turn, .ng-turn, .gd-turn).is-left { background-position-x: 80% !important; } .has-keys :is(.ns-turn, .ng-turn, .gd-turn).is-right { background-position-x: 100% !important; }
+.has-keys :is(.ns-turn, .ng-turn) { width: 46px; height: 46px; } .has-keys .gd-turn { width: 42px; height: 42px; margin-top: -21px; } .has-keys .tk-topbar .tk-iconbtn { width: 40px; height: 40px; }
 .has-back > .nt-foot, .nt-dim.has-back.is-low > .nt-win > .nt-foot { padding-left: 68px; padding-right: 12px; min-height: 66px; } .has-back > .nt-foot > .nt-main, .has-back.is-low > .nt-win > .nt-foot > .nt-main { flex: 1; min-width: 0; max-width: 260px; }
 .nt-dim.has-back:not(.is-low) { padding-bottom: calc(var(--tk-safe-b) + 72px); }
 
@@ -81,6 +90,7 @@
 .nt .nt-btn.is-off, .nt .nt-btn:disabled { background: #EDE6DA; color: var(--n-faint); box-shadow: 0 2.5px 0 #DDD3C2; }
 .nt .nt-btn.is-off > i, .nt .nt-btn:disabled > i { opacity: .6; }
 .nt .nt-btn:active, .nt .nt-main:active { translate: 0 2px; }
+.nt.nt .nt-btn:is(.has-keys *):not(.is-gold, .is-red, .is-off, :disabled) { background: linear-gradient(#FFFFFF, #FFF3DC); box-shadow: 0 0 0 1px #E2C48E, 0 4px 0 #D9B477, 0 5px 4px rgba(120, 70, 10, .16); }
 .nt .nt-btn > i.nt-dot { right: -3px; top: -3px; }
 .nt .nt-btn.is-big { height: 44px; padding: 0 18px; border-radius: 14px; font-size: 15px; }
 .nt .nt-main { position: relative; height: 44px; min-width: 200px; padding: 0 22px; border-radius: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: var(--n-xl); font-weight: 700; white-space: nowrap; background: linear-gradient(#F68453, #E64F27); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 3px 0 var(--n-red-d), 0 8px 16px rgba(214, 76, 34, .26); text-shadow: 0 1px 1px rgba(140, 40, 10, .35); }
@@ -189,3 +199,13 @@
 /* a picture with a letter on it: A, S */
 .nt-tagged { position: relative; display: block; } .nt-tagged > :first-child { width: 100%; height: 100%; object-fit: contain; }
 .nt-tagged em { position: absolute; right: -4px; bottom: -2px; padding: 0 4px; border-radius: 6px; background: #E2A21B; color: #fff; font: 700 11px/14px var(--n-font); } .nt-tagged.is-jokerA em, .nt-tagged.is-A em { background: #8A55C8; }
+
+/* 看广告 +1 次 (adkey.js) */
+.nt .nt-ad { position: relative; flex: none; height: 38px; min-width: 62px; padding: 0 9px 0 6px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: #fff; background: linear-gradient(#4CC38A, #23A06B); box-shadow: 0 3px 0 #14774C, inset 0 1px 0 rgba(255, 255, 255, .45); text-shadow: 0 1px 1px rgba(5, 60, 35, .4); }
+.nt .nt-ad:active { translate: 0 2px; box-shadow: 0 1px 0 #14774C; }
+.nt-ad > span { display: grid; text-align: left; } .nt-ad b { font-size: 14px; line-height: 16px; white-space: nowrap; } .nt .nt-ad small { font-size: 11px; line-height: 12px; color: rgba(255, 255, 255, .92); white-space: nowrap; }
+.nt-ad__film { width: 22px; height: 18px; border-radius: 5px; background: #fff; color: #1C9461; display: grid; place-items: center; font-size: 11px; box-shadow: 0 1px 1px rgba(5, 60, 35, .3); text-shadow: none; }
+.nt .nt-ad.is-wide { height: 50px; padding: 0 20px 0 16px; border-radius: 16px; gap: 9px; } .nt-ad.is-wide b { font-size: 16px; line-height: 20px; } .nt-ad.is-wide .nt-ad__film { width: 30px; height: 24px; font-size: 14px; border-radius: 7px; }
+.nt-ad.is-wide.is-free > span { text-align: center; }
+.nt-acts { display: flex; gap: 7px; align-items: center; }
+.nt-adbox { z-index: 60; background: rgba(20, 14, 10, .86); } .nt-adbox > div { display: grid; justify-items: center; gap: 12px; color: #fff; } .nt-adbox .nt-ad__film { width: 74px; height: 58px; border-radius: 15px; font-size: 34px; } .nt-adbox p { margin: 0; font-size: 16px; } .nt-adbox b { font-size: 34px; line-height: 40px; }

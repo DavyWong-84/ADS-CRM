@@ -157,7 +157,7 @@ export function createLevelStart(ctx) {
       heading(t('今晚的菜'), amaSwitch(), h('button', { class: 'nl-link tk-on', type: 'button', onclick: () => open('dishes') }, sheetIcon(), t('小抄'))),
       h('div', { class: 'nl-menu' }, level.recipes.slice(0, 5).map((id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open('dishes') }, h('i', null, dishIcon(data, icons, plainDish(id))), h('span', null, data.RECIPES[id].name), has.includes(id) && h('em', null, '123')))),
       kit && [heading(t('带技能')), kit],
-    ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
+    ], { wide: 348, cls: 'nl-win' + (level.boss ? ' has-boss' : ''), foot: [ctx.sweepRow(level, () => el, () => render()), h('div', { class: 'nl-go' }, played && !spent && btn(t('摆食材'), { cls: 'is-big', go: () => begin({ arrange: true }) }), (spent && ctx.adKey('guest', { what: level.id, wide: true })) || main(busy ? t('备料中…') : spent ? t('明天再来') : t('开档'), () => begin(), { cost: spent ? null : price, off: spent }))] }));
     // a card with much on it is drawn tighter, so that nobody has to scroll (measured once more when it stands on the screen: before that it has no height)
     const card = el.querySelector('.nl-win'), inside = card?.querySelector('.nt-in-win'), fit = () => { for (const cls of ['is-tight', 'is-tighter']) if (inside && inside.scrollHeight > inside.clientHeight + 1) card.classList.add(cls); };
     fit(); requestAnimationFrame(fit);

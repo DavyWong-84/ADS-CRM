@@ -42,12 +42,13 @@ export function defaultSave() {
     pace: PACE,      // which road to level 100 its experience is counted by (keepPace)
     ahead: 0,        // levels open to him beyond what his level opens: he had come further before that was the rule
     // skills, cards, looks and records (collection.js)
-    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, dishes: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
     hero: { who: null, xp: 0, spent: {}, talent: 1, face: null },                  // hero.js; who: null until one of the four is chosen
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} },
     gifts: 0,
-    pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0 },     // 终身卡, 月卡, VIP 8 小时卡 (cards.js)
+    pass: { life: false, month: '', sent: { life: '', month: '' }, trials: 0, trial: 0, clear: 0 },     // 终身卡, 月卡, VIP 8 小时卡 (cards.js), 免广告卡 (ads.js)
+    login: { taken: 0, day: '', cards: 0 },                             // 登录送礼 (login.js)
     sweeps: 0,                                                          // 扫荡卡 (pass.js)
     starter: { taken: 0, since: 0 },                                    // 新手礼 (starter.js)
     mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
@@ -114,7 +115,7 @@ function readSave(text) {
   save.ahead = count(raw.ahead) ?? 0;
   save.opened = Array.isArray(raw.opened) ? raw.opened.filter((id) => word(id) !== undefined) : null;
   if (isRecord(raw.kit)) {
-    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed', 'guests']) save.kit[key] = cleanMap(raw.kit[key], count);
+    for (const key of ['skillLv', 'shards', 'cards', 'grades', 'dishes', 'gear', 'pieces', 'hearts', 'bestMoney', 'bestServed', 'guests']) save.kit[key] = cleanMap(raw.kit[key], count);
     // looks used to be found whole, each by itself
     for (const [look, [slot, level]] of Object.entries(FOUND_LOOKS)) if (isRecord(raw.kit.looks) && raw.kit.looks[look] === true) save.kit.gear[slot] = Math.max(save.kit.gear[slot] ?? 0, level);
     save.kit.wear = cleanMap(raw.kit.wear, word);
@@ -139,7 +140,7 @@ function readSave(text) {
   if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
   if (isRecord(raw.pass)) {
     const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
-    save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') }, trials: amount(raw.pass.trials) ?? 0, trial: amount(raw.pass.trial) ?? 0 };
+    save.pass = { life: life === true, month: word(month) ?? '', sent: { life: day('life'), month: day('month') }, trials: amount(raw.pass.trials) ?? 0, trial: amount(raw.pass.trial) ?? 0, clear: amount(raw.pass.clear) ?? 0 };
   }
   if (isRecord(raw.opening)) save.opening = { taken: count(raw.opening.taken) ?? 0, day: word(raw.opening.day) ?? '' };
   if (Array.isArray(raw.sheets)) save.sheets = [...new Set(raw.sheets.filter((id) => word(id) !== undefined))].slice(0, 3);
@@ -168,6 +169,7 @@ function readSave(text) {
   if (isRecord(raw.ever)) save.ever = { counts: cleanMap(raw.ever.counts, count), dishes: cleanMap(raw.ever.dishes, count) };
   save.skip = amount(raw.skip) ?? 0;
   save.sweeps = amount(raw.sweeps) ?? 0;
+  if (isRecord(raw.login)) save.login = { taken: count(raw.login.taken) ?? 0, day: word(raw.login.day) ?? '', cards: count(raw.login.cards) ?? 0 };
   if (isRecord(raw.starter)) save.starter = { taken: Math.floor(amount(raw.starter.taken) ?? 0), since: amount(raw.starter.since) ?? 0 };
   return save;
 }

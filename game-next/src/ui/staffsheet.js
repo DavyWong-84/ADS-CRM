@@ -14,7 +14,7 @@ import { t } from '../lang/lang.js';
 const percent = (share) => `${Math.round(share * 1000) / 10}%`;
 const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'drum' };
 
-export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
+export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, dock, turnTo, adKey }) {
   const grandma = plus.grandma, rules = plus.staff, guard = plus.guard, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
   const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => plus.shopname.shopName(getSave(), data, id);
@@ -80,11 +80,12 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
   function errandCards() {
     const save = getSave(), now = on.now(), jobs = rules.jobsState(save, now, bag()), today = rules.errandsToday(save, now, bag());
     const card = (errand, gifts, job, done) => {
+      const again = done && adKey('errand', { what: errand.id, plain: true });
       const left = job && !job.ready && h('small', null, clockText(job.left));
       if (left) clocks.push({ el: left, job });
-      return h('button', { class: 'nt-card ns-errand tk-on' + (job?.ready ? ' is-ready' : done ? ' is-done' : ''), type: 'button', disabled: done, 'aria-label': errand.name, onclick: () => (job?.ready ? takeBack(job) : job ? open({ look: job.one.id }) : open({ errand: errand.id })) },
-        pic(clay(THINGS[gifts[0].what]), 'ns-errand__pic'), h('span', { class: 'ns-errand__who' }, job ? face(job.one, { size: 40 }) : done ? h('i', { class: 'ns-check' }, glyph('check')) : emptySeat(40), left),
-        h('span', { class: 'ns-errand__text' }, h('b', null, short(gifts)), job?.ready ? h('em', null, t('领取')) : !job && h('small', null, done ? t('明天再来') : t`${errand.hours} 小时`)));
+      return h('button', { class: 'nt-card ns-errand tk-on' + (job?.ready ? ' is-ready' : done && !again ? ' is-done' : ''), type: 'button', disabled: done && !again, 'aria-label': errand.name, onclick: () => (again ? again.click() : job?.ready ? takeBack(job) : job ? open({ look: job.one.id }) : open({ errand: errand.id })) },
+        pic(clay(THINGS[gifts[0].what]), 'ns-errand__pic'), h('span', { class: 'ns-errand__who' }, job ? face(job.one, { size: 40 }) : again ? null : done ? h('i', { class: 'ns-check' }, glyph('check')) : emptySeat(40), left),
+        h('span', { class: 'ns-errand__text' }, h('b', null, short(gifts)), job?.ready ? h('em', null, t('领取')) : !job && h('small', null, done && !again ? t('明天再来') : t`${errand.hours} 小时`)), again);
     };
     const old = jobs.filter(({ errand }) => !today.some(({ id, sent }) => id === errand.id && sent));
     return [...old.map((job) => card(job.errand, job.gifts, job)), ...today.map((errand) => { const job = errand.sent && jobs.find((one) => one.errand.id === errand.id); return card(errand, job ? job.gifts : things(errand.gives), job, errand.sent && !job); })];

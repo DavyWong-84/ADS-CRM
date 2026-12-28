@@ -19,7 +19,7 @@ export const gemPill = (save, show) => pill('gem', save.gems, { label: t`钻石 
 export const round = (icon, label, go, cls = '') => h('button', { class: 'nt-round tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
 
 /** The way out of whatever is open: it always stands at the foot on the left, where the thumb is, on every page and every window of the game. */
-export const goBack = (go, { label = t('返回'), icon = 'back', cls = '' } = {}) => h('button', { class: 'nt-back tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
+export const goBack = (go, { label = t('返回'), icon = 'back', cls = '' } = {}) => h('button', { class: `nt-back tk-on is-${icon} ${cls}`, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
 
 /** The line at the top of a page. back: where one came from, its button goes to the foot (page.put). `about`: what the 「！」 says, as a function giving nodes. */
 export function top(title, { back = null, about = null, right = [], left = null } = {}) {

@@ -22,11 +22,11 @@ import { stageOfLevel } from './venues.js';
 import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
-import { BRIGHT } from '../upcoming.js';
+import { BRIGHT, KEYS_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'result', 'reward', 'hud'];
-const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'fest', 'pass', 'court', 'delivery', 'tryout'];
+const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'login', 'fest', 'pass', 'court', 'delivery', 'tryout'];
 // What used to be a page of its own and is now a part of another one.
 const MOVED = {
   shop: (params) => ['kitchen', { ...params, tab: 'tools' }], recipes: (params) => ['kitchen', { ...params, tab: 'recipes' }], friends: () => ['kitchen', { tab: 'recipes' }],
@@ -133,6 +133,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
   root.classList.toggle('is-lit', BRIGHT);
+  root.classList.toggle('has-keys', KEYS_SHOWN);
   markScrolls(root);
   root.style.visibility = 'hidden';
   const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });

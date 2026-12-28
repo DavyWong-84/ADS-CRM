@@ -19,6 +19,8 @@ import { AMA, leavesPage, pagesOf } from './game/grandma.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
+import { takeAd } from './game/ads.js';
+import { takeLogin, chooseCards } from './game/login.js';
 import { takeTicket, buyTicket } from './game/delivery.js';
 import { GUARD } from './game/guard-data.js';
 import { COURT, courtOpen } from './game/foodcourt.js';
@@ -106,6 +108,9 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     chooseWho: (who) => run((save) => { const res = hero.choose(save, who); if (res.ok) beginStarter(save, now()); return res; }),
     takeStarter: () => run((save) => takeStarter(save, data, now(), random)),
     startTrial: () => run((save) => startTrial(save, now())),
+    takeAd: (place, what) => run((save) => takeAd(save, data, now(), place, what)),
+    chooseCards: (id) => run((save) => chooseCards(save, data, id)),
+    takeLogin: () => run((save) => takeLogin(save, data, now(), random)),
     train: (attr, count) => run((save) => hero.train(save, data, attr, count)),
     trainAll: () => run((save) => hero.trainAll(save, data)),
     retrain: () => run((save) => hero.retrain(save)),

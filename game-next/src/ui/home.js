@@ -8,7 +8,7 @@ import { personPicture, me, clay, clockText, everySecond } from './lifeparts.js'
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
 import { BAG } from '../game/powers.js';
-import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN } from '../upcoming.js';
+import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN } from '../upcoming.js';
 import { TOWN, shopPicture } from './townplan.js';
 import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
@@ -126,7 +126,7 @@ export function createHome(ctx) {
           h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
           pill('drum', staminaText, { go: () => show('stamina'), label: t('体力') })],
         right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
-        h('div', { class: 'nh-side is-left' }, begun && starter(), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
+        h('div', { class: 'nh-side is-left' }, begun && starter(), begun && LOGIN_SHOWN && !plus.login.loginState(save, on.now()).over && side('login', t('登录送礼'), () => show('login'), plus.login.loginState(save, on.now()).ready && t('有礼物可以拿')), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
         h('div', { class: 'nh-side is-right' }, begun && draws(save, opened.ready), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),
         stage(level),
         h('div', { class: 'nh-go' }, begun && road(level), main(t('开档'), () => show('intro', { level }), { cost: playCost }), !begun && h('i', { class: 'nh-hand' }, glyph('hand'))),

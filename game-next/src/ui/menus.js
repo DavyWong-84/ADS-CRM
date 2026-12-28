@@ -31,7 +31,8 @@ import { t, LANGUAGES, otherLanguages } from '../lang/lang.js';
  *   sfx(name)                  play a UI sound if audio is available
  *   plus                       what comes on top of cooking (src/plus.js)
  */
-export function createMenus(ctx) {
+export function createMenus(given) {
+  const ctx = { ...given, adKey: given.plus.createAdKey(given) };
   const { data, icons, on, plus, getSave } = ctx, { collection } = plus, stageIds = builtStageIds(data);
   const extra = plus.createPlusMenus(ctx), passCard = plus.createPass(ctx);
 
@@ -80,6 +81,6 @@ export function createMenus(ctx) {
 
   // the pages of what comes on top of cooking
   const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createGuardSheet(ctx), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createBuilding(ctx), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
-    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createFest(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
+    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createLogin(ctx), ...plus.createFest(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
   return { title, map, guests: map.guests, ...myShop.screens, intro: start.intro, ...createPauseMenu(ctx, () => playing), result, help, ...createSettings(ctx), ...more, takeBought: start.takeBought, levelStarted };
 }
