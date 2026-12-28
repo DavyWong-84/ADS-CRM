@@ -144,7 +144,7 @@ export function createLevelStart(ctx) {
   function render(params = null) {
     if (params && (el.hidden || params.level.id !== level?.id)) { level = params.level; over = null; busy = false; wokBought = null; shownAt = performance.now(); }
     else if (params) level = params.level;
-    const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('bolt', STAMINA.level);
+    const save = getSave(), { stageId, stage, index } = stageOfLevel(data, level.id), first = starsOf(level.id) === 0, played = Object.values(save.stars).some((count) => count > 0), price = cost('drum', STAMINA.level);
     price.classList.toggle('is-short', staminaState(save, data, on.now()).have < STAMINA.level);
     const has = plus.cheatsheet.sheetCount(save, on.now()).count ? plus.cheatsheet.sheetsFor(save, level, on.now(), data) : [], fresh = first && !level.endless ? [newDish(stageId), newThing()].filter(Boolean) : [];
     const offer = fresh.length && level.id !== WOK_FROM ? null : wokOffer(stageId), tip = first && !fresh.length && !offer && !level.boss && level.intro?.tip, kit = shelf(level, () => render()), record = level.endless && endlessRecord(save, level.id.replace(/-endless$/, ''));

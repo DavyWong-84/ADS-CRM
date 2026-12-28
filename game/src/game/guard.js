@@ -10,9 +10,8 @@ import { whereabouts, addStock, STARS, starPlus } from './staff.js';
 import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, daysPlayed, DELIVERY } from './delivery.js';
 import { CARD_IDS, canUse } from './cards.js';
-import { TRIAL } from '../flags.js';
 import {
-  GUARD, RAGE, rageOf, SPEEDS, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, placesAt, stageAt, bossOf, isFirm, traitAt,
+  GUARD, RAGE, rageOf, SPEEDS, teamPowers, leadOf, RANK, PER_LEVEL, STAR_LIFT, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, REP, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt,
 } from './guard-data.js';
 
 export { createGuard } from './guard-run.js';
@@ -174,17 +173,20 @@ export function larder(save, data) {
   return { attack: known.filter(attacks), aid: known.filter((id) => !attacks(id)) };
 }
 /** Whether its button is on the home page: from the day it opens, also while dishes are still missing. */
-export const guardShown = (save, now) => TRIAL || save.settings.unlockAll === true || daysPlayed(save, now) >= DELIVERY.from;
+export const guardShown = (save, now) => save.settings.unlockAll === true || daysPlayed(save, now) >= DELIVERY.from;
 /** Whether it is open: { open, have, need: learned dishes that attack, day, from: the day it opens, 0 when that does not matter }. */
 export function guardOpen(save, data, now) {
-  const have = larder(save, data).attack.length, from = TRIAL || save.settings.unlockAll === true ? 0 : DELIVERY.from, day = daysPlayed(save, now);
+  const have = larder(save, data).attack.length, from = save.settings.unlockAll === true ? 0 : DELIVERY.from, day = daysPlayed(save, now);
   return { open: have >= GUARD.needs && day >= from, have, need: GUARD.needs, day, from };
 }
 /** The dishes of a stage: those the player chose as long as he has them, and for the rest of the places those that are good against its orders. */
 export function menuOf(save, data, stage = nextStage(save)) {
   const { attack, aid } = larder(save, data), trait = traitAt(stage), own = save.guard.menu, worth = (id) => (FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(FOOD[id].role) && bossOf(stage) ? 2 : 0) + gradeOf(save, data, id);
-  const fill = (list, most) => { const taken = own.filter((id) => list.includes(id)).slice(0, most); return [...taken, ...list.filter((id) => !taken.includes(id)).map((id, i) => [worth(id) - i * 0.01, id]).sort((a, b) => b[0] - a[0]).map(([, id]) => id)].slice(0, most); };
-  return [BASE, ...fill(attack, GUARD.attack), ...fill(aid, GUARD.aid)];
+  const holds = (id) => ['hold', 'holds'].includes(FOOD[id].role), fill = (list, most) => { const taken = own.filter((id) => list.includes(id)).slice(0, most); return [...taken, ...list.filter((id) => !taken.includes(id)).map((id, i) => [worth(id) - i * 0.01, id]).sort((a, b) => b[0] - a[0]).map(([, id]) => id)].slice(0, most); };
+  // where the orders run (SPRINT) one that holds them back is among them, unless the player has filled all places himself
+  const first = fill(attack, GUARD.attack), help = stage >= SPRINT.from && own.filter((id) => first.includes(id)).length < GUARD.attack && !first.some(holds) && attack.filter(holds).sort((a, b) => worth(b) - worth(a))[0];
+  if (help) first[first.length - 1] = help;
+  return [BASE, ...first, ...fill(aid, GUARD.aid)];
 }
 /** Puts a dish on the menu in the place of another one (null: a free place), or both change places. */
 export function chooseDish(save, data, id, instead, stage) {

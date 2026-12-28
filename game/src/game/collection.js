@@ -13,11 +13,12 @@
 //   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SKILL_TOP, SKILL_TURN, SHARDS_FOR_LEVEL, FREE_USES, ONCE_MORE, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, GEAR_FOUND, WHOLE_PIECES, BAG, SHARD_DRAW, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SKILL_TOP, SKILL_TURN, SCROLLS, SHARDS_FOR_LEVEL, FREE_USES, ONCE_MORE, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, GEAR_FOUND, WHOLE_PIECES, BAG, SHARD_DRAW, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
-import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce } from './balance.js';
-import { addStock, stockOf, needsOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
+import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce, skillCoins } from './balance.js';
+import { addStock, stockOf, dealOf, legendPowers, recruit, STAFF_NAMES, PERKS, MATE } from './staff.js';
+import { lacking } from './fitout.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 import { AMA, amaIn } from './grandma.js';
@@ -90,28 +91,30 @@ const withMore = (value, plus) => Number((value + plus).toFixed(3));
 /** What comes at the next of the levels 20, 40, 60, 80: { at, say } or null. */
 export function turnAfter(id, level) {
   const at = (Math.floor(level / SKILL_TURN) + 1) * SKILL_TURN, turn = SKILLS[id].turns.find((one) => one.at === at);
-  return at > SKILL_TOP ? null : { at, say: turn ? turn.say() : ONCE_MORE() };
+  return at > SKILL_TOP ? null : { at, say: turn ? turn.say() : ONCE_MORE(), scrolls: SCROLLS[at] };
 }
-/** { level, max, value, next, turns (what 20, 40 … added, for the kitchen), nextTurn, uses, nextUses, shards, need, ready }; next and need are null at the top level. uses = how often it comes along for nothing. */
+/** { level, max, value, next, turns (what 20, 40 … added, for the kitchen), nextTurn, uses, nextUses, shards, need, coins, scrolls, ready }; next and need are null at the top level, coins: what the step costs besides, scrolls: { need, have } when it asks for 技能卷轴, else null. uses = how often it comes along for nothing. */
 export function skillInfo(save, id) {
   const { values } = SKILLS[id];
   const level = Math.min(Math.max(save.kit.skillLv[id] ?? 1, 1), values.length);
   const need = level < values.length ? SHARDS_FOR_LEVEL[level - 1] : null;
-  const shards = save.kit.shards[id] ?? 0;
+  const shards = save.kit.shards[id] ?? 0, coins = need === null ? 0 : skillCoins(level), scrolls = SCROLLS[level + 1] && need !== null ? { need: SCROLLS[level + 1], have: stockOf(save, 'scroll') } : null;
   const turns = SKILLS[id].turns.filter(({ at }) => level >= at), plus = (from) => SKILLS[id].turns.reduce((most, { at, plus: more }) => (more && from >= at ? more : most), 0);
   return {
     level, max: values.length, value: withMore(values[level - 1], plus(level)), next: need === null ? null : withMore(values[level], plus(level + 1)),
     turns: Object.assign({}, ...turns.map(({ at, plus: more, say, ...rest }) => rest)), nextTurn: turnAfter(id, level),
-    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, ready: need !== null && shards >= need,
+    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, coins, scrolls, ready: need !== null && shards >= need && save.coins >= coins && (!scrolls || scrolls.have >= scrolls.need),
   };
 }
 
 export function upgradeSkill(save, id) {
   const info = skillInfo(save, id);
-  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : 'shards' };
+  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : info.shards < info.need ? 'shards' : info.scrolls && info.scrolls.have < info.scrolls.need ? 'scrolls' : 'coins', missing: info.coins - save.coins };
   save.kit.shards[id] = info.shards - info.need;
+  save.coins -= info.coins;
+  if (info.scrolls) addStock(save, 'scroll', -info.scrolls.need);
   save.kit.skillLv[id] = info.level + 1;
-  return { ok: true, level: info.level + 1 };
+  return { ok: true, level: info.level + 1, price: info.coins };
 }
 
 /* ------------------------------------------------------ better ingredients */
@@ -258,7 +261,7 @@ export function sureLook(save) {
 export function keepGift(save, gift) {
   if (gift.kind === 'coins') save.coins += gift.amount;
   if (gift.kind === 'card') save.kit.cards[gift.ingredient] = (save.kit.cards[gift.ingredient] ?? 0) + gift.count;
-  if (gift.kind === 'look') { const { slot } = LOOKS[gift.look]; save.kit.gear[slot] = Math.max(1, gearLevel(save, slot)); save.kit.wear[slot] = gift.look; }
+  if (gift.kind === 'look') { const { slot, from } = LOOKS[gift.look]; if (from) save.kit.fancy[gift.look] = true; else save.kit.gear[slot] = Math.max(1, gearLevel(save, slot)); save.kit.wear[slot] = gift.look; }
   if (gift.kind === 'pieces') save.kit.pieces[gift.slot] = (save.kit.pieces[gift.slot] ?? 0) + gift.count;
   if (gift.kind === 'shards') save.kit.shards[gift.skill] = (save.kit.shards[gift.skill] ?? 0) + gift.count;
   if (gift.kind === 'stock') addStock(save, gift.id, gift.count);
@@ -267,15 +270,16 @@ export function keepGift(save, gift) {
 }
 
 /** Opens 1 or 10 bags for 福袋券; free = without any (the welcome gift). @returns {{ok: boolean, reason?: string, gifts?: object[]}} */
-export function openBags(save, count, data, random, { free = false } = {}) {
+export function openBags(save, count, data, random, { free = false, lucky = null } = {}) {
   const cost = free ? 0 : count, have = stockOf(save, BAG.ticket);
   if (have < cost) return { ok: false, reason: 'ticket', missing: cost - have };
   if (cost) addStock(save, BAG.ticket, -cost);
   const gifts = [], enough = Math.ceil((count * BAG.mostCoins) / 10);
   for (let i = 0; i < count; i++) {
-    const gift = openBag(save, data, random, count < 5 || gifts.filter(({ kind }) => kind === 'coins').length < enough);
-    keepGift(save, gift);
-    gifts.push(gift);
+    // while there are events a bag for a ticket brings 积分, and now and then something rare in the place of the rest (fests.js luckyGift: booked)
+    const rare = lucky?.(save, random), gift = rare ?? openBag(save, data, random, count < 5 || gifts.filter(({ kind }) => kind === 'coins').length < enough);
+    if (!rare) keepGift(save, gift);
+    gifts.push(rare ? { ...rare, rare: true } : gift);
   }
   return { ok: true, gifts };
 }
@@ -304,15 +308,15 @@ export const skillsGrowing = (save, data) => openSkills(save, data).map((id) => 
   return { id, missing: need === null ? null : Math.max(0, need - shards), rest: SHARDS_FOR_LEVEL.slice(level - 1).reduce((sum, n) => sum + n, 0) - shards };
 }).filter(({ missing, rest }) => missing !== null && rest > 0).sort((a, b) => a.missing - b.missing);
 export const shardCost = (count) => (count === 10 ? SHARD_DRAW.ten : count * SHARD_DRAW.gems);
-/** Draws shards, 1 or 10 times: for 技能碎片券 when there are enough of them for all, or else for 钻石; nothing is taken when no skill can use any. */
+/** Draws shards, 1 or 10 times: for 技能碎片券 when there are enough of them for all, or else for 钻石; when every skill has its last level, coins come instead. */
 export function drawShards(save, count, data, random) {
-  if (!skillsGrowing(save, data).length) return { ok: false, reason: 'max' };
   const ticket = stockOf(save, SHARD_DRAW.ticket) >= count, cost = ticket ? 0 : shardCost(count), gifts = [];
   if (save.gems < cost) return { ok: false, reason: 'gems', missing: cost - save.gems };
   if (ticket) addStock(save, SHARD_DRAW.ticket, -count); else save.gems -= cost;
   for (let i = 0; i < count; i++) {
     const growing = skillsGrowing(save, data).map(({ id }) => id), size = Number(pickWeighted(Object.fromEntries(SHARD_DRAW.sizes.map(({ weight }, n) => [n, weight])), random));
-    const gift = { kind: 'shards', skill: pick(growing.length ? growing : openSkills(save, data), random), count: SHARD_DRAW.sizes[size].count, size, ...(SHARD_DRAW.sizes[size].grade !== undefined && { grade: SHARD_DRAW.sizes[size].grade }) };
+    if (!growing.length) { const coins = { kind: 'coins', amount: drawPrice(save, data) * [1, 2, 5][size], size }; keepGift(save, coins); gifts.push(coins); continue; }
+    const gift = { kind: 'shards', skill: pick(growing, random), count: SHARD_DRAW.sizes[size].count, size, ...(SHARD_DRAW.sizes[size].grade !== undefined && { grade: SHARD_DRAW.sizes[size].grade }) };
     keepGift(save, gift);
     gifts.push(gift);
   }
@@ -334,11 +338,6 @@ export const CHESTS = {
 const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
 export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);
 
-/** How many of a material the next steps of the player's shops ask for that he does not have; the first step of the first shop before there is one. */
-function lacking(save, id) {
-  const levels = Object.values(save.shops).map(({ lv }) => lv + 1), needs = (levels.length ? levels : [2]).flatMap(needsOf);
-  return needs.reduce((sum, one) => sum + (one.id === id ? one.need : 0), 0) - stockOf(save, id);
-}
 /** What the next steps of the player's shops still ask for: [{ id, missing }], the most first; [] before there is a shop. */
 export const lackingNow = (save, ids) => (Object.keys(save.shops).length ? ids.map((id) => ({ id, missing: lacking(save, id) })).filter(({ missing }) => missing > 0).sort((a, b) => b.missing - a.missing) : []);
 function chestGift(save, slot, part, data, random) {

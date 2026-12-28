@@ -100,3 +100,7 @@
 .nd-have { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; vertical-align: middle; } .nd-have > :is(img, svg) { width: 20px !important; height: 20px !important; object-fit: contain; }
 .nd-after .nt-btn > :is(img, svg) { width: 24px !important; height: 24px !important; object-fit: contain; }
 @media (max-width: 385px) { .nd-most:has(+ .nd-have) { display: none; } .nd-sure { gap: 5px; letter-spacing: -.2px; } }
+
+.nd-points { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 4px; border-radius: 14px; background: rgba(255, 255, 255, .92); color: #8A2A10; font-size: 13px; font-weight: 700; white-space: nowrap; } .nt .nd-points .tk-icon { width: 24px; height: 24px; }
+
+:lang(th) .nd-row h2 { font-size: 13px; } :lang(th) .nd-most { font-size: 0; } :lang(th) .nd-row { gap: 0 8px; }

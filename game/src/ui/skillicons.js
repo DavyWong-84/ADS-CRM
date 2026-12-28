@@ -1,5 +1,5 @@
 // Small colour pictures for what comes on top of cooking: skills, customer tempers, red
-// packets, lucky bags, skill shards and (as stand-ins until the 3D pictures are there) the
+// packets, lucky bags and (as stand-ins until the 3D pictures are there) the
 // looks. Inline SVG on a 48 x 48 grid with a dark ink outline and flat colours, no gradients
 // and no ids, so any number of them can stand on a page.
 //
@@ -9,14 +9,8 @@ import { svgEl } from './dom.js';
 
 export const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '#C98A06', RED = '#E5342B', RED_DARK = '#B01F19';
 
-/** The colour of a skill, for its card, its button and its shards. */
+/** The colour of a skill, for its card and its button. */
 export const SKILL_COLOURS = { freeze: '#2FA8E6', boost: '#FF7A1A', tea: '#2F9E4F', double: '#E5342B', helper: '#8A56DB' };
-
-// The lit and the shaded faces of a shard in that colour.
-const FACETS = {
-  freeze: ['#A9E6FF', '#1C7DB5'], boost: ['#FFC08A', '#C94F06'], tea: ['#8FDD9A', '#1D6F36'],
-  double: ['#FF9A8E', '#A31D18'], helper: ['#C9ABFF', '#5C33A3'],
-};
 
 /** A little clay thing (assets/ui). */
 export function clayPicture(name) {
@@ -130,20 +124,6 @@ const TEMPER_ART = {
     + shape(STAR(37, 36.5, 10.5), GOLD, 2.2),
 };
 
-/* ----------------------------------------------------------------- shards */
-
-// The skill's mark on its shard: one white shape with an ink edge, centred on (24, 25).
-const MARKS = {
-  freeze: cordMark('M24 16V34M16.2 20.5L31.8 29.5M31.8 20.5L16.2 29.5'),
-  boost: `<path d="M24 35.5C18 35.5 14.5 31.5 15.5 26.5C16 23.5 18.5 21.5 18.5 18C20.5 19 21.5 20.5 22 22C23.5 19.5 24.8 17.5 24.2 14C29.5 17.5 33.5 22 32.7 27.5C32 32.5 29 35.5 24 35.5Z" fill="#fff" stroke="${INK}" stroke-width="2"/>`,
-  tea: `<path d="M16 33.5C13 22 20 15.5 33.5 16.5C34.5 28 28 35 16 33.5Z" fill="#fff" stroke="${INK}" stroke-width="2"/>` + `<path d="M17.5 32L28 21.5" fill="none" stroke="${INK}" stroke-width="2"/>`,
-  double: timesTwo(24, 25.5, 1.5, INK, 6.4) + timesTwo(24, 25.5, 1.5, '#fff', 3.2),
-  helper: `<path d="M17 27.5C11.5 26.5 12 19 17.5 19C18.5 14.5 24.5 13.5 27 16.5C31.5 14.5 36 18.5 34.5 22.5C35.5 25.5 33.5 27.5 31.5 27.5V34H17Z" fill="#fff" stroke="${INK}" stroke-width="2"/>` + `<path d="M17.5 30.5H31" fill="none" stroke="${INK}" stroke-width="1.8"/>`,
-};
-function cordMark(d) {
-  return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="6.4"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.2"/>`;
-}
-
 /* ------------------------------------------------------------------ looks */
 
 const wokArt = (body, rim, more = '') => () =>
@@ -177,15 +157,8 @@ export const skillIcon = (id) => picture('tkx-svg', (SKILL_ART[id] ?? SKILL_ART.
 /** The mark of a customer with a temper: rush | easy | picky. */
 export const temperIcon = (id) => picture('tkx-svg', (TEMPER_ART[id] ?? TEMPER_ART.rush)());
 
-/** A splinter of crystal in the skill's colour, with the skill's mark on it. */
-export function shardIcon(id) {
-  const [light, dark] = FACETS[id] ?? FACETS.freeze;
-  return picture('tkx-svg',
-    shape('M27 1.5L41.5 13L43 30L28.5 46.5L9.5 39L5 18Z', SKILL_COLOURS[id] ?? SKILL_COLOURS.freeze, 2.4)
-    + flat('M27 3.2L40 13.5L27.5 15.5L7 18.5Z', light) + flat('M40.2 14.5L41.5 29.5L28.5 44.5L33 27Z', dark)
-    + line('M27 3.5L27.5 15.5', '#fff', 1.4, 'opacity="0.7"')
-    + (MARKS[id] ?? ''));
-}
+/** What a skill grows with: a piece of glass in the outline of what that skill does; without a skill: a cluster of crystals (assets/ui). */
+export const shardIcon = (id) => clayPicture(SKILL_ART[id] ? 's_' + id : 'shard');
 
 /** A red packet, as a happy customer leaves it on the counter. */
 export const packetIcon = () => picture('tkx-svg',

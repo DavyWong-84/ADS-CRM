@@ -246,7 +246,7 @@
  *          pointer events on its own interactive elements only, so taps reach the 3D scene)
  *   icons  { dish(key) -> url|null, ingredient(id) -> url|null }   rendered from the 3D models
  *   audio  { play(name) } or null
- *   on     callbacks: play(levelId), retry(), next(), toMap(), toTitle(), openShop(), openRecipes(),
+ *   on     callbacks: play(levelId), retry(), next(), toMap(), toTitle(),
  *          buy(stageId, upgradeId), pause(), resume(), setting(key, value), tutorialTap()
  *
  * UI methods

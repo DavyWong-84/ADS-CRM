@@ -59,7 +59,7 @@ export function createHelp({ data, icons, closeSheet, stageIdOr, moreSteps = () 
       { picture: holdPicture(dish, recipe.name), title: t('先放保温架'), text: t('做好的菜要是没有客人在等，点一下就先放上保温架；等有客人点这道菜，再点保温架上的菜就上菜。') },
       { picture: h('div', { class: 'tk-help__heat' }, flame.svg), title: t('镬气全开'), text: t('上菜又快又准，镬气就会涨。涨满就「镬气全开」！') + t('镬气涨满，小费加倍') + t('。') },
       { picture: glyph('swap'), title: t('食材自己摆'), text: t('开档前或暂停时点「摆食材」，按住一盘拖到顺手的位置，也可以换阵型。每间店会记住你的摆法。') },
-      { picture: h('div', { class: 'no-stars' }, glyph('star'), glyph('star'), glyph('star')), title: t('拿星星，换金币'), text: t('赚够钱就有星星；收入换成金币，拿去升级店面。') },
+      { picture: h('div', { class: 'no-stars' }, glyph('star'), glyph('star'), glyph('star')), title: t('拿星星，换金币'), text: t('赚够钱就有星星；收入换成金币，拿去升级厨房。') },
       { picture: picture('shop'), title: t('一家店，越做越大'), text: t('打完一间店就大装修：炒档变茶室，再变大炒，最后开成酒楼。') },
       ...moreSteps(),
     ];

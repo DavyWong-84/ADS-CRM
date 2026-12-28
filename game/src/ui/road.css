@@ -39,3 +39,7 @@
 .nw-road .nw-tools { top: auto; bottom: calc(var(--tk-safe-b) + 12px); gap: 8px; } .nw-road .nw-tools.is-left { left: 8px; right: auto; bottom: calc(var(--tk-safe-b) + 68px); } .nw-road .nw-tools.is-right { right: 8px; left: auto; }
 .nw-shut { align-self: center; width: 280px; padding: 14px 18px 16px; display: grid; gap: 9px; justify-items: center; text-align: center; line-height: 1.45; } .nw-shut img { width: 180px; } .nw-shut .nt-bar { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .nw-you img, .nw-stars i { animation: none !important; } }
+.nw-guests .nt-rows > li { min-height: 56px; } .nt.nw-guests li > .nl-who { width: 44px; height: 44px; flex: none; }
+.nw-leaves { display: flex; gap: 1px; flex: none; } .nw-leaves i { width: 24px; height: 24px; display: block; } .nw-leaves i > * { width: 100%; height: 100%; object-fit: contain; }
+.nw-guests .nt-btn { min-width: 58px; }
+.nw-tools .nl-who { width: 100%; height: 100%; }

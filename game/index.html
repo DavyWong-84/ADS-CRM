@@ -94,7 +94,7 @@
   (function () {
     var chosen = '', phone = '';
     try {
-      ['towkay.save.v1', 'towkay.trial.v1'].forEach(function (key) {
+      ['towkay.save.v2', 'towkay.trial.v2', 'towkay.save.v1', 'towkay.trial.v1'].forEach(function (key) {
         var save = JSON.parse(localStorage.getItem(key) || 'null');
         chosen = chosen || (save && save.settings && save.settings.lang) || '';
       });

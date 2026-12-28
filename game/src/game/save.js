@@ -5,13 +5,17 @@
 import { cleanFace, cleanMet } from './portrait.js';
 import { stageOpen } from './growth.js';
 import { incomeShare, CHARACTER_ORDER, heroLevel, keepLevel } from './hero.js';
-import { STAFF_ATTRS } from './staff.js';
+import { STAFF_ATTRS, MATERIALS } from './staff.js';
+import { freshFest, readFest } from './fests.js';
+import { readFit } from './fitout.js';
+import { readName } from './shopname.js';
 import { levelsIn, levelsBefore, levelsOpen, opensAt } from './balance.js';
-import { SKILL_WAS } from './powers.js';
+import { SKILL_WAS, LOOKS } from './powers.js';
 import { freshGuard, readGuard, readLearned, SPEEDS } from './guard-data.js';
 
-const SAVE_KEY = 'towkay.save.v1';
-export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
+// Everybody began again from nothing with v2; what was played before stays under BEFORE, untouched, and only the settings are read from it.
+export const SAVE_KEY = 'towkay.save.v2';
+export const TRIAL_SAVE_KEY = 'towkay.trial.v2';   // 试玩版 (flags.js) keeps its progress apart
 const SAVE_VERSION = 1;
 const PACE = 2;               // 1: level 100 in nine months and every next level open at once; 2: a year, and the level of the 头家 opens them
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
@@ -38,7 +42,7 @@ export function defaultSave() {
     pace: PACE,      // which road to level 100 its experience is counted by (keepPace)
     ahead: 0,        // levels open to him beyond what his level opens: he had come further before that was the rule
     // skills, cards, looks and records (collection.js)
-    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
+    kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
     hero: { who: null, xp: 0, spent: {}, talent: 1, face: null },                  // hero.js; who: null until one of the four is chosen
     stamina: { have: null, at: 0 },                                     // daily.js; have: null = full
     daily: { day: '', done: {}, chests: [], gift: false, snacks: 0, swaps: 0, runs: {} },
@@ -47,6 +51,7 @@ export function defaultSave() {
     sweeps: 0,                                                          // 扫荡卡 (pass.js)
     starter: { taken: 0, since: 0 },                                    // 新手礼 (starter.js)
     mail: { day: '', at: 0, over: 0, box: [] },                        // mail.js: stamina that ran over, posted the next day
+    fest: freshFest(),                                                  // 活动 (fests.js)
     week: { id: '', points: 0, chests: [] },                           // daily.js: the points of the days of this week
     opening: { taken: 0, day: '' },                                    // daily.js: the fourteen days of free bags
     sheets: [],                                                         // 小抄 (cheatsheet.js)
@@ -113,6 +118,7 @@ function readSave(text) {
     // looks used to be found whole, each by itself
     for (const [look, [slot, level]] of Object.entries(FOUND_LOOKS)) if (isRecord(raw.kit.looks) && raw.kit.looks[look] === true) save.kit.gear[slot] = Math.max(save.kit.gear[slot] ?? 0, level);
     save.kit.wear = cleanMap(raw.kit.wear, word);
+    if (isRecord(raw.kit.fancy)) for (const [look, own] of Object.entries(raw.kit.fancy)) if (own === true && LOOKS[look]?.from) save.kit.fancy[look] = true;
     if (Array.isArray(raw.kit.bring)) save.kit.bring = raw.kit.bring.filter((id) => word(id) !== undefined).slice(-5);
   }
   if (isRecord(raw.hero)) {
@@ -126,9 +132,10 @@ function readSave(text) {
   save.gifts = count(raw.gifts) ?? 0;
   if (isRecord(raw.mail)) {
     const { day, at, over, box } = raw.mail;
-    save.mail = { day: word(day) ?? '', at: amount(at) ?? 0, over: count(over) ?? 0, box: (Array.isArray(box) ? box : []).filter((letter) => isRecord(letter) && word(letter.id) !== undefined && (count(letter.stamina) >= 1 || count(letter.nest) >= 1))
-      .map(({ id, day: sent, stamina, nest, gems, coins }) => ({ id, day: word(sent) ?? '', stamina: count(stamina) ?? 0, ...(count(nest) && { nest: count(nest) }), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }) })) };
+    save.mail = { day: word(day) ?? '', at: amount(at) ?? 0, over: count(over) ?? 0, box: (Array.isArray(box) ? box : []).filter((letter) => isRecord(letter) && word(letter.id) !== undefined && (count(letter.stamina) >= 1 || count(letter.nest) >= 1 || Array.isArray(letter.gifts)))
+      .map(({ id, day: sent, stamina, nest, gems, coins, fest, gifts }) => ({ id, day: word(sent) ?? '', stamina: count(stamina) ?? 0, ...(count(nest) && { nest: count(nest) }), ...(count(gems) && { gems: count(gems) }), ...(count(coins) && { coins: count(coins) }), ...(Array.isArray(gifts) && { fest: count(fest) ?? 0, gifts: gifts.filter((one) => isRecord(one) && (one.kind === 'fancy' || (count(one.count) >= 1 && (['ticket', 'gems'].includes(one.kind) || (one.kind === 'stock' && Object.hasOwn(MATERIALS, one.id)))))) }) })) };
   }
+  save.fest = readFest(raw.fest);
   if (isRecord(raw.week)) save.week = { id: word(raw.week.id) ?? '', points: count(raw.week.points) ?? 0, chests: Array.isArray(raw.week.chests) ? raw.week.chests.map((taken) => taken === true) : [] };
   if (isRecord(raw.pass)) {
     const { life, month, sent } = raw.pass, day = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '';
@@ -143,7 +150,7 @@ function readSave(text) {
   save.since = word(raw.since) ?? '';
   if (isRecord(raw.delivery)) save.delivery = { tickets: count(raw.delivery.tickets) ?? 0, day: word(raw.delivery.day) ?? '' };
   save.guard = readGuard(raw.guard);
-  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at } : undefined));
+  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at, fit: readFit(shop.fit, count(shop.lv)), ...readName(shop) } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
     const { next, list, posts, jobs, day, done, sent, drawn } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
@@ -173,6 +180,7 @@ function browserStorage() {
  * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void, removeItem: (key: string) => void}} [storage]
  * @returns {{load: () => object, save: (save: object) => void, persistent: boolean}} Neither ever throws.
  */
+const BEFORE = { [SAVE_KEY]: 'towkay.save.v1', [TRIAL_SAVE_KEY]: 'towkay.trial.v1' };
 export function createStore(storage = browserStorage(), key = SAVE_KEY) {
   // The last text written through this store. It is what load() returns from then on,
   // so progress survives until the page closes even when storage is missing or full.
@@ -191,7 +199,9 @@ export function createStore(storage = browserStorage(), key = SAVE_KEY) {
   };
   return {
     load() {
-      return readSave(written ?? stored());
+      const text = written ?? stored(), save = readSave(text);
+      if (!text) try { Object.assign(save.settings, readSave(storage?.getItem(BEFORE[key])).settings, { unlockAll: false }); } catch { /* nothing to read */ }
+      return save;
     },
     save(save) {
       try {

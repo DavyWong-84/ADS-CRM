@@ -9,7 +9,8 @@ const path = require('path'), { pathToFileURL } = require('url'), load = (file) 
     let first = null, from = 0;
     for (let t = 0; t < 70; t += 1 / 30) {
       guard.step(1 / 30);
-      if (state.pick) guard.take(state.pick.findIndex(({ from: what, shop }) => what === 'shop' && shop !== 'hit' && shop !== 'every') + 1 ? state.pick.findIndex(({ from: what, shop }) => what === 'shop' && shop !== 'hit' && shop !== 'every') : 0);
+      if (state.pick?.some((card) => card.from === 'join' && card.dish === id)) guard.take(state.pick.findIndex((card) => card.from === 'join' && card.dish === id));
+      else if (state.pick) guard.take(state.pick.findIndex(({ from: what, shop }) => what === 'shop' && shop !== 'hit' && shop !== 'every') + 1 ? state.pick.findIndex(({ from: what, shop }) => what === 'shop' && shop !== 'hit' && shop !== 'every') : 0);
       if (!first && state.mons.length) { const one = state.mons.find(({ kind }) => kind === 'plain'); if (one) { first = places.map(([x, y], i) => ({ ...one, id: 9000 + i, x, y, r: Math.hypot(x, y), born: 1 })); from = t; } }
       if (!first) continue;
       if (first.at === undefined) { first.at = t; state.dishes.forEach((d) => { d.dealt = 0; }); }

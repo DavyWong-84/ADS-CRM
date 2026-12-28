@@ -2,7 +2,7 @@
 // (everybody, best first, the same ones on one pile), and what can rise. An empty place is a 「+」: a tap asks who; a tap on
 // somebody shows what he is good for and where he can go. One tap sends him, both ways round.
 import { h, glyph, prefersLessMotion } from './dom.js';
-import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain, sparks, goBack } from './neat.js';
+import { page, top, coinPill, btn, main, win, heading, progress, face, plus as emptySeat, letter, info, pic, explain, sparks, goBack, cost as costTag } from './neat.js';
 import { staffIcon, stockIcon, attrIcon, amaIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { builtStageIds } from './venues.js';
@@ -10,12 +10,12 @@ import { shopPicture } from './townplan.js';
 import { t } from '../lang/lang.js';
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`;
-const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'bolt' };
+const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'drum' };
 
 export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
   const grandma = plus.grandma, rules = plus.staff, guard = plus.guard, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
-  const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => data.STAGES[id].name;
+  const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => plus.shopname.shopName(getSave(), data, id);
   const bag = () => plus.collection.drawPrice(getSave(), data);
   const plainName = (one) => rules.staffName(one), nameOf = (one) => rules.legendOf(one)?.title ?? plainName(one);
   const gradeName = (grade) => t`${GRADES[grade].letter} 级${GRADES[grade].name}`;
@@ -138,8 +138,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
         h('div', { class: 'ns-errands' }, errandCards()),
         h('div', { class: 'nt-hd' }, h('h2', null, t('我的员工')), h('span', null, t`${all.length} 人`)),
         h('div', { class: 'nt-card ns-people' },
-          h('div', { class: 'ns-cells' }, amaCell(), piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id }))),
-            h('button', { class: 'ns-cell is-hire tk-on', type: 'button', onclick: () => turnTo('draw', { kind: 'staff' }) }, h('i', null, clay('cards')), h('small', null, t('招人')))),
+          h('div', { class: 'ns-cells' }, amaCell(), piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id })))),
           risingLines())),
       h('div', { class: 'nt-foot' }, all.length ? main(t('自动排班'), everybody) : main(t('招人'), () => turnTo('draw', { kind: 'staff' }))),
     ], dock('staff'), windowNow());
@@ -204,7 +203,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
     open({ rise: grade, face: people.some(({ face: one }) => one === who) ? who : people[0]?.face ?? null, picked: [] });
   }
   function riseWindow() {
-    const save = getSave(), { rise: grade, face: who } = over, steps = rules.mergeState(save), { need, same, nest, have, joker: cards } = steps[grade], people = rules.risers(save, grade);
+    const save = getSave(), { rise: grade, face: who } = over, steps = rules.mergeState(save), { need, same, nest, have, joker: cards, coins } = steps[grade], people = rules.risers(save, grade);
     const change = (more) => { Object.assign(over, more); sfx('tap'); render(); }, up = grade + 1;
     const tabs = h('nav', { class: 'nt-seg ns-tabs' }, steps.map((step) => h('button', { class: 'tk-on' + (step.grade === grade ? ' is-on' : ''), type: 'button', 'aria-label': t`${GRADES[step.grade].letter} 升 ${GRADES[step.grade + 1].letter}`, onclick: () => step.grade !== grade && openRise(step.grade) }, letter(step.grade), h('i', { class: 'nt-then' }, '›'), letter(step.grade + 1), step.ready && step.grade !== grade && h('i', { class: 'nt-dot' }))));
     const title = [t('谁升级？')], shown = who === null ? null : { grade, face: who };
@@ -237,7 +236,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
         nest && h('div', { class: 'ns-extra' }, h('span', { class: 'nt-pill' }, pic(stockIcon('nest'), null), t('燕窝'), h('b', { class: enough ? 'nt-up' : 'nt-no' }, `${nest.have}/${nest.need}`)),
           cards !== null && h('button', { class: 'nt-pill tk-on' + (byCard ? ' is-on' : ''), type: 'button', disabled: !cards, 'aria-pressed': String(!!byCard), onclick: () => change({ card: !byCard }) }, pic(stockIcon('jokerA'), null), t('小丑卡'), h('b', null, byCard ? `1/${cards}` : `×${cards}`))),
       ] : h('div', { class: 'nt-none' }, t`没有空闲的 ${GRADES[grade].letter} 级员工`)],
-      { low: true, about: aboutRise, foot: main(t('升级'), () => rise(grade, who, party, byCard), { off: !ready }) });
+      { low: true, about: aboutRise, foot: main(t('升级'), () => (tooDear(coins) ? null : rise(grade, who, party, byCard)), { off: !ready, cost: coins > 0 && costTag('coin', big(coins)) }) });
   }
   /* ------------------------------------------------------------ 升星 of an S */
   const starRow = (up, next = false) => h('span', { class: 'ns-stars', role: 'img', 'aria-label': t`${up} 星` }, Array.from({ length: rules.STARS.most }, (_, i) => h('i', { class: i < up ? 'is-on' : next && i === up ? 'is-next' : '' }, glyph('star'))));
@@ -320,7 +319,7 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
       h('p', { class: 'ns-sure__up' }, `${nameOf(one)} `, t`${state.up} 星`, h('i', { class: 'nt-then' }, glyph('next')), h('b', null, t`${next} 星`)),
       h('p', null, h('b', null, cards ? (gone ? t`会用掉 ${gone} 位 S 和 1 张小丑卡` : t('会用掉 1 张小丑卡')) : t`会用掉 ${gone} 位 S`)),
       h('div', { class: 'ns-cells' }, [...people.values()].map((all) => h('span', { class: 'ns-cell' }, face(all[0], { size: 46 }), h('small', null, `${nameOf(all[0])} ×${all.length}`))), cards > 0 && h('span', { class: 'ns-cell' }, h('span', { class: 'ns-jok' }, stockIcon('jokerS')), h('small', null, `${t('小丑卡')} ×1`))),
-      h('p', { class: 'nt-no' }, t('用掉后拿不回来'))), { low: true, foot: main(t('确认升星'), () => starUp(one, state)) });
+      h('p', { class: 'nt-no' }, t('用掉后拿不回来'))), { low: true, foot: main(t('确认升星'), () => (tooDear(state.coins) ? null : starUp(one, state)), { cost: costTag('coin', big(state.coins)) }) });
   }
   /** It happens: those who go fly to him as light, he jumps, the star falls into its place, the numbers run up. One second and a half. */
   function starUp(one, state) {
@@ -359,6 +358,8 @@ export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, t
     h('p', null, h('b', null, t('S 级小丑卡')), t('：每次顶 1 张，同名也可以。守店第 50 关和第 100 关第一次守住就送。')),
   ];
 
+  /** Says how many coins are missing; false: there are enough. */
+  const tooDear = (coins) => { const missing = coins - getSave().coins; if (missing > 0) { sfx('error'); toast(t`金币不够，还差 ${big(missing)}`); } return missing > 0; };
   function rise(grade, who, party, card) {
     const res = on.mergeStaff(grade, who, party ? party.any.map(({ id }) => id) : [], card, over?.lead);
     if (!res.ok) { sfx('error'); return; }

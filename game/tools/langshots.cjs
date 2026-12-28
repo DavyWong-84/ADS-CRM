@@ -1,7 +1,7 @@
 // Every screen in one language: leftover Chinese, text wider than its box, cut or wrapped buttons.
 // usage: node tools/langshots.cjs <site folder> <live|trial> <th|zh> <WxH> <part> <out folder>   part: home | shop | menus | cards | bills | hud1 | hud2 | tut | plus
 const http=require('http'),fs=require('fs'),path=require('path');const {chromium}=require('playwright');
-const [ROOT,build,lang,size,part,out]=process.argv.slice(2);fs.mkdirSync(out,{recursive:true});const [W,H]=size.split('x').map(Number);const KEY=build==='trial'?'towkay.trial.v1':'towkay.save.v1';
+const [ROOT,build,lang,size,part,out]=process.argv.slice(2);fs.mkdirSync(out,{recursive:true});const [W,H]=size.split('x').map(Number);const KEY=build==='trial'?'towkay.trial.v2':'towkay.save.v2';
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
 const srv=http.createServer((q,r)=>{const f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:W,height:H},hasTouch:true});const p=await c.newPage();

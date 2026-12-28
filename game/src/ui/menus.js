@@ -6,7 +6,7 @@
 // guide open on that venue unless they are given another.
 import { h } from './dom.js';
 import { btn, main } from './neat.js';
-import { builtStageIds, stageOfLevel, stageAccess, levelOpen, canAffordUpgrade, homeStageId } from './venues.js';
+import { builtStageIds, stageOfLevel, stageAccess, levelOpen, homeStageId } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { createMyShop } from './myshop.js';
 import { createHelp } from './help.js';
@@ -48,7 +48,6 @@ export function createMenus(ctx) {
     mapStageId ??= homeStageId(data, getSave());   // the first venue is always open
     return mapStageId;
   };
-  const canBuy = (id) => canAffordUpgrade(data, getSave(), id);
   const endless = (id) => (collection.endlessOpen(getSave(), id, data) ? collection.endlessLevel(id, data, on.now()) : null);
   // Leaves the level screens for the road of one venue. main.js owns the way back to the menus (it stops the
   // level), so this goes through its callback.
@@ -67,7 +66,7 @@ export function createMenus(ctx) {
     },
   };
 
-  const map = createRoad(ctx, { stageIds, starsOf, isLevelOpen, nextIn, accessOf, canBuy, endless, chestOf: extra.chestOf, knownStage: (stageId) => (mapStageId = knownStage(stageId)) });
+  const map = createRoad(ctx, { stageIds, starsOf, isLevelOpen, nextIn, accessOf, endless, chestOf: extra.chestOf, knownStage: (stageId) => (mapStageId = knownStage(stageId)) });
   const start = createLevelStart({ ...ctx, sweepRow: passCard.sweepRow });
   const myShop = createMyShop({ ...ctx, stageIds, accessOf, knownStage: () => knownStage(null), isLevelOpen: (level) => { const { stage, index } = stageOfLevel(data, level.id); return isLevelOpen(stage, index); } });
   const result = createBill(ctx, { stageIds, accessOf, starsOf, goTo, played: (stageId) => { mapStageId = stageId; } });
@@ -80,7 +79,7 @@ export function createMenus(ctx) {
   }
 
   // the pages of what comes on top of cooking
-  const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createGuardSheet(ctx), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
-    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
-  return { title, map, ...myShop.screens, intro: start.intro, ...createPauseMenu(ctx, () => playing), result, help, ...createSettings(ctx), ...more, takeBought: start.takeBought, levelStarted };
+  const more = { ...plus.createCourt({ ...ctx, start }), delivery: plus.createGuardSheet(ctx), ...plus.createKitchen(ctx), news: plus.createNews({ ...ctx, steps: extra.helpSteps }), ...plus.createHome({ ...ctx, extra }), ...plus.createBuilding(ctx), ...plus.createHeroPanel(ctx), who: plus.createWhoScreen(ctx),
+    ...plus.createDaily(ctx), pass: passCard.pass, journey: plus.createJourney({ ...ctx, accessOf }), ...plus.createStaff(ctx), ...plus.createDraw(ctx), ...plus.createMail(ctx), ...plus.createStarter(ctx), ...plus.createFest(ctx), ...plus.createNameCard(ctx), tryout: extra.tryout };
+  return { title, map, guests: map.guests, ...myShop.screens, intro: start.intro, ...createPauseMenu(ctx, () => playing), result, help, ...createSettings(ctx), ...more, takeBought: start.takeBought, levelStarted };
 }

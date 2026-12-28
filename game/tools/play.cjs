@@ -44,7 +44,7 @@ const serve = (trial) => new Promise((resolve) => {
   const errors = [];
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') errors.push(t); else if (!/GPU stall/.test(t) && opt.verbose) console.log('[console] ' + t); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  if (opt.save) await context.addInitScript(([key, save]) => { try { localStorage.setItem(key, save); } catch (e) {} }, [opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1', opt.save]);
+  if (opt.save) await context.addInitScript(([key, save]) => { try { localStorage.setItem(key, save); } catch (e) {} }, [opt.trial ? 'towkay.trial.v2' : 'towkay.save.v2', opt.save]);
 
   await page.goto(`http://127.0.0.1:${srv.address().port}/index.html?debug=1&q=high&seed=${opt.seed || 7}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 120000 });
@@ -113,7 +113,7 @@ const serve = (trial) => new Promise((resolve) => {
   await page.waitForTimeout(2800);
   await shot('result');
   // --keep <file>: the save as the level left it, to start the next run from (--save "$(cat file)")
-  if (opt.keep) fs.writeFileSync(opt.keep, await page.evaluate((key) => localStorage.getItem(key), opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1'));
+  if (opt.keep) fs.writeFileSync(opt.keep, await page.evaluate((key) => localStorage.getItem(key), opt.trial ? 'towkay.trial.v2' : 'towkay.save.v2'));
   const final = await page.evaluate(() => { const { G } = window.__tk; return { result: G.sim ? G.sim.result() : null, coins: G.save.coins, stars: G.save.stars }; });
   console.log('[play] ' + JSON.stringify({ level: levelId, ended, taps, tutTaps, seconds: Math.round((Date.now() - t0) / 1000), ...final }));
   for (const e of errors) console.error('[error] ' + e);

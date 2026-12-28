@@ -6,8 +6,6 @@
 .ny-days .is-now span { color: var(--n-red); font-weight: 700; }
 .ny-days .is-taken i, .ny-days .is-taken b { opacity: .35; }
 .ny-days u, .ny-track u { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; translate: -50% -50%; border-radius: 50%; background: var(--n-green); color: #fff; font-size: 13px; display: grid; place-items: center; text-decoration: none; }
-.ny-free { display: flex; align-items: center; gap: 10px; height: 54px; margin-top: 8px; padding: 0 12px; }
-.ny-free > i { width: 40px; height: 40px; } .ny-free > div { flex: 1; line-height: 17px; } .ny-free b { display: block; }
 .nt .ny-go { min-width: 56px; }
 .ny-done { width: 22px; height: 22px; border-radius: 50%; background: var(--n-green); color: #fff; font-size: 13px; display: grid; place-items: center; }
 .ny-points { padding: 10px 12px 8px; }
@@ -52,4 +50,4 @@
 .nt-things.is-got { padding: 4px 0 2px; } .nt-things.is-got li { animation: nt-pop .34s cubic-bezier(.3, 1.6, .5, 1) calc(var(--i) * 45ms + 80ms) both; }
 .nt-still .nt-things.is-got li { animation: none; }
 @media (prefers-reduced-motion: reduce) { .nt-things li, .ny-track .is-ready > i { animation: none !important; } }
-@media (max-height: 830px) { .ny-days li > * { height: 60px; } .ny-days i { width: 24px; height: 24px; } .ny-free { height: 47px; margin-top: 6px; } .ny-free > i { width: 34px; height: 34px; } .ny-points { padding: 8px 12px 4px; } .ny-line { height: 55px; } .ny-line.is-week { height: 50px; margin-top: 3px; } .ny-tasks { gap: 5px 7px; margin-top: 6px; } .nt .ny-task { height: 42px; gap: 1px; } .ny-daily .nt-hd { height: 28px; } .ny-daily .nt-foot { padding: 6px 12px 8px; } }
+@media (max-height: 830px) { .ny-days li > * { height: 60px; } .ny-days i { width: 24px; height: 24px; } .ny-points { padding: 8px 12px 4px; } .ny-line { height: 55px; } .ny-line.is-week { height: 50px; margin-top: 3px; } .ny-tasks { gap: 5px 7px; margin-top: 6px; } .nt .ny-task { height: 42px; gap: 1px; } .ny-daily .nt-hd { height: 28px; } .ny-daily .nt-foot { padding: 6px 12px 8px; } }

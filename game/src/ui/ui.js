@@ -26,7 +26,7 @@ import { BRIGHT } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const BASE_SCREENS = ['title', 'who', 'home', 'journey', 'map', 'myshop', 'result', 'reward', 'hud'];
-const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'venue', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'pass', 'court', 'delivery', 'tryout'];
+const SHEETS = ['intro', 'kitchen', 'help', 'settings', 'draw', 'news', 'building', 'guests', 'hero', 'daily', 'stamina', 'gems', 'staff', 'card', 'mail', 'starter', 'fest', 'pass', 'court', 'delivery', 'tryout'];
 // What used to be a page of its own and is now a part of another one.
 const MOVED = {
   shop: (params) => ['kitchen', { ...params, tab: 'tools' }], recipes: (params) => ['kitchen', { ...params, tab: 'recipes' }], friends: () => ['kitchen', { tab: 'recipes' }],

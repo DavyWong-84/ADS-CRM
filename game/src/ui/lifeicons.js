@@ -7,9 +7,8 @@ const JADE = '#1FA67A', PURPLE = '#8A56DB';
 /** One colour per attribute, for bars and tags. */
 export const ATTR_COLOURS = { strength: '#E5342B', agility: '#2FA8E6', craft: '#FF9F1C', energy: '#1FA67A', charm: '#E0559B' };
 
-const BOLT = 'M27.5 3L9 27.5H21.5L18.5 45L39 19H26.5Z';
 /** 体力 */
-export const staminaIcon = () => clayPicture('bolt');
+export const staminaIcon = () => clayPicture('drum');
 /** 钻石: a cut stone seen from the side */
 export const gemIcon = () => clayPicture('gem');
 
@@ -27,9 +26,10 @@ const ATTR_ART = {
   craft: () => line('M17 5.5c-3 3.5 3 6 0 10M25 3.5c-3 4 3 6.5 0 11M33 5.5c-3 3.5 3 6 0 10', '#FFE9C2', 2.8)
     + shape('M12 30C12 21 17 18 24 18S36 21 36 30Z', '#FF9F1C', 2.4) + dot(20, 24, 1.9, RED) + dot(27, 22.5, 1.9, '#FFE08A') + dot(30, 27, 1.7, '#2F9E4F') + dot(17.5, 28, 1.5, '#2F9E4F')
     + shape('M4.5 30H43.5C42.5 38 35 42.5 24 42.5S5.5 38 4.5 30Z', CREAM, 2.4) + line('M10 35.5C17 38 31 38 38 35.5', RED, 2),
-  // a full battery of green
-  energy: () => shape('M11 11H37A4 4 0 0 1 41 15V41A4 4 0 0 1 37 45H11A4 4 0 0 1 7 41V15A4 4 0 0 1 11 11Z', '#EFFFF4', 2.4) + shape('M18 4.5H30V11H18Z', '#9DB3A6', 2.2)
-    + flat('M10.5 23H37.5V38.5A3 3 0 0 1 34.5 41.5H13.5A3 3 0 0 1 10.5 38.5Z', JADE) + shape('M26.5 15L16 29.5H23L21 40L32.5 25H25.5Z', GOLD, 1.9),
+  // a drumstick, as 体力 itself is one
+  energy: () => shape('M12.8 37.2C10 34.4 5.6 36.2 5 39.6C4.6 42 6.6 43.6 8.6 43.2C8.6 45.6 11.2 47 13.2 45.6C15.4 44 15.6 40.6 13.8 38.4L19 33.4L16.8 31.2Z', '#FFF6E3', 2.2)
+    + shape('M16.2 32.4C12.2 24 13.6 13.8 21 7.6C28.6 1.4 39.4 3 43.2 11.4C46.8 19.6 42 29.8 33 33.6C27.6 35.8 21.4 36 16.2 32.4Z', '#E08A3C', 2.4)
+    + flat('M19 20C20 13.6 25.4 8.8 31.6 8.8C26.8 11.6 23.2 15.4 22 21.4C21.4 24.2 18.4 23.8 19 20Z', '#FFC98A') + flat('M39.6 15.6C41.4 22.4 37 29 30.4 30.8C27 31.8 26.2 29.2 29.4 28C34.4 26 37.4 21.6 37.4 16C37.4 13.8 39 13.4 39.6 15.6Z', '#B9622A'),
   // a heart with a smile
   charm: () => shape('M24 43.5C10 34.5 4 26.5 5.5 17.5C7 9.5 18 7 24 15.5C30 7 41 9.5 42.5 17.5C44 26.5 38 34.5 24 43.5Z', '#FF7FB4', 2.5)
     + flat('M10 17.5C11 13.5 14 12 17 12.5C14 14 12 17 12 21Z', '#FFD3E5') + dot(18.5, 23, 2, INK) + dot(29.5, 23, 2, INK) + line('M17.5 28.5C20 33 28 33 30.5 28.5', INK, 2.4),
@@ -39,11 +39,8 @@ export const attrIcon = (id) => picture('tkl-svg', ATTR_ART[id]());
 /** A treasure chest: 'shut', 'ready' (it glows) or 'open'. */
 export const chestIcon = (state = 'shut') => clayPicture(state === 'open' ? 'chest-open' : 'chest');
 
-/** Pieces of a wok or of clothes. */
-export const pieceIcon = (slot) => picture('tkl-svg', shape('M11 6L30 3.5L44 16L40 36L22 45L5 33L4 18Z', slot === 'wok' ? '#FFB86B' : '#D9A6FF', 2.5) + flat('M11 8.5L29 6L20 16L7.5 19Z', 'rgba(255,255,255,0.65)')
-  + (slot === 'wok'
-    ? shape('M13 21H35C34.5 30 30.5 34 24 34S13.5 30 13 21Z', '#4A4F57', 2) + line('M10 21H38', INK, 3) + line('M36 21L41.5 18', INK, 3)
-    : shape('M17.5 14L21 12.5C22 15.5 26 15.5 27 12.5L30.5 14L36 20.5L32 24L30 22V35H18V22L16 24L12 20.5Z', RED, 2)));
+/** Pieces of a wok (a broken one, with its ear) or of clothes (a cut of cloth with a button). */
+export const pieceIcon = (slot) => clayPicture('p_' + slot);
 
 const HOME_ART = {
   // a pin on the road: the fifteen venues
@@ -117,29 +114,15 @@ export function amaIcon() {
   return pic;
 }
 
-const STOCK_ART = {
-  // 砖头: three courses of red brick
-  brick: () => shape('M5 12H43V38H5Z', '#D2603A', 2.4) + line('M5 20.7H43M5 29.300H43M17 12V20.7M31 12V20.7M11 20.7V29.300M24 20.7V29.300M37 20.7V29.300M17 29.300V38M31 29.300V38', INK, 1.8),
-  // 木料: two planks, one across the other
-  wood: () => `<g transform="rotate(-20 24 24)">${shape('M4 14H44V22.500H4Z', '#D9A45B', 2.4)}${line('M10 18.2H21M27 18.2H38', '#A86B35', 1.6)}</g><g transform="rotate(16 24 28)">${shape('M4 25H44V33.500H4Z', '#B97B3E', 2.4)}${line('M9 29.200H19M30 29.200H39', '#7A4A22', 1.6)}</g>`,
-  // 瓦片: a curved roof tile on its row
-  tile: () => shape('M5 31C5 19.500 13.500 11 24 11S43 19.500 43 31Z', '#C8553D', 2.4) + line('M14.500 31C14.500 24.500 18.700 19.500 24 19.500S33.500 24.500 33.500 31', INK, 2) + shape('M3 31H45V38.500H3Z', '#8E3526', 2.4),
-  // 霓虹灯: a sign board with glowing tubes
-  neon: () => shape('M9 8H39A3 3 0 0 1 42 11V31A3 3 0 0 1 39 34H9A3 3 0 0 1 6 31V11A3 3 0 0 1 9 8Z', '#2A1B4D', 2.4) + line('M13.500 27V15L19.500 27V15', '#FF5FA2', 2.8, 'stroke-linecap="round" stroke-linejoin="round"')
-    + line('M25 15H33M25 21H31M25 27H33M25 15V27', '#5BE0E6', 2.8, 'stroke-linecap="round"') + line('M17 34V42M31 34V42', INK, 2.4),
-  // 燕窝: a pale nest of threads in a blue bowl
-  nest: () => shape('M9 23C9 13.500 15.500 8 24 8S39 13.500 39 23Z', '#FFF4DC', 2.4) + line('M13 20C17 12.500 23 11.500 28 13M16 22C20 15.500 28 14.500 35 19.500M22 22C26 18.500 31 18.500 35.500 22.500', '#D8B878', 1.9, 'stroke-linecap="round"')
-    + shape('M4.500 22.500H43.500C43.500 33 36.500 39.500 24 39.500S4.500 33 4.500 22.500Z', '#3C73C8', 2.4) + flat('M7.500 25H40.500C40.200 26.700 39.700 28.200 39 29.500H9C8.300 28.200 7.800 26.700 7.500 25Z', '#7FAEEE') + shape('M16.500 39H31.500V43.500H16.500Z', '#26508F', 2.2),
-};
-/** 小丑卡: the jester (assets/staff) on a card of the colour of its grade. */
+/** 小丑卡: the jester (assets/staff) on a card of the colour of its grade; the one for the 厨神 is dressed in gold and wears a crown. */
 export function jokerIcon(id = 'jokerA') {
   const pic = document.createElement('img');
-  Object.assign(pic, { className: 'tk-icon tkl-joker', src: 'assets/staff/joker.webp', alt: '', draggable: false });
+  Object.assign(pic, { className: 'tk-icon tkl-joker', src: `assets/staff/${id === 'jokerS' ? 'jokerS' : 'joker'}.webp`, alt: '', draggable: false });
   pic.style.setProperty('--grade', id === 'jokerS' ? JOKER_GOLD : JOKER_COLOUR);
   return pic;
 }
-const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', hire: 'hire', hireTop: 'hiretop', shardTicket: 'shardticket', bagTicket: 'fubag' };
-export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : CLAY_STOCK[id] ? clayPicture(CLAY_STOCK[id]) : picture('tkl-svg', STOCK_ART[id]()));
+const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', hire: 'hire', hireTop: 'hiretop', shardTicket: 'shardticket', bagTicket: 'fubag', hammer: 'hammer', scroll: 'scroll' };
+export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : clayPicture(CLAY_STOCK[id]));
 
 /** 经营: a clipboard with ticks. */
 export const manageIcon = () => picture('tkl-svg', shape('M9 8H39A2.500 2.500 0 0 1 41.500 10.500V41A2.500 2.500 0 0 1 39 43.500H9A2.500 2.500 0 0 1 6.500 41V10.500A2.500 2.500 0 0 1 9 8Z', '#FFF4DC', 2.4) + shape('M17 4.500H31V11.500H17Z', GOLD, 2.2)

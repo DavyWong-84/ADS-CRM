@@ -29,8 +29,6 @@
 .nt-ama { --g: #8C2F4E; --gs: #F6DCE2; } .ns-ama .nt-face > em svg { width: 11px; height: 11px; display: block; margin: 3px auto 0; } .ns-ama small { color: #8C2F4E; font-weight: 700; }
 .is-shadow .nt-face, .ns-one__face.is-shadow { --g: #B9A999; --gs: #E9DFD2; } .is-shadow .nt-face > i > img, .ns-one__face.is-shadow > img { filter: brightness(0) opacity(.42); } .ns-ama.is-shadow small { color: var(--n-sub); }
 .ns-pages .tkl-clay { width: 30px; height: 30px; flex: none; } .nt-down { color: var(--n-red); }
-.ns-cell.is-hire i { width: 48px; height: 48px; padding: 9px; border-radius: 50%; background: var(--n-red-s); }
-.ns-cell.is-hire small { color: var(--n-red); font-weight: 700; }
 .ns-rise { height: 44px; border-radius: 12px; background: var(--n-bg); display: flex; align-items: center; gap: 7px; padding: 0 8px 0 12px; margin-top: 9px; }
 .ns-rise > .nt-then, .ns-step > .nt-then { width: 14px; height: 14px; display: block; }
 

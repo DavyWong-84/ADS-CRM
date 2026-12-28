@@ -88,6 +88,8 @@
 .nt .nt-main .nt-cost { font-size: var(--n-l); display: inline-flex; align-items: center; gap: 1px; height: 22px; padding: 0 8px 0 4px; border-radius: 11px; background: rgba(120, 30, 0, .24); }
 .nt .nt-main .nt-cost > i { width: 16px; height: 16px; display: block; }
 .nt .nt-main .nt-cost.is-short { background: rgba(60, 10, 0, .5); }
+.nt .nt-btn .nt-cost { font-size: 13px; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 8px 0 4px; border-radius: 11px; background: rgba(120, 30, 0, .24); } .nt .nt-btn .nt-cost > i { width: 16px; height: 16px; display: block; }
+@media (max-width: 385px) { .nt-pill { font-size: 13px; } .nt-pill > i { width: 24px; height: 24px; } }
 
 .nt-seg { flex: none; display: flex; height: 34px; padding: 3px; border-radius: 12px; background: var(--n-bg2); width: 272px; max-width: 100%; margin: 0 auto 10px; }
 .nt-seg button { flex: 1; position: relative; border-radius: 9px; font-size: var(--n-m); color: #7A6B5B; white-space: nowrap; }
@@ -182,3 +184,7 @@
 
 /* room for the way home, which stands out of the bar */
 .nt-foot:has(+ .nt-nav), .nt-in:has(+ .nt-nav) > .nt-foot { padding-bottom: 18px; }
+
+/* a picture with a letter on it: A, S */
+.nt-tagged { position: relative; display: block; } .nt-tagged > :first-child { width: 100%; height: 100%; object-fit: contain; }
+.nt-tagged em { position: absolute; right: -4px; bottom: -2px; padding: 0 4px; border-radius: 6px; background: #E2A21B; color: #fff; font: 700 11px/14px var(--n-font); } .nt-tagged.is-jokerA em, .nt-tagged.is-A em { background: #8A55C8; }

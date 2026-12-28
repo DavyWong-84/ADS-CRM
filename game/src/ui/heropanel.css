@@ -102,3 +102,4 @@
 .np-turn { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 5px 10px; line-height: 16px; } .np-turn > b { white-space: nowrap; color: var(--n-ink); } .np-turn > span { flex: 1; min-width: 0; }
 .np-dot { flex: none; width: 14px; height: 14px; border-radius: 5px; background: var(--g); }
 .np-turn { margin: 8px 0; }
+.np-turn > .np-scroll { flex: none; display: flex; align-items: center; gap: 3px; font-weight: 700; color: var(--n-red); } .np-scroll.is-full { color: var(--n-green); } .np-scroll .tk-icon { width: 24px; height: 24px; }

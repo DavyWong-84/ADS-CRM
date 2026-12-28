@@ -150,12 +150,12 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     if (guest.mood === mood) return;
     guest.mood = mood;
     guest.el.dataset.mood = mood;
-    guest.face.src = customerSpots.src(DIR, guest.look, mood);
+    guest.face.style.objectPosition = customerSpots.part(mood);
   }
 
   function arrive(customer) {
     const look = customerSpots.lookFor(customer, [...b.guests.values()].map((one) => one.look));
-    const face = pic('', 'fk-guest__pic'), el = div('fk-guest', face), guest = { uid: customer.uid, pos: customer.pos, look, el, face, mood: '', greet: 1.7, leaving: false, sway: Math.random() * 6 };
+    const face = pic(customerSpots.src(DIR, look), 'fk-guest__pic'), el = div('fk-guest', face), guest = { uid: customer.uid, pos: customer.pos, look, el, face, mood: '', greet: 1.7, leaving: false, sway: Math.random() * 6 };
     people.append(el);
     b.guests.set(customer.uid, guest);
     b.atPos[customer.pos] = guest;

@@ -14,6 +14,8 @@ export const facePicture = (who) => `assets/who/${who}-face.webp`;
 export const clay = (name) => h('img', { class: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: 'false' });
 /** One of the four (game/hero.js CHARACTERS), full length in an outfit, on a transparent ground, 59 wide to 68 high. Made by workshop/clay/heroes.py. */
 export const personPicture = (who, outfit = 'singlet') => `assets/hero/${who}/figure-${outfit}.webp`;
+/** The one of the four the player is: pages that do not hold the save show the limited clothes on them (set by home.js). */
+export const me = { who: 'chen' };
 
 /** A large number in few characters: 9800, 12.5万, 1.2百万 → 120万 (in Thai 125K, 1.2M). */
 export function big(n) {

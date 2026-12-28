@@ -11,7 +11,9 @@ import { shardIcon, bagPicture, skillIcon } from './skillicons.js';
 import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
 import { big, clay } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
+import { giftTile, giftIcon } from './got.js';
 import { stageOfLevel } from './venues.js';
+import { FESTS_SHOWN } from '../upcoming.js';
 import { levelNumber } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 
@@ -47,7 +49,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const KINDS = {
     bag: {
       name: t('福袋'), picture: bagPicture, icon: bagPicture,
-      inside: () => [clay('coin'), pieceIcon('wok'), pieceIcon('outfit'), lookPart('enamel'), lookPart('apron')],
+      inside: () => (FESTS_SHOWN ? [clay('score'), giftIcon('jokerS'), lookPart(plus.fests.FEST.look), giftIcon('jokerA'), pieceIcon('wok'), clay('coin')] : [clay('coin'), pieceIcon('wok'), pieceIcon('outfit'), lookPart('enamel'), lookPart('apron')]),
       closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
       pay: 'ticket', ticket: BAG.ticket, cost: (count) => count,
       free: () => collection.bagOpen(getSave(), data) && daily.openingState(getSave(), data, on.now()).ready && daily.OPENING.bags,
@@ -59,6 +61,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
           case 'card': return { icon: ingredientIcon(data, icons, gift.ingredient), name: `${ingredientName(data, gift.ingredient)} ×${gift.count}`, prize: 0 };
           case 'look': return { icon: lookPart(gift.look), name: LOOKS[gift.look].name, prize: 2 };
           case 'pieces': return gift.whole ? { icon: lookPart(gift.whole), name: `${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`, prize: 2 } : { icon: pieceIcon(gift.slot), name: `${LOOK_SLOTS[gift.slot].piece} ×${gift.count}`, prize: 0 };
+          case 'stock': { const [icon, , name] = giftTile(data, icons, gift); return { icon, name, prize: gift.id === 'neon' ? 1 : 2 }; }         // one of the rare ones (fests.js LUCK)
           default: return { icon: shardIcon(gift.skill), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: 0 };
         }
       },
@@ -66,12 +69,12 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     skill: {
       name: t('技能碎片'), picture: () => skillIcon('boost'), icon: () => shardIcon('freeze'),
       inside: () => SKILL_ORDER.map((id) => shardIcon(id)),
-      closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()), full: () => !collection.skillsGrowing(getSave(), data).length && t('都满级了'),
+      closed: () => (collection.bagOpen(getSave(), data) ? null : bagFrom()),
       pay: 'gems', ticket: SHARD_DRAW.ticket, cost: collection.shardCost,
       sure: () => collection.skillsGrowing(getSave(), data).slice(0, 2).map(({ id, missing }) => till(shardIcon(id), missing)),
       act: (count) => on.drawShards(count),
       // a whole card shows the skill itself in the colour of the card, and what it turned into
-      tile: (gift) => ({ icon: gift.grade === undefined ? shardIcon(gift.skill) : h('i', { class: `nd-skill nt-g${gift.grade}` }, skillIcon(gift.skill)), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: gift.size ?? 0 }),
+      tile: (gift) => (gift.kind === 'coins' ? { icon: clay('coin'), name: `+${big(gift.amount)}`, prize: gift.size } : { icon: gift.grade === undefined ? shardIcon(gift.skill) : h('i', { class: `nd-skill nt-g${gift.grade}` }, skillIcon(gift.skill)), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: gift.size ?? 0 }),
     },
     staff: { sure: () => { const near = staff.mergeState(getSave()).slice(0, 2).map(({ grade, have, need }) => ({ grade, missing: Math.max(0, need - have) })).sort((a, b) => a.missing - b.missing)[0]; return near.missing ? [[letter(near.grade), t`还差 ${near.missing}`, glyph('next'), letter(near.grade + 1)]] : [[letter(near.grade), glyph('next'), letter(near.grade + 1), h('b', { class: 'nt-up' }, t('可以合成'))]]; }, name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
     fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`再 ${left.star} 抽`, letter(4)], [t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
@@ -79,9 +82,16 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
 
   /* ----------------------------------------------------------- behind the ! */
   // of every draw one line: what is in it, and how often in a hundred
+  function bagChances() {
+    const { odds } = BAG;
+    if (!FESTS_SHOWN) return [[clay('coin'), odds.coins], [pieceIcon('wok'), odds.pieces], [lookPart('enamel'), odds.look]];
+    // the rare ones first; what is in a bag else shares the rest
+    const { LUCK, FEST } = plus.fests, rare = LUCK.odds.flatMap(({ weight, of }) => of.map((one) => [one.look ? lookPart(FEST.look) : giftIcon(one.stock), weight / of.length])), rest = 1 - LUCK.odds.reduce((sum, { weight }) => sum + weight, 0) / 100;
+    return [...rare, [clay('coin'), odds.coins * rest], [pieceIcon('wok'), odds.pieces * rest], [lookPart('enamel'), odds.look * rest]].map(([icon, share]) => [icon, Math.round(share * 10) / 10]);
+  }
   function chances() {
-    const people = (how) => HIRE[how].odds.map((share, grade) => share > 0 && [letter(grade), share]).filter(Boolean).reverse(), { odds } = BAG;
-    const lines = { skill: SHARD_DRAW.sizes.map(({ count, grade, weight }) => [h('span', { class: 'nd-times' }, grade === undefined ? shardIcon('freeze') : h('i', { class: `nd-skill nt-g${grade}` }, skillIcon('freeze')), h('em', null, `×${count}`)), weight]), bag: [[clay('coin'), odds.coins], [pieceIcon('wok'), odds.pieces], [lookPart('enamel'), odds.look]], staff: people('coins'), fine: people('gems') };
+    const people = (how) => HIRE[how].odds.map((share, grade) => share > 0 && [letter(grade), share]).filter(Boolean).reverse();
+    const lines = { skill: SHARD_DRAW.sizes.map(({ count, grade, weight }) => [h('span', { class: 'nd-times' }, grade === undefined ? shardIcon('freeze') : h('i', { class: `nd-skill nt-g${grade}` }, skillIcon('freeze')), h('em', null, `×${count}`)), weight]), bag: bagChances(), staff: people('coins'), fine: people('gems') };
     return h('ul', { class: 'nd-chance' }, DRAWS.map((kind) => h('li', null, h('b', null, KINDS[kind].name), h('div', null, lines[kind].map(([icon, share]) => h('span', null, h('i', null, icon), `${share}%`))))));
   }
 
@@ -114,13 +124,13 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   /** Under what came out: once more the same, or back to the rows. */
   function drawAfter() {
     const { kind, count } = last, rule = KINDS[kind], ticket = byTicket(kind, count), price = ticket ? 0 : rule.cost(count);
-    purse.replaceChildren(...[purseOf(kind)].filter(Boolean));
+    purse.replaceChildren(...[last.fest > 0 && h('span', { class: 'nd-points' }, clay('fest'), t`${plus.fests.FESTS[plus.fests.festAt(getSave(), on.now()).at].name} +${last.fest} 分`), last.score > 0 && h('span', { class: 'nd-points' }, clay('score'), t`积分 +${last.score}`), purseOf(kind)].filter(Boolean));
     const again = h('button', { class: 'nt-btn is-big is-gold tk-on' + (short(kind, count, price) ? ' is-off' : ''), type: 'button', onclick: () => draw(kind, count, again) }, t`再抽 ${count}`, ticket ? stockIcon(rule.ticket) : coin(kind), big(ticket ? count : price));
     after.replaceChildren(again); showing.querySelector('.nt-back')?.remove(); showing.append(goBack(leave));
   }
-  function play(kind, count, gifts) {
+  function play(kind, count, gifts, more = {}) {
     clear();
-    last = { kind, count };
+    last = { kind, count, ...more };        // more: the points it brought for the event, and 福袋积分
     idle.replaceChildren(KINDS[kind].picture());
     purse.replaceChildren(...[purseOf(kind)].filter(Boolean));
     showing.hidden = false;
@@ -163,7 +173,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function draw(kind, count, tapped, free = false) {
     if (busy() || performance.now() - overAt < GUARD_MS || inHurry()) return;
     const rule = KINDS[kind], res = free ? rule.actFree() : rule.act(count);      // stored, and this page redrawn, when it returns
-    if (res?.ok) { play(kind, free ? MANY : count, res.gifts); return; }
+    if (res?.ok) { play(kind, free ? MANY : count, res.gifts, { fest: res.fest, score: !free && kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
     sfx('error');
     shake(tapped);
     if (res?.reason === 'coins') toast(t`金币不够，还差 ${big(res.missing)}`);
@@ -184,11 +194,11 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     return button;
   }
   function kindRow(kind) {
-    const rule = KINDS[kind], closed = rule.closed(), full = !closed && rule.full?.(), free = !closed && rule.free?.(), sure = closed || full ? [] : rule.sure?.() ?? [];
+    const rule = KINDS[kind], closed = rule.closed(), free = !closed && rule.free?.(), sure = closed ? [] : rule.sure?.() ?? [];
     return h('li', { class: `nt-card nd-row is-${kind}` + (closed ? ' is-closed' : ''), 'data-kind': kind }, h('i', { class: 'nd-row__pic' }, rule.picture()),
       h('div', null, h('h2', null, rule.name, rule.most !== undefined && h('small', { class: 'nd-most' }, t('最高'), letter(rule.most)), rule.ticket && staff.stockOf(getSave(), rule.ticket) > 0 && h('small', { class: 'nd-have' }, stockIcon(rule.ticket), big(staff.stockOf(getSave(), rule.ticket)))), h('div', { class: 'nd-inside' }, rule.inside().map((one) => h('i', null, one))),
         sure.length > 0 && h('p', { class: 'nd-sure' }, sure.map((part) => h('span', null, part)))),
-      h('div', { class: 'nd-row__go' }, closed || full ? h('p', { class: 'nd-when' }, glyph(closed ? 'lock' : 'check'), closed || full) : [drawButton(kind, 1, ''), free ? drawButton(kind, free, 'is-red', true) : drawButton(kind, MANY, 'is-gold')]));
+      h('div', { class: 'nd-row__go' }, closed ? h('p', { class: 'nd-when' }, glyph('lock'), closed) : [drawButton(kind, 1, ''), free ? drawButton(kind, free, 'is-red', true) : drawButton(kind, MANY, 'is-gold')]));
   }
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }

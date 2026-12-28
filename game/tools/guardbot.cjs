@@ -1,13 +1,18 @@
 // Pretended hands for 外卖守店 (src/game/guard-run.js): used by simtest.cjs and guardfit.cjs.
-// focus: strengthens one dish and nothing else (its id, 'best' for the one it has had most of, or null: takes whatever comes);
+// focus: strengthens one dish and nothing else until it has ten cards (its id, 'best' for the first it can have, or null: takes whatever comes);
+// holds: brings on a dish that holds them back as soon as one comes up, from the stage on where orders run, and gives it what the first one no longer needs (false: never);
+// gather: brings on every dish of the menu before anything else (for a look at how they work);
 // aims: how well it points: -1 taps wildly round the shop, 0 never, 1 ordinary, 2 very well (minds those who are nearly there). The 大招 as soon as it helps.
-function worth(card, focus, state, roll) {
+const FULL = 10, HOLDS = ['hold', 'holds'];   // as in guard-data.js
+function worth(card, focus, holds, state, roll) {
   if (card.from === 'fusion') return 50;
-  if (card.from === 'dish') return focus && card.dish === focus ? 40 + roll() : focus ? 6 + card.rare + roll() * 2 : 5 + roll() * 9;
+  const main = state.dishes.find(({ id }) => id === focus), role = (id) => [...state.dishes, ...state.pool].find((d) => d.id === id)?.role;
+  if (card.from === 'join') return !focus ? 5 + roll() * 9 : card.dish === focus ? 60 : holds && HOLDS.includes(role(card.dish)) && !state.dishes.some((d) => HOLDS.includes(d.role)) ? 45 : main?.cards >= FULL ? 14 : 4;
+  if (card.from === 'dish') return !focus ? 5 + roll() * 9 : card.dish === focus ? (main.cards < FULL ? 40 : 20) + roll() : (main?.cards >= FULL && HOLDS.includes(role(card.dish)) ? 30 : 6) + card.rare + roll() * 2;
   if (card.from === 'shop') return card.shop === 'mend' ? (state.rep < state.full * 0.5 ? 45 : 2) : 8 + roll() * (focus ? 2 : 6);
   return 7 + roll() * (focus ? 2 : 6);
 }
-function playGuard({ run: { createGuard, dice } }, { focus = 'best', aims = 1, seed = 1, dt = 1 / 30, ...options }, look) {
+function playGuard({ run: { createGuard, dice } }, { focus = 'best', holds = true, gather = false, aims = 1, seed = 1, dt = 1 / 30, ...options }, look) {
   const guard = createGuard({ ...options, seed }), { state } = guard, roll = dice(seed * 31 + 7);
   let wait = 1, ticks = 0, peak = 0, seen = 0, slowest = 0;
   while (!state.over && ticks < 20000) {
@@ -15,8 +20,8 @@ function playGuard({ run: { createGuard, dice } }, { focus = 'best', aims = 1, s
     ticks++;
     look?.(guard, events);
     if (state.pick) {
-      const had = [...state.dishes].sort((a, b) => b.cards - a.cards)[0], on = focus === 'best' ? (had.cards ? had.id : state.pick.find((card) => card.from === 'dish')?.dish) : focus;
-      guard.take(state.pick.map((card, i) => [worth(card, on, state, roll), i]).sort((a, b) => b[0] - a[0])[0][1]);
+      if (focus === 'best') focus = state.pick.find(({ from }) => from === 'join')?.dish ?? null;
+      guard.take(state.pick.map((card, i) => [gather && card.from === 'join' ? 99 : worth(card, focus, holds, state, roll), i]).sort((x, y) => y[0] - x[0])[0][1]);
       continue;
     }
     peak = Math.max(peak, state.mons.length); seen += state.mons.length;

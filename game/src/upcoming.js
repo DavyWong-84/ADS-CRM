@@ -13,3 +13,4 @@ export const DELIVERY_SHOWN = shown('delivery', true);     // 外卖守店: its 
 export const BRIGHT = shown('bright', true);
 /** The staff under their names (阿明 …), with titles from the street, new colours for the grades and new faces. */
 export const CREW_SHOWN = shown('crew', true);
+export const FESTS_SHOWN = shown('fests', true);        // 活动: the three events that take turns (game/fests.js)

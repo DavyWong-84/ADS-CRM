@@ -1,8 +1,10 @@
-// The pictures of the shops on the home page (assets/shops, drawn by day on their own piece of ground):
-//   site  scaffolding: the player is working on this venue     open  it trades     grand  the same from building level 11
-const at = (id) => ({ site: `assets/shops/${id}-site.webp`, open: `assets/shops/${id}-open.webp`, grand: `assets/shops/${id}-grand.webp` });
-export const TOWN = { shops: { hawker: at('hawker'), kopitiam: at('kopitiam'), daichow: at('daichow'), restaurant: at('restaurant') } };
-const GRAND_FROM = 11;                 // building level from which the larger picture stands there
+// The pictures of the shops (assets/shops, drawn by day on their own piece of ground):
+//   site  scaffolding: the player is working on this venue     open, grand, rich, royal  the looks of 装修 (game/fitout.js SHOP_LOOKS)
+import { h } from './dom.js';
+
+const LOOKS = ['open', 'grand', 'rich', 'royal'];
+export const TOWN = { shops: Object.fromEntries(['hawker', 'kopitiam', 'daichow', 'restaurant'].map((id) => [id, Object.fromEntries(['site', ...LOOKS].map((look) => [look, `assets/shops/${id}-${look}.webp`]))])) };
+/** The building in one of its looks. */
+export const buildingPicture = (stageId, look) => TOWN.shops[stageId][look];
 /** shop: as business.shopState gives it, or null while it does not trade; `lively`: it is the one that is cooked in. */
-export const shopPicture = (stageId, shop, lively = false) => TOWN.shops[stageId][shop ? (shop.level >= GRAND_FROM ? 'grand' : 'open') : lively ? 'open' : 'site'];
-export { GRAND_FROM };
+export const shopPicture = (stageId, shop, lively = false) => (shop ? buildingPicture(stageId, shop.look) : TOWN.shops[stageId][lively ? 'open' : 'site']);

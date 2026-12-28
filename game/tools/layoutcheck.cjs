@@ -52,7 +52,7 @@ async function venue(browser, stageId, url, problems) {
         return G.entry.stageDef.trays.filter((tray) => anchor('ingredient:' + tray).visible && anchor('ingredient:' + tray).y < box.bottom + 8);     // (a flat kitchen sets out only what the level needs)
       });
       if (board.length) problems.push(`${stageId} ${id}: the board covers ${board.join(', ')}`);
-      await page.locator('.nu-board .nt-btn.is-red').click();
+      await page.locator('.nu-done .nt-main').click();
       await page.locator('.nu-pause .nt-main').click();
     }
     for (const miss of await play(3000)) problems.push(`${stageId} ${id}: ${miss}`);

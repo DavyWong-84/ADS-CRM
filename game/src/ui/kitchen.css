@@ -32,7 +32,7 @@
 .nk-guests { display: grid; grid-template-columns: repeat(4, 1fr); padding: 7px 4px 6px; margin-bottom: 8px; }
 .nk-guests button { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 15px; font-size: 12px; }
 .nk-guests button > i, .nk-guest, .nk-fans > i { position: relative; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #FFF1D6; border: 2px solid #F2CF8A; flex: none; display: block; }
-.nk-guests img, .nk-guest img, .nk-fans img { position: absolute; left: 50%; top: 4%; width: 118%; max-width: none; translate: -50% 0; }
+.nk-guests img, .nk-guest img, .nk-fans img { position: absolute; left: 50%; top: 4%; width: 118%; aspect-ratio: 1; object-fit: cover; object-position: 0 0; max-width: none; translate: -50% 0; }
 .nk-guests .is-new img, .nk-guest.is-new img { filter: brightness(0) opacity(.25); }
 .nk-hearts { display: flex; gap: 1px; }
 .nk-hearts i { width: 8px; height: 8px; background: #E3D8C5; clip-path: path('M4 7.6C1 5.2 0 4 0 2.500A2.100 2.100 0 0 1 4 1.600A2.100 2.100 0 0 1 8 2.500C8 4 7 5.200 4 7.600Z'); }

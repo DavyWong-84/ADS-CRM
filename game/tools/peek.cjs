@@ -33,7 +33,7 @@ server.listen(0, '127.0.0.1', async () => {
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
-  await page.addInitScript(([key, s]) => { try { localStorage.setItem(key, s); } catch (e) {} }, [opt.trial ? 'towkay.trial.v1' : 'towkay.save.v1', save]);
+  await page.addInitScript(([key, s]) => { try { localStorage.setItem(key, s); } catch (e) {} }, [opt.trial ? 'towkay.trial.v2' : 'towkay.save.v2', save]);
   await page.goto(`http://127.0.0.1:${server.address().port}/${opt.page || 'index.html'}?debug=1&seed=${opt.seed || 7}`);
   await page.waitForFunction('window.__ready === true', null, { timeout: 60000 });
   if (!(await page.evaluate('!!window.__tk'))) { console.error('the page did not start\n' + errors.join('\n')); process.exit(1); }

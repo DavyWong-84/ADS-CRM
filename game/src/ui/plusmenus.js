@@ -28,7 +28,7 @@ export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plu
     { from: FIRST_LEVEL, home: true, picture: helpPicture(staminaIcon()), title: t('开档要体力'), text: t`每一关用 ${plus.daily.STAMINA.level} 点体力，1 分钟回 1 点，关掉游戏也照样回。每天还有免费礼物，里面有体力。` },
     { from: 'hawker-3', home: true, picture: helpPicture(homeIcon('hero')), title: t('头家会升级'), text: t`每玩一关都有经验。每升一级有 ${plus.hero.POINTS_PER_LEVEL} 点，在「头家」里加给力量、敏捷、手艺、精力、魅力。镬和时装也在那里，用碎片一级一级升。` },
     { from: plus.daily.DAILY_FROM, home: true, picture: helpPicture(chestIcon('shut')), title: t('每日任务和宝箱'), text: t`每天 ${plus.daily.TASKS.length} 个任务，每个 ${plus.daily.TASK_POINTS} 分。分数够了就开宝箱，里面是体力或技能碎片。` },
-    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店的关卡都过了，就在主页的街上开张，每小时都有收入。钱箱会满，记得回来收。点街上的店可以扩建，要金币和建材。员工看店会多赚，在主页的「员工」里派。` },
+    { from: SHOP_FROM, home: true, picture: helpPicture(homeIcon('shop')), title: t('店开张了，自己会赚钱'), text: t`一间店的关卡都过了，就在「建筑」里开张，每小时都有收入。钱箱会满，记得回来收。升级用金币，收入更多；装修用打关卡掉的建材，店会越来越漂亮。员工看店也会多赚，在「员工」里派。` },
     { from: SKILLS.freeze.from, picture: helpPicture(openSkills(getSave(), data).slice(0, 2).map(skillIcon)), title: t('技能：急的时候点一下'), text: t('开档后，画面最下面那排就是技能。每一关每样送一次，开档前可以用金币多买。') },
     { from: plus.happenings.HAPPENS.from, picture: helpPicture(happenPic('lion', 'is-help')), title: t('突发小事'), text: t('开档时会有事路过：下雨、球赛、旅行团、舞狮……都是好事。柜台左边的小钟走完，就结束了。') },
     { from: 'hawker-10', picture: helpPicture(clay('page'), amaIcon()), title: t('凑满菜谱，阿嬷就来'), text: t`每一段路的最后一位大客人，第一次吃满意会留下一页古早菜谱。凑满 ${plus.grandma.AMA.pages} 页，阿嬷就来。带着她开档，下料不用照顺序，料齐就能煮；那一关的收入少两成。` },
@@ -39,7 +39,7 @@ export function createPlusMenus({ data, on, getSave, closeSheet, toast, sfx, plu
     { from: ENDLESS_FROM, picture: helpPicture(lives()), title: ENDLESS.name, text: ENDLESS.line },
   ].filter(({ from }) => cameTo(getSave(), from, data));
   /* ------------------------------------------------- 试玩版: things to try */
-  const TRIES = { hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +10000'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('建材各 +20'), tickets: t('四种券各 +10'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
+  const TRIES = { open: t('全部打开'), hour: t('快进 1 小时'), day: t('快进 1 天'), stamina: t('体力 +60'), coins: t('金币 +100 万'), gems: t('钻石 +3000'), levels: t('头家 +10 级'), pieces: t('装备碎片各 +100'), stock: t('一大包建材'), fest: t('换下一个活动'), tickets: t('四种券各 +10'), who: t('再选一次人物'), pass: t('终身卡：开／关'), month: t('月卡 +30 天'), delivery: t('外卖守店 +10 关'), ama: t('阿嬷：来／走'), happens: t('突发小事每关都来：开／关') };
   const { el, put } = page('is-over'), tryout = {
     el,
     render() {
