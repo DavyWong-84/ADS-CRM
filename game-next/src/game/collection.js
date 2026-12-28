@@ -333,7 +333,7 @@ export const CHESTS = {
   hawker: [[], [COINS, { shards: 3 }, { shards: 4 }], [{ build: { brick: 4 } }, { build: { wood: 3 } }, { shards: 5 }]],
   kopitiam: [[{ pieces: 5 }, COINS, { pieces: 8 }], [{ staff: 0 }, { build: { tile: 3 } }, { staff: 1 }], [{ build: { brick: 5, wood: 3 } }, { build: { brick: 5, wood: 3 } }, { nest: 1 }]],
   daichow: [[{ shards: 5 }, { ticket: 1 }, { shards: 7 }], [{ pieces: 8 }, { pieces: 8 }, { pieces: 12 }], [{ build: { tile: 4, brick: 6, wood: 4 } }, { build: { neon: 1 } }, { staff: 1 }]],
-  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 1 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 20 }]],
+  restaurant: [[COINS, { shards: 7 }, { shards: 9 }], [{ staff: 1 }, { staff: 1 }, { nest: 1 }], [COINS, { build: { neon: 1, tile: 4 } }, { gems: 100 }]],
 };
 const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
 export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);

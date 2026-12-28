@@ -308,6 +308,11 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
   const happening = powers?.happening ? { ...powers.happening, after: Math.max(2, Math.round(arrivals.length * powers.happening.at)) } : null;
   if (happening?.guests) happening.plans = planGuests(level, data, happening, seededRandom(seed * 61 + 23));
   if (powers?.regulars) seatRegulars(arrivals, powers.regulars, variantByKey, seededRandom(seed * 17 + 5));
+  // 榴莲王: one more guest somewhere in the middle, whom the level does not count on; he pays so many times
+  if (loadout.lavish > 1 && !level.endless && arrivals.length > 3) {
+    const dice = seededRandom(seed * 67 + 29), [plan] = planGuests(level, data, { guests: 1, type: 'tourist' }, dice);
+    arrivals.splice(2 + Math.floor(dice() * (arrivals.length - 3)), 0, { ...plan, gap: 1.5, lavish: loadout.lavish });
+  }
   let closing = 0;                  // seconds since 不打烊 was lost
   const boss = level.boss ? { ...BOSS, ...BOSSES[level.boss.who].rules, orders: planBoss(level, data, seededRandom(seed * 53 + 17)), timer: 0, eaten: 0, changed: false, since: 0 } : null;
   if (boss) boss.seconds = level.boss.seconds * loadout.patienceMul;
@@ -318,13 +323,14 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     time: 0,
     money: 0,
     goal: [...level.stars],
-    customersTotal: level.customers + (level.boss ? 1 : 0),
+    customersTotal: level.customers + (level.boss ? 1 : 0) + (arrivals.some(({ lavish }) => lavish) ? 1 : 0),
     customersDone: 0,
     served: 0,
     lost: 0,
     heat: 0,
     perfectMul: loadout.perfectMul ?? 1,      // how much longer 「刚刚好」 lasts (火神)
     rescues: loadout.rescue ?? 0,             // burnt dishes that still come back by themselves (凤凰)
+    calm: { spare: loadout.calm ?? 0, left: 0 },      // seconds in which nothing burns, from when the first dish would have (镬气大师); left: of those that run
     fever: 0,
     combo: 0,
     customers: new Array(stage.counterSlots).fill(null),
@@ -430,6 +436,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
       regular: plan.regular ?? null,             // { id, hearts, seed } of someone who comes often
       secret: plan.regular?.secret ?? false,     // he only says 老样子: the order is not shown
       greeted: false,
+      ...(plan.lavish && { lavish: plan.lavish }),      // he pays so many times (榴莲王)
     };
     state.customers[pos] = customer;
     seats[pos] = {
@@ -632,9 +639,9 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     const seat = seats[customer.pos];
     const price = dishPrice(dish);
     const mul = isOn('double') ? 2 : 1;
-    seat.bill += price * mul * times('price') * (perfect ? times('perfect') : 1);
+    seat.bill += price * mul * (customer.lavish ?? 1) * times('price') * (perfect ? times('perfect') : 1);
     seat.tips += price * TIP_RATE * customer.patience * (customer.boss ? boss.tip : data.CUSTOMER_TYPES[customer.type].tip) * loadout.tipMul
-      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL : 1) * (mul > 1 ? turned('double').tip ?? mul : mul) * times('tip') * tipByTemper(customer, dish, perfect);
+      * (perfect ? TIP_PERFECT_MUL : 1) * (state.fever > 0 ? TIP_FEVER_MUL * (loadout.feverTip ?? 1) : 1) * (mul > 1 ? turned('double').tip ?? mul : mul) * times('tip') * tipByTemper(customer, dish, perfect);
     customer.items[index].served = true;
     dishes[dish.recipe] = (dishes[dish.recipe] ?? 0) + 1;
     emit('itemServed', { uid: customer.uid, pos: customer.pos, index, dish: copyDish(dish), perfect, from });
@@ -1001,11 +1008,17 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
         slot.perfect = true;
         slot.twice = loadout.twice > 0 && twiceDice() < loadout.twice;
         emit('cookDone', { slotId: slot.id, dish: copyDish(slot.dish), twice: slot.twice });
-      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !state.flags.noBurn && !isOn('freeze') && !(slot.helped === true && turned('helper').safe)) {
+      } else if (slot.state === 'done' && station.heat && state.fever === 0 && !(state.calm.left > 0) && !state.flags.noBurn && !isOn('freeze') && !(slot.helped === true && turned('helper').safe)) {
         const window = burnSeconds(slot);
         left = advance(slot, 'doneT', window, left);
         slot.perfect = slot.doneT < 1 && slot.doneT * window <= station.perfectWindow * state.perfectMul;
         if (slot.doneT < 1) break;
+        if (state.calm.spare > 0) {
+          Object.assign(state.calm, { spare: 0, left: state.calm.spare });
+          slot.doneT = 0.9;
+          emit('calm', { slotId: slot.id, seconds: state.calm.left });
+          break;
+        }
         if (state.rescues > 0) {
           state.rescues--;
           Object.assign(slot, { doneT: 0, perfect: true });
@@ -1296,6 +1309,7 @@ export function createSim({ level, stage, data, loadout, seed, powers = null }) 
     tickBoss(dt);
     tickHappening(dt);
     tickPackets(dt);
+    state.calm.left = Math.max(0, state.calm.left - dt);
     for (const slot of state.slots) tickSlot(slot, dt);
     tickSkills(dt);
     // over once the last customer has walked away, so the final payment is seen; 不打烊 is over a

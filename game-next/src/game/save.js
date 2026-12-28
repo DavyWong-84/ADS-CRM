@@ -5,7 +5,7 @@
 import { cleanFace, cleanMet } from './portrait.js';
 import { stageOpen } from './growth.js';
 import { incomeShare, CHARACTER_ORDER, heroLevel, keepLevel } from './hero.js';
-import { STAFF_ATTRS, MATERIALS } from './staff.js';
+import { STAFF_ATTRS, MATERIALS, STAFF_NAMES, FACES } from './staff.js';
 import { freshFest, readFest } from './fests.js';
 import { readFit } from './fitout.js';
 import { readName } from './shopname.js';
@@ -153,14 +153,15 @@ function readSave(text) {
   save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at, fit: readFit(shop.fit, count(shop.lv)), ...readName(shop) } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
+    const placeOf = (face, grade) => (face < (grade >= 4 ? FACES : STAFF_NAMES.length) ? face : face % STAFF_NAMES.length);      // the hidden six are an S at least
     const { next, list, posts, jobs, day, done, sent, drawn } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
-    const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 4 && ['keeper', 'runner', 'buyer'].includes(one.perk))
-      .map(({ id, grade, perk, face, attr, ...rest }) => ({ id, grade: count(grade), perk, face: count(face) ?? 0, attr: STAFF_ATTRS.includes(attr) ? attr : 'craft', ...(count(grade) === 4 && count(rest.up) >= 1 && { up: Math.min(10, count(rest.up)) }), ...(rest.lock === true && { lock: true }), ...readLearned(rest) }));
+    const members = (Array.isArray(list) ? list : []).filter((one) => isRecord(one) && count(one.id) >= 1 && !ids.has(one.id) && ids.add(one.id) && count(one.grade) <= 5 && ['keeper', 'runner', 'buyer'].includes(one.perk))
+      .map(({ id, grade, perk, face, attr, ...rest }) => ({ id, grade: count(grade), perk, face: placeOf(count(face) ?? 0, count(grade)), attr: STAFF_ATTRS.includes(attr) ? attr : 'craft', ...(count(grade) >= 4 && count(rest.up) >= 1 && { up: Math.min(count(grade) > 4 ? 5 : 10, count(rest.up)) }), ...(rest.lock === true && { lock: true }), ...readLearned(rest) }));
     save.staff = {
       next: Math.max(count(next) ?? 1, ...members.map(({ id }) => id + 1)), list: members,
       posts: cleanMap(posts, (at) => (Array.isArray(at) ? at.filter((id) => ids.has(id)) : undefined)),
       jobs: (Array.isArray(jobs) ? jobs : []).filter((job) => isRecord(job) && word(job.task) !== undefined && ids.has(job.who) && amount(job.until) !== undefined).map(({ task, who, until }) => ({ task, who, until })),
-      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week') }, met: cleanMet(raw.staff.met),
+      day: word(day) ?? '', done: Array.isArray(done) ? done.filter((id) => word(id) !== undefined) : [], sent: { day: when('day'), week: when('week'), ...(when('ticket') && { ticket: when('ticket') }) }, met: cleanMet(raw.staff.met),
       drawn: { star: count(drawn?.star) ?? 0, look: count(drawn?.look) ?? 0 },
     };
   }

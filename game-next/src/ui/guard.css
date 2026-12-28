@@ -34,7 +34,7 @@
 .gd-dish.is-none { background: var(--n-bg2) !important; box-shadow: none; color: var(--n-faint); } .gd-dish.is-none .gd-dish__pic { font-size: 18px; } .gd-dish.is-none .gd-dish__pic .tk-icon { width: 18px; height: 18px; } .gd-dish.is-none b { font-weight: 400; font-size: 11px; margin-top: 18px; white-space: normal; text-align: center; }
 .gd-dish.is-far .gd-dish__pic { filter: grayscale(1); opacity: .5; }
 .gd-skills { flex: none; display: flex; gap: 6px; }
-.gd-skills > button { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; gap: 6px; text-align: left; background: var(--n-card); }
+.gd-skills > button { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; gap: 10px; text-align: left; background: var(--n-card); }
 .gd-skills > button > span { min-width: 0; display: flex; flex-direction: column; } .gd-skills b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .gd-skills small { white-space: nowrap; }
 .gd-lines { flex: none; display: flex; gap: 6px; padding-top: 8px; }
 .gd-lines > button { position: relative; flex: 1; min-width: 0; height: 48px; padding: 0 8px; display: flex; align-items: center; gap: 7px; text-align: left; background: var(--n-card); }
@@ -166,3 +166,9 @@
 .nt .gd-speed__now { width: 44px; height: 34px; border-radius: 17px; background: rgba(29, 21, 64, .82); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); color: #FFE27A; font: 900 italic 15px/34px var(--n-font); text-align: center; }
 .gd-speed nav { position: absolute; left: 50px; bottom: -3px; display: flex; gap: 5px; padding: 3px 4px; border-radius: 22px; background: rgba(29, 21, 64, .94); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .5); }
 .nt .gd-speed nav button { position: relative; min-width: 50px; height: 34px; padding: 0 8px; border-radius: 17px; color: #fff; font: 900 italic 15px/34px var(--n-font); display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; } .nt .gd-speed nav .is-on { background: #FFD45E; color: #5A2408; } .gd-speed nav .is-shut { opacity: .62; } .gd-speed nav .tk-icon { width: 11px; height: 11px; }
+/* the 拿手菜 of an SS who goes along */
+.gd-dish > .gd-sign { position: absolute; left: -3px; top: -6px; padding: 0 5px; border-radius: 8px; background: #D9362B; color: #fff; font: 700 9.5px/15px var(--n-font); font-style: normal; box-shadow: 0 0 0 1.5px #fff; white-space: nowrap; }
+.gd-list small.is-sign { display: flex; align-items: center; gap: 4px; color: #C2311F; } .gd-list small.is-sign > i { flex: none; display: inline-flex; width: 18px; height: 18px; } .gd-list small.is-sign > i > * { width: 100% !important; height: 100% !important; object-fit: contain; }
+.gd-list small.is-crit { color: #B4631A; }
+/* a skill that opens after a big boss */
+.gd-skills > .is-shut { flex: 1; min-width: 0; height: 50px; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--n-bg2); box-shadow: none; color: #8B7B66; } .gd-skills > .is-shut > i { flex: none; display: inline-flex; width: 15px; height: 15px; } .gd-skills > .is-shut > i > * { width: 100%; height: 100%; } .gd-skills > .is-shut > small { font: 600 11.5px/15px var(--n-font); color: inherit; }

@@ -9,7 +9,7 @@ import { buildingPicture } from './townplan.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { t } from '../lang/lang.js';
 
-const SHOP = 'score';
+const SHOP = 'score', HIDDEN_SHOWN = 5;          // whose shadow stands for them: the one with the chilies
 const DAY = 86400;
 // what stands beside the 头家 on the banner of each event
 const BESIDE = { hire: () => clay('hiretop'), skill: () => clay('shardticket'), build: () => h('img', { src: buildingPicture('hawker', 'rich'), alt: '', draggable: 'false' }), [SHOP]: () => clay('score') };
@@ -25,7 +25,8 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, toast, 
   let tab = null, round = null, got = null, picking = null, wanted = null;          // tab: the place of an event, or SHOP; null: the one that runs; picking: A | S, the staff that is being chosen
 
   const tagged = (icon, grade) => h('span', { class: 'nt-tagged is-' + GRADES[grade].letter }, icon, h('em', null, GRADES[grade].letter));
-  const tileOf = (gift) => (gift.kind === 'pick' ? [tagged(staffIcon({ grade: gift.grade, face: 4 }), gift.grade), '', t`自选 ${GRADES[gift.grade].letter} 级员工`] : gift.kind === 'lot' ? [tagged(clay('hat'), gift.grade), '', t`随机 ${GRADES[gift.grade].letter} 级员工`] : giftTile(data, icons, gift));
+  // 隐藏员工 of the shop: which of the six is not known before
+  const tileOf = (gift) => (gift.kind === 'secret' ? [face({ grade: PICKS.S, face: 12 + HIDDEN_SHOWN }, { size: 52, cls: 'is-secret' }), '', t('隐藏员工 随机')] : gift.kind === 'pick' ? [tagged(staffIcon({ grade: gift.grade, face: 4 }), gift.grade), '', t`自选 ${GRADES[gift.grade].letter} 级员工`] : gift.kind === 'lot' ? [tagged(clay('hat'), gift.grade), '', t`随机 ${GRADES[gift.grade].letter} 级员工`] : giftTile(data, icons, gift));
   const things = (gifts) => gifts.map((gift) => { const [icon, much, name] = tileOf(gift); return h('span', { class: 'nf-thing', role: 'img', 'aria-label': `${name} ${much}` }, h('i', null, icon), much !== '' && h('b', null, much.replace(/^[×+]/, ''))); });
   const inside = (reward) => giftsIn(getSave(), data, reward);
   // ... and behind the 福袋 the 积分 that are sure to be in them
@@ -65,7 +66,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, toast, 
     const res = on.festBuy(id);
     if (res.ok) { sfx('buy'); if (res.gifts.length) got = res.gifts; else picking = toPick(); draw(); cheerFor(el); return; }
     sfx('error');
-    toast(res.reason === 'limit' ? t('这一轮换完了') : t`还差 ${res.missing} 分`);
+    toast(res.reason === 'limit' ? t('这一轮换完了') : res.reason === 'full' ? t('员工住满了，先去合成') : t`还差 ${res.missing} 分`);
   }
   /** Any of the twelve, of that grade. */
   const pickWindow = () => win(t`选一位 ${picking} 级员工`, () => { picking = null; wanted = null; draw(); }, h('div', { class: 'nf-people' }, STAFF_NAMES.map((_, i) => {
@@ -111,7 +112,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, toast, 
     return [
       banner(SHOP, t('积分商店'), h('p', { class: 'nf-left is-big' }, clay('score'), h('b', null, big(save.fest.score))), h('p', { class: 'nf-how' }, clay('fubag'), t`开 1 个福袋 +${LUCK.score}`)),
       h('ul', { class: 'nf-goods' }, scoreShop(save, on.now()).map(({ id, price, left, ready }) => {
-        const [icon, , name] = tileOf(id === 'look' ? { kind: 'look', look: FEST.look } : id === 'pickS' ? { kind: 'pick', grade: PICKS.S } : id === 'ticket' ? { kind: 'ticket', count: 1 } : { kind: 'stock', id, count: 1 });
+        const [icon, , name] = tileOf(id === 'look' ? { kind: 'look', look: FEST.look } : id === 'pickS' ? { kind: 'pick', grade: PICKS.S } : id === 'ticket' ? { kind: 'ticket', count: 1 } : id === 'hidden' ? { kind: 'secret' } : { kind: 'stock', id, count: 1 });
         return h('li', { class: 'nt-card' + (left === 0 ? ' is-out' : '') }, h('i', null, icon), h('b', null, name), h('small', null, left === null ? '' : t`还能换 ${left} 次`),
           h('button', { class: 'nt-btn tk-on ' + (ready ? 'is-gold' : 'is-off'), type: 'button', 'aria-label': t`用 ${price} 积分换${name}`, onclick: () => buy(id) }, pic('score', null), String(price)));
       })),

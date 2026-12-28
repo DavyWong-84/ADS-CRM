@@ -180,7 +180,7 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
 
   test('外卖守店: the same seed gives the same run; one dish made strong gets through where a bit of everything does not', () => {
     // the orders of this stage at a hardness of the test's own, so that it stays the same test when the stages are measured anew: hard enough to need one strong dish
-    const stage = 33, tough = 0.4, menu = ['roti', 'gulurou', 'carrotcake', 'wantan', 'teh', 'bkt'].map((id) => ({ ...dish(id), grade: id === 'roti' ? 0 : 2 })), { rep, power } = tables.stageAt(stage), first = {};
+    const stage = 33, tough = 0.44, menu = ['roti', 'gulurou', 'carrotcake', 'wantan', 'teh', 'bkt'].map((id) => ({ ...dish(id), grade: id === 'roti' ? 0 : 2 })), { rep, power } = tables.stageAt(stage), first = {};
     const go = (focus, seed) => play({ stage, tough, menu, rep, lead: tables.leadOf(48), team: team(power / 5), focus, seed, hero: 'mei', skills: [0, 8, 4].map((id) => ({ id, grade: 2 })) }, (guard) => { const d = guard.state.dishes.find((one) => one.id === focus); if (d?.cards >= 11) first[seed] ??= guard.state.wave; });
     const one = go('gulurou', 4), two = go('gulurou', 4);
     assert.deepEqual([one.sent, one.late, one.left, one.tips], [two.sent, two.late, two.left, two.tips]);
@@ -243,6 +243,18 @@ const at = Math.max(0, state.pick.findIndex((card) => card.dish === 'ckt')), car
     let top = 0;
     for (let i = 0; i < 2000; i++) top += rules.applyGuard(save, random, { ...result, won: i % 2 === 0, stars: 0, rounds: 10 }).gifts.filter(({ what }) => what === 'hireTop').length;
     assert.ok(top > 150 && top < 250, `${top} of 2000`);
+  });
+
+  test('外卖守店: one skill of the staff goes along at first, a second one after the big boss of the 10th stage, a third after the 20th', () => {
+    const save = crewed([[0, 3], [1, 3], [2, 3], [4, 3], [5, 3], [7, 3]]), at = (passed) => { save.guard.stage = passed; return rules.takenSkills(save, passed + 1).length; };
+    assert.deepEqual([0, 9, 10, 19, 20, 60].map(tables.takesAt), [1, 1, 2, 2, 3, 3]);
+    save.guard.take = []; assert.deepEqual([0, 9, 10, 19, 20, 60].map(at), [1, 1, 2, 2, 3, 3]);
+    // whoever is chosen goes along, and takes the place of the one before
+    save.guard.stage = 5; for (const id of rules.skillsOf(save).map((one) => one.id)) { if (!rules.takenSkills(save, 6).some((one) => one.id === id)) assert.ok(rules.chooseSkill(save, id, 6).ok); assert.deepEqual(rules.takenSkills(save, 6).map((one) => one.id), [id]); }
+    // an old save that has chosen three keeps to what is open; the run that opens one says so, once
+    save.guard.take = [0, 1, 2]; save.guard.stage = 9; assert.deepEqual(rules.takenSkills(save, 10).map((one) => one.id), [0]);
+    const won = (stage) => rules.applyGuard(save, seededRandom(3), { stage, won: true, stars: 1, sent: 10, late: 0, best: 5, bosses: 1, rounds: 8, of: 8, counter: 50, orders: 10, tips: 0, left: 1 }).takes;
+    assert.deepEqual([won(9), won(10), won(10)], [{ from: 1, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 2 }]);
   });
 
   test('外卖守店: every run lost on the stage that comes next makes the attacks 2 % stronger, 20 % at most, 30 with one card, 40 with both; a win begins anew', () => {

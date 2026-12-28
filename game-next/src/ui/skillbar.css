@@ -79,6 +79,7 @@
 .tks-temper--rush { background: #D7261C; }
 .tks-temper--picky { background: #6A3FB5; }
 .tks-temper--easy { background: #17835F; }
+.tks-temper--lavish { background: #A8680A; }
 .tks-temper--rush svg { animation: tks-tick 1.1s ease-in-out infinite; }
 @keyframes tks-tick { 0%, 60%, 100% { rotate: 0deg; } 68%, 84% { rotate: 14deg; } 76%, 92% { rotate: -14deg; } }
 

@@ -24,7 +24,7 @@ export const COURT = {
   types: ['uncle', 'auntie', 'student', 'office', 'grandma', 'tourist'],
   coinShare: 0.35, packets: 30,             // of the takings
   like: 'daichow-10',                       // skills, red packets and tempers as in this level
-  every: 5, reward: { gems: 5, draws: 1 }, great: 10, greatReward: { gems: 10, nest: 1 },     // once each, see courtReward
+  every: 5, reward: { gems: 100, draws: 1 }, great: 10, greatReward: { gems: 200, nest: 1 },     // once each, see courtReward
   today: { floor: 3, draws: 1 },            // the menu of the day, once a day
   tickets: { floor: 3, runs: 3, scroll: 0.05 },           // a 技能碎片券 for each run that serves out so many floors, the first so many of a day; now and then a 技能卷轴 with it
 };

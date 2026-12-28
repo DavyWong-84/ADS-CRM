@@ -10,8 +10,9 @@
 // Every number of the events is in this file. Pure functions on the save; `now` in ms, `random` handed in.
 import { giveReward, rewardOf, dayOf } from './daily.js';
 import { keepGift } from './collection.js';
-import { addStock, stockOf, recruit, PERKS, STAFF_NAMES, WORTH } from './staff.js';
+import { addStock, stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
 import { ownsLook } from './hero.js';
+import { SS_SHOWN } from '../upcoming.js';
 
 const DAY = 86400000;
 /** days: an event; first: the day of the player the first one begins on; soon: so many days before it is announced. */
@@ -45,7 +46,7 @@ export const FESTS = [
 export const STAGES = [[45, 90, 135, 210, 300], [345, 390, 435, 510, 600], [675, 750, 825, 950, 1100], [1220, 1340, 1460, 1660, 1900], [2065, 2230, 2395, 2670, 3000]];
 // ... and what else it gives, whatever the event: coins as in daily.js (by the price of a draw), and one of stamina, 外卖券 (ticket), 钻石
 const COINS = [[1, 1, 1, 2, 3], [1, 1, 2, 2, 4], [2, 2, 2, 3, 5], [2, 2, 3, 4, 6], [3, 3, 4, 5, 8]];
-const THIRD = [[20, 1, 20, 1, 60], [20, 1, 20, 2, 100], [30, 1, 30, 2, 160], [30, 2, 30, 2, 240], [40, 2, 40, 3, 400]].map((round) => round.map((n, i) => ({ [['stamina', 'ticket', 'stamina', 'ticket', 'gems'][i]]: n })));
+const THIRD = [[20, 1, 20, 1, 100], [20, 1, 20, 2, 150], [30, 1, 30, 2, 200], [30, 2, 30, 2, 300], [40, 2, 40, 3, 500]].map((round) => round.map((n, i) => ({ [['stamina', 'ticket', 'stamina', 'ticket', 'gems'][i]]: n })));
 /** A finished round, whatever the event: 福袋券. */
 export const BAGS = [5, 6, 8, 10, 12];
 /** The grades of staff.js GRADES that can be chosen, and the one that comes by lot. */
@@ -59,6 +60,7 @@ export const LUCK = { score: 10, odds: [{ weight: 1, of: [{ stock: 'jokerS' }, {
 export const GOODS = [
   { id: 'shardTicket', price: 20 }, { id: 'hire', price: 20 }, { id: 'ticket', price: 30, per: 10 }, { id: 'hireTop', price: 60 },
   { id: 'jokerA', price: 200 }, { id: 'look', price: 600, per: 1 }, { id: 'jokerS', price: 1000, per: 1 }, { id: 'pickS', price: 2000, per: 1 },
+  ...(SS_SHOWN ? [{ id: 'token', price: 100 }, { id: 'ember', price: 150 }, { id: 'hidden', price: 3000 }] : []),        // what makes an SS, and one of the hidden six by lot
 ];
 
 export const freshFest = () => ({ from: '', n: 0, points: 0, stages: 0, rounds: 0, score: 0, picks: { A: 0, S: 0 }, lot: 0, lap: 0, bought: {} });
@@ -215,16 +217,18 @@ export function scoreShop(save, now) {
   const at = festAt(save, now), lap = Math.floor((at?.n ?? 0) / FESTS.length), bought = lap === save.fest.lap ? save.fest.bought : {};
   return GOODS.map(({ id, price, per = null }) => { const left = per === null ? null : Math.max(0, per - (bought[id] ?? 0)); return { id, price, left, ready: left !== 0 && save.fest.score >= price }; });
 }
-export function buyScore(save, now, id) {
+export function buyScore(save, now, id, random = Math.random) {
   const good = scoreShop(save, now).find((one) => one.id === id), own = save.fest;
   if (!good) return { ok: false, reason: 'what' };
   if (good.left === 0) return { ok: false, reason: 'limit' };
   if (own.score < good.price) return { ok: false, reason: 'score', missing: good.price - own.score };
+  if (id === 'hidden' && save.staff.list.length >= HIRE.most) return { ok: false, reason: 'full' };
   const lap = Math.floor((festAt(save, now)?.n ?? 0) / FESTS.length);
   if (own.lap !== lap) { own.lap = lap; own.bought = {}; }
   own.score -= good.price;
   own.bought[id] = (own.bought[id] ?? 0) + 1;
   if (id === 'pickS') { own.picks.S++; return { ok: true, price: good.price, gifts: [] }; }      // ... and then he chooses
+  if (id === 'hidden') { const one = hiddenOne(save, random, perkOf(random)); return { ok: true, price: good.price, one, gifts: [{ kind: 'staff', grade: one.grade, face: one.face, count: 1 }] }; }
   const gift = id === 'look' ? fancy(save) : id === 'ticket' ? { kind: 'ticket', count: 1 } : { kind: 'stock', id, count: 1 };
   if (id !== 'look') keepGift(save, gift);
   return { ok: true, price: good.price, gifts: [gift] };

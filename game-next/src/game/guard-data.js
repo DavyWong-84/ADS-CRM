@@ -8,7 +8,8 @@ export const GUARD = {
   name: '外卖守店', stages: 100,
   crowd: 260,                             // on the picture at once, at most
   places: [2, 2, 20], twins: 2,           // on duty: at first, more after every fifth stage, at most; the same person so often at most
-  take: 3, attack: 3, aid: 2,             // 守店技能, dishes that attack and dishes that help: so many are ready for a run; it begins with the 飞饼 alone, the first three cards are the dishes that attack, and each of the others comes on with a card of its own (JOIN)
+  take: 3, slots: [0, 10, 20],            // skills of the staff that go along: one at first, one more after the big boss of the 10th and of the 20th stage
+  attack: 3, aid: 2,             // 守店技能, dishes that attack and dishes that help: so many are ready for a run; it begins with the 飞饼 alone, the first three cards are the dishes that attack, and each of the others comes on with a card of its own (JOIN)
   needs: 3,                               // it opens when the player has learned so many dishes that attack
   focus: [5, 10],                         // with so many cards of one dish three strong ones for it alone come up besides (EVOLVES); there are more cards after the last one
   combo: { fast: 50, slow: 100, twice: 150, boom: 200 }, boom: 7,      // 连击: what so many without a late order bring; the last one again and again, for so many seconds
@@ -24,6 +25,8 @@ const block = (n) => Math.ceil(n / 10);
 export const roundsAt = (n) => (n <= 10 ? 8 : n <= 20 ? 12 : n < 30 ? 15 : 20);
 /** The levels of a run, each with a card: about one a round. */
 export const levelsAt = (n) => ({ 8: 11, 12: 14, 15: 17, 20: 20 })[roundsAt(n)];
+/** So many skills go along for whoever has got through `passed` stages. */
+export const takesAt = (passed) => GUARD.slots.filter((at) => passed >= at).length;
 export const placesAt = (passed) => Math.min(GUARD.places[2], GUARD.places[0] + GUARD.places[1] * Math.floor(passed / 5));
 /** The venues whose dishes an ordinary player has by then (tools/guardfit.cjs). */
 export const venueAt = (n) => (n <= 5 ? 1 : n <= 20 ? 2 : 3);
@@ -134,6 +137,7 @@ export const BOSS = {
   every: 7, warn: 2.6, hits: 3, falls: 3.4,       // seconds between two of its tricks; to point at it in time; so many hits break it off; seconds it lies on the ground
   life: [2400, 6700], pace: 2.1, stop: 8.4, ring: 5.6,      // what it stands, small and big; steps a second; how near it comes; ring: so near a finger points at it
   miss: [0.08, 0.13], bite: 5, twice: 2.2, crack: 0.12,      // of the usual 信誉, when nobody broke it off; seconds between two bites at the altar; what counts more while it lies there; of its life when it falls
+  fruit: [0.05, 0.08, 0.3], deep: 0.25,           // 榴莲雨: of his life with every shower (S, SS), and in all; what 辣到飞起 can burn off him in all
   held: 3, burnt: 0.15,                           // seconds staff can hold it up in all; of its life that the fire of the staff can take in all (dishes: `most` layers)
 };
 const small = (stage, id, name, skill, does, act, hit, body, hex) => ({ stage, size: 1, id, name, skill, does, act, hit, body, hex }), big = (...rest) => ({ ...small(...rest), size: 2 });
@@ -181,7 +185,7 @@ export const eliteKinds = (n) => (n < 15 ? ['swift'] : n < 45 ? ['swift', 'stout
 
 /** By kind of dish; who is good at it (face, staff.js CREW). */
 export const TYPES = {
-  drink: { name: '饮料点心', good: [8, 1] }, noodle: { name: '粉面饭', good: [11, 7] }, fry: { name: '小炒', good: [0, 2] }, sea: { name: '海鲜', good: [4, 5] }, roast: { name: '烧腊炖品', good: [6, 9] },
+  drink: { name: '饮料点心', good: [8, 1, 3, 13, 16] }, noodle: { name: '粉面饭', good: [11, 7, 14] }, fry: { name: '小炒', good: [0, 2, 15] }, sea: { name: '海鲜', good: [4, 5, 12] }, roast: { name: '烧腊炖品', good: [6, 9, 10, 17] },
 };
 /**
  * 攻击模式: what a dish is for. Each has one and only one, nothing is mixed: 单体 hits one hard; 范围 hits many softly; 暴击 is slow, but
@@ -315,13 +319,21 @@ export const evolvedName = (id, at) => EVOLVES[id][at][0];
 /** By grade, D C B A S (SS and SSS wait for their day). cap: highest level, and the most points in one attribute; base: points to begin with; good: how much faster their kind of dish is. */
 export const RANK = { cap: [20, 35, 50, 70, 100, 100, 100], base: [20, 30, 40, 50, 60, 80, 100], good: [0.03, 0.04, 0.06, 0.08, 0.1, 0.12, 0.15] };
 export const STAR_LIFT = 0.03;           // each star of an S: so much more of all five
+/** An SS: so much more of all five than an S without stars, and with each star of his own; so nobody is weaker than before he rose. The hidden six: that many times as much. */
+export const HIGH_LIFT = { from: 0.15, star: 0.06, hidden: 1.15 };
 export const PER_LEVEL = 4;               // points of his own with every level
 export const LEVEL = { exp: 240, at: 4.72, power: 1.55 };     // exp for level L: exp * (L / at) ^ power
 export const EXP = { post: 10, hours: 12, run: (n) => 60 + 2 * roundsAt(n) };     // an hour in a shop (one from each, for so many hours without a look), a run
 /** What everybody brings along, in tenths: 力量 敏捷 手艺 精力 魅力. Who is not here does not work for 外卖. */
 export const TALENT = {
   0: [3, 2, 3, 1, 1], 1: [1, 2, 2, 1, 4], 2: [3, 3, 1, 2, 1], 4: [1, 1, 3, 4, 1], 5: [1, 2, 3, 1, 3], 6: [4, 2, 1, 2, 1], 7: [1, 3, 3, 1, 2], 8: [2, 4, 1, 1, 2], 9: [1, 4, 1, 3, 1], 11: [4, 1, 1, 3, 1],
+  // only as SS
+  3: [1, 2, 1, 2, 4], 10: [3, 2, 3, 1, 1],
+  // the hidden six (staff.js HIDDEN)
+  12: [3, 1, 1, 1, 4], 13: [1, 1, 1, 4, 3], 14: [3, 1, 4, 1, 1], 15: [1, 1, 4, 1, 3], 16: [4, 1, 1, 3, 1], 17: [4, 1, 3, 1, 1],
 };
+/** These two do not work for 外卖 below SS. */
+export const LATE = [3, 10];
 /**
  * What the points of the whole team do for every dish: 力量 its attack (hit) and, like the level of the 头家 below, that every order is done with sooner (push), 敏捷 how fast it cooks, 手艺 what it is best at (guard-run.js skilled), 精力 the 信誉
  * (REP), 魅力 the money. The first points do most.
@@ -348,7 +360,8 @@ export const REP = { base: 100, energy: 0.1, shop: 2 };
 
 /* ---------------------------------------------------------------- skills */
 
-const SHARE = [0.3, 0.38, 0.46, 0.55, 0.66, 0.82, 1], of = (top, digits = 1) => SHARE.map((part) => Number((top * part).toFixed(digits)));     // D C B A S SS SSS: from the top down, so that a new grade never breaks the old bosses
+const SHARE = [0.3, 0.38, 0.46, 0.55, 0.66, 0.86, 1], of = (top, digits = 1) => SHARE.map((part) => Number((top * part).toFixed(digits)));     // D C B A S SS SSS: from the top down, so that a new grade never breaks the old bosses
+const two = (s, ss) => [0, 0, 0, 0, s, ss, ss];           // for those there are only as S and SS
 const secs = (by) => Math.round(by * 10) / 10, parts = (by) => Math.round(by * 100);
 /** 守店技能, by face. They come by themselves. does: guard-run.js; every: seconds; many: orders at once, nearest to the door first; by: how much; good: what pretended hands think of it. */
 export const SKILLS = {
@@ -362,7 +375,41 @@ export const SKILLS = {
   4: { name: '十全大补汤', does: 'heal', kind: '信誉', every: 27, by: of(0.15, 3), good: 4, text: (by) => t`信誉补 ${parts(by)}%` },
   6: { name: '龙火超辣', does: 'fire', kind: 'boss', every: 20, by: of(5), long: 4, good: 6, text: (by) => t`喷火：最挤的一边烧 4 秒，烧 boss 也行` },
   5: { name: '拉着聊天', does: 'chat', kind: 'boss', every: 24, many: [8, 10, 12, 16, 22, 30, 50], by: of(4.5), good: 4, text: (by) => t`拉住 boss 和身边的单 ${secs(by)} 秒` },
+  // the two who come with SS
+  3: { name: '蝴蝶引路', does: 'lure', kind: '推回', every: 22, many: [16, 20, 26, 34, 50, 80, 170], by: of(5), good: 6, text: (by, n) => t`${n} 单掉头走 ${secs(by)} 秒` },
+  10: { name: '虎啸', does: 'howl', kind: '晕眩', every: 23, many: [12, 16, 20, 28, 40, 60, 170], by: of(3.6), good: 6, text: (by, n) => t`${n} 单晕眩 ${secs(by)} 秒，再推远 4 步` },
+  // the hidden six: the whole field, or the big ones, and sooner again than the rest. by and many: S, SS (and SSS)
+  12: { name: '撒钱', does: 'scatter', kind: '晕眩', every: 20, many: two(2, 3), by: two(2.5, 4), good: 9, text: (by, n) => t`全场停下来捡红包 ${secs(by)} 秒，这时每单收 ${n} 倍钱` },
+  13: { name: '黑夜', does: 'night', kind: '晕眩', every: 20, by: two(4, 6), good: 9, text: (by) => t`全场 ${secs(by)} 秒看不到路，互相撞退` },
+  14: { name: '满堂镬气', does: 'hall', kind: '双份', every: 20, by: two(4, 7), good: 9, text: (by) => t`${secs(by)} 秒出菜快一倍，每下都暴击` },
+  15: { name: '火海', does: 'sea', kind: '延时', every: 19, many: two(3, 6), by: two(18, 24), good: 9, text: (by, n) => t`全场烧 ${n} 层，送完传给旁边` },
+  16: { name: '榴莲雨', does: 'durian', kind: 'boss', every: 14, many: two(7, 12), by: two(2, 3), good: 9, text: (by, n) => t`${n} 颗榴莲，大只和 boss 中 ${secs(by)} 倍` },
+  17: { name: '辣到飞起', does: 'whirl', kind: 'boss', every: 18, long: 4, many: two(1, 2), by: two(20, 28), good: 9, text: (by, n) => (n > 1 ? t`喷火转一整圈，boss 一直烧` : t`喷火转半圈，boss 一直烧`) },
 };
+/**
+ * Whose skill goes along gives every dish more 暴击: how often, and what one counts more. An S of the twelve gives nothing, an SS of them only the
+ * second; the hidden six both. His stars add to it as to the rest. HIGH: of the skills of an SS one a run at most.
+ */
+export const HIGH = 5;
+const CRITS = { twelve: { 5: [0, 0.15] }, hidden: { 4: [0.03, 0.15], 5: [0.05, 0.30] } };
+export const critsOf = ({ id, grade, more = 0 }) => { const [by, hurt] = CRITS[id >= 12 ? 'hidden' : 'twelve'][Math.min(HIGH, grade)] ?? [0, 0]; return { by: by * (1 + more), hurt: hurt * (1 + more) }; };
+/** 拿手菜: what a dish does besides when the SS whose it is goes along, by face. what: guard-run.js; by: as it is there. */
+export const SIGNS = {
+  0: { dish: 'currymee', text: '烧完的单会炸开，烧到旁边', R: 2.6, k: 0.35, most: 3, every: 0.5 },
+  1: { dish: 'cham', text: '中了先冻住 1 秒，再走慢', by: 1 },
+  2: { dish: 'ckt', text: '每第 4 碟必定暴击', by: 4 },
+  3: { dish: 'toast', text: '多赚五成变多赚一倍', by: 1 },
+  4: { dish: 'bkt', text: '补信誉时，把门口的单推远', by: 3, from: 4 },
+  5: { dish: 'ohchien', text: '翻面那一下必定暴击' },
+  6: { dish: 'sambalprawn', text: '一道雷多打 3 单', by: 3 },
+  7: { dish: 'carrotcake', text: '一开始就弹 3 单', by: 3 },
+  8: { dish: 'teh', text: '做菜加快 45% 变 70%', by: 0.7 },
+  9: { dish: 'kangkung', text: '龙卷风散掉时再炸一次', R: 1.4, k: 1.5 },
+  10: { dish: 'wantan', text: '前面后面同时喷', k: 0.4, stay: 0.5 },
+  11: { dish: 'gulurou', text: '滚完裂成两粒，再滚一次', R: 0.75, k: 0.4 },
+};
+/** What his stars add from which an SS has a light of his own (the third star, staff.js HIGH_STARS): his 拿手菜 shows it. */
+export const SHINE = 0.3;
 export const SKILL_KINDS = { 延时: '#2E8BE0', 晕眩: '#D9478F', 推回: '#2F8F6B', 双份: '#E07B1A', 信誉: '#23A05B', boss: '#C23B34' };
 export const REST = 2.5;                  // seconds after a 晕眩 before the same order can be stunned again
 /** A card of somebody who came along makes his skill so much stronger and so much sooner, so often at most. */
@@ -462,7 +509,11 @@ export const FEE_ORDER = Object.keys(FEES);
 /* --------------------------------------------------------------- rewards */
 
 /** The first time a stage is won, and the first time with three stars. */
-export const FIRST = { small: { gems: 30 }, big: { gems: 80 }, three: { gems: 10 }, coins: 1, joker: { 50: 1, 100: 1 } };
+export const FIRST = { small: { gems: 100 }, big: { gems: 200 }, three: { gems: 100 }, coins: 1, joker: { 50: 1, 100: 1 } };
+/** 厨神令 (staff.js RISE) of the big boss of every tenth stage, the first time he is beaten. */
+export const TOKENS = 2;
+/** 辣椒佬 comes by himself when all three are done: the stage of the third big boss, so many 小炒 delivered, so many in a row. */
+export const COMES = { face: 17, stage: 30, fry: 500, best: 30 };
 /**
  * 招聘券 (staff.js HIRE): 普通 with every run, more for one that was won; 高级 by luck, `top` of a run, won or lost, so that a try at a hard stage is worth as much
  * as an easy one again. None of both for whoever closed before `from` of the rounds. And 高级 for sure when a boss is sent home for the first time.
@@ -488,14 +539,15 @@ export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n))
 
 const plainRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value, most = Infinity) => (Number.isFinite(value) && value >= 0 ? Math.min(most, Math.floor(value)) : 0);
-export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} });
+export const freshGuard = () => ({ stage: 0, stars: {}, fed: 0, fry: 0, came: 0, best: 0, clean: 0, bosses: 0, lost: 0, take: [], menu: [], team: [], posts: {} });
 /** save.guard (guard.js) out of what was stored, whatever that is. */
 export function readGuard(raw) {
   const own = freshGuard();
   if (!plainRecord(raw)) return own;
   own.stage = whole(raw.stage, GUARD.stages);
-  for (const key of ['fed', 'best', 'clean', 'bosses']) own[key] = whole(raw[key]);
+  for (const key of ['fed', 'fry', 'best', 'clean', 'bosses']) own[key] = whole(raw[key]);
   own.lost = whole(raw.lost, RAGE.most.at(-1));
+  own.came = whole(raw.came, 1);
   if (plainRecord(raw.stars)) for (const [n, stars] of Object.entries(raw.stars)) if (Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= own.stage && whole(stars, 3) > 0) own.stars[Number(n)] = whole(stars, 3);
   own.take = [...new Set((Array.isArray(raw.take) ? raw.take : []).filter((id) => Number.isInteger(id) && SKILLS[id]))].slice(0, GUARD.take);
   own.menu = [...new Set((Array.isArray(raw.menu) ? raw.menu : []).filter((id) => typeof id === 'string' && Object.hasOwn(FOOD, id)))].slice(0, GUARD.attack + GUARD.aid);

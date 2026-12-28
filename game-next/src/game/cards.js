@@ -14,8 +14,8 @@ const DAY = 86400000;
 
 // Coins go by the level of the 头家, `coins` times what one 换金币 gives (gems.js SWAP).
 export const CARDS = {
-  life: { now: { gems: 680, coins: 10, stamina: 120 }, daily: { gems: 20, coins: 2, stamina: 60 } },
-  month: { days: 30, now: { gems: 300, coins: 5, stamina: 120 }, daily: { gems: 30, coins: 3, stamina: 60 }, snacks: 2, swaps: 5, skills: 1 },
+  life: { now: { gems: 680, coins: 10, stamina: 120 }, daily: { gems: 100, coins: 2, stamina: 60 } },
+  month: { days: 30, now: { gems: 300, coins: 5, stamina: 120 }, daily: { gems: 100, coins: 3, stamina: 60 }, snacks: 2, swaps: 5, skills: 1 },
 };
 export const CARD_IDS = ['life', 'month'];
 /** What one 换金币 gives: about what three levels pay a player who has come that far. */

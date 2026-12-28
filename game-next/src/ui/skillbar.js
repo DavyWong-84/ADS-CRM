@@ -242,6 +242,7 @@ export function createSkillBar({ data, on, powers }) {
       }
       return;
     }
+    if (customer.lavish) { paper.append(h('span', { class: 'tks-temper tks-temper--lavish' }, coinIcon(), t`豪客 ×${customer.lavish}`)); return; }
     if (!customer.temper) return;
     paper.append(h('span', { class: `tks-temper tks-temper--${customer.temper}` }, temperIcon(customer.temper), TEMPERS[customer.temper].name));
   }

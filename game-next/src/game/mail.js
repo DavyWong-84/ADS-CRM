@@ -1,7 +1,7 @@
 // 邮箱: what waits for the player until he takes it. Three kinds of letters: the stamina that would have come
 // back while it was full, counted by the day and posted the next day, so many at most ('over'); what the
 // cards of a member bring every day ('life', 'month': cards.js); and what two of the 厨神 send (staff.js
-// LEGENDS): stamina every day ('stamina'), 燕窝 every week ('nest'); and what was reached in an event and not taken ('fest': fests.js).
+// LEGENDS): stamina every day ('stamina'), 燕窝 every week ('nest'), 外卖券 every day or two ('tapau'); and what was reached in an event and not taken ('fest': fests.js).
 //   save.mail = { day: '2026-12-26', at: 0, over: 12, box: [{ id: 'over', day: '2026-12-25', stamina: 60, gems?, coins?, nest? }] }
 //     day, over: the day that is being counted and what it has so far; at: up to when it is counted
 // Pure functions on the save; the stamina itself is daily.js.
@@ -16,8 +16,14 @@ const post = (mail, letter) => { mail.box = [...mail.box, letter]; const own = m
 
 /** What the 厨神 send, today and this week: from the day the first of them is in the house. */
 function legendLetters(save, now) {
-  const { stamina, nest } = legendPowers(save), { sent } = save.staff, day = dayOf(now), week = weekOf(now), letters = [];
+  const { stamina, nest, ticket } = legendPowers(save), { sent } = save.staff, day = dayOf(now), week = weekOf(now), letters = [];
   if (stamina > 0 && day > sent.day) { sent.day = day; letters.push({ id: 'stamina', day, stamina }); }
+  if (ticket > 0 && day > (sent.ticket ?? '')) {
+    // counted by two days: an odd one comes every other day
+    const count = Math.floor(ticket / 2) + (ticket % 2 && Math.round(Date.parse(day) / 86400000) % 2 ? 1 : 0);
+    sent.ticket = day;
+    if (count) letters.push({ id: 'tapau', day, stamina: 0, gifts: [{ kind: 'ticket', count }] });
+  }
   if (nest > 0 && week > sent.week) { sent.week = week; letters.push({ id: 'nest', day, stamina: 0, nest }); }
   return letters;
 }

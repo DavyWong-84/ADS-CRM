@@ -18,6 +18,7 @@ import { recruit, STAFF_NAMES } from './staff.js';
 import { heroLevel, addXp, xpFor, topLevel } from './hero.js';
 import { SKILL_ORDER } from './powers.js';
 import { CARD_IDS, turnOn } from './cards.js';
+import { SS_SHOWN } from '../upcoming.js';
 
 /**
  * What a code brings, all of it optional:
@@ -43,12 +44,14 @@ const CODES = [
     everySkill: 23900,
     everyCard: 40,
     pieces: { wok: 800, outfit: 800 },
-    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50, hammer: 60, scroll: 60 },
+    stock: { brick: 250, wood: 120, tile: 60, neon: 20, nest: 30, jokerA: 3, jokerS: 2, hire: 50, hireTop: 30, shardTicket: 30, bagTicket: 50, hammer: 60, scroll: 60, ...(SS_SHOWN && { token: 30, ember: 30 }) },
     staff: [
       [4, 'keeper'], [4, 'buyer'], [3, 'keeper'], [3, 'runner'], [3, 'buyer'], [2, 'keeper'], [2, 'runner'], [2, 'buyer'],
       [1, 'keeper'], [1, 'runner'], [0, 'runner'], [0, 'buyer'],
       // with two of the 名厨 above and a 小丑卡: one more 厨神 to make
       [3, 'keeper', 2], [3, 'runner', 6], [3, 'buyer', 9],
+      // two of the hidden ones, and one who is an SS already
+      ...(SS_SHOWN ? [[4, 'keeper', 12], [4, 'runner', 17], [5, 'keeper', 0]] : []),
     ],
     heroLevel: 60,
     unlockAll: true,

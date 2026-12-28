@@ -160,3 +160,30 @@
 @media (prefers-reduced-motion: reduce) { .ns-god__rays, .is-shine .ns-god__self, .is-most .ns-god__self, .is-shine .ns-god__wave, .is-shine .ns-stars i.is-on { animation: none !important; } }
 .nt-main > .nt-dot { top: 4px; right: 6px; left: auto; }
 @media (max-width: 370px) { .ns-god .ns-more > div small { font-size: 11.5px; letter-spacing: -.2px; white-space: nowrap; } .ns-god .ns-more { gap: 7px; } .ns-god .ns-more > span { font-size: 13px; } .ns-god .ns-more > .nt-up { font-size: 16px; min-width: 42px; } }
+
+/* SS: the way up, on the page of every S ... */
+.ns-gifts p:nth-child(3), .ns-gifts p:nth-child(3) ~ p, .ns-gifts p:has(~ p:nth-child(3)) { min-height: 28px; }
+.ns-high { width: 100%; flex: none; box-sizing: border-box; min-height: 78px; position: relative; display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 12px 8px 10px; text-align: left; background: linear-gradient(100deg, #FFE9DD, #FFF8F0 70%); }
+.ns-high__face { position: relative; width: 58px; height: 58px; flex: none; border-radius: 16px; overflow: hidden; background: #FFD9C7; border: 2px solid #DB3A30; } .ns-high__face > * { position: absolute; left: 50%; top: 6%; width: 104% !important; height: auto !important; max-width: none; transform: translateX(-50%); }
+.ns-high__way { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .ns-high__way > * { display: flex; align-items: center; gap: 7px; min-height: 19px; } .ns-high__way > b { height: 19px; } .ns-high__way .nt-then { width: 13px; height: 13px; display: block; }
+.ns-high__way > span > i:first-child { width: 17px; height: 17px; flex: none; display: block; } .ns-high__way > span > i:first-child > * { width: 100% !important; height: 100% !important; object-fit: contain; display: block; } .ns-high__way .nt-bar { flex: 1; min-width: 0; } .nt .ns-high__way small { min-width: 36px; text-align: right; font-size: 13px; font-weight: 700; color: var(--n-sub); } .nt .ns-high__way small.nt-up { color: var(--n-green); }
+.ns-high > u { width: 16px; height: 16px; flex: none; color: var(--n-sub); } .ns-high > .nt-dot { right: 4px; top: 4px; }
+.ns-god .is-star, .ns-asks .is-star { color: #F2A516; display: block; } .ns-god .is-star svg { width: 100%; height: 100%; display: block; }
+/* ... and its window: what he gets, what it asks */
+.ns-change.is-high { padding: 4px 12px 8px; gap: 16px; } .ns-change.is-high .ns-one__face { width: 74px; height: 74px; } .ns-change.is-high .is-next .ns-one__face { width: 86px; height: 86px; }
+.ns-gains { margin: 0; padding: 2px 12px; list-style: none; } .ns-gains li { display: flex; align-items: center; gap: 9px; min-height: 42px; } .ns-gains li + li { border-top: 1px solid var(--n-line); }
+.ns-gains li > i:first-child { width: 28px; height: 28px; flex: none; display: block; } .ns-gains li > i:first-child > * { width: 100% !important; height: 100% !important; object-fit: contain; display: block; }
+.ns-gains li > div { flex: 1; min-width: 0; line-height: 16px; } .ns-gains li > div b { display: block; font-size: 14px; } .nt .ns-gains li > div small { display: block; font-size: 12px; line-height: 15px; color: var(--n-sub); }
+.ns-gains li > span { font-size: 14px; color: var(--n-sub); } .ns-gains li > .nt-then { width: 13px; height: 13px; flex: none; display: block; } .ns-gains li > .nt-up { font-size: 16px; white-space: nowrap; }
+.ns-asks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 9px; } .ns-asks > div { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 12px; background: var(--n-card); box-shadow: inset 0 0 0 1px var(--n-line); } .ns-asks > .is-there { box-shadow: inset 0 0 0 1.5px var(--n-green); }
+.ns-asks i { width: 28px; height: 28px; display: block; } .ns-asks i > * { width: 100% !important; height: 100% !important; object-fit: contain; display: block; } .ns-asks b { font-size: 14px; } .nt .ns-asks small { font-size: 12px; color: var(--n-sub); }
+.ns-keeps { margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--n-green); font-weight: 700; }
+.ns-goods.is-four { gap: 6px; } .ns-more.is-gift b { color: #AD6500; }
+.nt .ns-comes { display: flex; flex-wrap: wrap; gap: 3px 10px; font-style: normal; } .ns-comes i { font-style: normal; font-size: 12px; color: var(--n-sub); } .ns-comes i.nt-up { color: var(--n-green); }
+/* the page of an SS: red instead of gold; from the third star on a light of his own */
+.is-ss .ns-god__stage { background: radial-gradient(75% 85% at 50% 62%, #FFB79A, #FFDDC9 58%, #FFF3EA); }
+.is-ss .ns-god__ring { background: radial-gradient(closest-side, #F0563C, rgba(240, 86, 60, .5) 64%, rgba(240, 86, 60, 0)); }
+.ns-god__glow { position: absolute; left: 50%; bottom: 0; width: min(84%, 320px); height: 96%; translate: -50% 0; background: radial-gradient(48% 46% at 50% 56%, color-mix(in srgb, var(--c) 78%, transparent), transparent); }
+.ns-god__glow b { --a: calc(var(--i) * 30deg); position: absolute; left: calc(50% + 47% * cos(var(--a))); top: calc(52% + 43% * sin(var(--a))); width: 13px; height: 13px; margin: -6px; background: radial-gradient(circle, #fff 18%, var(--c) 46%, transparent 70%); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); scale: 1.5; animation: ns-spark 2.4s calc(var(--i) * -.7s) ease-in-out infinite; }
+@keyframes ns-spark { 0%, 100% { opacity: .15; transform: translateY(8px) scale(.5); } 50% { opacity: 1; transform: translateY(-10px) scale(1.15); } }
+.nt-still .ns-god__glow b { animation: none; opacity: .8; } @media (prefers-reduced-motion: reduce) { .ns-god__glow b { animation: none; opacity: .8; } }

@@ -97,14 +97,25 @@ export const homeIcon = (id) => picture('tkl-svg', HOME_ART[id]());
 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
 export const JOKER_COLOUR = '#B99BEA', JOKER_GOLD = '#F2B632';
-export const GRADE_COLOURS = CREW_SHOWN ? ['#F1EDE4', '#86DBB2', '#8CC0F4', '#B99BEA', '#F2A100'] : ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100'];
+export const GRADE_COLOURS = CREW_SHOWN ? ['#F1EDE4', '#86DBB2', '#8CC0F4', '#B99BEA', '#F2A100', '#E0483C'] : ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100', '#E0483C'];
 /** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
 export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
-/** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): twelve people as in STAFF_NAMES, each in the clothes of the five grades. */
-export function staffIcon({ grade, face }) {
-  const pic = document.createElement('img');
-  Object.assign(pic, { className: 'tk-icon tkl-staff' + (grade === 4 ? ' is-s' : ''), src: `assets/staff/${face % 12}-${grade}.webp`, alt: '', draggable: false });
+// assets/staff/high.webp: seven in a row; the twelve as SS, the hidden six as S, as SS, and all eighteen in what an SS wears from the fifth star on
+const HIGH = { wide: 7, tall: 6, robe: 5 }, EMPTY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='208' height='208'/%3E";
+const highCell = ({ grade, face, up = 0 }) => (grade < 5 ? face : up >= HIGH.robe ? 24 + face : face < 12 ? face : face + 6);
+/** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): the people as in staff.js FACES, each in the clothes of his grade. */
+export function staffIcon({ grade, face, up }) {
+  const pic = document.createElement('img'), high = grade > 4 || face >= 12;
+  Object.assign(pic, { className: 'tk-icon tkl-staff', src: high ? EMPTY : `assets/staff/${face}-${grade}.webp`, alt: '', draggable: false });
+  if (high) { const at = highCell({ grade, face, up }); Object.assign(pic.style, { backgroundImage: 'url(assets/staff/high.webp)', backgroundSize: `${HIGH.wide * 100}% ${HIGH.tall * 100}%`, backgroundPosition: `${((at % HIGH.wide) / (HIGH.wide - 1)) * 100}% ${(Math.floor(at / HIGH.wide) / (HIGH.tall - 1)) * 100}%` }); }
   return pic;
+}
+/** The light of his own an SS has from the third star on, by face: around him on his page, behind his 拿手菜 in 外卖守店. */
+export const LIGHTS = ['#FF7A2E', '#FF9AD0', '#FFC83A', '#E58CFF', '#9FE08A', '#FFD34D', '#5CC4F2', '#8FB6FF', '#FFF0A0', '#FF8A5A', '#FFB03C', '#8DE0A0', '#FFD34D', '#E0A060', '#FF8A2E', '#FF5A3C', '#C8E05A', '#FF4A2E'];
+/** The same one large, for a page of his own: what the style of the element is that shows him. */
+export function staffLarge({ grade, face, up = 0 }) {
+  const [sheet, wide, tall, at] = grade > 4 && up >= HIGH.robe ? ['gods-s5', 6, 3, face] : face >= 12 ? ['gods-hid', 4, 3, face - 12 + (grade > 4 ? 6 : 0)] : [grade > 4 ? 'gods-ss' : 'gods', 4, 3, face];
+  return { 'background-image': `url(assets/staff/${sheet}.webp)`, 'background-size': `${wide * 100}% ${tall * 100}%`, 'background-position': `${((at % wide) / (wide - 1)) * 100}% ${(Math.floor(at / wide) / (tall - 1)) * 100}%` };
 }
 
 /** 阿嬷 (game/grandma.js), who has no grade. */
@@ -121,7 +132,7 @@ export function jokerIcon(id = 'jokerA') {
   pic.style.setProperty('--grade', id === 'jokerS' ? JOKER_GOLD : JOKER_COLOUR);
   return pic;
 }
-const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', hire: 'hire', hireTop: 'hiretop', shardTicket: 'shardticket', bagTicket: 'fubag', hammer: 'hammer', scroll: 'scroll' };
+const CLAY_STOCK = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', hire: 'hire', hireTop: 'hiretop', shardTicket: 'shardticket', bagTicket: 'fubag', hammer: 'hammer', scroll: 'scroll', token: 'token', ember: 'ember' };
 export const stockIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? jokerIcon(id) : clayPicture(CLAY_STOCK[id]));
 
 /** 经营: a clipboard with ticks. */

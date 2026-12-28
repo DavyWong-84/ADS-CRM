@@ -4,6 +4,7 @@
 // green and dyed when a run is loaded: only the colours that stage needs.
 import { camera, ground, UP, POST, REACH } from '../game/guard-run.js';
 import { GUARD, KINDS, SKILLS, EVOLVES } from '../game/guard-data.js';
+import { LIGHTS } from './lifeicons.js';
 import { t } from '../lang/lang.js';
 
 const { PI, sin, cos, min, max, abs, floor, hypot, atan2 } = Math, PI2 = PI * 2, LIE = 0.72;       // LIE: how flat a circle on the ground looks
@@ -56,13 +57,22 @@ const dyed = (pic, x, y, w, h, hex, more = 1.1) => paper(w, h, (c) => {
 
 const glows = new Map(), sheets = new Map();
 const glowOf = (hex) => { if (!glows.has(hex)) glows.set(hex, paper(96, 96, (c) => { const q = c.createRadialGradient(48, 48, 0, 48, 48, 48), [r, g, b] = rgb(hex); q.addColorStop(0, `rgba(${r},${g},${b},1)`); q.addColorStop(0.35, `rgba(${r},${g},${b},.55)`); q.addColorStop(1, `rgba(${r},${g},${b},0)`); c.fillStyle = q; c.fillRect(0, 0, 96, 96); })); return glows.get(hex); };
-let cloud = null, flame = null, fume = null, murk = null, omelette = null, runes = null;
+let cloud = null, flame = null, fume = null, murk = null, omelette = null, fruit = null, runes = null;
 const FROZEN = '#5CC4FF', DARK = '#5A3A2A';          // who walks slowly in the cold is blue all over, who has coffee over the eyes is black
 function extras(pics) {
   cloud ??= paper(96, 96, (c) => { const q = c.createRadialGradient(38, 32, 4, 48, 48, 47); q.addColorStop(0, '#FFFFFF'); q.addColorStop(0.62, '#FBF1FF'); q.addColorStop(0.94, '#CDB8EA'); q.addColorStop(1, 'rgba(205,184,234,0)'); c.fillStyle = q; c.beginPath(); c.arc(48, 48, 47, 0, PI2); c.fill(); });
   flame ??= paper(64, 96, (c) => { for (const [w, h, hex] of [[27, 88, 'rgba(255,74,16,.85)'], [19, 66, 'rgba(255,150,30,.95)'], [10, 42, 'rgba(255,240,170,1)']]) { c.fillStyle = hex; c.beginPath(); c.moveTo(32, 94 - h); c.bezierCurveTo(32 + w * 0.5, 94 - h * 0.62, 32 + w, 94 - h * 0.5, 32 + w * 0.92, 94 - h * 0.22); c.bezierCurveTo(32 + w * 0.8, 96, 32 - w * 0.8, 96, 32 - w * 0.92, 94 - h * 0.22); c.bezierCurveTo(32 - w, 94 - h * 0.45, 32 - w * 0.35, 94 - h * 0.55, 32, 94 - h); c.fill(); } });
   fume ??= paper(96, 96, (c) => { const q = c.createRadialGradient(40, 36, 3, 48, 48, 47); q.addColorStop(0, 'rgba(232,190,255,.95)'); q.addColorStop(0.45, 'rgba(168,92,236,.8)'); q.addColorStop(0.8, 'rgba(112,38,190,.45)'); q.addColorStop(1, 'rgba(90,20,160,0)'); c.fillStyle = q; c.beginPath(); c.arc(48, 48, 47, 0, PI2); c.fill(); });
   murk ??= paper(96, 96, (c) => { const q = c.createRadialGradient(42, 38, 3, 48, 48, 47); q.addColorStop(0, 'rgba(96,66,50,.95)'); q.addColorStop(0.45, 'rgba(48,28,20,.85)'); q.addColorStop(0.8, 'rgba(26,14,10,.5)'); q.addColorStop(1, 'rgba(20,10,8,0)'); c.fillStyle = q; c.beginPath(); c.arc(48, 48, 47, 0, PI2); c.fill(); });
+  // 榴莲: a husk of spikes
+  fruit ??= paper(120, 120, (c) => {
+    c.translate(60, 60); c.lineJoin = 'round';
+    const husk = (r, long, n, hex, line) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = (i * PI) / n, q = i % 2 ? r : r + long; c.lineTo(cos(a) * q, sin(a) * q * 1.06); } c.closePath(); c.fillStyle = hex; c.fill(); if (line) { c.lineWidth = 3; c.strokeStyle = line; c.stroke(); } };
+    husk(42, 13, 15, '#7E9A2E', '#3E5212');
+    const q = c.createRadialGradient(-14, -18, 4, 0, 0, 46); q.addColorStop(0, '#D6E27A'); q.addColorStop(0.6, '#9DB43C'); q.addColorStop(1, '#6E8A24'); c.fillStyle = q; c.beginPath(); c.arc(0, 0, 41, 0, PI2); c.fill();
+    for (let ring = 0; ring < 3; ring++) for (let i = 0, n = [1, 6, 12][ring]; i < n; i++) { const a = (i * PI2) / n + ring, r = [0, 17, 32][ring], x = cos(a) * r, y = sin(a) * r; c.fillStyle = '#5E7A1C'; c.beginPath(); c.moveTo(x - 7, y + 6); c.lineTo(x, y - 9); c.lineTo(x + 7, y + 6); c.closePath(); c.fill(); c.fillStyle = '#C9DA66'; c.beginPath(); c.moveTo(x - 6, y + 5); c.lineTo(x, y - 9); c.lineTo(x, y + 5); c.closePath(); c.fill(); }
+    c.fillStyle = '#6B4A22'; c.fillRect(-5, -66, 10, 16);
+  });
   // 蚝煎: egg and starch, crisp at the edge, with oysters, chives and chilli sauce
   omelette ??= paper(240, 240, (c) => {
     const [u, v, s] = CELL.roti; c.drawImage(pics.food, u, v, s, s, 4, 4, 232, 232);
@@ -201,9 +211,12 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     blast: (e) => { const z = high(e.x, e.y); ringOf(e.x, e.y, e.R * 1.3, '#FFC05A', { T: 0.45, wide: true }); spill(e.x, e.y, e.R * 0.8, '#D9661A', '#FFB52E', 1.2); burst(e.x, e.y, z, '#FF8A2E', 14, 1.9); shards(e.x, e.y, z, ['#FFD27A', '#E8622B', '#FFF0C0'], 6, { power: 1.6, size: 0.22, long: 1.6 }); },
     roll: (e) => { ringOf(e.x, e.y, 2.6, '#FFB27A', { T: 0.32 }); shards(e.x, e.y, high(e.x, e.y), ['#E0402A', '#FFC83A', '#5DAA3C'], 6, { size: 0.18, power: 1.2 }); },
     bolt: (e) => { ringOf(e.x, e.y, 1.9, '#FFE07A', { T: 0.3 }); burst(e.x, e.y, high(e.x, e.y), '#FFD84A', 6, 1.4); },
+    // 拿手菜 of an SS: what bursts once more; 榴莲雨: husk and flesh fly
+    burst: (e) => { const z = high(e.x, e.y); ringOf(e.x, e.y, e.R * 1.2, '#FFD27A', { T: 0.32 }); burst(e.x, e.y, z, '#FF8A2E', 7, 1.4); },
+    durian: (e) => { const z = high(e.x, e.y); ringOf(e.x, e.y, 2.9, '#F4E27A', { T: 0.4, wide: true }); spill(e.x, e.y, 1.7, '#E8C93A', '#FFF0A0', 0.8); shards(e.x, e.y, z, ['#7E9A2E', '#A8C04A', '#FFE48A'], 9, { power: 1.6, size: 0.24, long: 1.4 }); puff(e.x, e.y, z, 3, 1.3); },
     bounce: (e) => { ringOf(e.x, e.y, e.R * 1.3, '#FFB27A', { T: 0.3 }); shards(e.x, e.y, high(e.x, e.y), ['#E0402A', '#FFC83A', '#5DAA3C'], 3, { size: 0.15 }); },
   };
-  const AIDS = { fast: '#8FD0FF', money: '#D8F07A' }, WAVES = { slow: '#8FD0FF', count: '#8FD0FF', stun: '#FF9AD0', spark: '#FFB03C', freeze: '#C8F4FF', back: '#9AF0C0', chat: '#FFB3CF', icetea: '#C8F4FF', returns: '#9AF0C0' };
+  const AIDS = { fast: '#8FD0FF', money: '#D8F07A' }, WAVES = { slow: '#8FD0FF', count: '#8FD0FF', stun: '#FF9AD0', spark: '#FFB03C', freeze: '#C8F4FF', back: '#9AF0C0', chat: '#FFB3CF', icetea: '#C8F4FF', returns: '#9AF0C0', lure: '#FFC0F0', howl: '#FFB03C', scatter: '#FF5A4A', night: '#6A4AC8', hall: '#FF9A2E', sea: '#FF5A1E', durian: '#D2E45A', whirl: '#FF5A2E' };
   const HEARS = {
     hit(e) {
       const z = high(e.x, e.y);
@@ -233,7 +246,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     blink(e) { puff(e.x, e.y, high(e.x, e.y), 2); const [x, y] = e.to; ringOf(x, y, 1.8, '#D49CFF', { T: 0.32 }); burst(x, y, high(x, y), '#C77BFF', 5, 1); },
     firm(e) { word(e.x, e.y, high(e.x, e.y) + 5.6, t('控不住！'), '#FFE27A', 18, 0.8); },
     miss(e) { if (texts.length < 20) word(e.x, e.y, high(e.x, e.y) + 5, t('挡住'), '#CFE3FF', 16, 0.5); },
-    skill({ who }) { const hex = WAVES[who.does ?? SKILLS[who.id].does]; ringOf(0, 0, 18, hex ?? '#FFC83A', { T: 0.8, wide: true, z: 0 }); },
+    skill({ who }) { if ((who.does ?? SKILLS[who.id]?.does) === 'scatter') hail = 0.8; const hex = WAVES[who.does ?? SKILLS[who.id].does]; ringOf(0, 0, 18, hex ?? '#FFC83A', { T: 0.8, wide: true, z: 0 }); },
     aid(e) { if (e.aid === 'heal') { pots.push({ t: 0, T: 1.7 }); return; } ringOf(0, 0, 5, AIDS[e.aid], { T: 0.7, z: 0 }); },
   };
   /** What happened in the last step (guard-run.js). */
@@ -295,6 +308,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
       lies(h.x, h.y, high(h.x, h.y) + 0.02, (k) => { const R = h.R * k; c.globalAlpha = 0.3 * u; c.fillStyle = '#7FD66A'; c.beginPath(); c.arc(0, 0, R, 0, PI2); c.fill(); c.rotate(-now * 6); c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.rotate(PI2 / 6); c.globalAlpha = 0.85 * u; c.strokeStyle = i % 2 ? '#E9FFD8' : '#58B94A'; c.lineWidth = 3.4; c.beginPath(); for (let j = 0; j <= 9; j++) { const a = j * 0.19, r = R * (0.2 + j * 0.09); c.lineTo(cos(a) * r, sin(a) * r); } c.stroke(); } });
       c.globalAlpha = 1;
     },
+    durian(h) { if (h.t < 0.42) shadow(h.x, h.y, high(h.x, h.y), 0.5 + h.t * 2, 0.9 * h.t); },
     rain(h) { if (h.t < 0.42) shadow(h.x, h.y, high(h.x, h.y), 0.3 + h.t, 0.8 * h.t); },
     ink(h) {
       if (h.t < 0.45) return;
@@ -329,7 +343,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     c.globalAlpha = after > 0 ? clamp(1 - after * 3.4) : 1;
     if (after < 0) streak([{ x: p.x, y: p.y - 46 }, { x: p.x, y: p.y - 24 }, p], '#FFF2C8', size * p.k * 0.55, 0.35);
     c.globalAlpha = after > 0 ? clamp(1 - after * 3.4) : 1;
-    stamp(name, p.x, p.y, size * p.k * (after > 0 && name === 'peach' ? 1 + after * 4 : 1), turn, squash, 2 - squash);
+    if (name) stamp(name, p.x, p.y, size * p.k * (after > 0 && name === 'peach' ? 1 + after * 4 : 1), turn, squash, 2 - squash);
+    else { const w = size * p.k; c.save(); c.translate(p.x, p.y); c.rotate(turn); c.scale(squash, 2 - squash); c.drawImage(fruit, -w / 2, -w / 2, w, w); c.restore(); }
     c.globalAlpha = 1;
   };
   const thrown = (h, name, size, hex, spin = 0) => { const z = high(h.x, h.y) + h.z, p = at(h.x, h.y, z); shadow(h.x, h.y, z - h.z, size * 0.36, 0.26); streak(trail(h, p), hex, size * p.k * 0.6); stamp(name, p.x, p.y, size * p.k, spin ? h.t * spin : 0); return p; };
@@ -426,12 +441,14 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
       headed('duck', p.x, p.y, h.R * 3 * p.k, h.a);
     },
     bomb(h) { falling(h, 'peach', 0.6, 3.3, 0); },
+    durian(h) { falling(h, null, 0.42, 4.4, h.x + h.t * 3); },
     rain(h) { falling(h, floor(h.a * 10) % 3 ? 'slice' : 'duck', 0.42, 2.5, h.a + h.t * 5); },
     pool(h) { if (h.t > 0.45) { const u = clamp((h.t - 0.45) * 4) * clamp((h.T - h.t) * 3), n = lean() ? 3 : 6, violet = h.d.feat === 'smoke'; if (!violet) c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = i * 2.4 + h.y, r = h.R * (0.3 + 0.1 * i), p = at(h.x + cos(a) * r, h.y + sin(a) * r, high(h.x, h.y)); if (violet) smoke(p.x, p.y, p.k * 1.15 * u, i, 0.8); else fire(p.x, p.y, p.k * 1.4 * u, i, 0.8); } c.globalCompositeOperation = 'source-over'; return; } const u = h.t / 0.45, x = h.x * u, y = h.y * u, p = at(x, y, 1.6 + sin(u * PI) * 4 - u * 1.4); const violet = h.d.feat === 'smoke'; streak(trail(h, p), violet ? '#B06CF0' : '#FFB52E', p.k, 0.7); c.fillStyle = violet ? '#8A3FD0' : '#F6A021'; c.beginPath(); c.arc(p.x, p.y, 0.95 * p.k, 0, PI2); c.fill(); c.fillStyle = violet ? '#E4C0FF' : '#FFE08A'; c.beginPath(); c.arc(p.x - 0.28 * p.k, p.y - 0.3 * p.k, 0.3 * p.k, 0, PI2); c.fill(); },
     vine(h) { const out = clamp((h.T - h.t) * 4), n = 7; for (let i = 0; i < n; i++) { const a = (i * PI2) / n + h.x, r = h.R * (i % 2 ? 0.45 : 0.82), u = clamp(h.t * 4 - i * 0.12), p = at(h.x + cos(a) * r, h.y + sin(a) * r, high(h.x, h.y)); if (u <= 0) continue; const w = 2.8 * p.k * (0.3 + 0.7 * u) * out; stamp('leaf', p.x, p.y - w * 0.34, w, -PI / 2 + 0.5 + 0.2 * sin(now * 5 + i) + (i % 2 ? 0.35 : -0.2)); } },
     pull(h) { if (h.t < 0.35) { const u = h.t / 0.35, p = at(h.x * u, h.y * u, 1.4 + sin(u * PI) * 4); stamp('slice', p.x, p.y, 2.5 * p.k, h.t * 12); return; } const u = clamp((h.T - h.t) * 4); for (let i = 0; i < 4; i++) { const a = now * 4.2 + (i * PI2) / 4, r = h.R * 0.5, p = at(h.x + cos(a) * r, h.y + sin(a) * r, high(h.x, h.y) + 0.7); stamp('slice', p.x, p.y, 1.8 * p.k * u, a * 2); } },
     rider(h) { if (!h.dir) return; const b = wayOf(h.dir), name = abs(b) < 0.7 ? 'right' : abs(b) > PI - 0.7 ? 'left' : b < 0 ? 'up' : 'down', p = at(h.x, h.y, high(h.x, h.y)); shadow(h.x, h.y, high(h.x, h.y), 1.1); streak(trail(h, { x: p.x, y: p.y - 0.5 * p.k }), '#FFE0A0', p.k * 1.2, 0.4); stamp('rider_' + name, p.x, p.y - 2 * p.k, 7 * p.k); },
     fire(h) { const u = clamp(h.t * 4) * clamp((h.T - h.t) * 3), n = lean() ? 12 : 26; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const v = (now * 1.5 + i * 0.381) % 1, r = 2.2 + v * (REACH - 3), a = h.a + (((i * 7) % 11) / 11 - 0.5) * 0.8 * (0.35 + v * 0.65), p = at(cos(a) * r, sin(a) * r, ground(r) + 0.3); fire(p.x, p.y, p.k * (1.6 + v * 2.6) * u, i, 0.95 - v * 0.5); } c.globalCompositeOperation = 'source-over'; },
+    whirl(h) { OVER.fire(h); if (!lean()) for (let i = 1; i < 4; i++) OVER.fire({ ...h, a: h.a - i * 0.2, T: h.t + 0.2 / i }); },
     hell(h) { const u = clamp(h.t * 3) * clamp((h.T - h.t) * 2), n = lean() ? 14 : 28; c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = (i * PI2) / n + now * 0.5, r = 8.6 + 1.6 * sin(i * 2.3), p = at(cos(a) * r, sin(a) * r, ground(r)); fire(p.x, p.y, p.k * 2.9 * u, i, 0.85); } c.globalCompositeOperation = 'source-over'; },
   };
   /** 云吞面: soup and wontons out of a hose, from one distance to another. */
@@ -507,6 +524,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     if (m.smoke) smoke(p.x + 0.15 * p.k, p.y - 0.7 * R * p.k, (0.5 + 0.06 * min(9, m.smoke.n)) * R * p.k, m.id, 0.9);
     if (cold && !lean()) { c.strokeStyle = '#E9FAFF'; c.lineWidth = 1.2; c.lineCap = 'round'; for (let i = 0; i < 2; i++) { const x = p.x + (i ? 0.75 : -0.8) * R * p.k, y = p.y - (i ? 1.5 : 0.7) * R * p.k, r = 2.2 + 0.6 * sin(now * 5 + m.id + i); c.beginPath(); for (let j = 0; j < 3; j++) { const a = (j * PI) / 3; c.moveTo(x - cos(a) * r, y - sin(a) * r); c.lineTo(x + cos(a) * r, y + sin(a) * r); } c.stroke(); } }
     if (m.slow > 0 && m.knot) { c.strokeStyle = '#7BE06A'; c.lineWidth = 2; c.lineCap = 'round'; for (let i = 0; i < 2; i++) { c.beginPath(); c.ellipse(p.x, p.y - (0.18 + i * 0.36) * p.k * R, R * p.k * 0.95, R * p.k * 0.34, 0.12, 0.15 + i, PI + 0.4 + i); c.stroke(); } }
+    if (m.lured > 0) { const x = p.x + sin(now * 3 + m.id) * 6, y = top - 7 + cos(now * 4 + m.id) * 3, f = 0.35 + 0.65 * abs(sin(now * 13 + m.id)); for (const s of [-1, 1]) { c.fillStyle = '#FF9AE0'; c.beginPath(); c.ellipse(x + s * 3 * f, y - 1.5, 3.2 * f, 3.4, s * 0.5, 0, PI2); c.fill(); c.fillStyle = '#C86AF0'; c.beginPath(); c.ellipse(x + s * 2.4 * f, y + 2, 2.2 * f, 2.2, 0, 0, PI2); c.fill(); } }
     if (lost) { const b = 0.35 * sin(now * 7 + m.id); c.save(); c.translate(p.x + sin(now * 4 + m.id) * 2, top - 2); c.rotate(b); c.textAlign = 'center'; c.font = `900 ${m.big > 1.1 ? 15 : 11}px ${FONT}`; outlined('?', 0, 0, '#FFE9C8', '#2A1812', 3); c.restore(); }
     if (m.stun > 0) for (let i = 0; i < 3; i++) { const b = now * 6 + (i * PI2) / 3 + m.id; star(p.x + cos(b) * 8, top - 2 + sin(b) * 2.5, 3.2, '#FFE46B'); }
     if (m.hp < m.full && (m.big > 1.1 || st.t - m.seen < 1.6)) lifeBar(p.x, top - 6, m.big > 1.1 ? 26 : 16, max(0, m.hp / m.full));
@@ -624,6 +642,9 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     });
     c.globalAlpha = 1;
     for (const h of live) UNDER[h.mode]?.(h, h.t / h.T);
+    // 满堂镬气: a ring of fire around the shop as long as it lasts; the 拿手菜 of an SS of three stars has his light behind it
+    if (st.hall > 0) { c.globalCompositeOperation = 'lighter'; const u = clamp(st.hall * 2), n = easy ? 9 : 18; glow(mid.x, mid.y, 7 * mid.k, '#FF8A2E', 0.45 * u); for (let i = 0; i < n; i++) { const a = (i * PI2) / n + now * 0.9, p = at(cos(a) * 4.4, sin(a) * 4.4, 0); fire(p.x, p.y, p.k * 2.1 * u, i, 0.8); } c.globalCompositeOperation = 'source-over'; }
+    for (const h of live) if (h.d?.light !== undefined && !easy) shine(h);
     for (const r of rings) { const q = r.t / r.T; lies(r.x, r.y, r.z, (k) => { c.globalAlpha = (1 - q) * 0.9; c.strokeStyle = r.hex; c.lineWidth = (r.wide ? 15 : 4.5) * (1 - q) + 0.8; c.beginPath(); c.arc(0, 0, r.r * k * (1 - (1 - q) ** 3), 0, PI2); c.stroke(); }); c.globalAlpha = 1; }
     // everything that stands, from the back to the front
     const list = st.mons.map((m) => [m.y, monster, m]);
@@ -633,11 +654,13 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     for (const o of pots) list.push([-6.2, pot, o]);
     for (const h of live) {
       if (h.mode === 'spout') { for (let j = 0; j < 3; j++) list.push([sin(h.a + h.off) * (3 + j * 4.7), () => spout(h, 1.4 + j * 4.7, 6.1 + j * 4.7)]); continue; }
-      if (OVER[h.mode] && (h.mode === 'fire' || h.mode === 'hell' || h.x !== undefined)) list.push([(h.y ?? 0) - 0.7, OVER[h.mode], h]);
+      if (OVER[h.mode] && (h.mode === 'fire' || h.mode === 'hell' || h.mode === 'whirl' || h.x !== undefined)) list.push([(h.y ?? 0) - 0.7, OVER[h.mode], h]);
     }
     list.sort((a, b) => b[0] - a[0]);
     for (const [, paint, what] of list) paint(what);
     for (const h of live) if (h.mode === 'arc') thread(h); else if (h.mode === 'bolt') bolt(h);
+    // 黑夜: nobody sees the way, only the shop has light
+    if (st.night > 0) { const u = clamp(st.night * 2), q = c.createRadialGradient(mid.x, mid.y, 30, mid.x, mid.y, H * 0.5); q.addColorStop(0, 'rgba(14,8,40,0)'); q.addColorStop(0.35, `rgba(14,8,40,${0.5 * u})`); q.addColorStop(1, `rgba(10,5,30,${0.72 * u})`); c.fillStyle = q; c.fillRect(-20, -20, W + 40, H + 40); }
     if (showing && showing.t > 0) distance(showing);
     if (!easy) { c.globalCompositeOperation = 'lighter'; PILLARS.forEach(([x, y, w], i) => glow(ox + (x + w / 4) * s, oy + (y + 11) * s, (15 + 2.5 * sin(now * 9 + i * 2)) * (1 + gold * 0.6), gold > 0.3 ? '#FFC850' : '#FF963C', 0.42 + 0.1 * sin(now * 13 + i))); c.globalCompositeOperation = 'source-over'; }
     const target = purse();
@@ -656,9 +679,29 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     if (st.event?.id === 'rain') { c.fillStyle = 'rgba(40,70,140,.2)'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(190,220,255,.5)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i < (easy ? 18 : 46); i++) { const x = ((i * 97.3 + now * 90) % (W + 60)) - 30, y = ((i * 211.7 + now * 1100) % (H + 60)) - 30; c.moveTo(x, y); c.lineTo(x - 5, y + 24); } c.stroke(); }
     if (st.still > 0 || (st.event?.id === 'light' && st.event.left > 3)) { c.fillStyle = 'rgba(120,200,255,.14)'; c.fillRect(0, 0, W, H); }
     const edge = (hex, a) => { const q = c.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, H * 0.62), [r, g, b] = rgb(hex); q.addColorStop(0, `rgba(${r},${g},${b},0)`); q.addColorStop(1, `rgba(${r},${g},${b},${a})`); c.fillStyle = q; c.fillRect(0, 0, W, H); };
+    if (st.scatter > 0) packets(easy ? 7 : 16);
     if (hurtBy > 0) edge('#FF1E1E', min(0.8, hurtBy * 1.4));
     else if (gold > 0.02 && !easy) edge('#FF7814', 0.36 * gold);
   }
+  /** 撒钱: red packets come down all over. */
+  function packets(n) {
+    const u = clamp(st.scatter * 2);
+    for (let i = 0; i < n; i++) {
+      const v = (now * (0.34 + 0.05 * (i % 4)) + i * 0.381) % 1, x = ((i * 0.618) % 1) * W + 14 * sin(now * 2.2 + i), y = -30 + v * (H + 60), w = 13 + (i % 3) * 3;
+      c.save(); c.translate(x, y); c.rotate(0.5 * sin(now * 2.6 + i * 1.7)); c.scale(0.45 + 0.55 * abs(cos(now * 2 + i)), 1); c.globalAlpha = u;
+      c.fillStyle = '#E0342A'; c.strokeStyle = '#8E1410'; c.lineWidth = 1.4; c.beginPath(); c.roundRect(-w / 2, -w * 0.72, w, w * 1.44, 2.5); c.fill(); c.stroke();
+      c.fillStyle = '#FFD34D'; c.beginPath(); c.arc(0, -w * 0.12, w * 0.24, 0, PI2); c.fill(); c.fillRect(-w / 2 + 1, -w * 0.44, w - 2, 1.4); c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  /** The light of an SS behind his 拿手菜. */
+  const shine = (h) => {
+    const hex = LIGHTS[h.d.light], r = h.mode === 'spout' ? 2 + chance() * 9 : 0, x = r ? cos(h.a + h.off) * r : h.x, y = r ? sin(h.a + h.off) * r : h.y;
+    if (x === undefined) return;
+    const z = high(x, y) + (h.z ?? 0.6), p = at(x, y, z), w = 2.6 * p.k;
+    c.globalCompositeOperation = 'lighter'; glow(p.x, p.y, w * 1.5, hex, 0.55); c.globalCompositeOperation = 'source-over';
+    if (chance() < 0.25 && room(260)) burst(x, y, z, hex, 1, 0.5);
+  };
   /** Too slow for this phone: a little less sharp, and when that does not help fewer sparks. gone: ms since the last picture. */
   function pace(gone) {
     if (gone > 400) return;

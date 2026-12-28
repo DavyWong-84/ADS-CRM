@@ -6,6 +6,7 @@
 // Pure functions on the save.
 import { MATERIAL_IDS, WORTH, stockOf, addStock, buyerLuck } from './staff.js';
 import { daysPlayed } from './delivery.js';
+import { SS_SHOWN } from '../upcoming.js';
 
 /** from: the day of the player it opens on; share: income of the shop a level; wear: income of the shop for the clothes of its 老板; ahead: so many levels can be filled in advance, so that whoever is short of coins never holds materials that count for nothing. */
 export const FIT = { from: 30, share: 0.02, wear: 0.05, outfit: 15, ahead: 60 };
@@ -120,7 +121,7 @@ export function wearShopLook(save, id, look) {
 /* ------------------------------------------------------ where materials come from */
 
 /** Materials are found in the levels of a venue, whoever plays them, the player or a sweep: `chance` for each time a level is won. The rest comes from errands, chests and 技能节. */
-export const FOUND = { chance: 0.08, hammer: 0.01 };
+export const FOUND = { chance: 0.08, hammer: 0.01, ember: 0.03 };
 // Of what lies in the shop and in the store, how far it goes: the material that is used up first comes next.
 const scarcest = (save, stageId) => { const fit = fitOf(save, stageId); return needsOf(fit.lv + 1).map(({ id, need }) => ({ id, far: ((fit.in[id] ?? 0) + stockOf(save, id)) / need })).reduce((best, one) => (one.far < best.far ? one : best)).id; };
 /** What `times` won levels of a venue hold: [{ kind: 'stock', id, count }], booked. Nothing before the first shop trades. A 采购 may find one more. */
@@ -142,6 +143,14 @@ export function findHammers(save, level, stageId, random, times = 1) {
   for (let i = 0; i < times; i++) if (random() < FOUND.hammer) count++;
   if (count) addStock(save, 'hammer', count);
   return count ? [{ kind: 'stock', id: 'hammer', count }] : [];
+}
+/** ... and a 传说火种, what a hidden S needs to become an SS (staff.js RISE), from the third venue on. */
+export function findEmbers(save, level, stageId, random, times = 1) {
+  if (!SS_SHOWN || !level.boss || ['hawker', 'kopitiam'].includes(stageId) || !Object.keys(save.shops).length) return [];
+  let count = 0;
+  for (let i = 0; i < times; i++) if (random() < FOUND.ember) count++;
+  if (count) addStock(save, 'ember', count);
+  return count ? [{ kind: 'stock', id: 'ember', count }] : [];
 }
 /** How many of a material the shops can still use for their next level; the first level of the first shop before there is one. */
 export function lacking(save, id) {

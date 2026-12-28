@@ -128,6 +128,7 @@
 .nt-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#FFCF55, #F5B21E); }
 .nt-bar.is-green i { background: linear-gradient(#53C78F, #2FA36D); }
 .nt-bar.is-blue i { background: linear-gradient(#7FC0F5, #4C9BE0); }
+.nt-bar.is-red i { background: linear-gradient(#FF8A6E, #E2452F); }
 .nt-bar.is-thin { height: 6px; }
 .nt-then { color: var(--n-faint); font-weight: 700; font-style: normal; }
 .nt-none { padding: 18px 12px; text-align: center; color: var(--n-sub); }
@@ -180,7 +181,7 @@
 .tk-root .tk-levelup { background: radial-gradient(closest-side, rgba(255, 224, 130, .5), rgba(40, 28, 18, .72)); }
 .tk-root .tk-levelup__card { gap: 0; padding: 14px 34px 16px; border: 0; border-radius: 20px; background: var(--n-bg); color: var(--n-ink); box-shadow: 0 10px 34px rgba(40, 20, 5, .4); }
 .tk-root .tk-levelup__card small { color: var(--n-red); font: 700 15px/1.4 var(--n-font); letter-spacing: 0; } .tk-root .tk-levelup__card b { font: 700 28px/1.3 var(--n-font); } .tk-root .tk-levelup__card span { background: var(--n-green-s); color: var(--n-green); font: 700 13px/1.4 var(--n-font); }
-.nt-g0 { --g: #98A0AE; --gs: #E9EBEF; } .nt-g1 { --g: #3DA97B; --gs: #DDF3E8; } .nt-g2 { --g: #3F87D9; --gs: #DEEBFA; } .nt-g3 { --g: #9163DB; --gs: #EBE1FA; } .nt-g4 { --g: #EE9A17; --gs: #FFEFCB; }
+.nt-g0 { --g: #98A0AE; --gs: #E9EBEF; } .nt-g1 { --g: #3DA97B; --gs: #DDF3E8; } .nt-g2 { --g: #3F87D9; --gs: #DEEBFA; } .nt-g3 { --g: #9163DB; --gs: #EBE1FA; } .nt-g4 { --g: #EE9A17; --gs: #FFEFCB; } .nt-g5 { --g: #DB3A30; --gs: #FFD9C7; }
 
 /* room for the way home, which stands out of the bar */
 .nt-foot:has(+ .nt-nav), .nt-in:has(+ .nt-nav) > .nt-foot { padding-bottom: 18px; }

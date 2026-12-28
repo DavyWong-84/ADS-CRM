@@ -13,6 +13,7 @@ import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';
 import { cardExtras } from './cards.js';
+import { legendPowers } from './staff.js';
 
 /* ---------------------------------------------------------------- stamina */
 
@@ -28,7 +29,7 @@ export const clock = (save, now = Date.now()) => now + (save.skip ?? 0);
 /** { have, max, next, seconds }: next = seconds until one more (null when full), seconds = how long one takes. */
 export function staminaState(save, data, now) {
   const { stamina: more, rest } = heroEffects(save, data);
-  const max = STAMINA.max + Math.floor(more), seconds = STAMINA.seconds * (1 - rest);
+  const max = STAMINA.max + Math.floor(more), seconds = STAMINA.seconds * (1 - rest) / (1 + legendPowers(save).refill);
   const { have, at } = save.stamina;
   if (have === null) return { have: max, max, next: null, seconds };
   const past = Math.max(0, now - at) / 1000, back = Math.floor(past / seconds + 1e-6);
@@ -99,7 +100,7 @@ export const GIFTS = [
   { stamina: 40, coins: 2 },
   { stamina: 40, shards: 3 },
   { stamina: 40, coins: 3 },
-  { stamina: 60, ...bagsOr(1), gems: 10 },
+  { stamina: 60, ...bagsOr(1), gems: 100 },
 ];
 
 /** { day: 0..6, ready }: the gift that comes next, and whether it can be taken today. */
@@ -162,19 +163,20 @@ export const TASKS = [
   { id: 'endless', count: 'endless', goal: 1, text: '玩一次不打烊' },
   { id: 'income', count: 'income', goal: 1, text: '收一次开店的收入' },
 ];
+// 钻石 are given a hundred at a time or more, wherever it is; a hundred of them every day, for six of the twelve tasks.
 export const CHESTS = [
   { at: 30, stamina: 20 },
-  { at: 60, shards: 2 },
+  { at: 60, shards: 2, gems: 100 },
   { at: 80, stamina: 30 },
   { at: 100, draws: 1 },
 ];
-// The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day.
+// The week: the points of its days add up. A day of a hundred points opens the last chest on the sixth day. Five hundred 钻石 a week.
 export const WEEK_CHESTS = [
-  { at: 100, stamina: 30, gems: 10 },
-  { at: 200, shards: 4, gems: 15 },
-  { at: 300, ...bagsOr(2), gems: 25 },
-  { at: 450, shards: 6, gems: 40 },
-  { at: 600, ...bagsOr(5), gems: 60, nest: 3 },
+  { at: 100, stamina: 30, gems: 100 },
+  { at: 200, shards: 4, gems: 100 },
+  { at: 300, ...bagsOr(2), gems: 100 },
+  { at: 450, shards: 6, gems: 100 },
+  { at: 600, ...bagsOr(5), gems: 100, nest: 3 },
 ];
 
 export const dailyOpen = (save, data) => cameTo(save, DAILY_FROM, data);

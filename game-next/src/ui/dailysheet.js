@@ -25,6 +25,8 @@ export const rewardParts = ({ stamina, coins, shards, bag, gems, pieces, nest, d
   gems > 0 && [clay('gem'), String(gems), t('钻石')],
   nest > 0 && [clay('e_nest'), String(nest), t('燕窝')],
 ].filter(Boolean);
+// what stands on a small tile: the 钻石 when there are any, and what comes with them small in the corner
+const onTile = (reward) => { const all = rewardParts(reward), gem = reward.gems > 0 ? all.find(([, , name]) => name === t('钻石')) : null, [icon, much] = gem ?? all[0], [besides] = gem ? all.filter((one) => one !== gem) : []; return { icon, much, besides: besides && h('s', null, besides[0]) }; };
 const inWords = (reward) => rewardParts(reward).map(([, much, name]) => `${name} ${much}`).join(t('、'));
 
 /** @param {object} ctx  see createMenus (menus.js) */
@@ -61,19 +63,19 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   function days() {
     const save = getSave(), { day, ready } = rules.giftState(save, on.now()), taken = ready ? day : day || GIFTS.length;      // after the seventh gift the week stands there full until tomorrow
     return h('ol', { class: 'nt-card ny-days' }, GIFTS.map((gift, i) => {
-      const reward = rules.rewardOf(save, data, gift), [[icon, much]] = rewardParts(reward), now = i === day && ready;
+      const reward = rules.rewardOf(save, data, gift), { icon, much, besides } = onTile(reward), now = i === day && ready;
       return h('li', { class: i < taken ? 'is-taken' : now ? 'is-now' : '' }, h(now ? 'button' : 'div', { ...(now ? { type: 'button', class: 'tk-on', onclick: () => take([() => on.claimGift()]) } : {}), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(reward)}` },
-        h('span', null, now ? t('今天') : String(i + 1)), h('i', null, icon), h('b', null, much), i < taken && h('u', null, glyph('check'))));
+        h('span', null, now ? t('今天') : String(i + 1)), h('i', null, icon), h('b', null, much), besides, i < taken && h('u', null, glyph('check'))));
     }));
   }
   // a chest over the bar, at its place
   function chest({ at, ready, taken, reward }, whole, points, open) {
-    const [[icon, much]] = rewardParts(reward), label = t`${at} 分的宝箱` + ` ${inWords(reward)}`;
+    const { icon, much, besides } = onTile(reward), label = t`${at} 分的宝箱` + ` ${inWords(reward)}`;
     const box = h('button', { class: 'tk-on' + (taken ? ' is-taken' : ready ? ' is-ready' : ''), type: 'button', style: { left: (at / whole) * 100 + '%' }, 'aria-label': label, onclick: () => {
       if (ready) { take([open]); return; }
       sfx('tap');
       if (!taken) { shake(box); toast(`${inWords(reward)} · ${t`还差 ${at - points} 分`}`); }
-    } }, h('i', null, icon, taken && h('u', null, glyph('check'))), h('span', null, String(at)), !taken && h('b', null, much));
+    } }, h('i', null, icon, taken && h('u', null, glyph('check'))), !taken && besides, h('span', null, String(at)), !taken && h('b', null, much));
     return box;
   }
   function points(state) {
@@ -186,7 +188,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
         purse, h('ul', { class: 'nt-card nt-rows' }, swapRow(save), ticketRow(save), plus.gems.gemGoods(save, data, on.now()).filter(({ id }) => id !== 'stamina').map(goodRow)),
         h('p', { class: 'ny-soon' }, t('买钻石'), h('small', null, t('敬请期待'))),
         h('ul', { class: 'ny-packs' }, plus.gems.GEM_PACKS.map(({ gems: count }) => h('li', { class: 'nt-card' }, h('i', null, clay('gem')), h('b', null, String(count))))),
-      ], { wide: 340, about: () => h('p', null, t('每周宝箱、签到第 7 天、新店开张都会送钻石。')) }));
+      ], { wide: 340, about: () => h('p', null, t('每天的任务、每周宝箱、大客人、7 天活动、外卖都会送钻石。')) }));
       everySecond(purse, () => { if (rules.dayOf(on.now()) !== day) gems.render(); });      // midnight: the 体力便当 of the day are there again
     },
   };

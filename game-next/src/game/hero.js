@@ -263,7 +263,7 @@ export function allEffects(save, data) {
 
 /** Adds the 头家 to a loadout from save.js computeLoadout (changes and returns it). */
 export function addHero(loadout, save, data) {
-  const { twice, quick, price, wait, tip, heat } = allEffects(save, data), { perfect, best, rescue } = legendPowers(save);
+  const { twice, quick, price, wait, tip, heat } = allEffects(save, data), { perfect, best, rescue, calm, fever, lavish } = legendPowers(save);
   loadout.heatMul = 1 + heat;
   loadout.cookMul = Math.max(Math.min(loadout.cookMul, COOK_FLOOR), loadout.cookMul * (1 - quick));
   loadout.patienceMul *= 1 + wait;
@@ -273,6 +273,9 @@ export function addHero(loadout, save, data) {
   loadout.perfectMul = 1 + perfect;
   loadout.bestMul = 1 + best;
   loadout.rescue = rescue;
+  loadout.calm = calm;
+  loadout.feverTip = 1 + fever;
+  loadout.lavish = lavish;
   return loadout;
 }
 

@@ -765,7 +765,7 @@ function stuckSlot() {
 const SOUND_FOR = {
   customerArrive: 'arrive', cookDone: 'star', burn: 'burn', trash: 'trash',
   customerPaid: 'coin', customerLost: 'angry', feverStart: 'fever', feverEnd: 'feverEnd', toHold: 'serve',
-  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect',
+  skill: 'perfect', skillEnd: 'feverEnd', packet: 'arrive', packetTaken: 'buy', greet: 'happy', regularServed: 'star', wave: 'fever', twice: 'perfect', rescue: 'perfect', calm: 'perfect',
   happening: 'arrive', bossCome: 'fever', bossRound: 'arrive', bossChange: 'arrive', bossGlad: 'win', bossLeft: 'angry',
 };
 // the station a sim event's slot id belongs to ('hold:1' and unknown ids have none)
