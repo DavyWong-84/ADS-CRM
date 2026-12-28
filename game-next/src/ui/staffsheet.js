@@ -318,7 +318,7 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
       h('div', { class: 'ns-god__sheet' },
         h('div', { class: 'ns-god__name' }, letter(one.grade), h('h2', null, nameOf(one)), plainName(one) !== nameOf(one) && h('small', null, plainName(one)), padlock(one)), starRow(up, star && !most, tops),
         h('p', { class: 'ns-god__line' }, star && !most ? [h('span', null, t`${up} 星`), arrowTo(), h('b', { class: 'is-gold' }, t`${up + 1} 星`)] : most ? h('b', { class: 'is-gold' }, t('已满星')) : null,
-          power && h('span', { class: 'ns-power' }, t('战力'), h('b', null, String(power)), star && !most && [arrowTo(), h('b', { class: 'nt-up' }, String(guard.powerOf(next)))])),
+          power && h('span', { class: 'ns-power' }, t('属性分'), h('b', null, String(power)), star && !most && [arrowTo(), h('b', { class: 'nt-up' }, String(guard.powerOf(next)))])),
         h('div', { class: 'nt-in-win' }, star ? starPart(one, state) : aboutPart(one)),
         h('div', { class: 'nt-foot' }, !star ? main(most ? t('已满星') : t('升星'), () => open({ star: one.id }), { off: most, dot: !most && rules.starReady(getSave(), one.id) })
           : most ? main(t('返回员工'), close) : empty ? main(t('一键放入'), () => fill(one, state)) : main(t`升至 ${up + 1} 星`, () => { over = { ...over, lit: false, sure: true }; sfx('tap'); render(); }))),

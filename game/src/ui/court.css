@@ -12,3 +12,4 @@
 /* Thai names of dishes are long: fewer beside each other, the end left out */
 .nt .nc-all span { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; } .nt .nc-slot span { text-overflow: ellipsis; }
 .nc-court:lang(th) .nc-all { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-height: 670px) { .nc-house { width: 64px; left: 22px; } }

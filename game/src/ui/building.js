@@ -139,7 +139,7 @@ export function createBuilding(ctx) {
         h('div', { class: 'nt-text' }, h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))),
         !fit.full ? put_('red') : hammers && hammers.have < hammers.need ? btn(t('完成装修'), { off: 'soft', go: finish }) : price(fit.coins, getSave().coins, finish, t('完成装修'))),
       h('ol', { class: 'nb-steps' }, fitout.FIT_STEPS.map((name, i) => h('li', { class: i < fit.step ? 'is-done' : i === fit.step ? 'is-now' : '' }, h('i', null, i < fit.step ? glyph('check') : String(i + 1)), name))),
-      h('div', { class: 'nb-mats' }, fit.needs.map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, `${has}/${need}`))),
+      h('div', { class: 'nb-mats' + (fit.full && fit.puts > 0 ? ' is-tight' : '') }, fit.needs.map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, fit.full && fit.puts > 0 ? `${need}` : `${has}/${need}`))),
         hammers && h('span', { class: 'nb-hammer' + (hammers.have >= hammers.need ? ' is-full' : ''), 'aria-label': t`金锤子：要 ${hammers.need}，有 ${hammers.have}` }, pic(stockIcon('hammer'), null), h('b', null, `${Math.min(hammers.have, hammers.need)}/${hammers.need}`)), fit.full && fit.puts > 0 && put_('')));
   }
   function putIn() {
