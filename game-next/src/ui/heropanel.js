@@ -29,7 +29,7 @@ export function createHeroPanel(ctx) {
   const numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
 
   // the window: { gear: slot } | { skill: id } | { thing: id } | { reset: true } | { born: slot, before }
-  let over = null, asked = null, tab = 'points';
+  let over = null, asked = null, tab = 'points', chosen = null;
   const open = (next) => { over = next; sfx('tap'); render(); }, close = () => { over = null; render(); };
   // kept from one redraw to the next, so that the figure never blinks
   const figure = h('img', { class: 'np-figure', alt: '', draggable: 'false', onclick: hop });
@@ -87,14 +87,32 @@ export function createHeroPanel(ctx) {
     return ATTR_ORDER.filter((id) => now.points[id] || next?.points[id]).map((id) => [ATTRS[id].name, `+${now.points[id] ?? 0}`, next && `+${next.points[id] ?? 0}`, (now.points[id] ?? 0) !== (next?.points[id] ?? 0)]);
   }
   const giveLine = ([name, now, next, more]) => h('span', null, name + ' ', more && next ? then(now, next) : h('b', { class: 'nt-up' }, now));
-  const line = (id, picture, name, note, text, extra, button, tap, corner) => h('div', { class: 'np-line tk-on', 'data-line': id, role: 'button', 'aria-label': name, onclick: (event) => { if (!event.target.closest('button')) tap(); } },
-    h('i', { class: 'np-pic' }, picture, LOOK_SHOWN && h('b', { class: 'nt-lv' }, corner)), h('div', { class: 'np-line__text' }, h('b', null, name, !LOOK_SHOWN && h('small', null, note)), text, extra), button);
+  const line = (id, picture, name, note, text, extra, button, tap) => h('div', { class: 'np-line tk-on', 'data-line': id, role: 'button', 'aria-label': name, onclick: (event) => { if (!event.target.closest('button')) tap(); } },
+    h('i', { class: 'np-pic' }, picture), h('div', { class: 'np-line__text' }, h('b', null, name, h('small', null, note)), text, extra), button);
 
   function gearLine(save, slot) {
     const state = hero.gearState(save, slot), { next, have, look: worn } = state, lines = gives(state.gives, next?.gives), name = slot === 'wok' ? t('镬') : t('衣服');
     return line(slot, look(hero.wornLook(save, slot) ?? worn), name, kindName(state), giveLine(lines.find((one) => one[3]) ?? lines[0]),
       next && h('div', { class: 'np-have' }, h('i', null, pieceIcon(slot)), progress(have, next.need, 'is-thin ' + (have >= next.need ? 'is-green' : '')), h('small', null, `${have}/${next.need}`)),
-      next ? btn(t('升级'), { go: () => raiseGear(slot), off: !next.ready && 'soft', dot: next.ready && t`${name}可以升级` }) : h('span', { class: 'nt-tag is-green' }, t('满级')), () => open({ gear: slot }), kindName(state));
+      next ? btn(t('升级'), { go: () => raiseGear(slot), off: !next.ready && 'soft', dot: next.ready && t`${name}可以升级` }) : h('span', { class: 'nt-tag is-green' }, t('满级')), () => open({ gear: slot }));
+  }
+  // The look of a game: what he wears as pictures with its key below; what it gives is in its window.
+  function gearCard(save, slot) {
+    const state = hero.gearState(save, slot), { next, look: worn, rarity } = state, name = slot === 'wok' ? t('镬') : t('衣服');
+    return h('div', { class: 'np-worn', 'data-line': slot }, h('b', null, name),
+      h('button', { class: `np-pic tk-on np-r${rarity}`, type: 'button', 'aria-label': `${name} ${kindName(state)}`, onclick: () => open({ gear: slot }) }, look(hero.wornLook(save, slot) ?? worn), rarity > 0 && h('b', { class: 'nt-lv' }, String(state.step))),
+      next ? h('button', { class: 'nt-btn is-tall tk-on ' + (next.ready ? 'is-gold' : 'is-off'), type: 'button', onclick: () => raiseGear(slot) }, h('b', null, t('升级')), h('span', null, pieceIcon(slot), String(next.need)), next.ready && h('i', { class: 'nt-dot', role: 'img', 'aria-label': t`${name}可以升级` })) : h('b', { class: 'nk-full' }, t('满级')));
+  }
+  function attrCell(save, id, all, free, now) {
+    const { own, gear, max } = all[id];
+    return h('div', { class: 'np-cell' + (now ? ' is-on' : ''), 'data-attr': id }, h('button', { class: 'tk-on', type: 'button', 'aria-label': `${ATTRS[id].name} ${own + gear}`, onclick: () => { chosen = id; sfx('tap'); render(); } }, h('i', { class: 'np-attr' }, attrIcon(id)), h('b', { class: 'np-own' }, String(own + gear)), h('small', null, ATTRS[id].name)),
+      free > 0 && (max ? h('span', { class: 'np-full' }, t('满')) : h('button', { class: 'np-add tk-on', type: 'button', 'aria-label': t`${ATTRS[id].name}加 1 点`, onclick: () => { chosen = id; give(id); } })));
+  }
+  function attrCells(save, all, free) {
+    const now = chosen ?? ATTR_ORDER[0];
+    return [heading(free > 0 ? t`还有 ${free} 点` : t('能力')), h('div', { class: 'np-cells' }, ATTR_ORDER.map((id) => attrCell(save, id, all, free, id === now)),
+      !free && hero.resetPrice(save) > 0 && h('div', { class: 'np-cell is-reset' }, h('button', { class: 'tk-on', type: 'button', onclick: () => open({ reset: true }) }, h('i', { class: 'np-attr' }, glyph('swap')), h('small', null, t('重新加点'))))),
+      h('p', { class: 'np-does' }, ATTRS[now].line(all[now].effect).split('，')[0])];
   }
   // 天赋: its five steps, the one that comes next with its price.
   function talentPage(save) {
@@ -114,7 +132,7 @@ export function createHeroPanel(ctx) {
     return h('div', { class: 'nt-card np-person' },
       h('i', { class: 'np-podium' }, clay('podium')), figure,
       h('div', { class: 'np-name' }, h('b', { class: 'np-level' }, String(level)), h('h2', null, hero.character(save).name), progress(need === null ? 1 : into, need ?? 1, 'is-blue'), h('small', null, need === null ? t('满级') : `${into}/${need}`)),
-      h('div', { class: 'np-lines' }, SLOTS.map((slot) => gearLine(save, slot))));
+      h('div', { class: 'np-lines' }, SLOTS.map((slot) => (LOOK_SHOWN ? gearCard : gearLine)(save, slot))));
   }
   function attrLine(save, id, all, free) {
     const { own, gear, max, effect } = all[id];
@@ -126,7 +144,7 @@ export function createHeroPanel(ctx) {
   function skillTile(save, id) {
     if (!collection.openSkills(save, data).includes(id)) return h('div', { class: 'np-skill is-shut' }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, glyph('lock'), numberOf(SKILLS[id].from)));
     const { level, ready } = collection.skillInfo(save, id);
-    return h('button', { class: `nt-card np-skill nt-g${skillGrade(level)} tk-on`, type: 'button', 'aria-label': t`${SKILLS[id].name}，${level} 级`, onclick: () => open({ skill: id }) }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, t`${level} 级`), ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
+    return h('button', { class: `nt-card np-skill nt-g${skillGrade(level)} tk-on`, type: 'button', 'aria-label': t`${SKILLS[id].name}，${level} 级`, onclick: () => open({ skill: id }) }, h('i', null, skillIcon(id)), h('b', null, SKILLS[id].short), h('small', null, LOOK_SHOWN ? String(level) : t`${level} 级`), ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
   }
 
   // Behind the 「！」: how the points work, and what everything comes to.
@@ -197,8 +215,8 @@ export function createHeroPanel(ctx) {
   function pointsPage(save, skills) {
     const free = hero.freePoints(save), all = hero.attributes(save, data);
     return [
-      heading(t('能力'), free > 0 ? h('span', null, t('还有 '), h('b', { class: 'np-free' }, String(free)), t(' 点')) : hero.resetPrice(save) > 0 && h('button', { class: 'np-reset tk-on', type: 'button', onclick: () => open({ reset: true }) }, t('重新加点'))),
-      h('div', { class: 'nt-card nt-rows np-attrs' }, ATTR_ORDER.map((id) => attrLine(save, id, all, free))),
+      LOOK_SHOWN ? attrCells(save, all, free) : [heading(t('能力'), free > 0 ? h('span', null, t('还有 '), h('b', { class: 'np-free' }, String(free)), t(' 点')) : hero.resetPrice(save) > 0 && h('button', { class: 'np-reset tk-on', type: 'button', onclick: () => open({ reset: true }) }, t('重新加点'))),
+      h('div', { class: 'nt-card nt-rows np-attrs' }, ATTR_ORDER.map((id) => attrLine(save, id, all, free)))],
       skills.length > 0 && [heading(t('技能')), h('div', { class: 'np-skills' }, SKILL_ORDER.map((id) => skillTile(save, id)))]];
   }
   function upgradeAll() {

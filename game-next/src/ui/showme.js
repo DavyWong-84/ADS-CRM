@@ -30,7 +30,7 @@ export const TOURS = [
     { at: '.np-add', say: () => t('每升 1 级有 2 点，点「+」加上去') },
     { at: '.np-lines', say: () => t('攒够碎片，镬和衣服也能升级') }] },
   { key: 'tools', on: 'kitchen', used: bought, also: ['toolsteps'], steps: [
-    { at: '.nk-tools .nt-btn:not(.is-off)', say: () => t('花金币升级厨具，生意会更好做') },
+    { at: LOOK_SHOWN ? '.nk-show .nt-btn' : '.nk-tools .nt-btn:not(.is-off)', say: () => t('花金币升级厨具，生意会更好做') },
     { at: '.nk-wait', say: () => t('锁着的，过到那一关就能再升') }] },
   { key: 'toolsteps', on: 'kitchen', steps: [{ at: '.nk-wait', say: () => t('新的：厨具级数变多了，过到这一关就能再升') }] },
   // the way up of a dish, by doing it: its page is opened, nothing is spent
@@ -52,11 +52,11 @@ export const TOURS = [
     { at: '.nb-rows > li:nth-child(2)', say: () => t('花金币升级，每小时赚更多') }] },
   { key: 'fit', on: 'building', used: (save) => Object.values(save.shops).some(({ fit }) => fit?.lv > 0), steps: [{ at: '.nb-fit', say: () => t('放建材装修，店会变漂亮也多赚') }] },
   { key: 'fest', on: 'fest', used: (save) => save.fest.points > 0 || save.fest.lap > 0, steps: [
-    { at: '.nf-counts', say: () => t('活动里做这些，就有积分') },
-    { at: '.nf-stages > li', say: () => t('积分够了，来这里拿奖') },
+    { at: LOOK_SHOWN ? '.nf-used' : '.nf-counts', say: () => (LOOK_SHOWN ? t('用掉的券，都算在这里') : t('活动里做这些，就有积分')) },
+    { at: LOOK_SHOWN ? '.nf-goals .nf-gifts' : '.nf-stages > li', say: () => (LOOK_SHOWN ? t('用够了图片会发亮，点图片拿奖') : t('积分够了，来这里拿奖')) },
     { at: '.nf-tabs > :last-child', say: () => t('抽福袋得到的积分，在这里换东西') }] },
   { key: 'rank', on: 'fest', when: (save) => RANK_SHOWN && save.fest.points > 0, steps: [
-    { at: '.nf-fest .nt-seg > :nth-child(2)', say: () => t('新的：看你的积分排第几') },
+    { at: '.nf-fest .nt-seg > :nth-child(2)', say: () => (LOOK_SHOWN ? t('新的：看你排第几') : t('新的：看你的积分排第几')) },
     { at: '.nf-fest .nt-seg > :nth-child(3)', say: () => t('活动结束，按名次把奖寄到邮箱') }] },
   { key: 'daily', on: 'daily', used: (save) => save.daily.chests.length > 0 || save.week.chests.length > 0, steps: [
     { at: '.ny-tasks', say: () => t('做完一件，就有分') },

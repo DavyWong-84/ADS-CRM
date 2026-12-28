@@ -9,7 +9,7 @@ import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
 import { levelGate } from '../game/save.js';
 import { BAG, SHARD_DRAW } from '../game/powers.js';
-import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN, ORDER_SHOWN } from '../upcoming.js';
+import { COURT_SHOWN, DELIVERY_SHOWN, FESTS_SHOWN, LOGIN_SHOWN, MIGHT_SHOWN, ORDER_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { TOWN, shopPicture } from './townplan.js';
 import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
@@ -106,7 +106,7 @@ export function createHome(ctx) {
   function stage(level) {
     const save = getSave(), { stageId, stage: here } = stageOfLevel(data, level.id), shop = shopOf(stageId), who = heroRules.figureOf(save) ?? 'chen', stars = starsIn(save, here);
     return h('div', { class: 'nh-stage' }, h('i', { class: 'nh-street' }),
-      h('div', { class: 'nh-now' }, h('b', null, here.name), stars > 0 && h('span', { role: 'img', 'aria-label': t`${stars} 颗星` }, glyph('star'), String(stars))),
+      h('div', { class: 'nh-now' }, h('b', null, here.name), !LOOK_SHOWN && stars > 0 && h('span', { role: 'img', 'aria-label': t`${stars} 颗星` }, glyph('star'), String(stars))),
       h('div', { class: 'nh-shop', 'data-shop': stageId, onclick: (event) => { sfx('tap'); hop(event.currentTarget.querySelector('.nh-shop__hero')); } },
         h('img', { class: 'nh-shop__pic', src: shopPicture(stageId, shop, true), alt: '', draggable: 'false' }), h('img', { class: 'nh-shop__hero', src: personPicture(who, heroRules.wornLook(save, 'outfit')), alt: '', draggable: 'false' })));
   }

@@ -12,24 +12,25 @@ import { giveReward, rewardOf, dayOf } from './daily.js';
 import { keepGift } from './collection.js';
 import { addStock, stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
 import { ownsLook } from './hero.js';
-import { SS_SHOWN, RICH_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, RICH_SHOWN, TWO_SHOWN } from '../upcoming.js';
 
 const DAY = 86400000;
 /** days: an event; first: the day of the player the first one begins on; soon: so many days before it is announced. */
 export const FEST = { days: 7, first: 8, soon: 3, look: 'chefgold', again: 60 };       // again: pieces of clothes for whoever has the look already
 
 // What an event counts: the points of one draw, of one of the materials that go into a shop, of a level of a shop.
+const HIRES = [{ hire: 20, hireTop: 2 }, { hire: 20, hireTop: 4 }, { hire: 15, hireTop: 7 }, { hire: 21, hireTop: 9 }, { hire: 15, hireTop: 15 }];       // for 招聘节, from the event before it
 export const FESTS = [
   {
-    id: 'hire', name: '招聘节', counts: { hire: 5, hireTop: 25 },
+    id: 'hire', name: '招聘节', counts: { hire: 5, hireTop: 25 }, ticket: 'hire',
     stages: [[2, 2, 3, 3, 5], [2, 2, 3, 3, 5], [3, 3, 4, 5, 'top2'], [5, 5, 'top1', 'top2', 'top3'], ['top1', 'top1', 'top2', 'top3', 'top4']].map((round) => round.map((much) => (typeof much === 'number' ? { hire: much } : { hireTop: Number(much.at(-1)) }))),
     rounds: [50, 60, 70, 90, 120].map((shardTicket) => ({ shardTicket })),
     prizes: [{ nest: 10 }, { jokerA: 1 }, { pickA: 1 }, { look: 1 }, { lotS: 1 }],
   },
   {
-    id: 'skill', name: '技能节', counts: { draw: 5 },
+    id: 'skill', name: '技能节', counts: { draw: 5 }, ticket: 'shardTicket',
     stages: [[2, 2, 3, 3, 5], [2, 2, 3, 3, 5], [3, 4, 5, 5, 8], [5, 6, 7, 9, 13], [7, 9, 10, 12, 17]].map((round) => round.map((shardTicket) => ({ shardTicket }))),
-    rounds: [{ brick: 40, wood: 25, tile: 15 }, { brick: 20, wood: 40, tile: 25 }, { brick: 30, wood: 20, tile: 25, neon: 4 }, { wood: 45, tile: 35, neon: 5 }, { wood: 35, tile: 40, neon: 11 }],
+    rounds: TWO_SHOWN ? HIRES : [{ brick: 40, wood: 25, tile: 15 }, { brick: 20, wood: 40, tile: 25 }, { brick: 30, wood: 20, tile: 25, neon: 4 }, { wood: 45, tile: 35, neon: 5 }, { wood: 35, tile: 40, neon: 11 }],
     prizes: [1, 1, 2, 3, 5].map((scroll) => ({ scroll })),
   },
   {
@@ -38,10 +39,12 @@ export const FESTS = [
       [{ brick: 15 }, { wood: 6 }, { tile: 3 }, { tile: 4 }, { neon: 1 }], [{ brick: 15 }, { wood: 6 }, { tile: 3 }, { tile: 4 }, { neon: 1 }], [{ wood: 8 }, { tile: 5 }, { tile: 6 }, { brick: 25 }, { neon: 2 }],
       [{ wood: 12 }, { tile: 9 }, { neon: 2 }, { neon: 2 }, { neon: 3 }], [{ wood: 20 }, { neon: 2 }, { tile: 14 }, { neon: 3 }, { neon: 4 }],
     ],
-    rounds: [{ hire: 20, hireTop: 2 }, { hire: 20, hireTop: 4 }, { hire: 15, hireTop: 7 }, { hire: 21, hireTop: 9 }, { hire: 15, hireTop: 15 }],
+    rounds: HIRES,
     prizes: [1, 1, 2, 3, 5].map((hammer) => ({ hammer })),
   },
-];
+].slice(0, TWO_SHOWN ? 2 : 3);
+/** The player sees tickets, not points, wherever the event counts tickets (Davy, 2026-12-28): one ordinary ticket is five points. */
+export const TICKET = 5, asTickets = (at, points) => (FESTS[at].ticket ? Math.floor(points / TICKET) : points);
 /** The points each stage asks for, counted from the beginning of the event. */
 export const STAGES = [[45, 90, 135, 210, 300], [345, 390, 435, 510, 600], [675, 750, 825, 950, 1100], [1220, 1340, 1460, 1660, 1900], [2065, 2230, 2395, 2670, 3000]];
 // ... and what else it gives, whatever the event: coins as in daily.js (by the price of a draw), and one of stamina, 外卖券 (ticket), 钻石
@@ -59,7 +62,7 @@ export const LUCK = { score: 10, odds: [{ weight: 1, of: [{ stock: 'jokerS' }, {
 /** What 福袋积分 buy; per: so many times while the three events go round once. */
 export const GOODS = [
   { id: 'shardTicket', price: 20 }, { id: 'hire', price: 20 }, { id: 'ticket', price: 30, per: 10 }, { id: 'hireTop', price: 60 },
-  { id: 'jokerA', price: 200 }, { id: 'look', price: 600, per: 1 }, { id: 'jokerS', price: 1000, per: 1 }, { id: 'pickS', price: 2000, per: 1 },
+  ...(TWO_SHOWN ? [{ id: 'hammer', price: 60 }] : []), { id: 'jokerA', price: 200 }, { id: 'look', price: 600, per: 1 }, { id: 'jokerS', price: 1000, per: 1 }, { id: 'pickS', price: 2000, per: 1 },
   ...(SS_SHOWN ? [{ id: 'token', price: 100 }, { id: 'ember', price: 150 }, { id: 'hidden', price: 3000 }] : []),        // what makes an SS, and one of the hidden six by lot
 ];
 
@@ -182,14 +185,16 @@ function byLot(save, random) {
   }
   return gifts;
 }
-/** Takes everything that waits, all of it at once. { ok, gifts } | { ok: false, reason: 'none' | 'full': a 厨神 waits, but the house is full } */
-export function takeFest(save, data, now, random) {
+/** Takes what waits: all of it at once, or `only` up to the goal { stage: 0 … 24 }, or up to the big prize { round: 0 … 4 }. { ok, gifts } | { ok: false, reason: 'none' | 'full': a 厨神 waits, but the house is full } */
+export function takeFest(save, data, now, random, only = null) {
   settleFest(save, data, now);
-  const list = pending(save), own = save.fest;
+  const own = save.fest, whole = pending(save), reached = ALL.filter((need) => own.points >= need).length;
+  const stages = !only ? reached : Math.min(reached, Math.max(own.stages, only.round === undefined ? only.stage + 1 : (only.round + 1) * PER_ROUND)), rounds = !only ? Math.floor(reached / PER_ROUND) : Math.min(Math.floor(stages / PER_ROUND), Math.max(own.rounds, (only.round ?? -1) + 1));
+  const list = [...whole.slice(0, stages - own.stages), ...whole.slice(reached - own.stages, reached - own.stages + rounds - own.rounds)];
   if (!list.length && !own.lot) return { ok: false, reason: 'none' };
   owe(own, list);
   const gifts = [...byLot(save, random), ...list.flatMap((reward) => [...giveGifts(save, plain(reward)), ...giveReward(save, data, now, random, { coins: reward.coins ?? 0, stamina: reward.stamina ?? 0 })])];
-  own.stages = ALL.filter((need) => own.points >= need).length; own.rounds = Math.floor(own.stages / PER_ROUND);
+  own.stages = stages; own.rounds = rounds;
   return gifts.length || list.length ? { ok: true, gifts } : { ok: false, reason: 'full' };
 }
 /** One of the twelve comes, whoever the player wants; `letter`: A | S. */

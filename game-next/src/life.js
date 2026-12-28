@@ -98,7 +98,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     takeMail: () => run((save) => takeMail(save, data, now())),
     drawShards: (count) => run(pointed((save) => drawShards(save, count, data, random), () => ({ draw: count }))),
     openBags: (count) => run((save) => openBags(save, count, data, random, { lucky: FESTS_SHOWN ? fests.luckyGift : null })),
-    festTake: () => run((save) => fests.takeFest(save, data, now(), random)),
+    festTake: (only = null) => run((save) => fests.takeFest(save, data, now(), random, only)),
     festPick: (letter, face) => run((save) => fests.choosePick(save, random, letter, face)),
     festBuy: (id) => run((save) => fests.buyScore(save, now(), id, random)),
     bringSkill: (id) => run((save) => bringSkill(save, id)),

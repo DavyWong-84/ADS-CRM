@@ -23,3 +23,5 @@
 .nr-from { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0 12px; height: 46px; margin-top: 7px; font-size: 12.5px; line-height: 20px; color: var(--n-sub); text-align: center; } .nr-from > b { color: var(--n-ink); } .nr-from span b { color: var(--n-green); } .nr-from .is-hint { font-size: 12px; }
 /* a narrow phone, in Thai: the columns take what their words need */
 @media (max-width: 380px) { .nr-group > div { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 4px; padding: 3px 2px 4px; } .nr-group button { padding: 0 3px; gap: 4px; font-size: 11.5px; } .nr-gear { padding: 6px 0 0; gap: 3px; } .nr-gear li { font-size: 11px; gap: 2px; min-width: 0; } .nr-gear img { width: 20px; height: 20px; } }
+/* a short phone: the line at the foot stays whole */
+@media (max-height: 660px) { .nr-group { margin-top: 5px; } .nr-group h3 { line-height: 20px; } .nr-group button { height: 24px; line-height: 24px; } .nr-from { height: 42px; margin-top: 4px; } }

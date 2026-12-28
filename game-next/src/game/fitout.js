@@ -32,7 +32,7 @@ export const needsOf = (level) => MATERIAL_IDS.map((id) => ({ id, need: Math.max
 /** 金锤子 for the step up TO `level`: every fifth one, each time more of them; the ones with a new look are among these. */
 export const hammersFor = (level) => (level % 5 ? 0 : HAMMERS[level / 5 - 1] ?? HAMMERS.at(-1) + 2 * (level / 5 - HAMMERS.length));
 const HAMMERS = [2, 4, 6, 10];
-const COINS = { hawker: 1500, kopitiam: 2200, daichow: 4500, restaurant: 7000 };
+const COINS = { hawker: 900, kopitiam: 1320, daichow: 2700, restaurant: 4200 };
 /** Coins for the step up TO `level`. */
 export function coinsFor(id, level) { const cost = COINS[id] * level * level, step = 10 ** Math.max(1, Math.floor(Math.log10(cost)) - 1); return Math.round(cost / step) * step; }
 

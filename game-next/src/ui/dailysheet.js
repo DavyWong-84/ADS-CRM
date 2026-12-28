@@ -107,7 +107,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     const from = stageOfLevel(data, rules.DAILY_FROM), waiting = takers().length;
     put([
       top(t('领奖'), { back: closeSheet, about, right: [staminaPill(), save.gems > 0 || open ? gemPill(save, show) : null] }),
-      h('div', { class: 'nt-body' }, !rules.loginRuns(save) && days(), heading(t('任务'), open && left),
+      h('div', { class: 'nt-body' }, !rules.loginRuns(save) && days(), heading(t('任务'), !LOOK_SHOWN && open && left),
         open ? [points(state), h('div', { class: 'ny-tasks' }, state.tasks.map(task))] : h('p', { class: 'nt-card nt-none' }, glyph('lock'), ' ', t`第 ${levelNumber(data, from.stageId, from.index)} 关开始有任务`)),
       waiting > 0 && h('div', { class: 'nt-foot' }, main(t('全部领取'), takeAll)),
     ], dock(null), got && gotWindow({ data, icons, gifts: got, close: () => { got = null; draw(); } }));

@@ -33,3 +33,5 @@ export const MIGHT_SHOWN = shown('might', true);
 export const SS_SHOWN = shown('ss', true);               // SS 级: the grade above S, and the six hidden people (game/staff.js HIDDEN)
 /** Every page as a game and not as a page of the web: no grey small print; wooden plates, outlined letters, numbers inside their bars (ui/game.css). */
 export const LOOK_SHOWN = shown('look', false);
+/** Only two events that take turns, 招聘节 and 技能节, each giving what the other uses; 金锤子 in the 积分商店 instead of 建筑节 (game/fests.js). Waits for Davy's nod. */
+export const TWO_SHOWN = shown('two', false);

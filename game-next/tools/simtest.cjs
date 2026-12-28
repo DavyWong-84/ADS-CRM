@@ -3825,6 +3825,18 @@ function shopTests() {
     }
   });
 
+  test('活动: the picture that is tapped gives what is reached up to there, never more and never twice', () => {
+    const { STAGES, takeFest, stageGives } = festsOf, { save, now } = festive(0), random = seededRandom(3), take = (only) => takeFest(save, data, now, random, only), at = () => [save.fest.stages, save.fest.rounds];
+    save.fest.points = STAGES[0][4];
+    const had = save.stock.hire ?? 0;
+    assert.ok(take({ stage: 1 }).ok); assert.deepEqual(at(), [2, 0]);
+    assert.equal((save.stock.hire ?? 0) - had, (stageGives(0, 0).hire ?? 0) + (stageGives(0, 1).hire ?? 0));
+    assert.equal(take({ stage: 1 }).reason, 'none'); assert.equal(take({ stage: 7 }).ok, true); assert.deepEqual(at(), [5, 0]);
+    assert.equal(take({ stage: 7 }).reason, 'none');
+    const nest = save.stock.nest ?? 0;
+    assert.ok(take({ round: 0 }).ok); assert.deepEqual([...at(), (save.stock.nest ?? 0) - nest], [5, 1, 10]); assert.equal(take({ round: 0 }).reason, 'none'); assert.equal(takeFest(save, data, now, random).reason, 'none');
+  });
+
   test('活动: what was reached and not taken comes by letter when the event is over; the 积分 stay', () => {
     const { STAGES, settleFest, giftsIn, stageGives, takeFest, FEST } = festsOf, { save, now } = festive(0, 6), random = seededRandom(3), later = DAY_LATER(now, 1);
     save.fest.points = STAGES[1][4]; save.fest.score = 130; save.mail.box = [];

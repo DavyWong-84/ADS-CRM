@@ -47,8 +47,6 @@ export const chips = (list, now, turn) => h('nav', { class: 'nt-chips' }, list.m
 
 export const heading = (text, ...right) => h('div', { class: 'nt-hd' }, h('h2', null, text), h('i', { class: 'nt-gap' }), right);
 export const progress = (part, whole, cls = '') => h('div', { class: 'nt-bar ' + cls }, h('i', { style: { width: `${Math.min(100, Math.max(0, (part / whole) * 100))}%` } }));
-/** A bar with its words inside. */
-export const meter = (part, whole, words, cls = '') => h('div', { class: 'nt-meter' }, progress(part, whole, cls), words && h('b', null, words));
 export const pips = (have, of) => h('span', { class: 'nt-pips', 'aria-label': `${have}/${of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < have ? 'is-on' : '' })));
 export const then = (now, next) => [now, h('i', { class: 'nt-then' }, '›'), h('b', { class: 'nt-up' }, next)];
 

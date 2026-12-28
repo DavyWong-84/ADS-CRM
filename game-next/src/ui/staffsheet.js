@@ -82,7 +82,7 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
     if (!trading.includes(shown)) shown = trading[0];
     const shop = shopOf(shown), save = getSave(), crew = shop.staff.ids.map((id) => save.staff.list.find((one) => one.id === id)).filter(Boolean);
     const stand = (one) => h('button', { class: `ns-stand tk-on nt-g${one.grade}`, type: 'button', 'aria-label': t`${nameOf(one)}，换人或叫回来`, onclick: () => open({ look: one.id }) },
-      one.grade >= 4 ? h('i', { class: 'is-large', style: staffLarge(one) }) : h('i', null, staffIcon(one)), h('span', null, letter(one.grade), h('b', null, nameOf(one))), h('b', { class: 'nt-up' }, '+' + percent(rules.worth(one).income)));
+      one.grade >= 4 ? h('i', { class: 'is-large', style: staffLarge(one) }) : h('i', null, staffIcon(one)), h('em', { class: 'ns-stand__grade' }, letter(one.grade)), h('span', null, h('b', null, nameOf(one))), h('b', { class: 'nt-up' }, '+' + percent(rules.worth(one).income)));
     const empty = () => h('button', { class: 'ns-stand is-empty tk-on', type: 'button', 'aria-label': t('空位，安排员工'), onclick: () => open({ post: shown }) }, emptySeat(46), h('span', null, h('b', null, t('空位'))));
     return h('div', { class: 'ns-scene is-' + Math.min(PLACES, shop.staff.seats), style: { 'background-image': `url(assets/title/bg-${shown}.webp)` } },
       h('p', { class: 'ns-scene__hour' }, pic('coin'), h('b', null, big(shop.hour)), t('/小时')),
@@ -99,8 +99,8 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
       const left = job && !job.ready && h('small', null, clockText(job.left));
       if (left) clocks.push({ el: left, job });
       return h('button', { class: 'nt-card ns-errand tk-on' + (job?.ready ? ' is-ready' : done && !again ? ' is-done' : ''), type: 'button', disabled: done && !again, 'aria-label': errand.name, onclick: () => (again ? again.click() : job?.ready ? takeBack(job) : job ? open({ look: job.one.id }) : open({ errand: errand.id })) },
-        pic(clay(THINGS[gifts[0].what]), 'ns-errand__pic'), h('span', { class: 'ns-errand__who' }, job ? face(job.one, { size: 40 }) : again ? null : done ? h('i', { class: 'ns-check' }, glyph('check')) : emptySeat(40), left),
-        h('span', { class: 'ns-errand__text' }, h('b', null, short(gifts)), job?.ready ? h('em', null, t('领取')) : !job && h('small', null, done && !again ? t('明天再来') : t`${errand.hours} 小时`)), again);
+        h('i', { class: 'nt-i ns-errand__pic' }, clay(THINGS[gifts[0].what]), LOOK_SHOWN && h('b', { class: 'nt-lv' }, big(gifts.reduce((sum, one) => sum + one.count, 0)))), h('span', { class: 'ns-errand__who' }, job ? face(job.one, { size: 40 }) : again ? null : done ? h('i', { class: 'ns-check' }, glyph('check')) : emptySeat(40), left),
+        h('span', { class: 'ns-errand__text' }, !LOOK_SHOWN && h('b', null, short(gifts)), job?.ready ? h('em', null, t('领取')) : !job && h('small', null, done && !again ? t('明天再来') : t`${errand.hours} 小时`)), again);
     };
     const old = jobs.filter(({ errand }) => !today.some(({ id, sent }) => id === errand.id && sent));
     return [...old.map((job) => card(job.errand, job.gifts, job)), ...today.map((errand) => { const job = errand.sent && jobs.find((one) => one.errand.id === errand.id); return card(errand, job ? job.gifts : things(errand.gives), job, errand.sent && !job); })];
@@ -158,9 +158,9 @@ export function createStaff({ data, icons, on, plus, getSave, show, toast, sfx, 
       h('div', { class: 'nt-body' },
         !(LOOK_SHOWN && trading.length) && [heading(t('看店'), h('span', null, t('一共每小时 '), h('b', null, big(trading.reduce((sum, id) => sum + shopOf(id).hour, 0))))),
           h('div', { class: 'ns-shops' }, trading.map(shopCard)), shut.length > 0 && h('div', { class: 'ns-shuts' }, shut.map((id) => h('span', { class: 'ns-shut' }, glyph('lock'), stageName(id))))],
-        heading(t('跑腿'), h('span', null, t`今天 ${today.filter(({ sent }) => sent).length}/${today.length}`)),
+        heading(t('跑腿'), !LOOK_SHOWN && h('span', null, t`今天 ${today.filter(({ sent }) => sent).length}/${today.length}`)),
         h('div', { class: 'ns-errands' }, errandCards()),
-        h('div', { class: 'nt-hd' }, h('h2', null, t('我的员工')), h('span', null, t`${all.length} 人`)),
+        h('div', { class: 'nt-hd' }, h('h2', null, t('我的员工')), !LOOK_SHOWN && h('span', null, t`${all.length} 人`)),
         ORDER_SHOWN && !LOOK_SHOWN && all.length > 0 && h('div', { class: 'nt-card ns-rises' }, risingLines()),
         h('div', { class: 'nt-card ns-people' },
           h('div', { class: 'ns-cells' }, amaCell(), piles(all).map((pile) => cell(pile, h('small', null, nameOf(pile.one)), () => open({ look: pile.one.id })))),
