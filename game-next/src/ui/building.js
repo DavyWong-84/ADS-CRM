@@ -2,8 +2,8 @@
 // income), 装修 (building materials and coins, for the looks: game/fitout.js), the look the building wears, and the way to the 装饰
 // inside. The only page for all of this; one of the five places at the foot (dock.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
-import { h, glyph, prefersLessMotion } from './dom.js';
-import { page, top, pill, btn, chips, progress, pic, then, price, pulse, sparks } from './neat.js';
+import { h, glyph, prefersLessMotion, shake } from './dom.js';
+import { page, top, pill, btn, win, cost, chips, progress, pic, then, price, pulse, sparks } from './neat.js';
 import { clay, big, longTime, everySecond } from './lifeparts.js';
 import { stockIcon } from './lifeicons.js';
 import { gotWindow, cheerFor } from './got.js';
@@ -32,7 +32,7 @@ export function cheer(node, word, layer, ms = CHEER_MS) {
 
 /** @param {object} ctx as for createMenus, with `dock` */
 export function createBuilding(ctx) {
-  const { data, on, sfx, toast, show, getSave, plus, dock } = ctx, { business, fitout } = plus;
+  const { data, on, sfx, toast, show, getSave, plus, dock } = ctx, { business, fitout, shopname } = plus, nameOf = (id) => shopname.shopName(getSave(), data, id);
   const stageIds = builtStageIds(data).filter((id) => TOWN.shops[id]);
   const shopOf = (id) => business.shopState(getSave(), id, on.now()), fitOf = (id) => fitout.fitState(getSave(), id, on.now());
   const access = (id) => stageAccess(data, getSave(), ctx.getSettings().unlockAll === true, id);
@@ -133,13 +133,14 @@ export function createBuilding(ctx) {
   // 装修: five steps a level, done by the materials that are put in; coins finish the level.
   function fitRow(fit) {
     if (fit.opens) return row('m_brick', [h('b', null, t('装修')), h('span', null, t('换新样子，收入也会加'))], h('span', { class: 'nt-tag' }, glyph('lock'), t`第 ${fit.opens} 天开放`), 'is-shut');
-    const put_ = (kind) => btn(t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
+    const { hammers } = fit, put_ = (kind) => btn(t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
     return h('li', { class: 'nb-fit' },
       h('div', { class: 'nb-fit__top' }, h('span', { class: 'nt-pic' }, pic('m_brick', null)),
         h('div', { class: 'nt-text' }, h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))),
-        fit.full ? price(fit.coins, getSave().coins, finish, t('完成装修')) : put_('red')),
+        !fit.full ? put_('red') : hammers && hammers.have < hammers.need ? btn(t('完成装修'), { off: 'soft', go: finish }) : price(fit.coins, getSave().coins, finish, t('完成装修'))),
       h('ol', { class: 'nb-steps' }, fitout.FIT_STEPS.map((name, i) => h('li', { class: i < fit.step ? 'is-done' : i === fit.step ? 'is-now' : '' }, h('i', null, i < fit.step ? glyph('check') : String(i + 1)), name))),
-      h('div', { class: 'nb-mats' }, fit.needs.map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, `${has}/${need}`))), fit.full && fit.puts > 0 && put_('')));
+      h('div', { class: 'nb-mats' }, fit.needs.map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, `${has}/${need}`))),
+        hammers && h('span', { class: 'nb-hammer' + (hammers.have >= hammers.need ? ' is-full' : ''), 'aria-label': t`金锤子：要 ${hammers.need}，有 ${hammers.have}` }, pic(stockIcon('hammer'), null), h('b', null, `${Math.min(hammers.have, hammers.need)}/${hammers.need}`)), fit.full && fit.puts > 0 && put_('')));
   }
   function putIn() {
     const res = on.fitPut(at);
@@ -151,7 +152,7 @@ export function createBuilding(ctx) {
   }
   function finish() {
     const res = on.fitDone(at);
-    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : t('建材还没放齐')); return; }
+    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'hammers' ? t`还差 ${res.missing} 把金锤子` : t('建材还没放齐')); return; }
     sfx(res.look || res.outfit ? 'win' : 'buy');
     if (res.outfit) { over = { kind: 'look', look: res.outfit }; render_(); cheerFor(el); return; }
     if (!res.look) setTimeout(() => sfx('star'), 260);
@@ -183,8 +184,35 @@ export function createBuilding(ctx) {
       h('button', { class: 'nb-stage__hit', type: 'button', tabindex: '-1', 'aria-hidden': 'true', onclick: (event) => { sfx('tap'); pulse(event.currentTarget.querySelector('.nb-stage__pic'), 1.04); } },
         h('div', { class: 'nb-stage__pic' }, h('img', { src: look ? buildingPicture(at, look) : shopPicture(at, null, !need), alt: '', draggable: 'false' }))),
       name && h('b', { class: 'nb-tried' }, t(name)),
+      shop && h('button', { class: 'nb-plate tk-on', type: 'button', 'aria-label': t`店名：${nameOf(at)}，改名`, onclick: () => { sfx('tap'); over = { naming: true }; typed.value = nameOf(at); render_(); typed.focus(); typed.select(); } }, h('b', null, nameOf(at)), glyph('pen')),
       shop && h('span', { class: 'nb-hour' }, pic('coin', null), h('b', null, '+' + big(shop.hour)), t('每小时')),
       !need && h('button', { class: 'nh-side__one nb-decor tk-on', type: 'button', onclick: () => show('myshop', { stageId: at }) }, pic('gift', null), h('span', null, t('装饰'))));
+  }
+
+  // The name over the door: what is typed is only ever read from `value` and handed to the rules (game/shopname.js).
+  const typed = h('input', {
+    class: 'tk-on nb-typed', type: 'text', maxlength: '24', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': t('店名'),
+    onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); rename(); } },
+    oncontextmenu: (event) => event.stopPropagation(),
+    oninput: (event) => { if (!event.isComposing) cut(); }, oncompositionend: () => cut(),
+  });
+  function cut() { if (shopname.tooLong(typed.value)) typed.value = shopname.tidyName(typed.value); }
+  function rename() {
+    const res = on.shopName(at, typed.value);
+    if (!res.ok) {
+      if (res.reason === 'same') { over = null; render_(); return; }
+      sfx('error'); shake(typed);
+      if (res.reason === 'gems') toast(t`还差 ${res.missing} 钻石`);
+      return;
+    }
+    typed.blur(); over = null;
+    render_();
+    sfx('win');
+    cheer(column.querySelector('.nb-plate'), nameOf(at), fx);
+  }
+  function nameWindow() {
+    const gems = shopname.namePrice(getSave(), at), shut = () => { typed.blur(); over = null; render_(); };
+    return win(t('改店名'), shut, [typed, h('p', { class: 'nb-room' }, t`最多 ${shopname.NAMING.room / 2} 个中文字`)], { wide: 300, foot: gems ? btn([t('改名'), cost('gem', gems)], { kind: 'red', cls: 'is-big', off: getSave().gems < gems && 'soft', go: rename }) : btn([t('改名'), h('small', null, t('第一次免费'))], { kind: 'red', cls: 'is-big', go: rename }) });
   }
 
   // Not trading yet: how far it is.
@@ -202,10 +230,10 @@ export function createBuilding(ctx) {
     purse.render();
     put([
       top(t('建筑'), { about, right: purse.el }),
-      chips(stageIds.map((id) => ({ id, name: data.STAGES[id].name, shut: access(id).open ? null : () => turn(id) })), at, turn),
+      chips(stageIds.map((id) => ({ id, name: nameOf(id), shut: access(id).open ? null : () => turn(id) })), at, turn),
       stage(shop, fit),
       shop ? [looks(fit), h('ul', { class: 'nt-card nt-rows nb-rows' }, tillRow(), growRow(shop), fitRow(fit))] : soon(),
-    ], dock('building'), over && gotWindow({ data, icons: ctx.icons, gifts: [over], close: () => { over = null; render_(); } }));
+    ], dock('building'), over?.naming ? nameWindow() : over && gotWindow({ data, icons: ctx.icons, gifts: [over], close: () => { over = null; render_(); } }));
   }
   function turn(id) { if (id === at) return; sfx('tap'); at = id; tried = null; render_(); }
 

@@ -132,14 +132,14 @@ export function createRoad(ctx, of) {
       const chapters = [1, 2].filter((turn) => roundStart(id, turn) - 1 <= last).map((turn) => chapter(id, turn));
       const at = next < 0 && wait < 0 ? count : now, end = at >= count - 1 ? grown(id, count + 1.1) : null;       // everything passed: he stands behind the last stop
       const you = access.open ? person(level) : null, road = h('div', { class: 'nw-street', style: { '--stops': Math.max(last, at) + (end ? 2.45 : 1.25) } }, h('i', { class: 'nw-pave', style: { 'background-image': `url("${PIC}${id}.webp")` } }), chapters, gifts, stops, end, you);
-      const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), price = cost('bolt', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
+      const pin = road.appendChild(place(h('i', { class: 'nw-pin' }), 0)), endless = of.endless(id), price = cost('drum', STAMINA.level), shops = of.stageIds.map((one) => ({ id: one, name: data.STAGES[one].name, shut: of.accessOf(one).open ? null : () => { const { need } = of.accessOf(one); toast(t`「${need.name}」` + t`${need.levels} 关` + t('都过了，') + t`就大装修成「${data.STAGES[one].name}」`); } }));
       price.classList.toggle('is-short', have < STAMINA.level);
       view = { road, pin, you, at };
       scroller.replaceChildren(road);
       column.replaceChildren(...[
-        h('header', { class: 'nt-top' }, h('h1', null, stage.name),
+        h('header', { class: 'nt-top' }, h('h1', null, ctx.plus.shopname.shopName(getSave(), data, id)),
           access.open && h('button', { class: 'nt-tag is-star tk-on', type: 'button', 'aria-label': t`${stars} 颗星`, onclick: () => { sfx('tap'); toast(stars === count * 3 ? t('星星全部拿满，A 级小丑卡已经拿到') : t('星星全部拿满，送 1 张 A 级小丑卡')); } }, glyph('star'), String(stars)),
-          h('i', { class: 'nt-gap' }), pill('bolt', String(have), { go: () => show('stamina'), label: t('体力') }), coinPill(save)),
+          h('i', { class: 'nt-gap' }), pill('drum', String(have), { go: () => show('stamina'), label: t('体力') }), coinPill(save)),
         shops.filter(({ shut }) => !shut).length > 1 && chips(shops, id, (one) => show('map', { stageId: one })),
         h('i', { class: 'nt-gap' }),
         !access.open && h('div', { class: 'nt-card nw-shut' }, img(shopPicture(id, null, true)), h('b', null, t`「${access.need.name}」` + t`${access.need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`), progress(access.need.have, access.need.levels, 'is-green'), h('small', null, `${access.need.have}/${access.need.levels}`)),

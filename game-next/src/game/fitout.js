@@ -6,7 +6,6 @@
 // Pure functions on the save.
 import { MATERIAL_IDS, WORTH, stockOf, addStock, buyerLuck } from './staff.js';
 import { daysPlayed } from './delivery.js';
-import { TRIAL } from '../flags.js';
 
 /** from: the day of the player it opens on; share: income of the shop a level; wear: income of the shop for the clothes of its 老板; ahead: so many levels can be filled in advance, so that whoever is short of coins never holds materials that count for nothing. */
 export const FIT = { from: 30, share: 0.02, wear: 0.05, outfit: 15, ahead: 60 };
@@ -29,6 +28,9 @@ const PARTS = { brick: 0.14, wood: 0.06, tile: 0.085, neon: 0.02 };
 const pointsOf = (level) => 42 + 16 * level;
 /** What the step up TO `level` asks for: [{ id, need }]. */
 export const needsOf = (level) => MATERIAL_IDS.map((id) => ({ id, need: Math.max(1, Math.round(pointsOf(level) * PARTS[id])) }));
+/** 金锤子 for the step up TO `level`: every fifth one, each time more of them; the ones with a new look are among these. */
+export const hammersFor = (level) => (level % 5 ? 0 : HAMMERS[level / 5 - 1] ?? HAMMERS.at(-1) + 2 * (level / 5 - HAMMERS.length));
+const HAMMERS = [2, 4, 6, 10];
 const COINS = { hawker: 1500, kopitiam: 2200, daichow: 4500, restaurant: 7000 };
 /** Coins for the step up TO `level`. */
 export function coinsFor(id, level) { const cost = COINS[id] * level * level, step = 10 ** Math.max(1, Math.floor(Math.log10(cost)) - 1); return Math.round(cost / step) * step; }
@@ -37,7 +39,7 @@ const fitOf = (save, id) => save.shops[id]?.fit ?? { lv: 0, in: {}, look: null }
 export const freshFit = () => ({ lv: 0, in: {}, look: null });
 export const fitLevel = (save, id) => fitOf(save, id).lv;
 /** The day it opens, or 0 when it is open. */
-export const fitOpens = (save, now) => (TRIAL || save.settings.unlockAll === true || save.seen.allTrade === true || daysPlayed(save, now) >= FIT.from ? 0 : FIT.from);
+export const fitOpens = (save, now) => (save.settings.unlockAll === true || save.seen.allTrade === true || daysPlayed(save, now) >= FIT.from ? 0 : FIT.from);
 export const looksOf = (level) => SHOP_LOOKS.filter(({ at }) => level >= at).map(({ id }) => id);
 /** The look a building wears. */
 export function lookOfShop(save, id) { const { lv, look } = fitOf(save, id), own = looksOf(lv); return own.includes(look) ? look : own.at(-1); }
@@ -55,16 +57,17 @@ const any = (counts) => Object.values(counts).some((n) => n > 0);
 
 /**
  * null while there is no shop, else
- * { level, share, after: the share a level on, opens, step: how many of the five are done, part: 0 to 1, needs: [{ id, need, in, have }], full, coins, ready, puts: how much can be put in now,
+ * { level, share, after: the share a level on, opens, step: how many of the five are done, part: 0 to 1, needs: [{ id, need, in, have }], full, coins, hammers: { need, have } | null, ready, puts: how much can be put in now,
  *   looks: [{ id, at, name, own, on }], outfit: { id, at, own }, next: { at, id: a look or 'outfit' } | null }
  */
 export function fitState(save, id, now) {
   if (!save.shops[id]) return null;
   const fit = fitOf(save, id), needs = needsOf(fit.lv + 1).map(({ id: what, need }) => ({ id: what, need, in: Math.min(need, fit.in[what] ?? 0), have: stockOf(save, what) }));
   const all = needs.reduce((sum, one) => sum + one.need * WORTH[one.id], 0), part = needs.reduce((sum, one) => sum + one.in * WORTH[one.id], 0) / all, full = needs.every((one) => one.in >= one.need), coins = coinsFor(id, fit.lv + 1), on = lookOfShop(save, id), opens = fitOpens(save, now);
+  const hammers = hammersFor(fit.lv + 1) ? { need: hammersFor(fit.lv + 1), have: stockOf(save, 'hammer') } : null;
   const goals = [...SHOP_LOOKS.slice(1), { id: 'outfit', at: FIT.outfit }].sort((a, b) => a.at - b.at);
   return {
-    level: fit.lv, share: shareAt(fit.lv), after: shareAt(fit.lv + 1), opens, step: full ? FIT_STEPS.length : Math.min(FIT_STEPS.length - 1, Math.floor(part * FIT_STEPS.length + 1e-9)), part, needs, full, coins, ready: full && save.coins >= coins && !opens, puts: opens ? 0 : Object.values(fits(save, id)).reduce((sum, n) => sum + n, 0),
+    level: fit.lv, share: shareAt(fit.lv), after: shareAt(fit.lv + 1), opens, step: full ? FIT_STEPS.length : Math.min(FIT_STEPS.length - 1, Math.floor(part * FIT_STEPS.length + 1e-9)), part, needs, full, coins, hammers, ready: full && save.coins >= coins && !opens && (!hammers || hammers.have >= hammers.need), puts: opens ? 0 : Object.values(fits(save, id)).reduce((sum, n) => sum + n, 0),
     looks: SHOP_LOOKS.map(({ id: look, at }) => ({ id: look, at, name: LOOK_NAMES[id][look], own: fit.lv >= at, on: look === on })), outfit: { id: OWNER_LOOKS[id], at: FIT.outfit, own: fit.lv >= FIT.outfit },
     next: goals.find(({ at }) => fit.lv < at) ?? null,
   };
@@ -96,9 +99,11 @@ export function finishFit(save, id, now) {
   if (!state) return { ok: false, reason: 'closed' };
   if (state.opens) return { ok: false, reason: 'day', day: state.opens };
   if (!state.full) return { ok: false, reason: 'stock' };
+  if (state.hammers && state.hammers.have < state.hammers.need) return { ok: false, reason: 'hammers', missing: state.hammers.need - state.hammers.have };
   if (save.coins < state.coins) return { ok: false, reason: 'coins', missing: state.coins - save.coins };
   const { fit } = save.shops[id], level = state.level + 1, look = SHOP_LOOKS.find(({ at }) => at === level)?.id ?? null;
   save.coins -= state.coins;
+  if (state.hammers) addStock(save, 'hammer', -state.hammers.need);
   for (const { id: what, need } of state.needs) fit.in[what] -= need;
   fit.lv = level;
   if (look) fit.look = null;                       // the new one is put on at once
@@ -115,7 +120,7 @@ export function wearShopLook(save, id, look) {
 /* ------------------------------------------------------ where materials come from */
 
 /** Materials are found in the levels of a venue, whoever plays them, the player or a sweep: `chance` for each time a level is won. The rest comes from errands, chests and 技能节. */
-export const FOUND = { chance: 0.08 };
+export const FOUND = { chance: 0.08, hammer: 0.01 };
 // Of what lies in the shop and in the store, how far it goes: the material that is used up first comes next.
 const scarcest = (save, stageId) => { const fit = fitOf(save, stageId); return needsOf(fit.lv + 1).map(({ id, need }) => ({ id, far: ((fit.in[id] ?? 0) + stockOf(save, id)) / need })).reduce((best, one) => (one.far < best.far ? one : best)).id; };
 /** What `times` won levels of a venue hold: [{ kind: 'stock', id, count }], booked. Nothing before the first shop trades. A 采购 may find one more. */
@@ -129,6 +134,14 @@ export function findMaterials(save, stageId, random, times = 1) {
     found[id] = (found[id] ?? 0) + count;
   }
   return Object.entries(found).map(([id, count]) => ({ kind: 'stock', id, count }));
+}
+/** A 金锤子 that a big guest leaves now and then, played or swept, from the second venue on. As findMaterials. */
+export function findHammers(save, level, stageId, random, times = 1) {
+  if (!level.boss || stageId === 'hawker' || !Object.keys(save.shops).length) return [];
+  let count = 0;
+  for (let i = 0; i < times; i++) if (random() < FOUND.hammer) count++;
+  if (count) addStock(save, 'hammer', count);
+  return count ? [{ kind: 'stock', id: 'hammer', count }] : [];
 }
 /** How many of a material the shops can still use for their next level; the first level of the first shop before there is one. */
 export function lacking(save, id) {

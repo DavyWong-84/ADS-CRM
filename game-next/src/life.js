@@ -6,7 +6,7 @@ import * as daily from './game/daily.js';
 import { collect, improveShop, openShops, closeUnfinished, shopState } from './game/business.js';
 import { roundChest, shardGift, keepGift, drawPrice, drawShards, bringSkill, sureLook, openBags, findPieces } from './game/collection.js';
 import * as staff from './game/staff.js';
-import { findMaterials, putIn, finishFit, wearShopLook } from './game/fitout.js';
+import { findMaterials, findHammers, putIn, finishFit, wearShopLook } from './game/fitout.js';
 import { countOver, takeMail } from './game/mail.js';
 import * as fests from './game/fests.js';
 import { FESTS_SHOWN } from './upcoming.js';
@@ -19,7 +19,8 @@ import { AMA, leavesPage, pagesOf } from './game/grandma.js';
 import { sweep, collectAll, sendAll } from './game/pass.js';
 import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
-import { takeTicket } from './game/delivery.js';
+import { takeTicket, buyTicket } from './game/delivery.js';
+import { renameShop } from './game/shopname.js';
 import * as guard from './game/guard.js';
 
 const HOUR = 3600000;
@@ -77,7 +78,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     drawShards: (count) => run(pointed((save) => drawShards(save, count, data, random), () => ({ draw: count }))),
     openBags: (count) => run((save) => openBags(save, count, data, random, { lucky: FESTS_SHOWN ? fests.luckyGift : null })),
     festTake: () => run((save) => fests.takeFest(save, data, now(), random)),
-    festStar: (face) => run((save) => fests.chooseStar(save, random, face)),
+    festPick: (letter, face) => run((save) => fests.choosePick(save, random, letter, face)),
     festBuy: (id) => run((save) => fests.buyScore(save, now(), id)),
     bringSkill: (id) => run((save) => bringSkill(save, id)),
     // 终身卡 (game/pass.js)
@@ -95,6 +96,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     fitPut: (id) => run(pointed((save) => putIn(save, id, now()), ({ put }) => put)),
     fitDone: (id) => run((save) => banked(save, id, shopState(save, id, now()), () => finishFit(save, id, now())), ({ price }) => ({ spend: price })),
     shopLook: (id, look) => run((save) => wearShopLook(save, id, look)),
+    shopName: (id, name) => run((save) => renameShop(save, data, id, name)),
+    buyTicket: () => run((save) => buyTicket(save, now())),
     chooseWho: (who) => run((save) => { const res = hero.choose(save, who); if (res.ok) beginStarter(save, now()); return res; }),
     takeStarter: () => run((save) => takeStarter(save, data, now(), random)),
     startTrial: () => run((save) => startTrial(save, now())),
@@ -147,6 +150,14 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
   /* ------------------------------------------------- 试玩版: things to try */
   // Turns the clock forward, or gives what would take days to earn.
   const TRY = {
+    // every level and page is open, the first venue is done and trades, and there is something to build up with
+    open: (save) => {
+      save.settings.unlockAll = true;
+      for (const { id } of data.STAGES[data.STAGE_ORDER[0]].levels) save.stars[id] = Math.max(2, save.stars[id] ?? 0);
+      save.hero.xp = Math.max(save.hero.xp, hero.xpFor(12));
+      TRY.coins(save); TRY.pieces(save); TRY.stock(save);
+      openShops(save, data, now());
+    },
     hour: (save) => { save.skip += HOUR; },
     day: (save) => { save.skip += 24 * HOUR; },
     levels: (save) => {
@@ -155,8 +166,8 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     pieces: (save) => { for (const slot of ['wok', 'outfit']) save.kit.pieces[slot] = (save.kit.pieces[slot] ?? 0) + 100; },
     coins: (save) => { save.coins += 1000000; },
     gems: (save) => { save.gems += 3000; },
-    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, { brick: 100, wood: 40, tile: 60, neon: 15 }[id]); },
-    fest: (save) => { settle(save); save.fest.from = fests.shift(save.fest.from, -(fests.FEST.days - fests.dayIn(save, now()))); settle(save); },      // on to the next event
+    stock: (save) => { for (const id of staff.MATERIAL_IDS) staff.addStock(save, id, { brick: 100, wood: 40, tile: 60, neon: 15 }[id]); staff.addStock(save, 'hammer', 10); staff.addStock(save, 'scroll', 10); },
+    fest: (save) => { settle(save); const at = fests.festAt(save, now()); save.fest.from = fests.shift(save.fest.from, at.begun ? -(fests.FEST.days - fests.dayIn(save, now())) : -Math.ceil(at.left / 86400)); settle(save); },      // on to the next event, the first one if none has begun
     tickets: (save) => { for (const id of ['hire', 'hireTop', 'shardTicket', 'bagTicket']) staff.addStock(save, id, 10); },
     who: (save) => { save.hero.who = null; },
     pass: (save) => { if (save.pass.life) save.pass.life = false; else buyCard(save, 'life'); },
@@ -206,7 +217,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
    */
   function finished({ level, stageId, starsBefore, result, reward, packets, skills }) {
     const before = pagesOf(getSave(), data), leaves = leavesPage(getSave(), level);
-    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...findMaterials(save, stageId, random), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
+    const save = getSave(), chest = roundChest(save, starsBefore, level.id, data, random), guest = guestDone(save, data, now(), random, level, result), found = result.stars > 0 && !level.endless && data.STAGES[stageId]?.levels.includes(level) ? [...findMaterials(save, stageId, random), ...(guest?.won ? findHammers(save, level, stageId, random) : []), ...findPieces(save, random)] : [], from = hero.heroLevel(save).level;
     const own = hero.addXp(save, hero.levelXp(save, { stars: result.stars ?? 0, first: reward.firstClear === true, endless: !!level.endless, served: result.served }));
     const { tasks, xp } = noted({
       play: 1, serve: result.served, perfect: result.perfects, combo: result.bestCombo, star3: result.stars === 3 ? 1 : 0,

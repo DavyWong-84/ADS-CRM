@@ -18,6 +18,8 @@ import { t } from '../lang/lang.js';
 // then a red packet give more. `values` is what it does at level 1, 2, ... 80; shards of the same skill raise its level: a little with every level, and
 // at 20, 40, 60 and 80 something more (`turns`; a second and a third free use come at 20 and 60). To the top takes about a year.
 export const SKILL_TOP = 80, SKILL_TURN = 20;
+/** 技能卷轴 for the step up to 20, 40, 60, 80, where a skill gets its next colour. */
+export const SCROLLS = { 20: 1, 40: 3, 60: 8, 80: 16 };
 /** The colour of a skill, as of staff: white, from 20 on green, blue, violet, and gold at 80. Red is kept for later levels. */
 export const skillGrade = (level) => Math.floor(level / SKILL_TURN);
 const grow = (from, to, unit) => Array.from({ length: SKILL_TOP }, (_, i) => Math.round((from + ((to - from) * i) / (SKILL_TOP - 1)) / unit) * unit).map((n) => Number(n.toFixed(3)));

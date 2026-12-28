@@ -58,7 +58,7 @@ export function createCourt({ data, icons, on, sfx, toast, closeSheet, getSave, 
   function render() {
     const save = getSave(), known = learnedDishes(save, data), { floor, reward } = nextReward(save, data), now = on.now(), day = today && daily();
     menu = menu.filter((id) => known.includes(id));
-    const level = courtLevel(shown(), data, { today }).level, brought = plus.collection.broughtSkills(save, level, data, now), missing = COURT.dishes - shown().length, price = cost('bolt', STAMINA.level);
+    const level = courtLevel(shown(), data, { today }).level, brought = plus.collection.broughtSkills(save, level, data, now), missing = COURT.dishes - shown().length, price = cost('drum', STAMINA.level);
     price.classList.toggle('is-short', staminaState(save, data, now).have < STAMINA.level);
     const shelf = shelfOpen && start.shelf(level, render), close = () => { shelfOpen = false; render(); };
     put([], null, shelf ? win(t('带技能'), close, shelf, { wide: 340, foot: btn(t('好了'), { kind: 'red', cls: 'is-big', go: close }) })

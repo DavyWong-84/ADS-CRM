@@ -187,4 +187,4 @@
 
 /* a picture with a letter on it: A, S */
 .nt-tagged { position: relative; display: block; } .nt-tagged > :first-child { width: 100%; height: 100%; object-fit: contain; }
-.nt-tagged em { position: absolute; right: -4px; bottom: -2px; padding: 0 4px; border-radius: 6px; background: #E2A21B; color: #fff; font: 700 11px/14px var(--n-font); } .nt-tagged.is-jokerA em { background: #8A55C8; }
+.nt-tagged em { position: absolute; right: -4px; bottom: -2px; padding: 0 4px; border-radius: 6px; background: #E2A21B; color: #fff; font: 700 11px/14px var(--n-font); } .nt-tagged.is-jokerA em, .nt-tagged.is-A em { background: #8A55C8; }

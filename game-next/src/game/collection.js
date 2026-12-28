@@ -13,7 +13,7 @@
 //   { kind: 'coins', amount, size }    coins of the game (bags only); size = its row in BAG.coinSizes
 //   { kind: 'look', look }   { kind: 'pieces', slot, count, whole? }   whole = the look owned already that they stand for
 //   { kind: 'use', skill }   { kind: 'money', amount }   (red packets only, used up in the level)
-import { SKILLS, SKILL_ORDER, SKILL_TOP, SKILL_TURN, SHARDS_FOR_LEVEL, FREE_USES, ONCE_MORE, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, GEAR_FOUND, WHOLE_PIECES, BAG, SHARD_DRAW, MAX_EXTRA_USES } from './powers.js';
+import { SKILLS, SKILL_ORDER, SKILL_TOP, SKILL_TURN, SCROLLS, SHARDS_FOR_LEVEL, FREE_USES, ONCE_MORE, BRING, NERVE, TEMPERS, TEMPERS_AT, GREET, REGULARS, ENDLESS, PACKET, CRAFT_FROM, GRADES, LOOKS, LOOK_SLOTS, GEAR_PIECES, GEAR_FOUND, WHOLE_PIECES, BAG, SHARD_DRAW, MAX_EXTRA_USES } from './powers.js';
 import { isUnlocked, cameTo, computeLoadout } from './save.js';
 import { stageOpen, decorSlots, chestSlots, chestState } from './growth.js';
 import { CHAPTER, roundEnds, roundOf, roundStart, dishesAtOnce, skillCoins } from './balance.js';
@@ -91,27 +91,28 @@ const withMore = (value, plus) => Number((value + plus).toFixed(3));
 /** What comes at the next of the levels 20, 40, 60, 80: { at, say } or null. */
 export function turnAfter(id, level) {
   const at = (Math.floor(level / SKILL_TURN) + 1) * SKILL_TURN, turn = SKILLS[id].turns.find((one) => one.at === at);
-  return at > SKILL_TOP ? null : { at, say: turn ? turn.say() : ONCE_MORE() };
+  return at > SKILL_TOP ? null : { at, say: turn ? turn.say() : ONCE_MORE(), scrolls: SCROLLS[at] };
 }
-/** { level, max, value, next, turns (what 20, 40 … added, for the kitchen), nextTurn, uses, nextUses, shards, need, coins, ready }; next and need are null at the top level, coins: what the step costs besides. uses = how often it comes along for nothing. */
+/** { level, max, value, next, turns (what 20, 40 … added, for the kitchen), nextTurn, uses, nextUses, shards, need, coins, scrolls, ready }; next and need are null at the top level, coins: what the step costs besides, scrolls: { need, have } when it asks for 技能卷轴, else null. uses = how often it comes along for nothing. */
 export function skillInfo(save, id) {
   const { values } = SKILLS[id];
   const level = Math.min(Math.max(save.kit.skillLv[id] ?? 1, 1), values.length);
   const need = level < values.length ? SHARDS_FOR_LEVEL[level - 1] : null;
-  const shards = save.kit.shards[id] ?? 0, coins = need === null ? 0 : skillCoins(level);
+  const shards = save.kit.shards[id] ?? 0, coins = need === null ? 0 : skillCoins(level), scrolls = SCROLLS[level + 1] && need !== null ? { need: SCROLLS[level + 1], have: stockOf(save, 'scroll') } : null;
   const turns = SKILLS[id].turns.filter(({ at }) => level >= at), plus = (from) => SKILLS[id].turns.reduce((most, { at, plus: more }) => (more && from >= at ? more : most), 0);
   return {
     level, max: values.length, value: withMore(values[level - 1], plus(level)), next: need === null ? null : withMore(values[level], plus(level + 1)),
     turns: Object.assign({}, ...turns.map(({ at, plus: more, say, ...rest }) => rest)), nextTurn: turnAfter(id, level),
-    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, coins, ready: need !== null && shards >= need && save.coins >= coins,
+    uses: SKILLS[id].passive ? 1 : freeUses(level), nextUses: SKILLS[id].passive ? 1 : freeUses(level + 1), shards, need, coins, scrolls, ready: need !== null && shards >= need && save.coins >= coins && (!scrolls || scrolls.have >= scrolls.need),
   };
 }
 
 export function upgradeSkill(save, id) {
   const info = skillInfo(save, id);
-  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : info.shards < info.need ? 'shards' : 'coins', missing: info.coins - save.coins };
+  if (!info.ready) return { ok: false, reason: info.need === null ? 'max' : info.shards < info.need ? 'shards' : info.scrolls && info.scrolls.have < info.scrolls.need ? 'scrolls' : 'coins', missing: info.coins - save.coins };
   save.kit.shards[id] = info.shards - info.need;
   save.coins -= info.coins;
+  if (info.scrolls) addStock(save, 'scroll', -info.scrolls.need);
   save.kit.skillLv[id] = info.level + 1;
   return { ok: true, level: info.level + 1, price: info.coins };
 }

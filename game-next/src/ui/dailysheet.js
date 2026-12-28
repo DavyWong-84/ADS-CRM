@@ -7,6 +7,7 @@ import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
+import { ticketIcon } from './guard.js';
 import { LOOK_SLOTS } from '../game/powers.js';
 import { canAffordUpgrade, homeStageId, stageOfLevel } from './venues.js';
 import { levelNumber } from '../game/growth.js';
@@ -20,7 +21,7 @@ export const rewardParts = ({ stamina, coins, shards, bag, gems, pieces, nest, d
   gear > 0 && [pieceIcon('wok'), String(gear), t('装备碎片')],
   pieces && [pieceIcon(pieces[0]), String(pieces[1]), LOOK_SLOTS[pieces[0]].piece],
   coins > 0 && [clay('coin'), big(coins), t('金币')],
-  stamina > 0 && [clay('bolt'), String(stamina), t('体力')],
+  stamina > 0 && [clay('drum'), String(stamina), t('体力')],
   gems > 0 && [clay('gem'), String(gems), t('钻石')],
   nest > 0 && [clay('e_nest'), String(nest), t('燕窝')],
 ].filter(Boolean);
@@ -30,7 +31,7 @@ const inWords = (reward) => rewardParts(reward).map(([, much, name]) => `${name}
 export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo }) {
   const rules = plus.daily, { STAMINA, GIFTS, WEEK_CHESTS } = rules;
   const staminaNow = () => rules.staminaState(getSave(), data, on.now());
-  const staminaPill = () => { const at = staminaNow(), pillEl = pill('bolt', String(at.have), { label: t`体力 ${at.have}`, go: () => show('stamina') }); return pillEl; };
+  const staminaPill = () => { const at = staminaNow(), pillEl = pill('drum', String(at.have), { label: t`体力 ${at.have}`, go: () => show('stamina') }); return pillEl; };
 
   /* ---------------------------------------------------------------- 领奖 */
   const { el, put } = page('ny-daily');
@@ -140,7 +141,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     };
     say(state);
     over.put([], null, win(needed && !enough ? t('体力不够开档') : t('体力'), closeSheet, [
-      h('div', { class: 'ny-have' }, pic('bolt', null), h('div', null, h('p', null, have, h('small', null, `/${state.max}`), next), bar)),
+      h('div', { class: 'ny-have' }, pic('drum', null), h('div', null, h('p', null, have, h('small', null, `/${state.max}`), next), bar)),
       buys() && h('ul', { class: 'nt-card nt-rows' }, snackRow())], { wide: 300, foot: needed && enough && btn(t('够了，回去开档！'), { kind: 'red', cls: 'is-big', go: closeSheet }) }));
     everySecond(have, tick);
   }
@@ -166,12 +167,23 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     const act = (button) => { const res = on.swapCoins(); if (res.ok) { sfx('coin'); toast(t`金币 +${big(res.coins)}`); return; } sfx('error'); if (button) shake(button); toast(refused(res)); };
     return row(clay('cash'), name, leftToday(`+${big(coins)}`, left), free ? btn(t('免费'), { kind: 'red', go: () => act(null) }) : gemPrice(name, cost, short, act));
   }
+  // 外卖券: two a day, for whoever has the 外卖 (delivery.js ticketShop)
+  function ticketRow(save) {
+    if (!plus.guard.guardOpen(save, data, on.now()).open) return null;
+    const { gems: cost, left, short } = plus.delivery.ticketShop(save, on.now()), name = t('外卖券');
+    if (!left) return row(ticketIcon(), name, t('今天买完了，明天再来'), null, 'is-over');
+    return row(ticketIcon(), name, leftToday('+1', left), gemPrice(name, cost, short, (button) => {
+      const res = on.buyTicket();
+      if (res.ok) { sfx('buy'); toast(t`外卖券 +${1}`); return; }
+      sfx('error'); shake(button); toast(refused(res));
+    }));
+  }
   const gems = {
     el: shelf.el,
     render() {
       const save = getSave(), day = rules.dayOf(on.now()), purse = h('span', { class: 'nt-pill' }, pic('gem', null), big(save.gems));
       shelf.put([], null, win(t('钻石'), closeSheet, [
-        purse, h('ul', { class: 'nt-card nt-rows' }, swapRow(save), plus.gems.gemGoods(save, data, on.now()).filter(({ id }) => id !== 'stamina').map(goodRow)),
+        purse, h('ul', { class: 'nt-card nt-rows' }, swapRow(save), ticketRow(save), plus.gems.gemGoods(save, data, on.now()).filter(({ id }) => id !== 'stamina').map(goodRow)),
         h('p', { class: 'ny-soon' }, t('买钻石'), h('small', null, t('敬请期待'))),
         h('ul', { class: 'ny-packs' }, plus.gems.GEM_PACKS.map(({ gems: count }) => h('li', { class: 'nt-card' }, h('i', null, clay('gem')), h('b', null, String(count))))),
       ], { wide: 340, about: () => h('p', null, t('每周宝箱、签到第 7 天、新店开张都会送钻石。')) }));

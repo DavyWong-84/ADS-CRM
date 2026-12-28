@@ -5,13 +5,14 @@
 import { computeLoadout } from './save.js';
 import { addKit } from './collection.js';
 import { learnedDishes, homeOf } from './foodcourt.js';
-import { dayOf } from './daily.js';
+import { dayOf, today } from './daily.js';
 import { cardOn } from './cards.js';
 
 const DAY = 86400000;
 export const DELIVERY = {
   from: 10,                                          // opens on the tenth day
   tickets: { day: 3, month: 2, most: 6 },            // a day, more with a 月卡, and how many are kept
+  buy: { gems: 40, day: 2, month: 1 },               // one more for 钻石: so many a day, and with a 月卡
 };
 
 export function daysPlayed(save, now) { return save.since ? Math.round((Date.parse(dayOf(now)) - Date.parse(save.since)) / DAY) + 1 : 1; }
@@ -25,6 +26,23 @@ export function ticketState(save, now) {
     own.day = day;
   }
   return { have: own.tickets, most, day: perDay };
+}
+const BOUGHT = 'ticket';                              // in save.daily.runs
+/** One more ticket for 钻石: { gems, left: how many more today, short: 钻石 that are missing } */
+export function ticketShop(save, now) {
+  const { gems, day, month } = DELIVERY.buy;
+  return { gems, left: Math.max(0, day + (cardOn(save, 'month', now) ? month : 0) - (today(save, now).runs[BOUGHT] ?? 0)), short: Math.max(0, gems - save.gems) };
+}
+export function buyTicket(save, now) {
+  const { gems, left, short } = ticketShop(save, now);
+  if (!left) return { ok: false, reason: 'limit' };
+  if (short) return { ok: false, reason: 'gems', missing: short };
+  ticketState(save, now);                             // the ones of today first
+  const { runs } = today(save, now);
+  runs[BOUGHT] = (runs[BOUGHT] ?? 0) + 1;
+  save.gems -= gems;
+  save.delivery.tickets++;
+  return { ok: true, gems };
 }
 export function takeTicket(save, now) {
   if (ticketState(save, now).have < 1) return { ok: false, reason: 'tickets' };

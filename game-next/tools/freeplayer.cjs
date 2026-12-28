@@ -3,7 +3,7 @@
 // chests, tickets and what he draws. Shows for every day how far he is: the level of his 头家, the levels he has with three stars,
 // the stage of 外卖守店 he holds, and his 战力 and 信誉 there. The difficulty of 外卖守店 (guardfit.cjs) is made after him.
 //   node tools/freeplayer.cjs [hours a day: 1] [days: 60] [seed: 1] [json | save | -] [pace | -] [free | month | full]
-// free: never pays. month: has the 月卡 and nothing else. full: has both cards all the time, buys all the stamina of the day and sweeps with what he does not cook; the pace of
+// free: never pays. month: has the 月卡 and nothing else. full: has both cards all the time, buys all the stamina and the 外卖券 of the day and sweeps with what he does not cook; the pace of
 // the whole game (balance.js DAYS_TO_CAP, xpADay) is made after him.
 // With `pace` the runs of 外卖守店 are not played: he wins the stage that is due by PACE and loses the others. That tells what he has when he should be there.
 const path = require('path'), { pathToFileURL } = require('url'), { playGuard } = require('./guardbot.cjs'), sims = require('./simtest.cjs');
@@ -49,6 +49,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
     if (FULL) {
       // the stamina of the day, in diamonds bought for it
       while (daily.snacksLeft(save, clock) > 0) { save.gems += daily.STAMINA.snack.gems; if (!on.buySnack().ok) { save.gems -= daily.STAMINA.snack.gems; break; } }
+      while (delivery.ticketShop(save, clock).left > 0) { const { gems } = delivery.ticketShop(save, clock); save.gems += gems; if (!on.buyTicket().ok) { save.gems -= gems; break; } }
     }
     // the 头家: what the gear asks for first, evenly, then speed
     for (const id of ['strength', 'charm', 'agility', 'craft', 'energy']) on.train(id, Math.max(0, Math.min(50, hero.heroLevel(save).level) - hero.ownPoints(save, id)));
@@ -67,7 +68,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
     const filled = (id) => { const own = save.shops[id].fit, need = (k) => fit.needsOf(own.lv + k); let k = 1; const left = { ...own.in }; while (k < 99 && need(k).every(({ id: what, need: n }) => (left[what] = (left[what] ?? 0) - n) >= 0)) k++; return own.lv + k; };
     if (now('build')) for (let more = true; more;) { more = false; for (const id of [...open].sort((a, b) => filled(a) - filled(b))) if (on.fitPut(id).ok) { more = true; break; } }
     for (const id of open) while (on.fitDone(id).ok);
-    while (save.fest.stars > 0 && on.festStar(save.fest.n % 12).ok);
+    for (const letter of ['S', 'A']) while (save.fest.picks[letter] > 0 && on.festPick(letter, save.fest.n % 12).ok);
     const price = collection.drawPrice(save, data), waiting = [...open.map((id) => business.shopState(save, id, clock).next).filter((next) => next?.ready).map(({ cost }) => cost), ...open.map((id) => fit.fitState(save, id, clock)).filter(({ full }) => full).map(({ coins: price }) => price)], keep = (waiting.length ? Math.min(...waiting) : 0) + Math.min(0, 0);
     for (const [id, draw] of [now('hire') && ['hireTop', () => on.hireStaff(1, 'gems')], now('hire') && ['hire', () => on.hireStaff(1)], now('skill') && ['shardTicket', () => on.drawShards(1)], ['bagTicket', () => on.openBags(1)]].filter(Boolean)) while (staff.stockOf(save, id) > 0 && draw().ok);
     on.festTake();
@@ -128,7 +129,7 @@ function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 
       const until = (Number(hours) * 3600 * (i + 1)) / SITS.length;
       tidy(true);
       // 美食中心: a run at each sitting that still brings a 技能碎片券, the first of a day with the menu of the day
-      while (court.courtOpen(save, data) && court.ticketsLeft(save, clock) > 0 && life.payForLevel()) { const first = court.ticketsLeft(save, clock) === court.COURT.tickets.runs, { runs: spent } = daily.today(save, clock); spent.foodcourt = (spent.foodcourt ?? 0) + 1; staff.addStock(save, 'shardTicket', first ? 2 : 1); time += 240; clock += 240000; }
+      while (court.courtOpen(save, data) && court.ticketsLeft(save, clock) > 0 && life.payForLevel()) { const first = court.ticketsLeft(save, clock) === court.COURT.tickets.runs, { runs: spent } = daily.today(save, clock); spent.foodcourt = (spent.foodcourt ?? 0) + 1; staff.addStock(save, 'shardTicket', first ? 2 : 1); if (random() < court.COURT.tickets.scroll) staff.addStock(save, 'scroll', 1); time += 240; clock += 240000; }
       while (time < until) {
         if (guard.guardOpen(save, data, clock).open && delivery.ticketState(save, clock).have > 0) { const took = altar(day); if (took) { time += took; runs++; tidy(false); continue; } }
         if (!life.payForLevel()) { if (save.gems >= 10 && on.buySnack().ok) continue; break; }       // no stamina: a snack for 钻石, or he puts the phone away

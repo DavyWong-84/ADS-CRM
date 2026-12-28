@@ -44,7 +44,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const turn = (next) => { tab = next; over = null; sfx('tap'); render(); el.querySelector('.nt-body').scrollTop = 0; };
   const placeOf = () => (venue && access(venue).open ? venue : stageIds.filter((id) => access(id).open).at(-1) ?? stageIds[0]);
   const shops = () => stageIds.filter((id, i) => access(id).open || access(stageIds[i - 1])?.open);
-  const venueChips = () => shops().length > 1 && chips(shops().map((id) => ({ id, name: data.STAGES[id].name, shut: !access(id).open && (() => { sfx('error'); toast(t`「${access(id).need.name}」都过关了才开张`); }) })), placeOf(), (id) => { venue = id; sfx('tap'); render(); });
+  const venueChips = () => shops().length > 1 && chips(shops().map((id) => ({ id, name: plus.shopname.shopName(getSave(), data, id), shut: !access(id).open && (() => { sfx('error'); toast(t`「${access(id).need.name}」都过关了才开张`); }) })), placeOf(), (id) => { venue = id; sfx('tap'); render(); });
   const pulse = (selector) => { if (!prefersLessMotion()) el.querySelector(selector)?.animate([{ scale: 1 }, { scale: 1.3 }, { scale: 0.95 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); };
 
   /* ---------------------------------------------------------------- 厨具 */

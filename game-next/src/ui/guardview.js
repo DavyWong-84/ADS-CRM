@@ -485,6 +485,13 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     if (K.elite || m.kind === 'rich') lies(m.x, m.y, z + 0.01, (u) => { c.strokeStyle = m.kind === 'rich' ? '#FFD23C' : m.kind === 'stout' ? '#9FC2FF' : '#FF5A7A'; c.globalAlpha = 0.65 + 0.3 * sin(now * 6); c.lineWidth = 2.2; c.beginPath(); c.arc(0, 0, R * 1.35 * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });
     else if (m.kind === 'urge') lies(m.x, m.y, z + 0.01, (u) => { const v = (now * 1.1 + m.id * 0.3) % 1; c.strokeStyle = '#FF9AC8'; c.globalAlpha = 1 - v; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 4.2 * v * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });
     shadow(m.x, m.y, z, R * 0.92 * grow, 0.3 * faint);
+    if (m.runs) {      // 冲刺: smoke at the heels and lines behind him
+      const back = at(m.x * (1 + 1.5 / m.r), m.y * (1 + 1.5 / m.r), z), ex = back.x - p.x, ey = back.y - p.y, u = R * p.k;
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath();
+      for (let i = -1; i < 2; i++) { const v = (now * 3 + m.id * 0.31 + i * 0.3) % 1, ox = -ey * 0.4 * i, oy = ex * 0.4 * i - u * 0.55; c.moveTo(p.x + ex * (0.6 + v * 0.4) + ox, p.y + ey * (0.6 + v * 0.4) + oy); c.lineTo(p.x + ex * (1.1 + v) + ox, p.y + ey * (1.1 + v) + oy); }
+      c.stroke();
+      if (!lean()) for (let i = 0; i < 2; i++) { const v = (now * 2.2 + m.id * 0.37 + i * 0.5) % 1; c.fillStyle = `rgba(255,244,226,${0.6 * (1 - v)})`; c.beginPath(); c.arc(p.x + ex * (0.3 + v * 0.8), p.y + ey * (0.3 + v * 0.8) - u * 0.25 * v, u * (0.3 + 0.45 * v), 0, PI2); c.fill(); }
+    }
     if (cold) { c.fillStyle = 'rgba(120,205,255,.6)'; c.beginPath(); c.ellipse(p.x, p.y, R * p.k * 1.2, R * p.k * 0.72, 0, 0, PI2); c.fill(); }
     c.save(); c.translate(p.x, p.y + 2 * cam.s); if (dx < 0) c.scale(-1, 1);
     const how = { w, h, cx, foot, k, view, step: m.stun > 0 ? 0 : floor(m.step) % 4 };

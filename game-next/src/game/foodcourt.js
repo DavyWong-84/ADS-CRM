@@ -9,6 +9,7 @@ import { cameTo, computeLoadout } from './save.js';
 import { addKit } from './collection.js';
 import { incomeShare } from './hero.js';
 import { dayOf, giveReward, rewardOf, today } from './daily.js';
+import { addStock } from './staff.js';
 
 export const COURT_ID = 'foodcourt';
 
@@ -25,7 +26,7 @@ export const COURT = {
   like: 'daichow-10',                       // skills, red packets and tempers as in this level
   every: 5, reward: { gems: 5, draws: 1 }, great: 10, greatReward: { gems: 10, nest: 1 },     // once each, see courtReward
   today: { floor: 3, draws: 1 },            // the menu of the day, once a day
-  tickets: { floor: 3, runs: 3 },           // a 技能碎片券 for each run that serves out so many floors, the first so many of a day
+  tickets: { floor: 3, runs: 3, scroll: 0.05 },           // a 技能碎片券 for each run that serves out so many floors, the first so many of a day; now and then a 技能卷轴 with it
 };
 
 const built = (data) => data.STAGE_ORDER.map((id) => data.STAGES[id]).filter(Boolean);
@@ -205,6 +206,6 @@ export function applyCourt(save, data, now, level, result, random) {
     court.day = day;
     bonus.push(...giveReward(save, data, now, random, { draws: COURT.today.draws }));
   }
-  if (floor >= COURT.tickets.floor && ticketsLeft(save, now) > 0) { const { runs } = today(save, now); runs[RUNS] = (runs[RUNS] ?? 0) + 1; bonus.push(...giveReward(save, data, now, random, { draws: 1 })); }
+  if (floor >= COURT.tickets.floor && ticketsLeft(save, now) > 0) { const { runs } = today(save, now); runs[RUNS] = (runs[RUNS] ?? 0) + 1; bonus.push(...giveReward(save, data, now, random, { draws: 1 })); if (random() < COURT.tickets.scroll) { addStock(save, 'scroll', 1); bonus.push({ kind: 'stock', id: 'scroll', count: 1 }); } }
   return { coins: base + extra, extra, floor, before, newBest: floor > before, got, today: bonus };
 }

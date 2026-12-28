@@ -33,6 +33,10 @@ export const MATERIALS = {
   // 升级食材: no building asks for it. It is what the ten 师傅 (名厨) need besides themselves to become one
   // 名厨 (厨神), and comes from two places only: one of the errands, and the last chest of the week.
   nest: { name: '燕窝', from: null },
+  // What the big steps of the other two lines need besides what they always take: 金锤子 for every fifth level of 装修 (fitout.js), 技能卷轴 for a skill that
+  // gets its next colour (powers.js). Each comes from two places only: the big prizes of its event (fests.js), and now and then a big guest / 美食中心.
+  hammer: { name: '金锤子', from: null },
+  scroll: { name: '技能卷轴', from: null },
   // 小丑卡: stands in for anybody of its grade when 厨神 are made (MERGE). One for each venue with all of its stars (unlocks.js).
   jokerA: { name: 'A 级小丑卡', from: null },
   // ... and in the place of an S when another one rises by a star (STARS). For the 50th and the 100th stage of 外卖守店 (guard-data.js FIRST).

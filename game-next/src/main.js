@@ -2,7 +2,7 @@
 // (rules in game/, 3D in stage/, DOM in ui/, sound in audio/). See game/types.js.
 import * as data from './game/data.js';
 import { createSim } from './game/sim.js';
-import { createStore, keepPace, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
+import { createStore, keepPace, computeLoadout, applyResult, restar, trayOrder, buyUpgrade, upgradeState, nextLevelId, isUnlocked, SAVE_KEY, TRIAL_SAVE_KEY, cheapestSteps } from './game/save.js';
 import { shownDecor, hangDecor, shopNews, keepOpened, VERSION_NAMES } from './game/growth.js';
 import * as plus from './plus.js';
 import { TRIAL } from './flags.js';
@@ -131,16 +131,16 @@ async function start(kept) {
   await setLanguage(firstLanguage()).catch(() => {});     // without its table the game speaks Chinese
   progress(0.08, t('生火中…'));
   await fontsReady(names + Object.values(data.STAGES).map((st) => st.name + (st.sign || '')).join('') + FRONT_TEXT + COURT_TEXT);
-  store = createStore(undefined, TRIAL ? TRIAL_SAVE_KEY : undefined);
+  const key = TRIAL ? TRIAL_SAVE_KEY : SAVE_KEY;
+  store = createStore(undefined, key);
   // Progress handed over by the previous version of the page goes through the same
   // checks as a stored one: its shape may be older than this code.
-  if (kept && kept.save && typeof kept.save === 'object') store.save(kept.save);
+  if (kept && kept.key === key && kept.save && typeof kept.save === 'object') store.save(kept.save);
   G.save = store.load();
   addEndless();
   const road = G.save.road;
   if (keepOpened(G.save, data)) { if (G.save.road !== road) { keepPace(G.save, data, true); plus.collection.keepCards(G.save); } store.save(G.save); }     // a save from before the shop grew, or from when a venue had ten or thirty levels
   if (keepPace(G.save, data)) store.save(G.save);     // from when level 100 took nine months and no level waited for the 头家
-  if (TRIAL && plus.prepareSave(G.save, data)) store.save(G.save);
   if (plus.collection.catchUp(G.save, data)) store.save(G.save);     // a save from before there were skills and bags
   if (restar(G.save, data)) store.save(G.save);     // the star targets were lowered since
   if (life.begin(G.save)) store.save(G.save);     // the levels played before there was a home page count, finished venues trade
@@ -176,7 +176,7 @@ async function start(kept) {
   boot.classList.add('boot--gone');
   setTimeout(() => boot.remove(), 600);
 
-  if (hot && hot.snapshot) hot.snapshot(() => ({ save: G.save }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ key, save: G.save }));
   window.addEventListener('resize', layout);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   bindInput();

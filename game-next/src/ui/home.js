@@ -78,7 +78,7 @@ export function createHome(ctx) {
   // 活动: the one that runs, by its name; before the first one begins how long it still takes
   function fest(save) {
     if (!FESTS_SHOWN || !plus.fests.festShown(save, on.now())) return null;
-    const { at, begun, left, waiting } = plus.fests.festState(save, on.now()), one = side('fest', begun ? plus.fests.FESTS[at].name : t`还有 ${Math.ceil(left / 86400)} 天`, () => show('fest'), (waiting > 0 || save.fest.stars > 0) && t('有礼物可以拿'));
+    const { at, begun, left, waiting, owed } = plus.fests.festState(save, on.now()), one = side('fest', begun ? plus.fests.FESTS[at].name : t`还有 ${Math.ceil(left / 86400)} 天`, () => show('fest'), (waiting > 0 || owed > 0) && t('有礼物可以拿'));
     one.setAttribute('aria-label', t('活动'));
     return one;
   }
@@ -102,7 +102,7 @@ export function createHome(ctx) {
 
   const hop = (node) => { if (!prefersLessMotion()) node.animate([{ translate: '0 0' }, { translate: '0 -16px', scale: '.97 1.04' }, { translate: '0 0', scale: '1.04 .95' }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' }); };
 
-  const staminaText = h('span'), playCost = cost('bolt', daily.STAMINA.level);
+  const staminaText = h('span'), playCost = cost('drum', daily.STAMINA.level);
   function tickStamina() {
     const { have, max } = daily.staminaState(getSave(), data, on.now());
     staminaText.replaceChildren(String(have), ...(have < max ? [h('small', null, `/${max}`)] : []));
@@ -124,7 +124,7 @@ export function createHome(ctx) {
       put([
         top(null, { left: [
           h('button', { class: 'nh-me tk-on', type: 'button', 'aria-label': t`头家 ${mine.level} 级`, onclick: () => show('card') }, portrait(plus, save, 34), h('span', null, h('b', null, t`${mine.level} 级`), progress(mine.need === null ? 1 : mine.into, mine.need ?? 1, 'is-blue is-thin'))),
-          pill('bolt', staminaText, { go: () => show('stamina'), label: t('体力') })],
+          pill('drum', staminaText, { go: () => show('stamina'), label: t('体力') })],
         right: [(save.gems > 0 || dailyOpen) && pill('gem', save.gems, { go: () => show('gems'), label: t`钻石 ${save.gems}`, more: h('em', null, '+') }), coinPill(save), h('button', { class: 'nh-gear tk-on', type: 'button', 'aria-label': t('设置'), onclick: () => show('settings') }, clay('gear'))] }),
         h('div', { class: 'nh-side is-left' }, begun && starter(), begun && dailyOpen && side('gift', t('领奖'), () => show('daily'), daily.dailyWaiting(save, data, on.now()) && t('有礼物可以拿')), begun && dailyOpen && side('mail', t('邮箱'), () => show('mail'), letters > 0 && t('有信')), begun && fest(save), delivery),
         h('div', { class: 'nh-side is-right' }, begun && draws(save, opened.ready), begun && offered && member(), court, TRIAL && side('shard', t('试玩'), () => show('tryout'))),

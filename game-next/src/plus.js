@@ -13,6 +13,7 @@ export * as happenings from './game/happenings.js';
 export * as grandma from './game/grandma.js';
 export * as guestbook from './game/guestbook.js';
 export * as fitout from './game/fitout.js';
+export * as shopname from './game/shopname.js';
 export * as fests from './game/fests.js';
 export * as staff from './game/staff.js';
 export * as gems from './game/gems.js';
@@ -53,37 +54,6 @@ export { group } from './art/kit.js';
 export * as looks from './art/looks.js';
 export { dressUpgrades } from './art/upgrades.js';
 
-import { XP_NEXT } from './game/hero.js';
-import { LOOK_SLOTS } from './game/powers.js';
 
 export const STYLES = ['./ui/skillbar.css', './ui/bright.css', './ui/flat.css', './ui/life.css', './ui/neat.css', './ui/menus.css', './ui/road.css', './ui/levelstart.css', './ui/bill.css', './ui/pausemenu.css', './ui/cooking.css', './ui/home.css', './ui/building.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/passsheet.css', './ui/court.css', './ui/staff.css', './ui/kitchen.css', './ui/settings.css',  './ui/draw.css', './ui/bag.css', './ui/namecard.css', './ui/starter.css', './ui/fest.css', './ui/guard.css'].map((file) => new URL(file, import.meta.url).href);
 
-// 试玩版 (flags.js) is for looking around: every level is open and there are coins to try things with.
-const START_COINS = 800;
-
-// The first round is done, so that its building trades, and the 头家 has points to give.
-const START_LEVEL = 12, START_PIECES = 30, START_STARS = 2;
-
-/** 试玩版 only. Called with the loaded save; true when something new was set out in it (once each). */
-export function prepareSave(save, data) {
-  const before = JSON.stringify(save.seen);
-  if (!save.seen.trial) {
-    save.seen.trial = true;
-    save.settings.unlockAll = true;
-    save.coins = START_COINS;
-  }
-  // the first venue is done, so that its building trades and the staff and materials are there to try
-  if (!save.seen.trialShop) {
-    save.seen.trialShop = true;
-    for (const { id } of data.STAGES[data.STAGE_ORDER[0]].levels) save.stars[id] = Math.max(START_STARS, save.stars[id] ?? 0);
-  }
-  if (!save.seen.trialLife) {
-    save.seen.trialLife = true;
-    for (const { id } of data.STAGES[data.STAGE_ORDER[0]].levels) save.stars[id] = Math.max(START_STARS, save.stars[id] ?? 0);
-    save.hero.xp = Math.max(save.hero.xp, XP_NEXT.slice(1, START_LEVEL).reduce((sum, xp) => sum + xp, 0));
-    save.seen.hero = true;
-    for (const slot of Object.keys(LOOK_SLOTS)) save.kit.pieces[slot] = Math.max(START_PIECES, save.kit.pieces[slot] ?? 0);
-    save.coins += START_COINS;
-  }
-  return JSON.stringify(save.seen) !== before;
-}

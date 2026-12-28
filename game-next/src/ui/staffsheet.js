@@ -10,12 +10,12 @@ import { shopPicture } from './townplan.js';
 import { t } from '../lang/lang.js';
 
 const percent = (share) => `${Math.round(share * 1000) / 10}%`;
-const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'bolt' };
+const THINGS = { brick: 'm_brick', wood: 'm_wood', tile: 'm_tile', neon: 'm_neon', nest: 'e_nest', shards: 'shard', coins: 'coin', stamina: 'drum' };
 
 export function createStaff({ data, on, plus, getSave, show, toast, sfx, dock, turnTo }) {
   const grandma = plus.grandma, rules = plus.staff, guard = plus.guard, { GRADES, PERKS, MATERIALS } = rules, ATTRS = plus.hero.ATTRS;
   const shopOf = (stageId) => plus.business.shopState(getSave(), stageId, on.now());
-  const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => data.STAGES[id].name;
+  const venues = () => builtStageIds(data).filter((id) => shopOf(id)), stageName = (id) => plus.shopname.shopName(getSave(), data, id);
   const bag = () => plus.collection.drawPrice(getSave(), data);
   const plainName = (one) => rules.staffName(one), nameOf = (one) => rules.legendOf(one)?.title ?? plainName(one);
   const gradeName = (grade) => t`${GRADES[grade].letter} 级${GRADES[grade].name}`;

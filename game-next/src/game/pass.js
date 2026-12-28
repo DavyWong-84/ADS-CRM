@@ -8,7 +8,7 @@ import { sweepsLeft, wonOver, sweptLevel } from './guestbook.js';
 import { levelXp, addXp, incomeShare } from './hero.js';
 import { shopState, collect } from './business.js';
 import { errandsToday, freeStaff, sendOut, PERKS } from './staff.js';
-import { findMaterials } from './fitout.js';
+import { findMaterials, findHammers } from './fitout.js';
 import { PACKET } from './powers.js';
 import { cameTo } from './save.js';
 
@@ -49,7 +49,8 @@ export function sweep(save, data, now, random, level, times, card = false) {
       note(gift);
     }
   }
-  for (const gift of [...sweptLevel(save, data, now, random, level, count), ...findMaterials(save, data.STAGE_ORDER.find((id) => data.STAGES[id]?.levels?.some((one) => one.id === level.id)), random, count), ...findPieces(save, random, count)]) note(gift);
+  const stageId = data.STAGE_ORDER.find((id) => data.STAGES[id]?.levels?.some((one) => one.id === level.id));
+  for (const gift of [...sweptLevel(save, data, now, random, level, count), ...findMaterials(save, stageId, random, count), ...findHammers(save, level, stageId, random, count), ...findPieces(save, random, count)]) note(gift);
   save.coins += coins;
   const xp = levelXp(save, { stars: SWEEP.stars, first: false, endless: false, served: level.customers }) * count;
   addXp(save, xp);

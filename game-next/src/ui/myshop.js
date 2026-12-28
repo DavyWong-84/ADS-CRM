@@ -31,7 +31,7 @@ export function createMyShop(ctx) {
       const got = slots.filter((one) => decorState(save, one).version !== null).length;
       shop.put([
         top(t('装饰'), { back: () => ctx.turnTo('building', { stageId: id }), about: () => [h('p', null, t('第一轮每过 3 关，店里多一样东西。')), h('p', null, t('这 3 关的星星越多，能用的款式越好。')), h('p', null, t('拿到的款式都是你的，随时换。'))], right: h('span', { class: 'nt-tag' }, `${got}/${slots.length}`) }),
-        ids.length > 1 && chips(ids.map((one) => ({ id: one, name: data.STAGES[one].name })), id, (one) => show('myshop', { stageId: one })),
+        ids.length > 1 && chips(ids.map((one) => ({ id: one, name: ctx.plus.shopname.shopName(getSave(), data, one) })), id, (one) => show('myshop', { stageId: one })),
         front,
         h('div', { class: 'nt-card nq-places' }, slots.map(place)),
         slot && versions(slot)]);

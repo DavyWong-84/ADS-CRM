@@ -19,7 +19,7 @@ export const giftIcon = (id) => (id === 'jokerA' || id === 'jokerS' ? h('span', 
 /** One thing: [picture, how much, its name]. */
 export function giftTile(data, icons, gift) {
   switch (gift.kind) {
-    case 'stamina': return [clay('bolt'), `+${gift.count}`, t('体力')];
+    case 'stamina': return [clay('drum'), `+${gift.count}`, t('体力')];
     case 'coins': return [clay('coin'), `+${big(gift.amount)}`, t('金币')];
     case 'gems': return [clay('gem'), `+${gift.count}`, t('钻石')];
     case 'xp': return [clay('hat'), `+${gift.count}`, t('经验')];

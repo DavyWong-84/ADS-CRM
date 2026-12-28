@@ -8,12 +8,14 @@ import { incomeShare, CHARACTER_ORDER, heroLevel, keepLevel } from './hero.js';
 import { STAFF_ATTRS, MATERIALS } from './staff.js';
 import { freshFest, readFest } from './fests.js';
 import { readFit } from './fitout.js';
+import { readName } from './shopname.js';
 import { levelsIn, levelsBefore, levelsOpen, opensAt } from './balance.js';
 import { SKILL_WAS, LOOKS } from './powers.js';
 import { freshGuard, readGuard, readLearned, SPEEDS } from './guard-data.js';
 
-const SAVE_KEY = 'towkay.save.v1';
-export const TRIAL_SAVE_KEY = 'towkay.trial.v1';   // 试玩版 (flags.js) keeps its progress apart
+// Everybody began again from nothing with v2; what was played before stays under BEFORE, untouched, and only the settings are read from it.
+export const SAVE_KEY = 'towkay.save.v2';
+export const TRIAL_SAVE_KEY = 'towkay.trial.v2';   // 试玩版 (flags.js) keeps its progress apart
 const SAVE_VERSION = 1;
 const PACE = 2;               // 1: level 100 in nine months and every next level open at once; 2: a year, and the level of the 头家 opens them
 const BASE_FEVER_TIME = 8;   // seconds of 镬气全开 before upgrades
@@ -148,7 +150,7 @@ function readSave(text) {
   save.since = word(raw.since) ?? '';
   if (isRecord(raw.delivery)) save.delivery = { tickets: count(raw.delivery.tickets) ?? 0, day: word(raw.delivery.day) ?? '' };
   save.guard = readGuard(raw.guard);
-  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at, fit: readFit(shop.fit, count(shop.lv)) } : undefined));
+  save.shops = cleanMap(raw.shops, (shop) => (isRecord(shop) && count(shop.lv) >= 1 && amount(shop.at) !== undefined ? { lv: count(shop.lv), at: shop.at, fit: readFit(shop.fit, count(shop.lv)), ...readName(shop) } : undefined));
   save.stock = cleanMap(raw.stock, count);
   if (isRecord(raw.staff)) {
     const { next, list, posts, jobs, day, done, sent, drawn } = raw.staff, when = (id) => word(isRecord(sent) ? sent[id] : undefined) ?? '', ids = new Set();
@@ -178,6 +180,7 @@ function browserStorage() {
  * @param {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void, removeItem: (key: string) => void}} [storage]
  * @returns {{load: () => object, save: (save: object) => void, persistent: boolean}} Neither ever throws.
  */
+const BEFORE = { [SAVE_KEY]: 'towkay.save.v1', [TRIAL_SAVE_KEY]: 'towkay.trial.v1' };
 export function createStore(storage = browserStorage(), key = SAVE_KEY) {
   // The last text written through this store. It is what load() returns from then on,
   // so progress survives until the page closes even when storage is missing or full.
@@ -196,7 +199,9 @@ export function createStore(storage = browserStorage(), key = SAVE_KEY) {
   };
   return {
     load() {
-      return readSave(written ?? stored());
+      const text = written ?? stored(), save = readSave(text);
+      if (!text) try { Object.assign(save.settings, readSave(storage?.getItem(BEFORE[key])).settings, { unlockAll: false }); } catch { /* nothing to read */ }
+      return save;
     },
     save(save) {
       try {

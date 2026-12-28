@@ -1,5 +1,5 @@
 /* 活动 (festsheet.js) */
-.nf-tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 12px 8px; }
+.nf-tabs { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0 12px 8px; }
 .nt .nf-tabs button { position: relative; height: 44px; padding: 5px 2px 4px 34px; border-radius: 12px; background: #FBF7EE; box-shadow: 0 0 0 1px var(--n-line); display: flex; flex-direction: column; justify-content: center; text-align: left; white-space: nowrap; }
 .nf-tabs button > i:first-child { position: absolute; left: 3px; top: 7px; width: 30px; height: 30px; }
 .nf-tabs b { font-size: 12.5px; line-height: 16px; } .nf-tabs small { line-height: 14px; }
@@ -57,4 +57,6 @@
 
 @media (max-height: 660px) { .nf-banner { height: 104px; } .nf-say { padding-top: 7px; gap: 4px; } .nf-host { height: 158px; } .nf-tabs { padding-bottom: 6px; } .nf-far { margin: 5px 14px 4px; } .nf-rounds button > i { width: 42px; height: 42px; } .nf-rounds button > i > :not(u) { width: 33px; height: 33px; } .nf-rounds::before { top: 20px; } .nf-goods { grid-auto-rows: 122px; } .nf-goods li { padding-top: 4px; } .nf-goods li > i { width: 42px; height: 42px; } .nf-counts li { height: 21px; font-size: 12px; } .nf-counts i { width: 19px; height: 19px; } .nf-say h2 { font-size: 21px; line-height: 24px; } }
 @media (max-width: 385px) { .nf-banner.is-build .nf-beside { width: 80px; height: 80px; right: 100px; } .nt .nf-tabs button { padding-left: 30px; } .nf-tabs button > i:first-child { width: 26px; height: 26px; top: 9px; } .nf-tabs b { font-size: 12px; } }
-:lang(th) .nf-tabs b { font-size: 10.5px; } :lang(th) .nf-tabs small { font-size: 10.5px; } :lang(th) .nf-say h2 { font-size: 20px; } :lang(th) .nf-goods li > b { font-size: 11px; white-space: normal; text-align: center; line-height: 14px; }
+:lang(th) .nf-tabs b { font-size: 10.5px; } :lang(th) .nf-tabs small { font-size: 10.5px; line-height: 12px; } :lang(th) .nf-tabs b { white-space: normal; line-height: 12.5px; overflow-wrap: anywhere; } :lang(th) .nf-tabs button { padding-right: 1px; } :lang(th) .nf-say h2 { font-size: 20px; } :lang(th) .nf-goods li > b { font-size: 11px; white-space: normal; text-align: center; line-height: 14px; }
+.nf-rounds button > i > em { position: absolute; right: -7px; bottom: -3px; width: auto; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--n-red); color: #fff; font: 700 11px/17px var(--n-font); }
+.nf-whole:has(.nf-thing:nth-of-type(6)) { column-gap: 0; } .nf-whole:has(.nf-thing:nth-of-type(6)) .nf-need { width: 34px; } .nf-whole:has(.nf-thing:nth-of-type(6)) .nf-thing { gap: 1px; } .nf-whole:has(.nf-thing:nth-of-type(6)) .nf-thing > i { width: 27px; height: 27px; } .nf-whole:has(.nf-thing:nth-of-type(6)) .nf-thing b { font-size: 11.5px; } .nf-whole .nf-from { flex: 0 0 auto; margin-left: -8px; } .nf-whole .nf-from > i { width: 20px; height: 20px; } .nf-whole .nf-from b { color: #B4245F; }

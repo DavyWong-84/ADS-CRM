@@ -26,24 +26,25 @@ const emblem = (id) => { const box = h('span', { class: 'nv-emblem', 'aria-hidde
 export function createPass({ data, icons, plus, on, getSave, closeSheet, show, toast, sfx }) {
   const { RAGE, rageOf } = plus.guardData, share = (part) => `${Math.round(part * 100)}%`;
   const rules = plus.pass, { STAMINA } = plus.daily, { SWAP } = plus.gems;
-  const sheet = () => [...(GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []), [h('img', { src: 'assets/guard/ticket.webp', alt: '', draggable: 'false' }), t('外卖加速'), '×2']];
+  const ticket = () => h('img', { src: 'assets/guard/ticket.webp', alt: '', draggable: 'false' });
+  const sheet = () => [...(GUIDE_SHOWN ? [[sheetIcon(), t('每关小抄'), '+1']] : []), [clay('delivery'), t('外卖加速'), '×2']];
   // what only this card can do: [icon, words, how much more]
   const OWN = {
     life: () => [[sweepIcon(), t('一键扫荡')], [clay('cash'), t('一键收钱')], [manageIcon(), t('一键派工')], ...sheet()],
-    month: ({ snacks, swaps, skills }) => [[skillIcon('boost'), t('每关带技能'), `+${skills}`], [clay('bolt'), t('每天买体力'), `+${snacks}`], [clay('coin'), t('每天换金币'), `+${swaps}`], ...sheet()],
+    month: ({ snacks, swaps, skills }) => [[skillIcon('boost'), t('带技能'), `+${skills}`], [clay('drum'), t('买体力'), `+${snacks}`], [clay('coin'), t('换金币'), `+${swaps}`], [ticket(), t('买外卖券'), `+${plus.delivery.DELIVERY.buy.month}`], ...sheet()],
   };
   const about = () => h('ul', null, [
     [t('一键扫荡'), t`拿过三颗星的关卡，不用再煮，直接拿奖励。每次一样用 ${STAMINA.level} 点体力。`],
     [t('一键收钱'), t('全部店的钱箱，一下收完。')],
     [t('一键派工'), t('今天的差事，一下派完。')],
-    [t('月卡'), t`每一关可以带 ${plus.powers.BRING + plus.cards.CARDS.month.skills} 个技能。体力每天可以买 ${STAMINA.snack.perDay + plus.cards.CARDS.month.snacks} 份，金币可以用钻石换 ${SWAP.more + plus.cards.CARDS.month.swaps} 次。`],
+    [t('月卡'), t`每一关可以带 ${plus.powers.BRING + plus.cards.CARDS.month.skills} 个技能。体力每天可以买 ${STAMINA.snack.perDay + plus.cards.CARDS.month.snacks} 份，金币可以用钻石换 ${SWAP.more + plus.cards.CARDS.month.swaps} 次。外卖券每天多送 ${plus.delivery.DELIVERY.tickets.month} 张，还可以多买 ${plus.delivery.DELIVERY.buy.month} 张。`],
     ...(GUIDE_SHOWN ? [[t('每关小抄'), t('客人点到这道菜，要下的料就变蓝，还有 1、2、3 的先后。人人有 1 道菜，每张卡多 1 道。')]] : []),
     [t('外卖加速'), t`人人都有 ×1.5。有一张卡开 ×2，两张都有开 ×3。同一关每输一场，攻击 +${share(RAGE.by)}：最高 ${share(rageOf(99, 0))}，一张卡 ${share(rageOf(99, 1))}，两张卡 ${share(rageOf(99, 2))}。`],
     [t('每天得'), t('每天进来，礼物就寄到邮箱。头家等级越高，金币越多。')],
   ].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))));
 
   const NAMES = { life: t('终身卡'), month: t('月卡') };
-  const gifts = (name, { gems, coins, stamina }) => h('div', { class: 'nv-gifts' }, h('span', null, name), [['gem', String(gems)], ['coin', big(coins)], ['bolt', String(stamina)]].map(([icon, much]) => h('b', null, pic(icon, null), much)));
+  const gifts = (name, { gems, coins, stamina }) => h('div', { class: 'nv-gifts' }, h('span', null, name), [['gem', String(gems)], ['coin', big(coins)], ['drum', String(stamina)]].map(([icon, much]) => h('b', null, pic(icon, null), much)));
   const card = (one) => h('article', { class: `nt-card nv-card is-${one.id}`, 'aria-label': NAMES[one.id] },
     h('header', null, emblem(one.id), h('h2', null, NAMES[one.id], h('small', null, one.days ? (one.on ? t`还有 ${one.left} 天` : t`${one.days} 天`) : t('永久'))),
       one.on ? h('b', { class: 'nv-on' }, glyph('check'), t('已开通')) : h('b', { class: 'nv-soon' }, t('敬请期待'))),
@@ -70,7 +71,7 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
     if (!ready) return null;
     if (!left) return level.boss ? null : h('div', { class: 'nv-sweeps' }, h('span', { class: 'nv-spent' }, t('今天扫完了，明天再来')));
     const many = has && times > 1 ? times : Math.max(1, Math.min(left, rules.SWEEP.many));
-    const one = (count) => btn([!has && h('span', { class: 'nv-lock' }, glyph('lock')), t`扫 ${count} 次`, pic('bolt', null), h('small', null, String(STAMINA.level * count))], { off: has && count > times && 'soft', name: has ? null : t`扫 ${count} 次` + t('，') + t('终身卡'), go: () => go(level, count, host, false, redraw) });
+    const one = (count) => btn([!has && h('span', { class: 'nv-lock' }, glyph('lock')), t`扫 ${count} 次`, pic('drum', null), h('small', null, String(STAMINA.level * count))], { off: has && count > times && 'soft', name: has ? null : t`扫 ${count} 次` + t('，') + t('终身卡'), go: () => go(level, count, host, false, redraw) });
     const withCard = () => btn([t`扫 ${1} 次`, pic(sweepIcon(), null), h('small', null, `×${cards}`)], { name: t('用一张扫荡卡'), go: () => go(level, 1, host, true, redraw) });
     return h('div', { class: 'nv-sweeps' }, cards > 0 ? withCard() : one(1), many > 1 && one(many));
   }
