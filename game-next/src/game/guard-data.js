@@ -3,6 +3,10 @@
 // guard.js (the save: stages, team, skills, fees), guard-run.js (one run) and the pages. How hard a stage is stands in
 // STAGES below, found by tools/guardfit.cjs with pretended hands: change a number up here, run that, and put its table in.
 import { t } from '../lang/lang.js';
+import { FOES_SHOWN } from '../upcoming.js';
+import { FOES, weakAt, STANDS, DOUBLE, HALVES } from './foes.js';
+
+export { FOES, SERIES, CASTS, castAt, foesAt, weakAt, newFoes, pairAt, spansAt, manyAt, shareAt, flyingAt, crewAt, eliteOf, WEAK, FEARS, AFAR, FUSE, CALLS, RISE, HIGH_UP, ELITES, BOSS_TRAITS, traitOf, LONG, GOLDEN } from './foes.js';
 
 export const GUARD = {
   name: '外卖守店', stages: 100,
@@ -15,7 +19,7 @@ export const GUARD = {
   combo: { fast: 50, slow: 100, twice: 150, boom: 200 }, boom: 7,      // 连击: what so many without a late order bring; the last one again and again, for so many seconds
   carry: 0.82,                            // of the attack a dish for one had too much, so much goes on to the next one
   // it attacks by itself. A tap on orders helps: those within `reach` of it are marked for `calm` seconds (everything hurts them `aimed` times as much), and a small 飞饼 flies there at once, `by` of its attack, not more often than `every`. A tap where nobody is changes nothing
-  calm: 1.2, reach: 4.6, aimed: 1.2, flick: { every: 0.8, by: 0.5 },
+  calm: 1.2, reach: 4.6, aimed: 1.2, flick: { every: FOES_SHOWN ? 1.1 : 0.8, by: 0.5 },
 };
 
 /* ---------------------------------------------------------------- stages */
@@ -64,15 +68,16 @@ export const KINDS = {
   blink: { name: '闪现单', text: '一打到就往前闪', blinks: 3.2, life: 1.5, pace: 1, size: 1.05, late: 1, pays: 1, exp: 1 },
   tin: { name: '铁罐单', text: '一下最多掉一半血', skin: 0.5, life: 1.2, pace: 0.85, size: 1.2, late: 1.5, pays: 2, exp: 2 },
   angry: { name: '差评单', text: '越打越快，打店三倍痛', rage: 1.1, life: 2.6, pace: 0.9, size: 1.3, late: 3, pays: 3, exp: 2 },
-  group: { name: '团购', text: '送到后变三只', life: 2, pace: 0.9, size: 1.35, late: 2, pays: 2, exp: 2 },
+  group: { name: '团购', text: '送到后变三只', splits: 3, life: 2, pace: 0.9, size: 1.35, late: 2, pays: 2, exp: 2 },
   mini: { name: '团购', life: 0.45, pace: 1.15, size: 0.8, late: 0.5, pays: 1, exp: 0 },
-  urge: { name: '催单包', text: '旁边的都变快', life: 2.4, pace: 1, size: 1.2, late: 1.5, pays: 2, exp: 2 },
-  veil: { name: '隐藏单', text: '走近才看得到', life: 0.9, pace: 1.05, size: 1, late: 1, pays: 1, exp: 1 },
+  urge: { name: '催单包', text: '旁边的都变快', urges: 1.35, life: 2.4, pace: 1, size: 1.2, late: 1.5, pays: 2, exp: 2 },
+  veil: { name: '隐藏单', text: '走近才看得到', hides: true, life: 0.9, pace: 1.05, size: 1, late: 1, pays: 1, exp: 1 },
   packet: { name: '红包', harmless: true, life: 0.7, pace: 1.7, size: 1, late: 0, pays: 8, exp: 1 },
   rich: { name: '土豪单', life: 16, pace: 0.62, size: 1.7, late: 1, pays: 60, exp: 5 },
   swift: { name: '精英 · 跑得快', text: '又大又快', elite: true, life: 8, pace: 1.7, size: 1.55, late: 3, pays: 5, exp: 5 },
   stout: { name: '精英 · 血厚', text: '一只顶二十只', elite: true, life: 20, pace: 0.75, size: 1.75, late: 3, pays: 6, exp: 6 },
   both: { name: '精英 · 两样都强', text: '又快又厚', elite: true, life: 15, pace: 1.3, size: 1.75, late: 4, pays: 8, exp: 8 },
+  ...FOES,
 };
 /**
  * No two stages have the same orders: of the kinds that have come so far some take part, others in the next stage, a new one in
@@ -169,15 +174,16 @@ export const BOSSES = [
   small(95, 'tin', '铁皮饭盒', '盖盖子', '挡掉 6 下', { shield: 6 }, 0.06, 'king', '#8FA6B8'),
   big(100, 'overlord', '外卖大魔王', '回血＋差评＋掀桌', '三招轮流来', { heal: 0.06, roar: 0.12, spill: 1, turns: 1 }, 0.1, 'king', '#B01E5A'),
 ];
+for (const boss of BOSSES) boss.fears = weakAt(boss.stage);       // what his stage fears: nothing, one thing, or two at the end of a mixture
 /** From this stage on a boss, and the small ones he brings, cannot be controlled: he is not stunned, slowed, blinded, held or pushed. What hurts, burns or breaks off his trick works as before. */
 export const FIRM = 50;
 export const isFirm = (boss) => !!boss && boss.stage >= FIRM;
 export const bossOf = (n) => BOSSES.find(({ stage }) => stage === n) ?? null;
 /** The bosses, who are no part of the rounds: [{ at: after which round, size }]; each comes as soon as all orders of that round are on the ground, however many are still walking. The small ones of a big stage are those from fifteen and from five stages before; a small one beaten brings three cards more to choose from. */
-export const bossesAt = (n) => {
-  const own = bossOf(n), last = roundsAt(n), at = [Math.round(last * 0.35), Math.round(last * 0.7 - 0.01)];      // of 20 rounds the 7th and the 14th
+export const bossesAt = (n, foes = FOES_SHOWN) => {
+  const own = bossOf(n), last = roundsAt(n), at = [Math.round(last * 0.35), Math.round(last * 0.7 - 0.01)], fears = weakAt(n);      // of 20 rounds the 7th and the 14th
   if (!own) return [];
-  return own.size === 1 ? [{ ...own, at: at[1] }] : [{ ...(bossOf(n - 15) ?? bossOf(n - 5)), at: at[0] }, { ...bossOf(n - 5), at: at[1] }, { ...own, at: last }];
+  return own.size === 1 ? [{ ...own, at: at[1] }] : [{ ...(bossOf(n - 15) ?? bossOf(n - 5)), at: at[0], fears: fears.slice(0, 1) }, { ...bossOf(n - 5), at: at[1], fears: fears.slice(-1) }, ...(foes && DOUBLE[n] ? [{ ...own, at: last, part: HALVES[0] }, { ...bossOf(DOUBLE[n]), at: last, part: HALVES[1], far: true, fears }] : [{ ...own, at: last }])];
 };
 /** Élites: no tricks, but quicker, or stronger, or both. How many in a stage, and of what kind; later on in every stage. */
 export const elitesAt = (n) => (n % 10 === 0 ? 4 + Math.floor(block(n) / 2) : n % 5 === 0 ? 2 + Math.floor(block(n) / 3) : n < 24 ? 0 : 1 + Math.floor((n - 24) / 20));
@@ -224,17 +230,18 @@ export const FEATS = {
  *  cold    those so near to one that is hit walk slowly too
  *  aside   what those beside the one it hits get of it
  *  feat    what is its own (FEATS): chase, so much more with every touch of the same order; fresh, so much more while nobody has touched it; crowd, so much more for every other one it hits; big, so much more for élites and bosses
+ *  low     stays on the ground: does not reach who flies
  *  good    the stages it is best in (TRAITS)
  *  tops    the cards it can have, and how often each
  * The first venue has the four plain ones, three for one order and one for many; what stuns, blinds, burns or has critical hits comes with the later venues. What a dish does has to go
  * with what it is: hot ones burn, ice is a drink, black coffee takes the sight, belacan smokes.
  */
 export const FOOD = {
-  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '头家自己丢的，飞出去再转回来，来回都算', hex: '#FFB01F', every: 2.5, far: 13, hit: 32, n: 1, R: 1.15, tops: { hit: 7, every: 5, far: 2 } },
+  roti: { name: '飞饼', price: 4.5, type: 'drink', role: 'base', mode: 'disc', feat: 'back', does: '头家自己丢的，飞出去再转回来，来回都算', hex: '#FFB01F', every: FOES_SHOWN ? 3.5 : 2.5, far: 13, hit: FOES_SHOWN ? 45 : 32, n: 1, R: 1.15, tops: { hit: 7, every: 5, far: 2 } },
   // 路边炒档
   ckt: { name: '炒粿条', type: 'noodle', role: 'one', way: '单体', mode: 'fling', feat: 'chase', does: '一镬甩过去，一单一单打', hex: '#FF4B2E', far: 15.6, hit: 100, chase: 0.1, n: 1, R: 0.6, good: ['thick', 'quick'], tops: { hit: 7, every: 5, far: 2 } },
   hokkien: { name: '福建面', later: true, type: 'noodle', role: 'one', every: 5, mode: 'shot', feat: 'punch', does: '一大团黑面直直打过去，慢，但是最重', hex: '#8A4A28', hit: 151, fresh: 1, n: 1, R: 0.5, good: ['thick'], tops: { hit: 5, every: 4, n: 3 } },
-  ohchien: { name: '蚝煎', type: 'fry', role: 'many', way: '范围', mode: 'flip', feat: 'sides', does: '一大片盖下去，翻面再盖一次', hex: '#E0A030', far: 10.4, hit: 95, n: 1, R: 3.2, good: ['many', 'quick'], tops: { hit: 5, every: 5, R: 4, far: 2 } },
+  ohchien: { name: '蚝煎', type: 'fry', role: 'many', way: '范围', mode: 'flip', low: FOES_SHOWN, feat: 'sides', does: '一大片盖下去，翻面再盖一次', hex: '#E0A030', far: 10.4, hit: 95, n: 1, R: 3.2, good: ['many', 'quick'], tops: { hit: 5, every: 5, R: 4, far: 2 } },
   carrotcake: { name: '炒萝卜糕', type: 'fry', role: 'one', way: '弹射', mode: 'hop', feat: 'more', does: '一粒弹过去，再弹去旁边那单；弹倒的不算次数', hex: '#F2C14A', far: 6.5, hit: 65, hops: 0, n: 1, R: 0.5, good: ['many', 'quick'], tops: { hit: 6, every: 5, far: 3 } },
   // 茶室
   wantan: { name: '云吞面', type: 'noodle', role: 'many', way: '直线', every: 5, mode: 'spout', feat: 'spout', does: '云吞连汤喷成一条直线，线上的全中', hex: '#E9C98A', far: 14.3, hit: 27, stay: 4, n: 1, R: 1.05, good: ['many'], tops: { hit: 5, every: 5, R: 3, far: 1 } },
@@ -245,7 +252,7 @@ export const FOOD = {
   // 大炒
   friedrice: { name: '蛋炒饭', later: true, type: 'noodle', role: 'many', mode: 'pierce', feat: 'pierce', does: '一条线穿过去，一路全中', hex: '#F4DE8E', hit: 106, n: 1, R: 2.2, good: ['thick'], tops: { hit: 5, every: 4, n: 3, R: 2 } },
   kangkung: { name: '马来风光', type: 'fry', role: 'holds', way: '龙卷风', mode: 'twister', feat: 'drag', does: '蕹菜卷成一阵龙卷风，走到哪里吸到哪里', hex: '#3FAE46', far: 9.7, hit: 45, n: 1, R: 3.4, long: 3, good: ['quick', 'many'], tops: { hit: 5, every: 5, R: 4, far: 2 } },
-  gulurou: { name: '咕噜肉', type: 'fry', role: 'many', way: '滚球', every: 5, mode: 'roll', feat: 'roll', does: '一粒大肉丸弹来弹去，滚过的地方都中', hex: '#FF7A3C', far: 11.7, hit: 27, n: 1, R: 1.5, hops: 3, good: ['many'], tops: { hit: 5, every: 5, R: 3, far: 2 } },
+  gulurou: { name: '咕噜肉', type: 'fry', role: 'many', way: '滚球', every: 5, mode: 'roll', low: FOES_SHOWN, feat: 'roll', does: '一粒大肉丸弹来弹去，滚过的地方都中', hex: '#FF7A3C', far: 11.7, hit: 27, n: 1, R: 1.5, hops: 3, good: ['many'], tops: { hit: 5, every: 5, R: 3, far: 2 } },
   steamfish: { name: '清蒸鱼', later: true, type: 'sea', role: 'burn', mode: 'orbit', feat: 'fire', does: '围着店游，碰一下烫一层', hex: '#7FC8D8', hit: 5, n: 2, R: 1.35, burn: 7, long: 3, most: 6, adds: 1, stay: 3.2, good: ['many'], tops: { burn: 5, every: 3, n: 4, R: 3, long: 3, most: 3 } },
   sambalprawn: { name: '参巴虾', type: 'sea', role: 'crit', way: '雷电', mode: 'bolt', feat: 'crit', does: '辣到触电：一道雷打一单，倒下了马上打下一单', hex: '#F03A22', far: 8.4, hit: 180, crit: 0.35, n: 1, R: 0, hops: 5, good: ['thick'], tops: { hit: 5, every: 5, crit: 3, hurt: 3, far: 3 } },
   // 酒楼
@@ -454,6 +461,10 @@ export const CHANGES = {
   kangkung: { n: more('多一阵风', 0.8), long: more('转更久', 1, 1.5) },
   sambalprawn: { hops: more('多电两单', 1, 2), jolt: more('电到旁边', 1, 0.3) },
 };
+// with the casts (foes.js) four of them have a third: 击退, 减速. A touch does it so often (add), and what it does is not what the dishes that hold them do (HOLDS): it hurts nobody more
+if (FOES_SHOWN) { CHANGES.gulurou.shove = more('撞退', 1, 0.25); CHANGES.ckt.shove = more('打退', 1, 0.3); CHANGES.ohchien.mud = more('黏脚', 1, 0.3); CHANGES.wantan.mud = more('烫脚', 1, 0.15); }
+/** 击退: so many steps back, not again within so many seconds; 减速: so long, at so much of its pace. */
+export const SHOVE = { by: 1.4, rest: 1.6 }, MUD = { long: 2.2, chill: 0.6 };
 export const MOST = 3;
 for (const [id, two] of Object.entries(CHANGES)) for (const stat of Object.keys(two)) FOOD[id].tops[stat] = MOST;
 /** What a card with this stat does to this dish. */
@@ -525,7 +536,8 @@ export const STAGES = {
   crowd: [0.8, 0.82, 0.83, 0.85, 0.87, 0.88, 0.9, 0.92, 0.93, 0.95, 0.95, 0.96, 0.96, 0.96, 0.97, 0.97, 0.97, 0.98, 0.98, 0.98, 0.99, 0.99, 0.99, 1, 1, 1, 1.01, 1.01, 1.01, 1.02, 1.02, 1.02, 1.03, 1.03, 1.03, 1.04, 1.04, 1.04, 1.05, 1.05, 1.05, 1.05, 1.06, 1.06, 1.06, 1.06, 1.07, 1.07, 1.07, 1.07, 1.08, 1.08, 1.08, 1.08, 1.09, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.11, 1.11, 1.11, 1.11, 1.12, 1.12, 1.12, 1.13, 1.13, 1.13, 1.13, 1.14, 1.14, 1.14, 1.14, 1.15, 1.15, 1.15, 1.15, 1.16, 1.16, 1.16, 1.16, 1.17, 1.17, 1.17, 1.17, 1.18, 1.18, 1.18, 1.18, 1.19, 1.19, 1.19, 1.19, 1.2, 1.2, 1.2],
   rate: [0.107, 0.15, 0.265, 0.236, 0.275, 0.188, 0.357, 0.713, 0.322, 0.354, 0.264, 0.268, 0.759, 0.395, 0.684, 0.307, 0.387, 1.26, 0.338, 0.495, 0.528, 0.361, 1.37, 0.486, 0.612, 0.396, 0.476, 1.36, 0.393, 0.306, 0.365, 0.383, 1.27, 0.459, 0.913, 0.435, 0.482, 1.42, 0.503, 0.655, 0.591, 0.548, 1.85, 0.836, 0.882, 0.651, 0.935, 2.02, 0.773, 0.398, 1.43, 0.826, 1.99, 0.788, 1.37, 0.768, 0.817, 2.28, 0.803, 1.95, 1, 0.912, 2.65, 1.45, 2.11, 0.987, 1.43, 3.32, 0.959, 1.14, 3.36, 0.923, 3.21, 1.21, 2.16, 0.894, 1.22, 2.67, 0.869, 0.831, 2.44, 0.883, 3.04, 1.47, 1.58, 1.03, 1.63, 2.73, 1.03, 1.82, 1.68, 0.923, 2.14, 2.06, 1.96, 0.808, 2.01, 2.13, 0.78, 3.26],
 };
-export const stageAt = (n) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+/** foes: with the casts of foes.js, whose orders stand STANDS times as much. */
+export const stageAt = (n, foes = FOES_SHOWN) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i] * (foes ? STANDS[i] : 1), crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
 /** What an ordinary player brings to a stage (strength.js strengthOf); for the tools. */
 export const forceAt = (n) => { const { hit, guard, rep } = stageAt(n); return { hit, guard, trust: rep, cut: 0, crit: 0, hurt: 0, boss: 0 }; };
 

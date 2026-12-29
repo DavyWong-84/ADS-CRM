@@ -14,6 +14,7 @@ import { shopPicture } from './townplan.js';
 import { levelGate } from './venues.js';
 import { ORDER_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
+import { decorPic } from './decorpic.js';
 
 const PIC = 'assets/road/', WIDE = 900, STEP = 400, SWAY = 200;      // px of the street's picture: its width, from stop to stop, how far the road swings
 const AHEAD = 3;                          // stops shown beyond the next one
@@ -53,7 +54,7 @@ export function createRoad(ctx, of) {
     let picture, got, go, label;
     if (decor) {
       const state = decorState(getSave(), slot); got = state.version !== null; label = DECOR_NAMES[slot.id].kind;
-      picture = img(`assets/decor/${slot.id}-${shownVersion(getSave(), slot) ?? 0}.webp`);
+      picture = decorPic(slot.id, shownVersion(getSave(), slot) ?? 0);
       go = () => { sfx('tap'); toast(got ? t`${label}：已经拿到，在「建筑」里换` : t`${label}：过了这里就拿到`); };      // hung up on the page 建筑
     } else { const card = of.chestOf(slot); got = card.got > 0; label = t('宝箱'); picture = img(`assets/ui/${got ? 'chest-open' : 'chest'}.webp`); go = card.go; }
     return place(h('button', { class: `nw-gift tk-on${got ? ' is-got' : ''}${decor ? ' is-decor' : ''}`, type: 'button', 'aria-label': label, onclick: () => { if (!walking()) go(); } }, picture, got && tickMark()), last + 0.5, 1, (last % 2 ? 1 : -1) * 0.07);

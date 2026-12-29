@@ -16,6 +16,7 @@ import { cheer } from './building.js';
 import { TRIAL } from '../flags.js';
 import { portrait } from './namecard.js';
 import { t } from '../lang/lang.js';
+import { decorPic } from './decorpic.js';
 
 const OPENING_AFTER_MS = 450, OPENING_MS = 2600;
 const PICTURES_AFTER_MS = 1500;      // the pictures of the next level are fetched once the page itself is there
@@ -58,10 +59,10 @@ export function createHome(ctx) {
     // the next one waits for the level of the 头家: the road stays, and says so
     const gated = ORDER_SHOWN && (level.endless || starsOf(level) >= 3) ? waiting() : null, { stageId, stage, index } = gated ?? stageOfLevel(data, level.id);
     if (level.endless && !gated) return h('button', { class: 'nh-road is-endless tk-on', type: 'button', onclick: () => on.toMap(stageId) }, pic('clock'), h('b', null, level.name));
-    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
+    const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), () => decorPic(slot.id, 0, 'is-round')]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), () => h('img', { src: 'assets/court/chest.webp', alt: '', draggable: 'false' })])]);
     return h('button', { class: 'nh-road tk-on', type: 'button', 'aria-label': t('闯关'), onclick: () => on.toMap(stageId) }, stage.levels.slice(first, first + STEPS).map((one, k) => {
       const i = first + k, done = starsOf(one) > 0, now = gated ? i === index : one === level, gift = !done && !now && ends.get(one);
-      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' + (gated ? ' is-shut' : '') : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now ? ticked() : now && gated && glyph('lock')), h('small', null, now && gated ? t`头家 ${gated.level} 级` : levelNumber(data, stageId, i)))];
+      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' + (gated ? ' is-shut' : '') : done ? 'is-done' : '' }, gift ? gift() : h('i', null, done && !now ? ticked() : now && gated && glyph('lock')), h('small', null, now && gated ? t`头家 ${gated.level} 级` : levelNumber(data, stageId, i)))];
     }));
   }
 

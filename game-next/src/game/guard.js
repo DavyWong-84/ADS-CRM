@@ -6,7 +6,7 @@
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
-import { SS_SHOWN, DISH_SHOWN, MORE_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, DISH_SHOWN, MORE_SHOWN, FOES_SHOWN } from '../upcoming.js';
 import { dishLevel, colourOf, hitPoints, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
 import { whereabouts, addStock, STARS, starPlus, isHidden, recruit, PERKS } from './staff.js';
 import { strengthOf, hitOf } from './strength.js';
@@ -14,7 +14,7 @@ import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, DELIVERY } from './delivery.js';
 import { CARD_IDS, canUse } from './cards.js';
 import {
-  GUARD, RAGE, rageOf, SPEEDS, priceOf, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt,
+  GUARD, RAGE, rageOf, SPEEDS, priceOf, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt, FOES, foesAt, shareAt, flyingAt, roundsAt,
 } from './guard-data.js';
 
 export { createGuard } from './guard-run.js';
@@ -196,9 +196,13 @@ export function guardOpen(save, data) {
   const have = larder(save, data).attack.length, shown = guardShown(save);
   return { open: have >= GUARD.needs && shown, have, need: GUARD.needs, shown };
 }
+/** 弱点: how much of a stage a dish gets at the weak point of: of 1 what its monsters are, by what there is of each, and the boss. */
+export const hitsWeak = (id, stage) => { if (!attacks(id)) return 0; const { feat } = FOOD[id], share = shareAt(stage, roundsAt(stage)); return foesAt(stage).reduce((sum, one) => sum + (FOES[one].fears === feat ? share[one] ?? 0 : 0), 0) + (bossOf(stage)?.fears.includes(feat) ? 0.4 : 0); };
+/** The dishes that get a star: those that hit a weakness of this stage; one of them, two at the end of a mixture, none in the first ten. */
+export const starred = (ids, stage) => ids.filter((id) => hitsWeak(id, stage) > 0);
 /** The dishes of a stage: those the player chose as long as he has them, and for the rest of the places those that are good against its orders. */
 export function menuOf(save, data, stage = nextStage(save)) {
-  const { attack, aid } = larder(save, data), trait = traitAt(stage), own = save.guard.menu, worth = (id) => (FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(FOOD[id].role) && bossOf(stage) ? 2 : 0) + (DISH_SHOWN && DISH[id] ? (dishLevel(save, id) - 1) / 8 : gradeOf(save, data, id));
+  const { attack, aid } = larder(save, data), trait = traitAt(stage), own = save.guard.menu, worth = (id) => (FOES_SHOWN ? Math.min(4, 8 * hitsWeak(id, stage)) - (FOOD[id].low ? 6 * flyingAt(stage, roundsAt(stage)) : 0) : FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(FOOD[id].role) && bossOf(stage) ? 2 : 0) + (DISH_SHOWN && DISH[id] ? (dishLevel(save, id) - 1) / 8 : gradeOf(save, data, id));
   const holds = (id) => ['hold', 'holds'].includes(FOOD[id].role), fill = (list, most) => { const taken = own.filter((id) => list.includes(id)).slice(0, most); return [...taken, ...list.filter((id) => !taken.includes(id)).map((id, i) => [worth(id) - i * 0.01, id]).sort((a, b) => b[0] - a[0]).map(([, id]) => id)].slice(0, most); };
   // where the orders run (SPRINT) one that holds them back is among them, unless the player has filled all places himself
   const first = fill(attack, GUARD.attack), help = stage >= SPRINT.from && own.filter((id) => first.includes(id)).length < GUARD.attack && !first.some(holds) && attack.filter(holds).sort((a, b) => worth(b) - worth(a))[0];

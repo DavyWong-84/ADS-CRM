@@ -5,7 +5,9 @@
 import {
   GUARD, BASE, FLOW, FOOD, EVOLVES, GRADED, CHANGES, KINDS, BODIES, PACE, HARDER, LIGHT, TRAITS, EVENTS, BOSS, SKILLS, SIGNS, SHINE, HIGH, REST, OWN, FUSIONS, ULTS, ULT, stepOf, SHOP, ODDS, LEARN, CRIT, FORCE,
   FIRM, JOIN, SPRINT, TOGETHER, HOLDS, runnersAt, roundsAt, levelsAt, traitAt, sharesAt, bossesAt, elitesAt, eliteKinds, FORMS, formsAt, stageAt, attacks, KNOCK, attackAt, bitten, forceAt,
+  FOES, pairAt, foesAt, weakAt, manyAt, eliteOf, traitOf, WEAK, AFAR, FUSE, CALLS, RISE, LONG, SHOVE, MUD, GOLDEN,
 } from './guard-data.js';
+import { FOES_SHOWN } from '../upcoming.js';
 
 const { PI, sin, cos, min, max, abs, floor, hypot, atan2, round } = Math, PI2 = PI * 2;
 const VEIL = 11.5;      // so near a 隐藏单 is seen
@@ -45,10 +47,11 @@ const edges = ({ w, h, at }) => Array.from({ length: 64 }, (_, i) => { const a =
  *  menu[].up: what its level gives a dish (guard.js dishUp); help: what all the dishes he knows give by themselves (dishup.js helpOf)
  *  lead: what the level of the 头家 does (leadOf in guard-data.js); attack: what an ordinary order hits with
  *  tough, crowd, usual: instead of what STAGES says (tools)
+ *  foes: the ten casts of foes.js instead of the orders of KINDS (sharesAt)
  *  rounds, levels, bosses: a run of another length and with another boss than the stage has (coinrun.js)
  */
-export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage), rounds = roundsAt(stage), levels = levelsAt(stage), bosses = bossesAt(stage) }) {
-  const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), trait = TRAITS[traitAt(stage)], shares = Object.entries(sharesAt(stage));
+export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage), rounds = roundsAt(stage), levels = levelsAt(stage), foes = FOES_SHOWN, bosses = bossesAt(stage, foes) }) {
+  const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), trait = TRAITS[traitAt(stage)], shares = foes ? [['plain', 1]] : Object.entries(sharesAt(stage));
   const waves = rounds, top = levels, pickOne = (list) => list[floor(roll() * list.length)];
   const graded = (key, grade = 0) => lerp(GRADED[key][floor(grade)], GRADED[key][min(2, floor(grade) + 1)], grade % 1);
   // what those on duty add to the crits of every dish, and the 拿手菜 of the SS who goes along
@@ -65,7 +68,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   const aided = { fast: help.fast ?? 0, money: help.money ?? 0, heal: 0 };
   const ready = menu.map(({ id, price, grade, up, hit }) => {
     const food = FOOD[id], better = graded('hit', grade) * strong(hit) * (1 + (good[food.type] ?? 0)), base = { hit: (food.hit ?? 0) * better, R: (food.R ?? 1) * graded('R', grade), every: food.every, burn: (food.burn ?? 0) * better, crit: (food.crit ?? CRIT.by) + crits.by + (up?.crit ?? 0) };
-    return signed({ ...food, ...(food.aid && { by: food.by * (1 + aided[food.aid]) }), id, price: price ?? food.price, ...base, base, lure: up?.lure ?? 1, shine: up?.shine ?? 0, gift: !!up?.gift, hurt: (food.hurt ?? CRIT.hurt) + crits.hurt, burst: 1, split: 0, drops: 0, flips: 0, rise: 0, count: 0, swell: 0, jolt: 0, most: food.most ?? 0, long: food.long ?? 0, hops: food.hops ?? 0, slows: food.slows ?? 0, far: food.far ?? REACH, again: 0, through: food.through ?? 0, stuns: food.stuns ?? 0, blinds: food.blinds ?? 0, lifts: food.lifts ?? 0, turn: 0, cards: 0, had: {}, evolved: 0, cook: 0.8, tap: 0, off: 0, dealt: 0, sent: 0 });
+    return signed({ ...food, ...(food.aid && { by: food.by * (1 + aided[food.aid]) }), id, price: price ?? food.price, ...base, base, lure: up?.lure ?? 1, shine: up?.shine ?? 0, gift: !!up?.gift, hurt: (food.hurt ?? CRIT.hurt) + crits.hurt, burst: 1, split: 0, drops: 0, flips: 0, rise: 0, count: 0, swell: 0, jolt: 0, most: food.most ?? 0, long: food.long ?? 0, hops: food.hops ?? 0, slows: food.slows ?? 0, far: food.far ?? REACH, again: 0, through: food.through ?? 0, stuns: food.stuns ?? 0, blinds: food.blinds ?? 0, lifts: food.lifts ?? 0, shove: 0, mud: 0, turn: 0, cards: 0, had: {}, evolved: 0, cook: 0.8, tap: 0, off: 0, dealt: 0, sent: 0 });
   });
   // the 飞饼 of the 头家 is there from the beginning; the others wait in the `pool` until a card brings them on
   const dishes = ready.filter(({ id }) => id === BASE), main = [...dishes], pool = ready.filter(({ id }) => id !== BASE), runners = runnersAt(stage), HAND = { id: null, price: 6, hit: 48 * strong(), crit: 0, hurt: 1, burn: 0, long: 0, R: 1, dealt: 0, sent: 0, far: REACH, staff: true };      // HAND: what staff, riders and the 头家 do themselves
@@ -73,7 +76,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   const state = { turn: 0,
     stage, t: 0, wave: 0, waves, batch: { n: 1, left: 0, t: 0, pour: 1, holes: 0 }, trait, level: 1, exp: 0, rep, full: rep, combo: 0, best: 0, sent: 0, late: 0, bosses: 0, crazy: 0, quick: 0, rich: 0, more: 0, still: 0, safe: 0, lives: 0,
     shop: { hit: 1, every: 1 }, had: {}, fused: null, ult: hero ? { ...ULTS[hero], left: ULT.first, every: ULT.every, used: 0 } : null, aim: null, pick: null, over: null, event: null, shake: 0,
-    done: 0, extra: 0, strong: null, open: main.length < ready.filter(({ id }) => attacks(id)).length, dishes, pool, crew, mons: [], kings: [], hits: [], rifts: [],
+    done: 0, extra: 0, strong: null, open: main.length < ready.filter(({ id }) => attacks(id)).length, dishes, pool, crew, mons: [], kings: [], hits: [], rifts: [], shots: [], pair: [],
   };
   const { mons, kings } = state, sold = { counter: 0, orders: 0, tips: 0 };
   const burst = { n: 0, t: 0 };       // how many have burst of late (咖喱面 of its master)
@@ -82,14 +85,18 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
 
   /* ------------------------------------------------- how many come, and when */
   const far = (w) => max(0, w - 1) / (waves - 1), gentle = (w) => (stage < LIGHT.from ? 1 : min(1, LIGHT.share + (1 - LIGHT.share) * far(w) / LIGHT.until)), harder = (w) => (1 + HARDER[waves].by * far(w) ** HARDER[waves].bend) * gentle(w), comers = bosses.map((one) => ({ ...one })), bossIn = (w) => comers.some(({ at }) => at === w);
+  // who comes in every round, and how many of them against the other rounds
+  const pairs = foes ? Array.from({ length: waves }, (_, i) => pairAt(stage, i + 1, waves)) : null, manys = foes ? manyAt(stage, waves) : null;
+  const weak = foes ? weakAt(stage) : [];      // whoever is called or splits off fears nothing else
+  const simple = (id) => !['far', 'mends', 'calls', 'flies', 'bang'].some((what) => FOES[id][what]), walkers = () => { const now = state.pair.map(([id]) => id).filter(simple); return now.length ? now : foesAt(stage).filter(simple); }, plainNow = () => (foes ? walkers()[0] ?? state.pair[0][0] : 'plain'), giant = (kind) => { const all = walkers(), by = kind === 'swift' ? 'pace' : 'life'; return all.length ? all.reduce((a, b) => (FOES[b][by] > FOES[a][by] ? b : a)) : state.pair[0][0]; };
   // how many ordinary ones come in a round: the élites take the place of as many as they count for
   const share = (w) => FLOW.first + (FLOW.last[waves] - FLOW.first) * far(w) ** FLOW.bend;
-  const size = (w) => { const n = share(w) * (form(w)?.many ?? 1), big = elites.reduce((sum, one) => sum + (one.at === w ? KINDS[one.kind].exp : 0), 0); return max(6, round(crowd * trait.many * max(n * 0.5, n - big))); };
+  const size = (w) => { const n = share(w) * (form(w)?.many ?? 1) * (manys?.[w - 1] ?? 1), big = elites.reduce((sum, one) => sum + (one.at === w ? KINDS[one.kind].exp : 0), 0); return max(6, round(crowd * trait.many * max(n * 0.5, n - big))); };
   // levels: evenly over the rounds, and each costs what the orders of its stretch bring; `each` is what an ordinary order counts for, so that the many of one stage and the few of another come to the same
   const each = 1 / (crowd * trait.many * shares.reduce((sum, [kind, part]) => sum + part * (KINDS[kind].exp - 1), 1)), upTo = (rounds) => { let sum = 0; for (let w = 1; w <= waves; w++) sum += share(w) * min(1, max(0, rounds - w + 1)); return sum; };
   const steps = Array.from({ length: top - 1 }, (_, i) => { const at = (k) => (k < 0 ? 0 : upTo(LEARN.from + ((waves - 1 + LEARN.last - LEARN.from) * k) / (top - 2))); return at(i) - at(i - 1); }), need = () => steps[state.level - 1] ?? Infinity;
   // a round of another character counts as much as an ordinary one
-  const mean = shares.reduce((sum, [kind, part]) => sum + part * (KINDS[kind].exp - 1), 1), alike = (f) => mean / (f.many * (f.kind ? f.part * KINDS[f.kind].exp + (1 - f.part) * mean : mean));
+  const mean = shares.reduce((sum, [kind, part]) => sum + part * (KINDS[kind].exp - 1), 1), alike = (f) => foes ? 1 / f.many : mean / (f.many * (f.kind ? f.part * KINDS[f.kind].exp + (1 - f.part) * mean : mean));
   // what else happens, and in which round: events never with a boss and never two rounds running
   const choice = Object.keys(EVENTS).filter((id) => stage >= EVENTS[id].from), plan = [], elites = [];
   for (let tries = 0; plan.length < (stage < 4 ? 1 : waves < 12 ? 2 : 3) && tries < 60; tries++) { const at = 2 + floor(roll() * (waves - 1)), id = pickOne(choice); if (!bossIn(at) && !plan.some((one) => one.id === id || abs(one.at - at) < 2)) plan.push({ id, at }); }
@@ -99,17 +106,21 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   for (let i = 0; i < elitesAt(stage); i++) elites.push({ at: 2 + floor(((i + roll()) / elitesAt(stage)) * (waves - 1)), kind: pickOne(eliteKinds(stage)) });
 
   /* ----------------------------------------------------------------- orders */
-  const isOut = (m) => m.gone || (m.boss && (m.done || m.born < 0.9));
-  function come(kind, { x = null, y = null, a = roll() * PI2, body = floor(roll() * 4), hop = 0 } = {}) {
-    const K = KINDS[kind], r = edge[floor((((a % PI2) + PI2) % PI2) / PI2 * 64) % 64], life = BODIES[body].life * K.life * trait.life * (state.form?.life ?? 1) * tough * harder(state.wave);
-    const m = { id: ++ids, kind, body, x: x ?? cos(a) * r, y: y ?? sin(a) * r, v: PACE * (1 - (help.slow ?? 0)) * K.pace * trait.pace * (state.form?.pace ?? 1) * (0.9 + roll() * 0.25), big: K.size, film: K.film ?? 0, leap: K.leaps ? K.leaps * (0.3 + roll()) : 0, cool: !!K.cool, hp: life, full: life, born: 0, hop, step: roll() * 4, white: 0, back: 0, slow: 0, chill: 1, stun: 0, rest: 0, blind: 0, sees: 0, fire: null, smoke: null, r: 20, seen: -9, orbit: K.harmless ? (roll() < 0.5 ? 1 : -1) : 0 };
+  const isOut = (m) => m.gone || m.down > 0 || (m.boss && (m.done || m.born < 0.9));
+  /** What somebody can do: what his kind can, and with the casts an élite what his series does, a small one whether it flies. */
+  const able = new Map(), canOf = (kind, look) => { const K = KINDS[kind], more = !foes || !look ? null : K.elite ? eliteOf(look) : kind === 'mini' && FOES[look]?.flies ? { flies: true } : null; if (!more) return K; const key = `${kind} ${look}`; if (!able.has(key)) able.set(key, { ...K, ...more, text: K.text }); return able.get(key); };
+  function come(kind, { x = null, y = null, a = roll() * PI2, body = floor(roll() * 4), hop = 0, look = null, gold = false, called = false } = {}) {
+    const K = canOf(kind, look), r = edge[floor((((a % PI2) + PI2) % PI2) / PI2 * 64) % 64], life = (foes ? 60 : BODIES[body].life) * K.life * (gold ? GOLDEN.life : 1) * (foes && state.form?.kind ? 1.5 : 1) * trait.life * (state.form?.life ?? 1) * tough * harder(state.wave) * (K.rises ? 1 / (1 + RISE.part) : 1);
+    const m = { id: ++ids, kind, K, body, x: x ?? cos(a) * r, y: y ?? sin(a) * r, v: PACE * (1 - (help.slow ?? 0)) * K.pace * trait.pace * (state.form?.pace ?? 1) * (0.9 + roll() * 0.25), big: K.size * (gold ? GOLDEN.size : 1), film: K.film ?? 0, leap: K.leaps ? K.leaps * (0.3 + roll()) : 0, cool: !!K.cool, hp: life, full: life, born: 0, hop, step: roll() * 4, white: 0, back: 0, slow: 0, chill: 1, stun: 0, rest: 0, blind: 0, sees: 0, fire: null, smoke: null, r: 20, seen: -9, orbit: K.harmless ? (roll() < 0.5 ? 1 : -1) : 0 };
+    if (foes) { m.look = look; m.gold = gold; m.fears = weak.includes((FOES[look] ?? K).fears) ? (FOES[look] ?? K).fears : null; if (K.far) { m.stand = lerp(...AFAR.at, roll()); m.left = AFAR.most; m.wait = AFAR.first; } if (K.flies) m.air = true; if (K.calls) { m.calls = CALLS.most; m.call = CALLS.first; } m.called = called; }
     // 咖啡: now and then one that does not find his way at first
     if (help.fog && !m.orbit && !m.cool && !K.elite && roll() < help.fog) m.lost = 7 + roll() * 6;
-    m.runner = runners > 0 && !m.orbit && !K.harmless && !K.elite && !K.cool && kind !== 'mini' && roll() < runners;
+    m.runner = runners > 0 && !m.orbit && !K.harmless && !K.elite && !K.cool && !K.far && !K.flies && !K.bang && kind !== 'mini' && roll() < runners;
     mons.push(m);
     return m;
   }
-  const kindNow = () => { const { form } = state; if (form?.kind && roll() < form.part) return form.kind; let x = roll(); for (const [kind, share] of shares) if ((x -= share) < 0) return kind; return 'plain'; };
+  const goldNow = () => foes && stage >= GOLDEN.from && roll() < GOLDEN.share;
+  const kindNow = () => { const { form } = state; if (foes) { let x = roll(); for (const [kind, share] of state.pair) if ((x -= share) < 0) return kind; return state.pair[0][0]; } if (form?.kind && roll() < form.part) return form.kind; let x = roll(); for (const [kind, share] of shares) if ((x -= share) < 0) return kind; return 'plain'; };
   const rift = (n, body = floor(roll() * 4), lead = 0.35, way = null) => {
     for (let i = 0; i < 12; i++) { const a = way ?? roll() * PI2, r = way === null ? 12 + roll() * 7 : 13.5 - i * 0.5, p = cam.at(cos(a) * r, sin(a) * r, -UP); if (p.x > 20 && p.x < cam.w - 20 && p.y > 104 && p.y < cam.h - 196) { state.rifts.push({ x: cos(a) * r, y: sin(a) * r, t: 0, n, body, wait: lead }); return; } }
   };
@@ -119,24 +130,28 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   const wide = () => (state.more > 0 ? 1.2 : 1);
   /** One touch of a dish. k: what part of its attack; id: which throw it belongs to. */
   function touch(m, d, k = 1, id = 0, sure = false) {
+    if (d.low && m.air) { if (!m.told) { m.told = true; say('high', { x: m.x, y: m.y, big: m.big }); } return 0; }      // it stays on the ground
     const whole = k;          // a part of one puts one layer of fire on
     if (marked()?.has(m)) k *= GUARD.aimed;
     // the same order again hurts more each time (连炒), one still whole as well (重拳), and big ones (专砸大只)
-    const again = d.chase ? 1 + d.chase * min(6, m.chased ?? 0) : 1, big = d.big && (m.boss || KINDS[m.kind].elite) ? 1 + d.big : 1, fresh = d.fresh && m.hp > m.full * 0.95 ? 1 + d.fresh : 1;
+    const again = d.chase ? 1 + d.chase * min(6, m.chased ?? 0) : 1, big = d.big && (m.boss || m.K.elite) ? 1 + d.big : 1, fresh = d.fresh && m.hp > m.full * 0.95 ? 1 + d.fresh : 1;
     const crit = roll() < d.crit || sure || state.hall > 0, adds = whole < 0.75 ? 1 : d.adds, n = d.hit * power() * k * (0.9 + roll() * 0.2) * again * big * fresh * (crit ? d.hurt : 1);
     if (d.chase) m.chased = (m.chased ?? 0) + 1;
     const left = m.boss ? 0 : n - m.hp;
-    if (m.boss) { hitKing(m, n, d, crit, id); if (d.burn > 0) light(m, d, adds); if (d.stuns > 0) hold(m, d.stuns * 0.25); if (d.slows > 0) freeze(m, d.slows, d.chill); if (d.blinds > 0) hold(m, d.blinds * 0.25, true); return 0; }
-    if (m.kind === 'veil' && m.r > VEIL) return 0;
+    if (m.boss) { hitKing(m, n, d, crit, id); if (d.burn > 0) light(m, d, adds); if (d.stuns > 0) hold(m, d.stuns * 0.25); if (d.slows > 0) freeze(m, d.slows, d.chill); if (d.blinds > 0) hold(m, d.blinds * 0.25, true); if (d.mud > 0 && roll() < d.mud) freeze(m, MUD.long, MUD.chill); if (d.shove > 0 && !m.firm && !(m.high > state.t) && roll() < d.shove) { push(m, SHOVE.by * 0.4); m.high = state.t + SHOVE.rest * 2; } return 0; }
+    if (m.K.hides && m.r > VEIL) return 0;
     if (m.film > 0) { m.film--; m.white = 0.1; m.seen = state.t; say('film', { x: m.x, y: m.y, big: m.big, gone: m.film === 0 }); return 0; }
     hurt(m, n, d, crit);
-    if (m.gone) return max(0, left / n);
+    if (m.gone || m.down > 0) return max(0, left / n);
     if (d.burn > 0) light(m, d, adds);
     if (d.sign && d.id === 'cham') daze(m, d.sign.by);
     if (d.slows > 0) { freeze(m, d.slows, d.chill, d.knots); if (d.cold) for (const o of mons) if (o !== m && hypot(o.x - m.x, o.y - m.y) < d.cold && there(o)) freeze(o, d.slows, d.chill); }
     if (d.stuns > 0) daze(m, d.stuns);
     if (d.blinds > 0 && !(m.sees > state.t) && !m.orbit && !m.cool) { m.tired = true; m.blind = d.blinds; m.sees = state.t + d.blinds + REST * 0.8; }
     if (d.lifts > 0 && !(m.high > state.t) && !m.orbit && !m.cool) { push(m, d.lifts); m.high = state.t + REST; }
+    // 击退 and 减速 out of the cards
+    if (d.shove > 0 && !(m.high > state.t) && !m.orbit && !m.cool && roll() < d.shove) { push(m, SHOVE.by); m.high = state.t + SHOVE.rest; }
+    if (d.mud > 0 && !m.orbit && !m.cool && roll() < d.mud) { m.mud = MUD.long; m.tired = true; }
     return 0;
   }
   /** A dish for one is never wasted: what the first did not need goes on to the next one near him. */
@@ -154,30 +169,32 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   const smoulder = (m, dt, hit) => { for (const what of ['fire', 'smoke']) { const f = m[what]; if (!f) continue; f.left -= dt; if ((f.tick -= dt) <= 0) { f.tick = 0.5; hit(f.sum * 0.5, f.d, what); if (m.gone || m.done) return; } if (f.left <= 0) m[what] = null; } };
   /** soft: 'fire', 'smoke' or true (staff), it does not shake him. */
   function hurt(m, n, d, crit = false, soft = false) {
-    if (m.gone) return;
-    const K = KINDS[m.kind];
+    if (m.gone || m.down > 0) return;
+    const { K } = m, weak = !!m.fears && m.fears === d.feat;
+    if (weak) n *= WEAK.foe;
     if (K.skin) n = min(n, m.full * K.skin);
     if (d.role && !HOLDS.includes(d.role) && (m.slow > 0 || m.stun > 0 || m.blind > 0 || m.pulled > state.t)) n *= TOGETHER;
     if (m.runs) { n *= SPRINT.soft; if (!soft && (m.took = (m.took ?? 0) + 1) >= SPRINT.hits) m.tired = true; }
     d.dealt += min(n, m.hp);
     m.hp -= n; m.seen = state.t;
     if (!soft) m.white = 0.1;
-    say('hit', { x: m.x, y: m.y, big: m.big, n: round(n), crit, soft, feat: d.feat, again: d.chase ? m.chased : 0 });
+    say('hit', { x: m.x, y: m.y, big: m.big, n: round(n), crit, soft, feat: d.feat, again: d.chase ? m.chased : 0, sore: weak, air: m.air });
     if (m.hp <= 0) delivered(m, d);
     else if (K.blinks && !m.blinked && m.r > 6) { m.blinked = true; const r = max(4.5, m.r - K.blinks), from = { x: m.x, y: m.y }; m.x *= r / m.r; m.y *= r / m.r; m.r = r; say('blink', { ...from, to: [m.x, m.y] }); }
     else if (!soft && !m.cool) m.back = max(m.back, m.big > 1.3 ? 0.12 : 0.35);
   }
   function delivered(m, d) {
-    const K = KINDS[m.kind];
+    const { K } = m;
+    if (K.rises && !m.risen) { m.risen = true; m.down = RISE.down; m.hp = 0; m.fire = m.smoke = null; m.stun = m.slow = m.blind = m.back = 0; say('falls', { x: m.x, y: m.y, big: m.big }); return; }
     m.gone = true;
     d.sent++;
-    state.sent += 1; state.exp += K.elite ? K.exp : K.exp * each * (state.form ? alike(state.form) : 1);
-    book(d.price, K.pays);
-    say('done', { x: m.x, y: m.y, kind: m.kind, body: m.body, big: m.big });
+    state.sent += 1; state.exp += K.elite ? K.exp : K.exp * each * (m.gold ? 3 : 1) * (state.form ? alike(state.form) : 1) / (manys?.[state.wave - 1] ?? 1);
+    if (!m.called) book(d.price, K.pays * (m.gold ? GOLDEN.pays : 1));
+    say('done', { x: m.x, y: m.y, kind: m.kind, look: m.look, gold: m.gold, body: m.body, big: m.big, air: m.air });
     if (m.fire?.d.mode === 'flame' && m.fire.n > 1) for (const [, o] of mons.filter((o) => o !== m && there(o)).map((o) => [hypot(o.x - m.x, o.y - m.y), o]).filter(([by]) => by < 4.4).sort((p, q) => p[0] - q[0]).slice(0, 2)) light(o, m.fire.d, max(1, round(m.fire.n / 2)));
     // 咖喱面 of its master: who is done while he burns bursts, a few at a time
     if (m.fire?.d.sign && burst.n < m.fire.d.sign.most) { const { d: from } = m.fire, { R, k } = from.sign; burst.n++; state.hits.push({ id: ++throws, mode: 'pop', d: from, t: 0, T: 0.3, on: new Map(), x: m.x, y: m.y, R, k }); }
-    if (m.kind === 'group') for (let i = 0; i < 3; i++) come('mini', { x: m.x + cos(i * 2.1) * 1.1, y: m.y + sin(i * 2.1) * 1.1, body: m.body, hop: 0.45 });
+    if (K.splits) for (let i = 0; i < K.splits; i++) come('mini', { x: m.x + cos(i * 2.1) * 1.1, y: m.y + sin(i * 2.1) * 1.1, body: m.body, hop: 0.45, look: foes ? m.look ?? m.kind : null });
     combo();
   }
   function book(price, pays) {
@@ -219,25 +236,25 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     const a = atan2(to.y, to.x);
     state.hits.push({ id: ++throws, mode: 'fling', d: base, t: 0, on: new Map(), to, a, T: 3, u: 0, x: cos(a) * 1.6, y: sin(a) * 1.6, z: 1.8, delay: 0, speed: 38, k: GUARD.flick.by });
   }
-  const there = (m) => !isOut(m) && m.born > 0.12 && !(m.kind === 'veil' && m.r > VEIL);
+  const there = (m) => !isOut(m) && m.born > 0.12 && !(m.r > VEIL && m.K?.hides);
   const targets = () => [...kings, ...mons];
   /** Whether anybody is within its reach: a dish that is done waits for that. */
-  const anybody = (d) => mons.some((m) => m.r < d.far && there(m)) || kings.some((k) => k.r < d.far + WIDE && !isOut(k));
+  const anybody = (d) => mons.some((m) => m.r < d.far && there(m) && !(d.low && m.air)) || kings.some((k) => k.r < d.far + WIDE && !isOut(k));
   /** The angle with the most of them, the nearer the more. */
-  function thick(half, to = REACH) {
+  function thick(half, to = REACH, low = false) {      // low: for a dish that stays on the ground
     let best = roll() * PI2, top = 0;
-    for (let i = 0; i < 36; i++) { const a = (i / 36) * PI2; let s = 0; for (const m of mons) if (m.r < to && there(m) && abs(turn(atan2(m.y, m.x) - a)) < half) s += REACH + 2 - m.r; if (s > top) { top = s; best = a; } }
+    for (let i = 0; i < 36; i++) { const a = (i / 36) * PI2; let s = 0; for (const m of mons) if (m.r < to && there(m) && !(low && m.air) && abs(turn(atan2(m.y, m.x) - a)) < half) s += REACH + 2 - m.r; if (s > top) { top = s; best = a; } }
     if (!top && kings[0]) best = atan2(kings[0].y, kings[0].x);
     return best;
   }
   /** The middle of the thickest heap. */
-  function heap(not = [], to = REACH, fresh = false, after = false) {      // after: rather where some of them run; fresh: who burns already counts for little: fire goes where there is none yet
+  function heap(not = [], to = REACH, fresh = false, after = false, low = false) {      // after: rather where some of them run; fresh: who burns already counts for little: fire goes where there is none yet
     let best = null, top = 0;
     for (let i = 0; i < mons.length; i += mons.length > 80 ? 2 : 1) {
       const m = mons[i];
-      if (m.r > to || !there(m) || not.some((o) => hypot(o.x - m.x, o.y - m.y) < 3.6)) continue;
+      if (m.r > to || !there(m) || (low && m.air) || not.some((o) => hypot(o.x - m.x, o.y - m.y) < 3.6)) continue;
       let s = 0;
-      for (const o of mons) if (abs(o.x - m.x) < 3.4 && abs(o.y - m.y) < 3.4) s += (REACH + 2 - m.r) * (fresh && o.fire?.n > 1 ? 0.25 : after && o.runner && !o.tired ? 4 : 1);
+      for (const o of mons) if (abs(o.x - m.x) < 3.4 && abs(o.y - m.y) < 3.4 && !(low && o.air)) s += (REACH + 2 - m.r) * (fresh && o.fire?.n > 1 ? 0.25 : after && o.runner && !o.tired ? 4 : 1);
       if (s > top) { top = s; best = m; }
     }
     return best ?? kings.find((k) => k.r < to + 1.5 && !isOut(k)) ?? null;
@@ -263,7 +280,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
         break;
       }
       case 'lance': { const list = choose(d.n, catches, d.far); for (let j = 0; j < d.n && list.length; j++) { const to = list[j % list.length], a = atan2(to.y, to.x) + (j >= list.length ? 0.16 * (j - list.length + 1) : 0); for (let i = 0; i < d.burst; i++) add({ a, T: 1.1, x: cos(a) * 1.8, y: sin(a) * 1.8, R: d.R * wide(), left: d.through, speed: 23, to, next: i > 0, delay: j * 0.1 + i * 0.2 }); } break; }
-      case 'roll': { const a = thick(0.3, d.far) + spin; for (let j = 0; j < d.n; j++) { const b = a + j * 2.3; add({ a: b, T: 15, R: d.R * wide(), left: d.hops, x: cos(b) * 2.2, y: sin(b) * 2.2, dir: b, way: d.far - 2.2, spin: 0 }); } break; }
+      case 'roll': { const a = thick(0.3, d.far, d.low) + spin; for (let j = 0; j < d.n; j++) { const b = a + j * 2.3; add({ a: b, T: 15, R: d.R * wide(), left: d.hops, x: cos(b) * 2.2, y: sin(b) * 2.2, dir: b, way: d.far - 2.2, spin: 0 }); } break; }
       case 'bolt': {
         const hit = new Set();
         for (let j = 0; j < d.n; j++) {
@@ -313,7 +330,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
       case 'crawl': { const a = thick(0.35) + spin; for (let j = 0; j < d.n; j++) { const b = a + (j - (d.n - 1) / 2) * 0.9; add({ a: b, x: cos(b) * 2.4, y: sin(b) * 2.4, T: d.stay, R: d.R * wide(), side: j % 2 ? -1 : 1 }); } break; }
       case 'bomb': case 'blast': case 'shell': case 'flip': case 'pool': case 'ink': case 'vine': case 'pull': case 'twister': {
         const at = [];
-        for (let j = 0; j < d.n; j++) { const c = heap(at, d.far, d.burn > 0, d.role === 'holds') ?? at[j % max(1, at.length)]; if (!c) break; const o = { x: c.x, y: c.y }; at.push(o); add({ ...o, a: atan2(o.y, o.x), R: d.R * wide(), T: ['bomb', 'blast', 'shell'].includes(d.mode) ? 0.95 : d.mode === 'flip' ? 1.35 + 0.55 * d.flips : 0.45 + (d.stay ?? d.long), delay: j * 0.1, tick: 0 }); }
+        for (let j = 0; j < d.n; j++) { const c = heap(at, d.far, d.burn > 0, d.role === 'holds', d.low) ?? at[j % max(1, at.length)]; if (!c) break; const o = { x: c.x, y: c.y }; at.push(o); add({ ...o, a: atan2(o.y, o.x), R: d.R * wide(), T: ['bomb', 'blast', 'shell'].includes(d.mode) ? 0.95 : d.mode === 'flip' ? 1.35 + 0.55 * d.flips : 0.45 + (d.stay ?? d.long), delay: j * 0.1, tick: 0 }); }
         break;
       }
       default:
@@ -376,7 +393,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
           h.on.clear();
           h.R = min(d.R * 2.4, h.R * (1 + d.swell));
           let to = null, top = -1;
-          for (let i = 0; i < 9; i++) { const b = roll() * PI2, x = cos(b) * (d.far - 1), y = sin(b) * (d.far - 1), long = hypot(x - h.x, y - h.y); if (long < d.far * 0.8) continue; let n = 0; for (const m of mons) if (there(m)) { const u = ((m.x - h.x) * (x - h.x) + (m.y - h.y) * (y - h.y)) / (long * long); if (u > 0 && u < 1 && abs((m.x - h.x) * (y - h.y) - (m.y - h.y) * (x - h.x)) / long < h.R + 0.5) n++; } if (n > top) { top = n; to = { x, y, long }; } }
+          for (let i = 0; i < 9; i++) { const b = roll() * PI2, x = cos(b) * (d.far - 1), y = sin(b) * (d.far - 1), long = hypot(x - h.x, y - h.y); if (long < d.far * 0.8) continue; let n = 0; for (const m of mons) if (there(m) && !(d.low && m.air)) { const u = ((m.x - h.x) * (x - h.x) + (m.y - h.y) * (y - h.y)) / (long * long); if (u > 0 && u < 1 && abs((m.x - h.x) * (y - h.y) - (m.y - h.y) * (x - h.x)) / long < h.R + 0.5) n++; } if (n > top) { top = n; to = { x, y, long }; } }
           const k = kings.find((o) => !isOut(o) && o.r < d.far + WIDE);
           if (k && h.left % 2 === 0) to = { x: k.x, y: k.y, long: hypot(k.x - h.x, k.y - h.y) + 1.5 };
           to ??= { x: -h.x, y: -h.y, long: 2 * hypot(h.x, h.y) };
@@ -484,7 +501,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
           say('land', { mode: 'durian', x: h.x, y: h.y, R: 2.2 });
           for (const o of mons) if (o !== to && there(o) && hypot(o.x - h.x, o.y - h.y) < 2.8 + body(o)) { hurt(o, n * 0.6, HAND, false); if (!isOut(o)) { if (!o.cool) push(o, 2.5); daze(o, 2); } }
           if (isOut(to)) break;
-          if (!to.boss) { hurt(to, n * (KINDS[to.kind].elite ? h.by : 1), HAND, true); if (!isOut(to)) { if (!to.cool) push(to, 2.5); daze(to, 2); } break; }
+          if (!to.boss) { hurt(to, n * (to.K.elite ? h.by : 1), HAND, true); if (!isOut(to)) { if (!to.cool) push(to, 2.5); daze(to, 2); } break; }
           const by = max(0, min(n * h.by, to.full * h.most, to.full * BOSS.fruit[2] - (to.fruit ?? 0)));
           if (by > 0) { to.fruit = (to.fruit ?? 0) + by; hitKing(to, by, HAND, true, 0); }
           break;
@@ -503,28 +520,34 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
 
   /* ------------------------------------------------------------------ bosses */
   function bossComes(boss) {
-    const a = PI / 2 - 0.45 + (kings.length ? 0.9 : 0), r = FIELD - 3, size = boss.size - 1, life = BOSS.life[size] * tough * harder(state.wave) * trait.life ** 0.5;
-    kings.push({ boss, id: ++ids, x: cos(a) * r, y: sin(a) * r, r, hp: life, full: life, born: 0, big: boss.size === 2 ? 1 : 0.8, step: 0, count: 0, must: 0, wait: 3, fall: 0, bite: BOSS.bite, white: 0, held: 0, stun: 0, burnt: 0, shield: 0, hide: 0, turn: 0, on: new Set(), fire: null, smoke: null, slow: 0, chill: 1, firm: stage >= FIRM, blind: 0 });
+    // 双 boss: further apart, so that both can be seen and tapped
+    const two = foes && comers.filter(({ at }) => at === boss.at).length > 1, a = PI / 2 + (two ? (boss.far ? 0.8 : -0.8) : kings.length ? 0.45 : -0.45), r = FIELD - 3, size = boss.size - 1, can = foes ? traitOf(boss) ?? {} : {}, life = BOSS.life[size] * tough * harder(state.wave) * trait.life ** 0.5 * (boss.part ?? 1) * (can.rises ? 1 / (1 + RISE.part) : 1);
+    kings.push({ boss, can, film: can.film ?? 0, left: can.far ? LONG.most : 0, load: LONG.every * 0.6, at: 1, id: ++ids, x: cos(a) * r, y: sin(a) * r, r, hp: life, full: life, born: 0, big: boss.size === 2 ? 1 : 0.8, step: 0, count: 0, must: 0, wait: 3, fall: 0, bite: BOSS.bite, white: 0, held: 0, stun: 0, burnt: 0, shield: 0, hide: 0, turn: 0, on: new Set(), fire: null, smoke: null, slow: 0, chill: 1, firm: stage >= FIRM, blind: 0 });
     state.shake = 0.6;
     say('boss', { boss });
   }
   function hitKing(k, n, d, crit, id, soft = false) {
     if (isOut(k) || k.hide > 0) { if (k.hide > 0 && !soft) say('miss', { x: k.x, y: k.y }); return; }
     if (k.shield > 0 && !soft) { if (!k.on.has(id)) { k.on.add(id); k.shield--; } say('miss', { x: k.x, y: k.y }); return; }
-    let by = n * (k.fall > 0 ? BOSS.twice : 1) * (d.id ? 1 + (force.boss ?? 0) : 1);
+    if (k.film > 0 && !soft) { k.film--; k.white = 0.1; say('film', { x: k.x, y: k.y, big: 2.4, gone: k.film === 0 }); return; }
+    const sore = foes && !!k.boss.fears?.includes(d.feat);
+    let by = n * (sore ? (k.boss.size === 2 ? WEAK.big : WEAK.small) : 1) * (k.fall > 0 ? BOSS.twice : 1) * (d.id ? 1 + (force.boss ?? 0) : 1);
     if (soft && d.staff) { const room = k.full * (d.deep ?? BOSS.burnt) - k.burnt; by = min(by, max(0, room)); k.burnt += by; if (by <= 0) return; }
+    if (k.can.skin) by = min(by, k.full * k.can.skin);
     d.dealt += min(by, k.hp);
     k.hp -= by;
     if (!soft) k.white = 0.1;
-    say('hit', { x: k.x, y: k.y, big: 2.4, n: round(by), crit, soft, feat: d.feat, weak: k.fall > 0, boss: true });
+    say('hit', { x: k.x, y: k.y, big: 2.4, n: round(by), crit, soft, feat: d.feat, weak: k.fall > 0, sore, boss: true });
     if (k.count > 0 && !soft && id && !k.on.has(id)) { const p = state.aim; if (p && state.t - p.t < GUARD.calm + 0.4 && hypot(p.x - k.x, p.y - k.y) < BOSS.ring) { k.on.add(id); if (--k.must <= 0) breakOff(k); } }
-    if (k.hp <= 0) { k.done = 0.01; k.hp = 0; state.bosses++; state.shake = 0.9; if (k.boss.size === 1 && state.wave < waves) state.extra++; book(d.price, 40 * k.boss.size); say('felled', { x: k.x, y: k.y, boss: k.boss }); }
+    if (k.hp > 0 && k.can.blinks && k.r > BOSS.stop + 1 && k.hp < k.full * (k.at - 0.3)) { k.at -= 0.3; const r = max(BOSS.stop + 0.1, k.r - k.can.blinks), from = { x: k.x, y: k.y }; k.x *= r / k.r; k.y *= r / k.r; k.r = r; say('blink', { ...from, to: [k.x, k.y] }); }
+    if (k.hp <= 0 && k.can.rises && !k.risen) { k.risen = true; k.down = RISE.down; k.hp = 0; k.count = k.fall = k.stun = 0; k.wait = BOSS.every; k.fire = k.smoke = null; state.shake = 0.6; say('falls', { x: k.x, y: k.y, big: 2.4, boss: k.boss }); return; }
+    if (k.hp <= 0) { if (k.can.splits) for (let i = 0; i < k.can.splits; i++) come('mini', { x: k.x + cos(i * 2.4) * 2.4, y: k.y + sin(i * 2.4) * 2, hop: 0.45, look: plainNow() }); k.done = 0.01; k.hp = 0; state.bosses++; state.shake = 0.9; if (k.boss.size === 1 && state.wave < waves) state.extra++; book(d.price, 40 * k.boss.size); say('felled', { x: k.x, y: k.y, boss: k.boss }); }
   }
   function breakOff(k) { k.count = 0; k.fall = BOSS.falls; k.wait = BOSS.every; k.hp = max(1, k.hp - k.full * BOSS.crack); state.shake = 0.6; say('break', { x: k.x, y: k.y }); }
   const TRICKS = {
     lock: (n) => { const d = pickOne(main); d.off = n; return d.name; }, spill: () => { for (const d of dishes) d.cook = 0; }, slow: (n) => { state.damp = n; }, stop: (n) => { for (const d of dishes) d.off = max(d.off, n); },
-    call: (n, k) => { for (let i = 0; i < n; i++) come('plain', { x: k.x + cos(i) * 2.6, y: k.y + sin(i) * 2.6, hop: 0.45 }); }, rush: (n) => { state.hasten = n; }, mend: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 8.4) m.hp = m.full; },
-    heal: (n, k) => { k.hp = min(k.full, k.hp + k.full * n); }, buff: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 7) { m.full *= 2; m.hp *= 2; } }, split: (n, k) => { for (let i = 0; i < n; i++) come('mini', { x: k.x + cos(i * 0.63) * 3, y: k.y + sin(i * 0.63) * 3, hop: 0.45 }); },
+    call: (n, k) => { for (let i = 0; i < n; i++) come(plainNow(), { x: k.x + cos(i) * 2.6, y: k.y + sin(i) * 2.6, hop: 0.45 }); }, rush: (n) => { state.hasten = n; }, mend: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 8.4) m.hp = m.full; },
+    heal: (n, k) => { k.hp = min(k.full, k.hp + k.full * n); }, buff: (_, k) => { for (const m of mons) if (hypot(m.x - k.x, m.y - k.y) < 7) { m.full *= 2; m.hp *= 2; } }, split: (n, k) => { for (let i = 0; i < n; i++) come('mini', { x: k.x + cos(i * 0.63) * 3, y: k.y + sin(i * 0.63) * 3, hop: 0.45, look: foes ? plainNow() : null }); },
     strike: (n) => { for (const c of crew) c.t += n; }, roar: (n) => { lose(bitten(usual * n, force), 'bite'); }, hide: (n, k) => { k.hide = n; }, jump: (_, k) => { const r = BOSS.stop + 0.1; k.x *= r / k.r; k.y *= r / k.r; }, ring: (n) => { if (state.ult) state.ult.left = min(state.ult.every, state.ult.left + n); }, shield: (n, k) => { k.shield = n; k.on.clear(); },
   };
   function trick(k) {
@@ -539,10 +562,13 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
       k.born += dt; k.white -= dt; k.fall -= dt; k.hide -= dt;
       k.r = hypot(k.x, k.y);
       if (k.done) { k.done += dt; if (k.done > 1.1) k.out = true; continue; }
+      if (k.down > 0) { if ((k.down -= dt) <= 0) { k.hp = k.full * RISE.part; say('rises', { x: k.x, y: k.y, big: 2.4, boss: k.boss }); } continue; }
+      if (k.can.mends && k.hp > 0) k.hp = min(k.full, k.hp + k.full * k.can.mends * dt);
       if (k.fall > 0 || k.born < 1.2) continue;
       if (k.stun > 0) { k.stun -= dt; continue; }
       if (k.count > 0) { if ((k.count -= dt) <= 0) { k.wait = BOSS.every; k.count = 0; trick(k); } continue; }
-      if (k.r <= BOSS.stop + 0.05) { if ((k.bite -= dt) <= 0) { k.bite = BOSS.bite; state.shake = 0.5; lose(bitten(usual * k.boss.hit, force), 'bite'); } } else { const v = BOSS.pace * dt * (k.slow > 0 ? max(0.6, k.chill) : 1); k.slow = max(0, (k.slow ?? 0) - dt); if (k.blind > 0) { k.blind -= dt; const x = k.x; k.x -= (k.y / k.r) * k.side * v; k.y += (x / k.r) * k.side * v; } else { k.x -= (k.x / k.r) * v; k.y -= (k.y / k.r) * v; } k.step += dt * 5; }
+      // the far one of two stands out there and throws, until he has nothing left
+      if (k.left > 0 && k.r <= LONG.at) { if ((k.load -= dt * (k.slow > 0 ? max(0.6, k.chill) : 1)) <= 0) { k.load = LONG.every; k.left--; state.shots.push({ x: k.x, y: k.y, t: 0, T: AFAR.fly, what: LONG.throws[k.boss.stage] ?? 'pack', takes: usual * k.boss.hit * LONG.by, big: 2 }); say('throw', { x: k.x, y: k.y, what: LONG.throws[k.boss.stage] }); } k.slow = max(0, (k.slow ?? 0) - dt); k.step += dt * 2; } else if (k.r <= BOSS.stop + 0.05) { if ((k.bite -= dt) <= 0) { k.bite = BOSS.bite / (1 + (k.can.rage ?? 0) * 0.5 * (1 - k.hp / k.full)); state.shake = 0.5; lose(bitten(usual * k.boss.hit, force), 'bite'); } } else { const v = BOSS.pace * dt * (k.slow > 0 ? max(0.6, k.chill) : 1) * (1 + (k.can.rage ?? 0) * (1 - k.hp / k.full)); k.slow = max(0, (k.slow ?? 0) - dt); if (k.blind > 0) { k.blind -= dt; const x = k.x; k.x -= (k.y / k.r) * k.side * v; k.y += (x / k.r) * k.side * v; } else { k.x -= (k.x / k.r) * v; k.y -= (k.y / k.r) * v; } k.step += dt * 5; }
       // two of them never do it at once
       if ((k.wait -= dt) <= 0) { if (kings.some((o) => o !== k && !o.done && (o.count > 0 || o.wait > BOSS.every - 2))) { k.wait = 1; continue; } if (k.hush > state.t) { k.wait = BOSS.every; continue; } k.count = BOSS.warn; k.must = BOSS.hits; k.on.clear(); say('warn', { boss: k.boss }); }
     }
@@ -575,7 +601,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     sea: (c) => { const d = { ...SEA, burn: c.by }; for (const m of [...all(), ...kings]) if (!isOut(m)) light(m, d, min(d.most, c.many)); },
     // three for every big one, the rest where it is thickest
     durian: (c) => {
-      const big = [...kings.filter((k) => !isOut(k)), ...mons.filter((m) => there(m) && KINDS[m.kind].elite)], at = [];
+      const big = [...kings.filter((k) => !isOut(k)), ...mons.filter((m) => there(m) && m.K.elite)], at = [];
       for (let i = 0; i < c.many; i++) {
         const to = i < big.length * 3 && i < c.many * 0.67 ? big[i % big.length] : heap(at) ?? big[i % max(1, big.length)] ?? at[i % max(1, at.length)];
         if (!to) break;
@@ -625,7 +651,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     if (id === 'rider') state.hits.push({ id: 0, mode: 'rider', d: HAND, t: 0, T: 4, a: roll() * PI2, left: 14, on: new Map(), x: 0, y: -8.6 });
     if (id === 'packets') for (let i = 0; i < 14; i++) { const a = (i / 14) * PI2, r = 8 + roll() * 5; come('packet', { x: cos(a) * r, y: sin(a) * r, hop: 0.45 }); }
     if (id === 'gas') { const d = pickOne(main); d.off = long; state.event.dish = d.id; }
-    if (id === 'rich') come('rich', { a: roll() * PI2 });
+    if (id === 'rich') come('rich', { a: roll() * PI2, look: foes ? plainNow() : null });
     if (id === 'lorry') { state.event.a = roll() * PI2; state.event.n = round((8 + 26 * far(state.wave)) * min(1.2, crowd * trait.many)); state.event.gap = 0; }
     if (id === 'football' || id === 'live') { const by = round(state.batch.n * (id === 'live' ? 0.2 : 0.4)); state.batch.left += by; state.batch.n += by; }
     say('event', { id });
@@ -634,7 +660,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     const e = state.event;
     if (!e) return;
     e.left -= dt;
-    if (e.id === 'lorry' && e.n > 0 && (e.gap -= dt) <= 0) { e.gap = 0.16; e.n--; come('plain', { a: e.a + (roll() - 0.5) * 0.3 }); }
+    if (e.id === 'lorry' && e.n > 0 && (e.gap -= dt) <= 0) { e.gap = 0.16; e.n--; come(plainNow(), { a: e.a + (roll() - 0.5) * 0.3 }); }
     if (e.left <= 0) { if (e.id === 'packets') for (const m of mons) if (m.orbit) m.gone = true; state.event = null; }
   }
   const eventIs = (id) => state.event?.id === id;
@@ -734,9 +760,9 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   /** The next round begins. */
   function begin(w) {
     const n = size(w), now = form(w) ?? null, hole = now?.ring ?? FLOW.hole;
-    state.wave = w; state.form = now; state.batch = { n, left: n, t: 0, pour: (FLOW.pour + FLOW.more * far(w)) * (now?.pour ?? 1), hole, holes: w < 2 ? 0 : round(n * hole), ring: now?.ring ? roll() * PI2 : null };
+    state.wave = w; state.form = now; state.pair = pairs?.[w - 1] ?? []; state.batch = { n, left: n, t: 0, pour: (FLOW.pour + FLOW.more * far(w)) * (now?.pour ?? 1), hole, holes: w < 2 ? 0 : round(n * hole), ring: now?.ring ? roll() * PI2 : null };
     state.batch.left -= state.batch.holes; more = 0; next = 0.8;
-    say('wave', { n: w, last: w === waves, form: now });
+    say('wave', { n: w, last: w === waves, form: now, fresh: foes ? state.pair.map(([id]) => id).filter((id) => !pairs.slice(0, w - 1).some((pair) => pair.some(([one]) => one === id))) : [] });
     for (const one of elites) if (one.at === w) one.in = 1 + roll() * 3;
     const event = plan.find(({ at }) => at === w);
     if (event) event.in = 0.6;
@@ -744,12 +770,12 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
   function spawn(dt) {
     const { batch } = state, w = state.wave, last = w >= waves, due = (list, f) => { for (const one of list) if (one.in > 0 && (one.in -= dt) <= 0) f(one); }, waiting = (list) => list.some((one) => one.in > 0);
     batch.t += dt;
-    if (batch.left > 0) { more += dt * (batch.n / batch.pour) * (1 - batch.hole) * (w < 2 ? 1 / (1 - batch.hole) : 1); while (more > 1 && batch.left > 0) { more--; batch.left--; if (mons.length < GUARD.crowd) come(kindNow()); } }
+    if (batch.left > 0) { more += dt * (batch.n / batch.pour) * (1 - batch.hole) * (w < 2 ? 1 / (1 - batch.hole) : 1); while (more > 1 && batch.left > 0) { more--; batch.left--; if (mons.length < GUARD.crowd) come(kindNow(), { gold: goldNow() }); } }
     if (batch.holes > 0 && (next -= dt) <= 0) { const heap = min(batch.holes, round(3 + (FLOW.heap - 3) * far(w))); next = (batch.pour * heap) / (batch.n * batch.hole); batch.holes -= heap; if (batch.ring !== null) batch.ring += PI2 * 0.382; if (mons.length < GUARD.crowd) rift(heap, undefined, undefined, batch.ring); }
     // the boss comes when his time has come, whoever is still walking about
     const out = batch.left <= 0 && batch.holes <= 0;
     if (out) for (const one of comers) if (one.at === w && !one.came) { one.came = true; batch.boss = state.t; one.in = 0.6; say('soon', { boss: one }); }
-    due(elites, ({ kind }) => come(kind)); due(comers, bossComes); due(plan, ({ id }) => eventStarts(id));
+    due(elites, ({ kind }) => come(kind, { look: foes ? giant(kind) : null })); due(comers, bossComes); due(plan, ({ id }) => eventStarts(id));
     const walking = mons.reduce((n, m) => n + (m.orbit ? 0 : 1), 0) + state.rifts.reduce((n, r) => n + max(0, r.n), 0), still = !out || (kings.length > 0 && (last || state.t - batch.boss < FLOW.alone)) || waiting(comers) || waiting(elites) || waiting(plan);
     state.done = w ? 1 - min(1, (batch.left + max(0, batch.holes) + walking) / batch.n) : 0;
     if (still || walking > (last ? 0 : batch.n * FLOW.few)) { rest = FLOW.rest; return; }
@@ -757,26 +783,36 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     if (last) finish(true); else begin(w + 1);
   }
   function walk(dt) {
-    const { rifts } = state, still = state.still > 0 || (eventIs('light') && state.event.left > 3), hurry = (state.hasten > 0 ? 1.6 : 1) * (eventIs('light') && !still ? 1.6 : 1) * (eventIs('rain') ? 0.85 : 1) * (state.combo >= GUARD.combo.slow ? 0.92 : 1), urging = mons.filter((m) => m.kind === 'urge'), mending = mons.filter((m) => m.kind === 'mender' && !(m.stun > 0));
+    const { rifts } = state, still = state.still > 0 || (eventIs('light') && state.event.left > 3), hurry = (state.hasten > 0 ? 1.6 : 1) * (eventIs('light') && !still ? 1.6 : 1) * (eventIs('rain') ? 0.85 : 1) * (state.combo >= GUARD.combo.slow ? 0.92 : 1), urging = mons.filter((m) => m.K.urges), mending = mons.filter((m) => m.K.mends && !(m.stun > 0) && !(m.down > 0));
     for (const r of rifts) { r.t += dt; if (r.n > 0 && (r.wait -= dt) <= 0) { r.wait = 0.1; r.n--; come(kindNow(), { x: r.x + (roll() - 0.5) * 1.8, y: r.y + (roll() - 0.5) * 1.5, body: roll() < 0.7 ? r.body : floor(roll() * 4), hop: 0.45 }); } if (r.n <= 0 && !r.end && r.t > 0.8) r.end = r.t; }
     if (rifts.some((r) => r.end && r.t - r.end > 0.5)) state.rifts = rifts.filter((r) => !r.end || r.t - r.end < 0.5);
     for (const m of mons) {
       m.born += dt; m.white -= dt; m.hop = max(0, m.hop - dt); if (m.hit > 0) m.hit -= dt;
       const r = max(0.01, hypot(m.x, m.y));
       m.r = r;
-      if (m.fire || m.smoke) { smoulder(m, dt, (n, d, what) => hurt(m, n, d, false, what)); if (m.gone) continue; }
-      if (mending.length && m.hp < m.full && m.kind !== 'mender' && mending.some((o) => hypot(o.x - m.x, o.y - m.y) < 4.2)) m.hp = min(m.full, m.hp + m.full * KINDS.mender.mends * dt);
+      if (m.down > 0) { if ((m.down -= dt) <= 0) { m.hp = m.full * RISE.part; m.seen = state.t; say('rises', { x: m.x, y: m.y, big: m.big }); } continue; }
+      if (m.fire || m.smoke) { smoulder(m, dt, (n, d, what) => hurt(m, n, d, false, what)); if (m.gone || m.down > 0) continue; }
+      const { K } = m;
+      if (mending.length && m.hp < m.full && !K.mends) { const by = mending.find((o) => hypot(o.x - m.x, o.y - m.y) < 4.2); if (by) m.hp = min(m.full, m.hp + m.full * by.K.mends * dt); }
       if (m.stun > 0) { m.stun -= dt; continue; }
       if (still) continue;
       let v = m.v * hurry;
-      if (urging.length && m.kind !== 'urge' && urging.some((o) => hypot(o.x - m.x, o.y - m.y) < 4.2)) v *= 1.35;
-      const K = KINDS[m.kind];
+      if (urging.length && !K.urges && urging.some((o) => hypot(o.x - m.x, o.y - m.y) < 4.2)) v *= 1.35;
       if (K.rage) v *= 1 + K.rage * (1 - m.hp / m.full);
       if ((m.runs = !!m.runner && r < SPRINT.r && !m.tired)) v *= SPRINT.by;
       if (K.leaps) { if ((m.leap -= dt * (m.slow > 0 ? m.chill : 1)) <= 0 && r > 5) { m.leap = K.leaps; m.hop = 0.45; } if (m.hop > 0 && m.born > 0.5) v = 7.5 * hurry; }
       if (m.lured > 0) { m.lured -= dt; v = r > REACH + 2 ? 0 : -v; }      // 蝴蝶引路: the other way
       if (m.back > 0) { m.back -= dt * 2.4; v = -6 * m.back; }
       if (m.slow > 0) { m.slow -= dt; if (v > 0) v *= m.chill; }
+      if ((m.rush = !!K.bang && r < FUSE.r && v > 0 && !(m.slow > 0 || m.mud > 0))) v *= FUSE.by;
+      if (m.mud > 0) { m.mud -= dt; if (v > 0 && !(m.slow > 0)) v *= MUD.chill; }
+      // 召唤: a few small ones come up beside him, a few times
+      if (m.calls > 0 && r > CALLS.r && r < REACH + 2 && (m.call -= dt) <= 0 && mons.length < GUARD.crowd) { m.call = CALLS.every; m.calls--; m.hit = KNOCK.show; for (let i = 0; i < K.calls; i++) { const a = atan2(m.y, m.x) + (i - (K.calls - 1) / 2) * 1.6 + PI; come('mini', { x: m.x + cos(a) * 1.5, y: m.y + sin(a) * 1.5, hop: 0.45, look: K.crew, called: true }); } say('call', { x: m.x, y: m.y, big: m.big }); }
+      // who fights from afar stops out there and throws, until he has nothing left to throw
+      if (m.left > 0) {
+        if (v > 0) v = r < m.stand - 0.4 ? -0.6 * v : r <= m.stand ? 0 : v;
+        if (r < m.stand + 0.9 && !(m.blind > 0) && (m.wait -= dt * (m.slow > 0 ? m.chill : 1)) <= 0) { m.wait = AFAR.every; m.left--; m.hit = KNOCK.show; state.shots.push({ x: m.x, y: m.y, t: 0, T: AFAR.fly, what: K.throws, late: K.late }); say('throw', { x: m.x, y: m.y, what: K.throws }); }
+      }
       if (m.lost && m.r < m.lost) { m.lost = 0; m.tired = true; m.blind = FOG; m.sees = state.t + FOG + REST * 0.8; }
       if (m.blind > 0 && !(m.back > 0)) {      // does not see the way: here and there, never to the door and never away for good
         m.blind -= dt;
@@ -785,19 +821,23 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
         if ((r < 10.5 && out < -0.2) || (r > REACH + 1 && out > 0)) m.way += PI;
         m.x += cos(m.way) * v * dt; m.y += sin(m.way) * v * dt;
       } else if (m.orbit) { m.x += (-m.y / r) * m.orbit * v * dt; m.y += (m.x / r) * m.orbit * v * dt; } else if (!m.door || v < 0) { m.x -= (m.x / r) * v * dt; m.y -= (m.y / r) * v * dt; }
-      m.step += dt * (m.kind === 'hurry' || m.kind === 'swift' ? 11 : 7.5);
+      m.step += dt * ((K.pace > 1.6 || K.flies) && !m.orbit ? 11 : 7.5);
     }
     for (const k of kings) if ((k.fire || k.smoke) && !isOut(k)) smoulder(k, dt, (n, d, what) => hitKing(k, n, d, false, 0, what));
     crowd_();
     // who gets to the door stays there and knocks until his order is delivered: the first knock is what makes it late
     let knocks = 0;
+    if (state.shots.length) { for (const one of state.shots) if ((one.t += dt) >= one.T) { knocks += one.takes ? bitten(one.takes, force) : bitten(attack * one.late, force) * AFAR.by; say('knock', { x: one.x, y: one.y, what: one.what }); } state.shots = state.shots.filter((one) => one.t < one.T); }
     for (const m of mons) {
-      if (m.gone || m.orbit) continue;
+      if (m.gone || m.orbit || m.down > 0) continue;
       m.door = hypot(m.x / 1.05, m.y) < DOOR + (m.door ? 0.6 : 0);
+      if (m.K.flies) m.air = !m.door;      // it comes down to knock
       if (!m.door) continue;
-      if (!m.came) { m.came = true; m.knock = KNOCK.first; state.late++; state.combo = 0; say('in', { x: m.x, y: m.y, runner: !!m.runner }); }
+      if (!m.came) { m.came = true; m.knock = KNOCK.first; state.late++; state.combo = 0; say('in', { x: m.x, y: m.y, runner: !!m.runner, bang: !!m.K.bang }); if (m.K.bang) m.fuse = FUSE.long; }
+      // 自爆: it does not knock, it flashes and is gone with a bang; whoever is stunned or cold takes longer
+      if (m.K.bang) { if (m.stun > 0 || still || (m.fuse -= dt * (m.slow > 0 ? m.chill : 1)) > 0) continue; m.gone = true; knocks += bitten(attack, force) * m.K.bang * (m.kind === 'mini' ? 0.5 : 1); state.shake = max(state.shake, 0.35); say('bang', { x: m.x, y: m.y, big: m.big, look: m.look, kind: m.kind }); continue; }
       if (m.stun > 0 || still || (m.knock -= dt * (m.slow > 0 ? m.chill : 1)) > 0) continue;
-      m.knock += KNOCK.every; m.hit = KNOCK.show; knocks += bitten(attack * KINDS[m.kind].late, force);
+      m.knock += KNOCK.every; m.hit = KNOCK.show; knocks += bitten(attack * m.K.late, force);
     }
     if (knocks) { lose(knocks, 'late'); if (state.over) return; }
     if (mons.some((m) => m.gone)) { let to = 0; for (const m of mons) if (!m.gone) mons[to++] = m; mons.length = to; }
@@ -808,9 +848,9 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     for (const m of mons) { const k = key(floor(m.x / 1.4), floor(m.y / 1.4)), list = cell.get(k); if (list) list.push(m); else cell.set(k, [m]); }
     for (const m of mons) {
       const ci = floor(m.x / 1.4), cj = floor(m.y / 1.4);
-      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const list = cell.get(key(ci + i, cj + j)); if (list) for (const o of list) if (o.id > m.id) { const dx = o.x - m.x, dy = o.y - m.y, d = hypot(dx, dy) || 0.01, w = (1.15 * (m.big + o.big)) / 2; if (d < w) { const p = ((w - d) * 0.22) / d; m.x -= dx * p; m.y -= dy * p; o.x += dx * p; o.y += dy * p; } } }
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const list = cell.get(key(ci + i, cj + j)); if (list) for (const o of list) if (o.id > m.id && !!o.air === !!m.air) { const dx = o.x - m.x, dy = o.y - m.y, d = hypot(dx, dy) || 0.01, w = (1.15 * (m.big + o.big)) / 2; if (d < w) { const p = ((w - d) * 0.22) / d; m.x -= dx * p; m.y -= dy * p; o.x += dx * p; o.y += dy * p; } } }
       if (m.door) { const r = hypot(m.x / 1.05, m.y) || 0.01; if (r < DOOR - 0.35) { m.x *= (DOOR - 0.35) / r; m.y *= (DOOR - 0.35) / r; } }      // not over the doorstep
-      if (m.r > 4.4 && m.r < 7.6) { const i = round(atan2(m.y, m.x) / (PI / 4)), dx = m.x - cos((PI / 4) * i) * POST, dy = m.y - sin((PI / 4) * i) * POST, d = hypot(dx, dy) || 0.01; if (d < 1.35) { m.x += (dx / d) * (1.35 - d); m.y += (dy / d) * (1.35 - d); } }
+      if (m.r > 4.4 && m.r < 7.6 && !m.air) { const i = round(atan2(m.y, m.x) / (PI / 4)), dx = m.x - cos((PI / 4) * i) * POST, dy = m.y - sin((PI / 4) * i) * POST, d = hypot(dx, dy) || 0.01; if (d < 1.35) { m.x += (dx / d) * (1.35 - d); m.y += (dy / d) * (1.35 - d); } }
     }
   }
   function cook(dt) {

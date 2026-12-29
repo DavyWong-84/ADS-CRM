@@ -35,5 +35,7 @@ export const SS_SHOWN = shown('ss', true);               // SS 级: the grade ab
 export const LOOK_SHOWN = shown('look', false);
 /** Davy's second batch: 任务 with 每周 and 成就, 三餐, 关卡礼包, 活动礼包, 日常, three chests in 外卖, 最强榜. In the trial first. */
 export const MORE_SHOWN = shown('more', false);
+/** 怪 of 外卖守店 in ten casts of their own, near and far fighters, with weaknesses (game/foes.js). Waits for Davy's nod. */
+export const FOES_SHOWN = shown('foes', false);
 /** Only two events that take turns, 招聘节 and 技能节, each giving what the other uses; 金锤子 in the 积分商店 instead of 建筑节 (game/fests.js). Waits for Davy's nod. */
 export const TWO_SHOWN = shown('two', false);

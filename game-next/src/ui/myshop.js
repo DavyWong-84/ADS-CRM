@@ -7,15 +7,15 @@ import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES, VERSION_STARS, decorSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
+import { decorPic } from './decorpic.js';
 
-const PICTURE = (id, version) => `assets/decor/${id}-${version}.webp`;
 const HOARDING_MS = 1500;         // the least time the renovation takes behind its hoarding
 const WAY_ON_MS = 9000;           // after this the buttons are there, whatever became of the picture
 
 /** ctx as in menus.js, plus accessOf(stageId), stageIds, knownStage(), isLevelOpen(level) */
 export function createMyShop(ctx) {
   const { data, on, show, sfx, getSave, stageIds, accessOf } = ctx;
-  const picture = (id, version) => h('img', { src: PICTURE(id, version), alt: '', loading: 'lazy', draggable: 'false' });
+  const picture = (id, version) => decorPic(id, version);
   const nameOf = (id, version) => DECOR_NAMES[id].versions[version];
   const windowPart = () => h('div', { class: 'nq-window' }, h('span', null, t('布置中…')));
 

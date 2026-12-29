@@ -6,7 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN, FOES_SHOWN } from '../upcoming.js';
 import { me, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
@@ -84,6 +84,10 @@ export const TOURS = [
     { at: '.gd-lobby .gd-menu', say: () => t('这几道菜，开场选一道上场') },
     { at: '.gd-steps', say: () => t('头家每升 1 级，外卖多开 1 关') },
     { at: '.nt-foot .nt-main', say: () => t('一张外卖券，打一场') }] },
+  { key: 'foes', on: 'delivery', when: () => FOES_SHOWN, steps: [{ at: '.gd-kinds', say: () => t('这关来这些怪，点开看它们的本事') }] },
+  { key: 'weak', on: 'delivery', when: () => FOES_SHOWN, steps: [
+    { at: '.gd-kinds span:has(.gd-fear)', say: () => t('新的：这只有弱点，下面的小图就是它怕的攻击') },
+    { at: '.gd-lobby .gd-dish:has(u)', say: () => t('有星星的菜，专打它的弱点') }] },
   { key: 'fair', on: 'delivery', steps: [
     { at: '.gd-fair', say: () => t('新的：战斗力够「建议」的数字，这一关就好打') },
     { at: '.gd-fair > :last-child', say: () => t('订单会停在店门口一直打，这是每一下掉的信誉') }] },

@@ -15,6 +15,7 @@ import { DECOR_NAMES } from '../art/front/names.js';
 import { VERSION_NAMES } from '../game/growth.js';
 import { t } from '../lang/lang.js';
 import { LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN } from '../upcoming.js';
+import { decorPic } from './decorpic.js';
 
 const STAR_FIRST_MS = 550, STAR_EVERY_MS = 420, COINS_AT_MS = 350, XP_AT_MS = 1500, XP_FULL_MS = 700;
 
@@ -86,7 +87,7 @@ export function createBill(ctx, of) {
   }
   /** A page of 阿嬷's recipe book (game/grandma.js). */
   const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
-  const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
+  const decorTile = (decor) => decor && tile([decorPic(decor.id, decor.to), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
   const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, ticked(), MORE_SHOWN ? t`完成 ${gained.tasks.length} 个任务` : t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
 
   /* ------------------------------------------------- one thing that helps */
