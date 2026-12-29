@@ -1,7 +1,7 @@
 // 新手礼 (game/starter.js): a window with the eighteen presents of the first hours. On top the next one, with its
 // countdown or the button that takes it; below it all of them in three groups, by how long each has to be waited for.
 import { h, glyph } from './dom.js';
-import { page, win, btn, pic } from './neat.js';
+import { page, win, btn, pic, tickMark } from './neat.js';
 import { clay, clockText, everySecond } from './lifeparts.js';
 import { sweepIcon } from './lifeicons.js';
 import { rewardParts } from './dailysheet.js';
@@ -69,7 +69,7 @@ export function createStarter({ data, icons, plus, on, getSave, closeSheet, toas
     const cell = (present) => {
       const at = i++, inside = parts(present), taken = at < state.taken, now = at === state.taken;
       return h(now && state.ready ? 'button' : 'div', { class: 'ne-one' + (taken ? ' is-taken' : now ? ' is-now' : '') + (at === PRESENTS.length - 1 ? ' is-last' : '') + (inside.length > 1 ? ' is-two' : ''), 'aria-label': inWords(present), ...(now && state.ready ? { type: 'button', onclick: take } : {}) },
-        h('span', { class: 'ne-pics' }, inside.map(([icon]) => h('i', null, icon))), h('b', null, inside.map(([, much]) => much).filter(Boolean).join(' + ')), taken && h('u', null, glyph('check')));
+        h('span', { class: 'ne-pics' }, inside.map(([icon]) => h('i', null, icon))), h('b', null, inside.map(([, much]) => much).filter(Boolean).join(' + ')), taken && tickMark());
     };
     const [[icon]] = parts(next);
     put([], null, win(t('新手礼'), closeSheet, [

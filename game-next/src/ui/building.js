@@ -3,7 +3,7 @@
 // inside. The only page for all of this; one of the five places at the foot (dock.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
-import { page, top, pill, btn, win, cost, chips, progress, pic, then, raise, raised, price, pulse, sparks } from './neat.js';
+import { page, top, pill, btn, win, cost, chips, progress, pic, then, raise, raised, price, pulse, sparks, ticked } from './neat.js';
 import { clay, big, longTime, everySecond } from './lifeparts.js';
 import { stockIcon } from './lifeicons.js';
 import { gotWindow, cheerFor } from './got.js';
@@ -102,21 +102,23 @@ export function createBuilding(ctx) {
 
   function tillRow() {
     const sum = h('b'), when = h('span'), fill = progress(0, 1, 'is-thin'), take = btn(every() ? t('全部收') : t('收钱'), { kind: 'red', go: () => collect(take) });
+    const line = LOOK_SHOWN ? h('li', { class: 'nb-till' }, h('span', { class: 'nt-pic' }, pic('cash', null), h('i', { class: 'nb-till__out', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => h('u', { style: { '--i': String(i) } }, clay('coin'))))), h('div', { class: 'nt-text' }, sum, fill), take) : row('cash', [sum, fill, when], take);
     tick = () => {
       const shop = shopOf(at), holds = business.shopState(getSave(), at, on.now() + (shop.fullIn + 1) * 1000).till;     // what will be in it once it is full
-      sum.replaceChildren(t('钱箱') + ' ' + big(shop.till), h('small', null, `/ ${big(holds)}`));
+      sum.replaceChildren(...(LOOK_SHOWN ? [big(shop.till)] : [t('钱箱') + ' ' + big(shop.till), h('small', null, `/ ${big(holds)}`)]));
       fill.firstElementChild.style.width = `${(1 - shop.fullIn / (shop.hours * 3600)) * 100}%`;
-      when.textContent = shop.full ? t('装不下了，快收！') : t`${longTime(shop.fullIn)}后装满`;
+      line.classList.toggle('is-full', shop.full);       // it swells and the coins come out (play.css): nobody has to be told
+      if (!LOOK_SHOWN) when.textContent = shop.full ? t('装不下了，快收！') : t`${longTime(shop.fullIn)}后装满`;
       take.disabled = every() ? stageIds.every((id) => !(shopOf(id)?.till > 0)) : shop.till <= 0;
     };
     tick();
-    return row('cash', [sum, fill, when], take);
+    return line;
   }
 
   // The regular levels: coins, and the 头家 and the staff it takes; more income.
   function growRow(shop) {
     const { next } = shop;
-    if (!next) return row('e_roof', [h('b', null, t`升级 ${shop.level} 级`), h('span', null, t('每小时 '), h('b', null, big(shop.hour)))], h('span', { class: 'nt-tag is-green' }, glyph('check'), t('满级')));
+    if (!next) return row('e_roof', [h('b', null, t`升级 ${shop.level} 级`), h('span', null, t('每小时 '), h('b', null, big(shop.hour)))], h('span', { class: 'nt-tag is-green' }, ticked(), t('满级')));
     const act = !next.ready ? btn(t`头家 ${next.hero} 级`, { off: 'soft', go: () => { sfx('tap'); toast(t`头家 ${next.hero} 级才能升`); } })
       : !next.staff.ok ? btn(t`要 ${next.staff.need} 位员工`, { go: () => ctx.turnTo('staff', { post: at }) })
         : price(next.cost, getSave().coins, improve, t('升级'));
@@ -141,7 +143,7 @@ export function createBuilding(ctx) {
       h('div', { class: 'nb-fit__top' }, h('span', { class: 'nt-pic' }, pic('m_brick', null)),
         h('div', { class: 'nt-text' }, LOOK_SHOWN ? [raise(t('装修'), fit.level, fit.level + 1), raise(t('收入'), percent(fit.share), percent(fit.after))] : [h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))]),
         !fit.full ? put_('red') : hammers && hammers.have < hammers.need ? btn(t('完成装修'), { off: 'soft', go: finish }) : price(fit.coins, getSave().coins, finish, t('完成装修'))),
-      h('ol', { class: 'nb-steps' }, fitout.FIT_STEPS.map((name, i) => h('li', { class: i < fit.step ? 'is-done' : i === fit.step ? 'is-now' : '' }, h('i', null, i < fit.step ? glyph('check') : String(i + 1)), name))),
+      h('ol', { class: 'nb-steps' }, fitout.FIT_STEPS.map((name, i) => h('li', { class: i < fit.step ? 'is-done' : i === fit.step ? 'is-now' : '' }, h('i', null, i < fit.step && !LOOK_SHOWN ? glyph('check') : String(i + 1)), name))),
       h('div', { class: 'nb-mats' + (fit.full && fit.puts > 0 ? ' is-tight' : '') + (early ? ' is-ahead' : '') }, (early ? early.needs : fit.needs).map(({ id, need, in: has }) => h('span', { class: has >= need ? 'is-full' : '', 'data-mat': id, 'aria-label': t`${plus.staff.MATERIALS[id].name}：要 ${need}，放了 ${has}` }, pic(stockIcon(id), null), h('b', null, fit.full && fit.puts > 0 && !early ? `${need}` : `${has}/${need}`))),
         hammers && h('span', { class: 'nb-hammer' + (hammers.have >= hammers.need ? ' is-full' : ''), 'aria-label': t`金锤子：要 ${hammers.need}，有 ${hammers.have}` }, pic(stockIcon('hammer'), null), h('b', null, `${Math.min(hammers.have, hammers.need)}/${hammers.need}`)), fit.full && fit.puts > 0 && put_('')));
   }

@@ -30,6 +30,10 @@ export function top(title, { back = null, about = null, right = [], left = null 
 }
 export const info = (title, about) => h('button', { class: 'nt-info tk-on', type: 'button', 'aria-label': t`${title}：说明`, onclick: (event) => explain(event.currentTarget.closest('.nt'), title, about()) }, '!');
 
+/** The tick of before. In the look of a game nothing is ticked: what is chosen stands out, what was taken leaves an empty place. */
+export const ticked = () => (LOOK_SHOWN ? null : glyph('check'));
+export const tickMark = (attrs = null) => (LOOK_SHOWN ? null : h('u', attrs, glyph('check')));
+
 /** A small button. kind: '' (white) | 'gold' (costs or brings coins) | 'red' (go). */
 export function btn(label, { kind = '', icon = null, go, off = false, dot = null, cls = '', name = null } = {}) {
   return h('button', { class: `nt-btn tk-on ${kind && 'is-' + kind} ${cls}` + (off === 'soft' ? ' is-off' : ''), type: 'button', disabled: off === true, onclick: go, 'aria-label': name },
@@ -47,6 +51,8 @@ export const seg = (tabs, now, turn) => h('nav', { class: 'nt-seg' }, tabs.map((
 export const chips = (list, now, turn) => h('nav', { class: 'nt-chips' }, list.map(({ id, name, shut }) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (shut ? ' is-shut' : ''), type: 'button', 'aria-pressed': String(id === now), onclick: () => (shut ? shut() : id !== now && turn(id)) }, shut && glyph('lock'), name)));
 
 export const heading = (text, ...right) => h('div', { class: 'nt-hd' }, h('h2', null, text), h('i', { class: 'nt-gap' }), right);
+/** A heading inside a window or a page: the same small heading everywhere (RULES.md); the live look keeps its plain one. */
+export const sub = (text, ...right) => (LOOK_SHOWN ? heading(text, ...right) : h('h3', { class: 'ns-where' }, text, right));
 export const progress = (part, whole, cls = '') => h('div', { class: 'nt-bar ' + cls }, h('i', { style: { width: `${Math.min(100, Math.max(0, (part / whole) * 100))}%` } }));
 export const pips = (have, of) => h('span', { class: 'nt-pips', 'aria-label': `${have}/${of}` }, Array.from({ length: of }, (_, i) => h('i', { class: i < have ? 'is-on' : '' })));
 /** A value in two parts: digits stand under digits, a % (or another sign) stands behind them and takes no part in the lining up. */

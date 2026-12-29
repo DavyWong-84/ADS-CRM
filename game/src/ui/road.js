@@ -32,7 +32,7 @@ export function createRoad(ctx, of) {
 
   const rowOf = (stageId) => [...decorSlots(data, stageId).map((slot) => ({ slot, decor: true })), ...chestSlots(data, stageId).map((slot) => ({ slot }))];
   const bossAt = (stageId) => new Set(bossLevels(stageId).map(([number]) => number));
-  const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(400 - Math.round(p * 10) + z); return node; };
+  const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(4000 - Math.round(p * 10) + z); return node; };
   const start = (level) => { if (walking()) return; clearTimeout(timer); show('intro', { level }); };
 
   /** The level the 头家 needs for a stop of an open venue whose turn has come; 0 when it is not that. */

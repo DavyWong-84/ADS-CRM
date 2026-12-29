@@ -18,6 +18,7 @@ import { createHud, hudScale } from './hud.js';
 import { createMenus } from './menus.js';
 import { createCoach } from './coach.js';
 import { createDock } from './dock.js';
+import { createTouch } from './touch.js';
 import { stageOfLevel } from './venues.js';
 import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
@@ -131,7 +132,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   let toastTimer = 0;
   let toastAt = -1e9;
 
-  const sfx = (name) => { if (audio) audio.play(name); };
+  const sfx = (name, how) => { if (audio) audio.play(name, how ?? undefined); };
 
   // Hidden until the stylesheet is in, so nothing is ever seen (or measured) unstyled.
   root.classList.add('tk-root');
@@ -241,7 +242,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   coach.el.after(showMe.el);
 
   // One place for the button click sound instead of a call in every handler.
-  root.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
+  // Four tones of the same sound: deep for the one red key, light for a place in a row, lower for the way back.
+  const tone = (el) => (!LOOK_SHOWN ? null : { rate: el.matches('.nt-main') ? .86 : el.matches('.nt-back') ? .78 : el.closest('.nt-nav, .nt-seg, .nt-chips, .nf-tabs, .mo-feet') ? 1.22 : 1 });
+  root.addEventListener('click', (e) => { const el = e.target.closest('button'); if (el) sfx('click', tone(el)); });
+  if (LOOK_SHOWN) createTouch({ root, sfx, knock: (pattern) => on.knock?.(pattern), quiet: () => base?.name === 'hud' });
   // A double tap is one tap: when the first one has changed what lies under the finger, the second does not
   // press the big button that is there now (the next step to buy, a window that opens again).
   let lastTap = { at: -1e9, x: 0, y: 0, on: null };
@@ -329,7 +333,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // A second tap of a hasty finger must not land on whatever has just appeared under it.
   let tapTimer = 0;
   let heldUntil = 0;
-  function holdTaps(ms = 300) {
+  function holdTaps(ms = LOOK_SHOWN ? 170 : 300) {
     const until = performance.now() + ms;
     if (until <= heldUntil) return;            // a longer hold is running
     heldUntil = until;
@@ -395,7 +399,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
         el.hidden = name !== screen;
       }
       // the bill comes up under a hand that was cooking a moment ago: its buttons wait until it has been seen
-      holdTaps(screen === 'result' ? BILL_HOLD_MS : 300);
+      holdTaps(screen === 'result' ? BILL_HOLD_MS : LOOK_SHOWN ? 170 : 300);
       if (screen === 'reward') toastBox.replaceChildren();     // a tip left over from the bill: this moment is about the shop
       if (screen === 'hud') {
         hud.start(params.stage ?? stageOfLevel(data, params.level.id).stage, params.level, params.powers ?? null, params.sheets ?? [], !!params.flat);

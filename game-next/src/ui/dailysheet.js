@@ -3,7 +3,7 @@
 // { el, render(params) }, redrawn by the shell (ui.js) after every change of the save.
 import { LOOK_SHOWN } from '../upcoming.js';
 import { h, glyph, shake } from './dom.js';
-import { page, top, pill, gemPill, btn, main, win, heading, progress, pic, sparks } from './neat.js';
+import { page, top, pill, gemPill, btn, main, win, heading, progress, pic, sparks, tickMark } from './neat.js';
 import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon } from './lifeicons.js';
 import { big, clay, everySecond, clockText, longTime } from './lifeparts.js';
@@ -68,7 +68,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
     return h('ol', { class: 'nt-card ny-days' }, GIFTS.map((gift, i) => {
       const reward = rules.rewardOf(save, data, gift), { icon, much, besides } = onTile(reward), now = i === day && ready;
       return h('li', { class: i < taken ? 'is-taken' : now ? 'is-now' : '' }, h(now ? 'button' : 'div', { ...(now ? { type: 'button', class: 'tk-on', onclick: () => take([() => on.claimGift()]) } : {}), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(reward)}` },
-        h('span', null, now ? t('今天') : String(i + 1)), h('i', null, icon), h('b', null, much), besides, i < taken && h('u', null, glyph('check'))));
+        h('span', null, now ? t('今天') : String(i + 1)), h('i', null, icon), h('b', null, much), besides, i < taken && tickMark()));
     }));
   }
   // a chest over the bar, at its place
@@ -78,7 +78,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
       if (ready) { take([open]); return; }
       sfx('tap');
       if (!taken) { shake(box); toast(`${inWords(reward)} · ${t`还差 ${at - points} 分`}`); }
-    } }, h('i', null, icon, taken && h('u', null, glyph('check'))), !taken && besides, h('span', null, String(at)), !taken && h('b', null, much));
+    } }, h('i', null, icon, taken && tickMark()), !taken && besides, h('span', null, String(at)), !taken && h('b', null, much));
     return box;
   }
   function points(state) {
@@ -95,7 +95,7 @@ export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, 
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0]));       // both are rules of the first venue
   function task({ id, text, have, goal, done, open }) {
     if (!open) return h('div', { class: 'nt-card ny-task is-shut' }, h('b', null, text), h('small', null, glyph('lock'), t`第 ${opensAfter(id)} 关过了就开`));
-    if (done) return h('div', { class: 'nt-card ny-task is-done' }, h('b', null, text), h('u', { role: 'img', 'aria-label': t('做好了') }, glyph('check')));
+    if (done) return h('div', { class: 'nt-card ny-task is-done' }, h('b', null, text), tickMark({ role: 'img', 'aria-label': t('做好了') }));
     return h('button', { class: 'nt-card ny-task tk-on', type: 'button', onclick: () => { sfx('tap'); (PLACES[id] ?? (() => on.toMap()))(); } }, h('b', null, text), h('span', null, progress(have, goal, 'is-green is-thin'), h('small', null, `${big(have)}/${big(goal)}`)));
   }
   const about = () => [h('p', null, t('签到漏了一天没关系，明天接着拿。')), h('p', null, t`做好一件任务有 ${rules.TASK_POINTS} 分，分数够了就能开上面的宝箱。每天的分数加起来，就是本周的分数。`), h('p', null, t('任务每天半夜换新，本周的宝箱星期一换新。'))];

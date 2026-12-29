@@ -6,6 +6,9 @@ import { dishIcon, plainDish } from './dishes.js';
 import { page as newPage, goBack, top, btn, main, heading, progress, face, letter, plus as empty, win, pic, info, seg } from './neat.js';
 import { clay, big, facePicture } from './lifeparts.js';
 import { attrIcon, stockIcon, chestIcon } from './lifeicons.js';
+import { moreIcon } from './skillicons.js';
+import { wayIcon, statIcon, kindIcon, shopIcon } from './feats.js';
+import { radar } from './radar.js';
 import { countUp } from './bill.js';
 import { createGuardView, loadGuardArt, paintBoss, paintFoe, paintPlace } from './guardview.js';
 import { ATTRS, ATTR_ORDER } from '../game/hero.js';
@@ -26,12 +29,18 @@ const secs = (n) => t`${Math.round(n * 100) / 100} 秒`;
 export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show, getSave, getSettings, setSetting, plus, holdTaps = () => {} }) {
   const { guard: rules, guardData: tables } = plus, { GUARD, TRAITS, KINDS, OPENS, FOOD, FEATS, ROLES, EVOLVES, SKILLS, SKILL_KINDS, stepOf, CHANGES, RARE, SHOP, FEES, EVENTS, ULTS, SPRINT, TOGETHER, CRIT, FORCE } = tables, { GRADES } = plus.staff;
   const { el, put } = newPage('gd');
-  const nameOf = (one) => (one.temp ? t('临时工') : plus.staff.staffName(one));
+  const nameOf = (one) => (one.temp ? t('临时工') : (LOOK_SHOWN && plus.staff.legendOf(one)?.title) || plus.staff.staffName(one));
   const dishPic = (id) => (id === 'roti' ? stock('dish') : dishIcon(data, icons, plainDish(id)));
   const roleTag = (id) => h('em', { class: 'gd-role', style: { '--c': ROLES[FOOD[id].role].hex } }, FOOD[id].way ?? ROLES[FOOD[id].role].name);
   /** Under the name of a dish: how far it reaches and how often it strikes. */
   const reach = (id) => h('small', { class: 'gd-far' }, tables.attacks(id) && h('i', null, t('射程'), h('b', null, t`${tables.metres(FOOD[id].far)} 米`)), tables.attacks(id) ? h('i', null, t('攻速'), h('b', null, t`${FOOD[id].every} 秒/次`)) : h('i', { class: 'is-aid' }, h('b', null, t`${FOOD[id].every} 秒/次`)));
   const featTag = (id) => h('em', { class: 'gd-role is-feat', style: { '--c': FEATS[FOOD[id].feat].hex } }, FEATS[FOOD[id].feat].name);
+  /** The way of a dish or of a 员工技能 as a picture (feats.js); in words only behind the 「！」. */
+  const wayPic = (id) => h('i', { class: 'gd-way', role: 'img', 'aria-label': FOOD[id].way ?? ROLES[FOOD[id].role].name }, wayIcon(FOOD[id]));
+  const kindPic = (id) => h('i', { class: 'gd-way', role: 'img', 'aria-label': SKILLS[id].kind }, kindIcon(SKILLS[id].kind));
+  const told = (picture, name, ...lines) => h('p', { class: 'gd-told' }, h('i', null, picture), h('span', null, h('b', null, name), lines.filter(Boolean).map((one) => h('span', null, one))));
+  /** A sentence that is said once and never again: afterwards the picture and the name are enough. */
+  const once = (key, text) => (on.firstTime('g:' + key) ? text : '');
   const chief = (who) => h('img', { class: 'gd-chief__face', src: facePicture(who ?? 'chen'), alt: '', draggable: 'false' });
   const number = (n) => Math.round(n).toLocaleString('en-US');
   const share = (n) => `${Math.round(n * 100)}%`;
@@ -107,19 +116,19 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   const placesOf = (save, n) => { const menu = rules.menuOf(save, data, n), list = (attack) => menu.filter((id) => id !== tables.BASE && tables.attacks(id) === attack); return [...Array.from({ length: GUARD.attack }, (_, i) => list(true)[i] ?? null), ...Array.from({ length: GUARD.aid }, (_, i) => list(false)[i] ?? null)]; };
   function dishRow(save, n) {
     const trait = tables.traitAt(n), master = rules.takenSkills(save, n).find(({ sign }) => sign);
-    return h('div', { class: 'gd-menu' }, placesOf(save, n).map((id, i) => (id ? h('button', { class: 'gd-dish tk-on' + (tables.attacks(id) ? '' : ' is-aid') + colourOf_(id), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { looked = null; window_('dish', { at: i }); } }, h('i', { class: 'gd-dish__pic' }, dishPic(id), lvTag(id)), roleTag(id), h('b', null, FOOD[id].name), reach(id), master?.sign === id && h('em', { class: 'gd-sign' }, t('拿手')), FOOD[id].good?.includes(trait) && h('u', { role: 'img', 'aria-label': t('适合这一关') }, glyph('check')))
+    return h('div', { class: 'gd-menu' }, placesOf(save, n).map((id, i) => (id ? h('button', { class: 'gd-dish tk-on' + (tables.attacks(id) ? '' : ' is-aid') + colourOf_(id), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { looked = null; window_('dish', { at: i }); } }, h('i', { class: 'gd-dish__pic' }, dishPic(id), lvTag(id)), LOOK_SHOWN ? wayPic(id) : roleTag(id), h('b', null, FOOD[id].name), !LOOK_SHOWN && reach(id), master?.sign === id && h('em', { class: 'gd-sign' }, t('拿手')), FOOD[id].good?.includes(trait) && h('u', { role: 'img', 'aria-label': t('适合这一关') }, LOOK_SHOWN ? moreIcon('star') : glyph('check')))
       : h('span', { class: 'gd-dish is-none' }, h('i', { class: 'gd-dish__pic' }, glyph('lock')), h('b', null, i < GUARD.attack ? t('还没学会') : t('辅助菜'))))));
   }
   function skillRow(save, n) {
     const taken = rules.takenSkills(save, n), more = rules.skillsOf(save).length > 0;
-    return h('div', { class: 'gd-skills' }, GUARD.slots.map((at, i) => (i >= rules.takesNow(save) ? null : taken[i] ?? 0)).map((one, i) => (one === null ? h('span', { class: 'nt-card is-shut' }, h('i', null, glyph('lock')), h('small', null, t`打赢第 ${GUARD.slots[i]} 关`)) : h('button', { class: 'nt-card tk-on', type: 'button', disabled: !more, onclick: () => window_('skills') }, one ? [face(one.one, { size: 36 }), h('span', null, h('b', null, SKILLS[one.id].name), h('small', { style: { color: SKILL_KINDS[SKILLS[one.id].kind] } }, SKILLS[one.id].kind === 'boss' ? t('打 boss') : SKILLS[one.id].kind))] : [empty(36), h('small', null, t('员工技能'))]))));
+    return h('div', { class: 'gd-skills' }, GUARD.slots.map((at, i) => (i >= rules.takesNow(save) ? null : taken[i] ?? 0)).map((one, i) => (one === null ? h('span', { class: 'nt-card is-shut' }, h('i', null, glyph('lock')), h('small', null, t`打赢第 ${GUARD.slots[i]} 关`)) : h('button', { class: 'nt-card tk-on', type: 'button', disabled: !more, onclick: () => window_('skills') }, one ? [face(one.one, { size: 36 }), LOOK_SHOWN && kindPic(one.id), h('span', null, h('b', null, SKILLS[one.id].name), !LOOK_SHOWN && h('small', { style: { color: SKILL_KINDS[SKILLS[one.id].kind] } }, SKILLS[one.id].kind === 'boss' ? t('打 boss') : SKILLS[one.id].kind))] : [empty(36), h('small', null, t('员工技能'))]))));
   }
   /** At the side of the picture: who is on duty, what the platform takes. */
   const sides = (team) => h('div', { class: 'gd-sides' }, [['team', clay('staff'), t`员工 ${team.list.filter((one) => one && !one.temp).length}/${team.places}`, team.list.some((one) => one && !one.temp && rules.freePoints(one) > 0)], ['fees', clay('coin'), t('平台收费'), false]].map(([what, icon, name, dot]) => h('button', { class: 'nh-side__one tk-on', type: 'button', onclick: () => window_(what) }, h('i', null, icon), h('span', null, name), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有点数可以加') }))));
   /** Three chests over the key: each star brings one, the first time. */
   function chests(save, n) {
     const stars = rules.starsAt(save, n), all = [[t('守住'), clay('coin'), '×2'], [t('剩一半'), giftIcon(tables.FIRST.two.what), tables.FIRST.two.count], [t('全满'), clay('gem'), tables.FIRST.three.gems]];
-    return h('div', { class: 'gd-three' }, all.map(([name, icon, count], i) => h('div', { class: stars > i ? 'is-open' : '' }, h('i', { class: 'gd-three__chest' }, chestIcon(stars > i ? 'open' : 'shut')), h('span', { class: 'gd-three__stars', role: 'img', 'aria-label': t`${i + 1} 颗星` }, [0, 1, 2].slice(0, i + 1).map(() => h('i', { class: 'is-on' }))), stars > i ? h('i', { class: 'gd-three__done' }, glyph('check')) : h('i', { class: 'gd-three__gift' }, icon, h('b', null, String(count))), h('b', { class: 'gd-three__name' }, name))));
+    return h('div', { class: 'gd-three' }, all.map(([name, icon, count], i) => h('div', { class: stars > i ? 'is-open' : '' }, h('i', { class: 'gd-three__chest' }, chestIcon(stars > i ? 'open' : 'shut')), h('span', { class: 'gd-three__stars', role: 'img', 'aria-label': t`${i + 1} 颗星` }, [0, 1, 2].slice(0, i + 1).map(() => h('i', { class: 'is-on' }))), stars > i ? null : h('i', { class: 'gd-three__gift' }, icon, h('b', null, String(count))), h('b', { class: 'gd-three__name' }, name))));
   }
   function lobby() {
     const save = getSave(), state = rules.guardOpen(save, data);
@@ -145,7 +154,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
       top(GUARD.name, { back: closeSheet, about: () => about().map((line) => h('p', null, line)) }),
       h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-scene is-shut' }, place()),
         h('div', { class: 'gd-need' }, h('b', null, have < need ? t`还差 ${need - have} 道能攻击的菜` : t`打完 ${levelNumber(data, 'hawker', 9)} 就开张`), h('small', null, t`学会 ${need} 道就能开店`),
-          h('div', { class: 'gd-menu' }, [...first.map((id) => [id, true]), ...next.map((id) => [id, false])].map(([id, known]) => h('span', { class: 'gd-dish' + (known ? '' : ' is-far') }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), roleTag(id), h('b', null, FOOD[id].name), h('small', null, known ? t('学会了') : whereOf(id))))))),
+          h('div', { class: 'gd-menu' }, [...first.map((id) => [id, true]), ...next.map((id) => [id, false])].map(([id, known]) => h('span', { class: 'gd-dish' + (known ? '' : ' is-far') }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), LOOK_SHOWN ? wayPic(id) : roleTag(id), h('b', null, FOOD[id].name), h('small', null, known ? t('学会了') : whereOf(id))))))),
       h('div', { class: 'nt-foot' }, main(t('去闯关'), () => { closeSheet(); on.toMap(); })),
     ]);
   }
@@ -170,6 +179,21 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     ];
     return h('div', { class: 'gd-chart' }, lines.map(([name, share, value]) => h('div', { class: value === undefined ? 'is-rate' : '' }, h('span', null, name), h('i', null, h('i', { style: { width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` } })), value !== undefined && h('b', null, String(value)))));
   }
+  /** The same six as a figure with six corners: the numbers of the first three stand at their corners. */
+  function web(id) {
+    const d = FOOD[id], rate = tables.RATES[id] ?? [0, 0, 0], at = (key, name, value, text = null) => ({ id: key, icon: moreIcon(key), name, value, text });
+    return radar([at('hit', t('攻击'), (d.role === 'burn' ? d.burn * d.most : d.hit) / 180, grown(id, d.role === 'burn' ? d.burn : d.hit)), at('fast', t('攻速'), 2 / d.every, d.every), at('far', t('射程'), d.far / 16, tables.metres(d.far)), at('slow', t('控制'), rate[2] / 5), at('many', t('打一群'), rate[1] / 5), at('one', t('打一只'), rate[0] / 5)],
+      { full: 1, bend: 0.8, key: 'dish' });
+  }
+  /** What is behind the 「！」 of a dish. */
+  const aboutIt = (id) => { const d = FOOD[id], aid = !tables.attacks(id), ways = Object.values(CHANGES[id] ?? {}); return [told(dishPic(id), d.name, d.does), aid ? h('p', null, t`上场后，每 ${d.every} 秒帮一次全店`) : [told(wayIcon(d), FEATS[d.feat].name, FEATS[d.feat].text), h('ul', { class: 'gd-list6' }, [[t('攻速'), t`${d.every} 秒/次`], [t('射程'), t`${tables.metres(d.far)} 米`], ...facts(id)].map(([name, value]) => h('li', null, h('span', null, name), h('b', null, String(value))))), EVOLVES[id].map((_, i) => h('p', null, h('b', null, tables.evolvedName(id, i)), ' · ', ways[i]?.name ?? t('攻击')))]]; };
+  /** One dish in pictures: what it is, how it attacks, what it is strong in. */
+  function seen(now, n, below = null) {
+    const d = FOOD[now], aid = !tables.attacks(now);
+    return h('div', { class: 'gd-seen' + (below ? ' has-shelf' : '') },
+      h('header', null, h('i', { class: 'gd-seen__pic' + colourOf_(now) }, dishPic(now), lvTag(now)), h('div', null, h('b', null, d.name, d.good?.includes(tables.traitAt(n)) && h('u', { role: 'img', 'aria-label': t('适合这一关') }, moreIcon('star')), info(d.name, () => aboutIt(now))), h('span', null, h('i', null, wayIcon(d)), h('em', null, aid ? { fast: t('加快'), money: t('多赚'), heal: t('补信誉') }[d.aid] : d.way ?? ROLES[d.role].name))),),
+      below ?? (aid ? h('div', { class: 'gd-seen__aid' }, h('i', null, wayIcon(d)), h('b', null, `+${percent(d.by)}`), h('span', null, h('i', null, statIcon('every')), t`${d.every} 秒`)) : web(now)));
+  }
   /** All about one dish. Every part has its own height, whatever dish it is: nothing moves when another one is looked at. */
   function aboutDish(now, n, below = null) {
     const d = FOOD[now], aid = !tables.attacks(now), ways = Object.values(CHANGES[now] ?? {});
@@ -183,23 +207,25 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   }
   const WINDOWS = {
     // which special orders come in this stage
-    foes: (save, n) => win(t('这一关的单'), () => window_(null), [h('div', { class: 'gd-foes' }, [...foesHere(n), ...(tables.elitesAt(n) ? tables.eliteKinds(n) : [])].map((id) => h('div', { class: 'nt-card' }, foePic(id), h('b', null, KINDS[id].name, OPENS[id] === n && h('u', null, t('新'))), h('small', null, KINDS[id].text))))], { wide: 340 }),
+    foes: (save, n) => { const all = [...foesHere(n), ...(tables.elitesAt(n) ? tables.eliteKinds(n) : [])]; return win(t('这一关的单'), () => window_(null), [h('div', { class: 'gd-foes' }, all.map((id) => h('div', { class: 'nt-card' }, foePic(id), h('b', null, KINDS[id].name, OPENS[id] === n && h('u', null, t('新'))), !LOOK_SHOWN && h('small', null, KINDS[id].text))))], { wide: 340, about: LOOK_SHOWN && (() => all.map((id) => told(foePic(id), KINDS[id].name, KINDS[id].text))) }); },
     /** The dishes that come along: above and in the middle what the one in question does, at the foot the places; 「+」 on a place opens all there are. */
     dish(save, n) {
       const places = placesOf(save, n), { at, pick } = open, here = places[at], aid = at >= GUARD.attack, known = rules.larder(save, data)[aid ? 'aid' : 'attack'], all = tables.FOOD_IDS.filter((id) => id !== tables.BASE && tables.attacks(id) !== aid), now = (pick && looked) || here, can = known.includes(now);
       const turn = (i, to) => { sfx('tap'); looked = null; window_('dish', { at: i, pick: to }); };
-      const shelf = pick && h('div', { class: 'gd-shelf gd-spec__more' }, all.map((id) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (known.includes(id) ? '' : ' is-far'), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { sfx('tap'); looked = id; redo(); } }, dishPic(id), places.includes(id) && h('u', null, glyph('check')))));
+      const shelf = pick && h('div', { class: 'gd-shelf gd-spec__more' }, all.map((id) => h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (known.includes(id) ? '' : ' is-far'), type: 'button', 'aria-label': FOOD[id].name, onclick: () => { sfx('tap'); looked = id; redo(); } }, LOOK_SHOWN ? [h('i', null, dishPic(id)), wayPic(id)] : dishPic(id), !LOOK_SHOWN && places.includes(id) && h('u', null, glyph('check')))));
       return win(t('准备上场的菜'), () => window_(null), [
-        aboutDish(now, n, shelf || null),
+        LOOK_SHOWN ? seen(now, n, shelf || null) : aboutDish(now, n, shelf || null),
         h('div', { class: 'gd-places' }, places.map((id, i) => h('div', { class: (i === at ? 'is-on' : '') + (i >= GUARD.attack ? ' is-aid' : '') + (id ? '' : ' is-none') },
           h('button', { class: 'tk-on', type: 'button', disabled: !id, 'aria-label': id ? FOOD[id].name : t('还没学会'), onclick: () => turn(i, false) }, h('i', null, id ? dishPic(id) : glyph('lock')), h('b', null, id ? FOOD[id].name : i < GUARD.attack ? t('还没学会') : t('辅助菜'))),
           id && h('button', { class: 'gd-places__add tk-on' + (i === at && pick ? ' is-on' : ''), type: 'button', 'aria-label': t('换一道菜'), onclick: () => turn(i, !(i === at && pick)) }, '+')))),
       ], { low: true, foot: pick ? main(can ? (now === here ? t('就用这道') : t('换上')) : t`在「${whereOf(now)}」学会`, () => { if (now !== here) act(on.guardDish(now, here, n)); looked = null; window_('dish', { at, pick: false }); }, { off: !can }) : main(t('好了'), () => window_(null)), cls: 'gd-window is-dish' });
     },
     /** 飞饼, the attack of the 头家 himself. */
-    chief: (save, n) => win(t('头家的飞饼'), () => window_(null), [aboutDish(tables.BASE, n)], { low: true, foot: main(t('好了'), () => window_(null)), cls: 'gd-window is-dish is-chief' }),
+    chief: (save, n) => win(t('头家的飞饼'), () => window_(null), [LOOK_SHOWN ? seen(tables.BASE, n) : aboutDish(tables.BASE, n)], { low: true, foot: main(t('好了'), () => window_(null)), cls: 'gd-window is-dish is-chief' }),
     skills(save, n) {
       const taken = rules.takenSkills(save, n).map(({ id }) => id), all = rules.skillsOf(save).sort((a, b) => taken.includes(b.id) - taken.includes(a.id) || b.grade - a.grade);
+      if (LOOK_SHOWN) return win(t`带 ${rules.takesNow(save)} 个员工技能`, () => window_(null), h('div', { class: 'gd-pickskill' }, all.map((who) => { const { id, one, sign } = who; return h('button', { class: 'tk-on' + (taken.includes(id) ? ' is-on' : ''), type: 'button', 'aria-pressed': String(taken.includes(id)), onclick: () => { const res = on.guardSkill(id, n); act(res, res.instead != null ? t`SS 级最多带 1 位，换下「${SKILLS[res.instead].name}」` : null); } }, face(one, { size: 58 }), kindPic(id), sign && h('i', { class: 'gd-pickskill__dish' }, dishPic(sign)), h('b', null, SKILLS[id].name)); })),
+        { low: true, cls: 'gd-window', about: () => all.map((who) => told(face(who.one, { size: 40 }), SKILLS[who.id].name, skillText(who), who.sign && `${FOOD[who.sign].name}：${tables.SIGNS[who.id].text}`)), foot: main(t('好了'), () => window_(null)) });
       return win(t`带 ${rules.takesNow(save)} 个员工技能`, () => window_(null), h('div', { class: 'gd-list' }, all.map((who) => { const { id, one, sign } = who; return h('button', { class: 'nt-card tk-on' + (taken.includes(id) ? ' is-on' : ''), type: 'button', onclick: () => { const res = on.guardSkill(id, n); act(res, res.instead != null ? t`SS 级最多带 1 位，换下「${SKILLS[res.instead].name}」` : null); } }, face(one, { size: 38 }), h('span', null, h('b', null, SKILLS[id].name), h('small', null, skillText(who)),
         sign && h('small', { class: 'is-sign' }, h('i', null, dishPic(sign)), tables.SIGNS[id].text)), taken.includes(id) && h('u', null, glyph('check'))); })),
         { low: true, cls: 'gd-window', foot: main(t('好了'), () => window_(null)) });
@@ -209,14 +235,18 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
       return win(t('守店员工'), () => window_(null), [
         h('div', { class: 'gd-powers' }, [[t('攻击力'), number(value('hit'))], [t('防御力'), number(value('guard'))], [t('信誉'), number(value('trust'))], [t('暴击率'), share(value('crit'))], [t('减伤'), share(value('cut'))], [t('卖得贵'), `+${share(value('fee'))}`]].map(([name, value]) => h('div', null, h('b', null, String(value)), h('small', null, name)))),
         h('div', { class: 'gd-team' }, team.list.map((one, i) => h('button', { class: 'tk-on', type: 'button', 'aria-label': one ? nameOf(one) : t('空位'), onclick: () => window_(one && !one.temp ? 'member' : 'pick', { index: i, id: one?.id, tab: null }) }, one && !one.temp ? [face(one, { size: 50 }), h('small', null, t`${rules.levelOf(one).level} 级`), rules.freePoints(one) > 0 && h('i', { class: 'nt-dot' })] : [empty(50), h('small', null, one ? t('临时工') : t('空位'))]))),
-        team.places < GUARD.places[2] && h('p', { class: 'gd-note' }, t`每打赢 5 关多 2 个位子`),
-      ], { low: true, cls: 'gd-window', foot: [btn(t('自动安排'), { cls: 'is-big', go: () => act(on.guardBest(), t('安排好了')) }), main(t('一键加点'), () => act(on.guardTrainAll(), t('点数加好了')), { off: !free })] });
+        !LOOK_SHOWN && team.places < GUARD.places[2] && h('p', { class: 'gd-note' }, t`每打赢 5 关多 2 个位子`),
+      ], { low: true, cls: 'gd-window', about: LOOK_SHOWN && (() => [team.places < GUARD.places[2] && h('p', null, t`每打赢 5 关多 2 个位子`), h('p', null, t('驻店和守店都会长经验，每级 4 点')), ATTR_ORDER.map((id) => told(attrIcon(id), ATTRS[id].name, { strength: t('攻击更高'), agility: t('信誉更高'), craft: t('防御更高'), energy: t('信誉更高'), charm: t('外卖卖得更贵') }[id]))].flat().filter(Boolean)), foot: [btn(t('自动安排'), { cls: 'is-big', go: () => act(on.guardBest(), t('安排好了')) }), main(t('一键加点'), () => act(on.guardTrainAll(), t('点数加好了')), { off: !free })] });
     },
     /** One of them: his level, his five attributes, his skill. */
     member(save) {
       const one = save.staff.list.find(({ id }) => id === open.id);
       if (!one) return null;
       const lv = rules.levelOf(one), attrs = rules.attrsOf(one), free = rules.freePoints(one), cap = tables.RANK.cap[one.grade], skill = SKILLS[one.face];
+      if (LOOK_SHOWN) return win(nameOf(one), () => window_('team'), [
+        h('div', { class: 'gd-who is-short' }, face(one, { size: 62 }), h('div', null, h('p', null, h('b', null, t`${lv.level} 级`)), progress(lv.need ? lv.into : 1, lv.need || 1, 'is-blue'), skill && h('p', { class: 'gd-who__skill' }, h('i', null, kindIcon(skill.kind)), h('b', null, skill.name)))),
+        h('div', { class: 'np-web is-guard' + (free > 0 ? ' is-free' : '') }, radar(ATTR_ORDER.map((id) => ({ id, icon: attrIcon(id), name: ATTRS[id].name, value: attrs[id], text: Math.floor(attrs[id]), add: free > 0 ? attrs[id] + 1 <= cap && (() => { on.guardTrain(one.id, id, 1); sfx('add'); redo(); }) : null })), { full: tables.RANK.cap.at(-1), most: cap, key: 'g' + one.id, addName: (name) => t`${name}加 1 点`, fullWord: t('满') }), free > 0 && h('b', { class: 'np-points', role: 'img', 'aria-label': t`还有 ${free} 点` }, String(free))),
+      ], { low: true, cls: 'gd-window', about: () => [skill && told(kindIcon(skill.kind), skill.name, skillText({ id: one.face, grade: one.grade, more: plus.staff.starPlus(one.up ?? 0, one.grade) })), h('p', null, t('驻店和守店都会长经验，每级 4 点')), lv.need && h('p', null, t`经验 ${lv.into}/${lv.need}`)].filter(Boolean), foot: [btn(t('换人'), { cls: 'is-big', go: () => window_('pick', { index: open.index, id: one.id, tab: null }) }), one.gp?.some((n) => n > 0) && btn(t('重新加点'), { cls: 'is-big', go: () => act(on.guardUntrain(one.id)) }), main(t('好了'), () => window_('team'))] });
       return win(nameOf(one), () => window_('team'), [
         h('div', { class: 'gd-who' }, face(one, { size: 62 }), h('div', null, h('p', null, h('b', null, t`${lv.level} 级`), h('small', null, lv.need ? `${lv.into}/${lv.need}` : t('满级'))), progress(lv.need ? lv.into : 1, lv.need || 1, 'is-blue'), skill && h('p', { class: 'gd-who__skill' }, h('b', null, skill.name), h('small', null, skillText({ id: one.face, grade: one.grade, more: plus.staff.starPlus(one.up ?? 0, one.grade) }))))),
         h('div', { class: 'nt-card gd-attrs' }, ATTR_ORDER.map((id) => h('div', null, h('i', null, attrIcon(id)), h('b', null, ATTRS[id].name), progress(attrs[id], cap), h('span', null, String(Math.floor(attrs[id]))), h('button', { class: 'tk-on', type: 'button', disabled: free < 1 || attrs[id] + 1 > cap, 'aria-label': t`${ATTRS[id].name}加 1 点`, onclick: () => { on.guardTrain(one.id, id, 1); sfx('add'); redo(); } }, '+')))),
@@ -228,11 +258,16 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
       const all = rules.guards(save), grades = [5, 4, 3, 2, 1, 0].filter((g) => all.some(({ grade }) => grade === g)), tab = open.tab ?? grades[0] ?? 0, here = rules.teamOf(save).list.map((one) => one?.id);
       return win(t('谁来守店'), () => window_('team'), [
         grades.length > 1 && seg(grades.map((g) => ({ id: g, name: GRADES[g].letter })), tab, (g) => window_('pick', { ...open, tab: g })),
-        all.length ? h('div', { class: 'gd-people' }, all.filter(({ grade }) => grade === tab).map((one) => h('button', { class: 'tk-on' + (one.id === open.id ? ' is-on' : ''), type: 'button', onclick: () => { if (act(on.guardPlace(open.index, one.id))) window_('team'); else toast(t('同一个人最多两位')); } }, face(one, { size: 46 }), h('b', null, nameOf(one)), h('small', null, t`${rules.levelOf(one).level} 级 · ${rules.powerOf(one)}`), here.includes(one.id) && h('u', null, glyph('check')))))
+        all.length ? h('div', { class: 'gd-people' }, all.filter(({ grade }) => grade === tab).map((one) => h('button', { class: 'tk-on' + (one.id === open.id ? ' is-on' : ''), type: 'button', onclick: () => { if (act(on.guardPlace(open.index, one.id))) window_('team'); else toast(t('同一个人最多两位')); } }, face(one, { size: 46 }), h('b', null, nameOf(one)), h('small', null, LOOK_SHOWN ? String(rules.powerOf(one)) : t`${rules.levelOf(one).level} 级 · ${rules.powerOf(one)}`), here.includes(one.id) && (LOOK_SHOWN ? h('i', { class: 'gd-people__on', role: 'img', 'aria-label': t('在守店') }, clay('delivery')) : h('u', null, glyph('check'))))))
           : h('p', { class: 'nt-none' }, t('还没有员工，去「抽卡」请一位')),
       ], { low: true, cls: 'gd-window' });
     },
     fees(save) {
+      if (LOOK_SHOWN) {
+        const list = rules.feesState(save), show = ({ rm }, value) => (rm ? `RM${value.toFixed(2)}` : percent(value));
+        return win(t('平台收费'), () => window_(null), h('div', { class: 'gd-toll' }, list.map((one) => h('div', null, h('b', null, one.name), h('p', null, h('span', null, show(one, one.now)), one.next && [h('i', { class: 'nt-then' }), h('strong', null, show(one, one.next.value))]), progress(one.next?.have ?? 1, one.next?.goal ?? 1, 'is-thin')))), { low: true, cls: 'gd-window', about: () => [
+          h('ul', { class: 'gd-list6' }, list.filter(({ next }) => next).map(({ name, next }) => h('li', null, h('span', null, name), h('b', null, next.text)))), h('p', null, t`外卖价比店里贵 ${percent(tables.MARKUP - 1)}；另有 ${percent(tables.TAX)} 服务税，照抽成算`)] });
+      }
       return win(t('平台收费'), () => window_(null), [h('div', { class: 'nt-card gd-fees' }, rules.feesState(save).map(({ name, now, rm, next }) => { const show = (value) => (rm ? `RM${value.toFixed(2)}` : percent(value)); return h('div', null, h('p', null, h('b', null, name), h('i', { class: 'nt-gap' }), h('b', null, show(now)), next && [h('i', { class: 'nt-then' }, '›'), h('b', { class: 'nt-up' }, show(next.value))]), next ? h('p', null, progress(next.have, next.goal, 'is-thin'), h('small', null, next.text)) : h('small', null, t('已经最低'))); })),
         h('p', { class: 'gd-note' }, t`外卖价比店里贵 ${percent(tables.MARKUP - 1)}；另有 ${percent(tables.TAX)} 服务税，照抽成算`)], { low: true, cls: 'gd-window' });
     },
@@ -329,30 +364,30 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   const HEARS = {
     send: ({ mode }) => { const name = SOUNDS[mode]; if (name) ring(name, LOUD[name]); },
     done: () => ring('coin', 0.13, 0.17),
-    in: () => { ring('reject', 0.4); if (!getSave().seen.guardDoor) { hint(LOOK_SHOWN ? t('堵门了，快打他！') : t('他停在店门口一直打，快打掉他')); on.firstTime('guardDoor'); setTimeout(() => hint(null), 4200); } }, bite: () => { ring('angry', 0.9); on.knock?.(60); },
-    wave: ({ n, last, form }) => { const fresh = n === 1 && !coin && newHere(fight.n); if (fresh) shout(t`新的单：${KINDS[fresh].name}`, KINDS[fresh].text, 2, true); else if (form) shout(form.name, form.text, 1.5, true); else shout(t`第 ${n} 回合`, last ? t('最后一回合') : n === 1 ? TRAITS[tables.traitAt(fight.n)].tip : '', n === 1 ? 1.6 : 1.1); ring('xp', 0.5); },
-    boss: ({ boss }) => { shout(boss.name, boss.size === 2 ? t('大 boss 来了') : t('小 boss 来了'), 1.5, true); ring('angry', 0.9); bossBars(); },
-    warn: () => { ring('error', 0.8); if (!getSave().seen.guardBreak) hint(t('快点他！打中 3 下就打断')); },
-    break: () => { shout(t('打断！'), t('boss 倒地，多算一倍'), 1.1, true); ring('perfect', 0.9); on.knock?.(40); on.firstTime('guardBreak'); hint(null); },
-    trick: ({ skill, does }) => { shout(skill, does, 1.3, true); ring('angry', 1); on.knock?.(90); hint(null); },
-    felled: ({ boss }) => { shout(t('全部签收！'), boss.name, 1.5, true); ring('win', 0.9); on.knock?.([40, 60, 40]); hint(null); },
-    boom: ({ n }) => { shout(t('爆单！'), t`${n} 连击，全店疯狂出餐`, 1.4, true); ring('fever', 0.9); on.knock?.([30, 40, 30]); },
-    mark: ({ id }) => { shout(t`${GUARD.combo[id]} 连击`, { fast: t('做菜快一成'), slow: t('订单走慢'), twice: t('有时多出一份') }[id], 1); ring('happy', 0.7); },
-    life: () => { shout(SHOP.life.name, t('救回来了！'), 1.4, true); ring('fever', 0.9); },
-    join: ({ id, gift }) => { shout(FOOD[id].name, gift ? t`上场！还带来「${stepOf(id, gift).name}」` : t('上场！'), gift ? 1.6 : 1.1, true); ring('perfect', 0.8); },
-    evolve: ({ name }) => { shout(name, t('加强版'), 1.6, true); ring('perfect', 1); },
-    fused: ({ fusion }) => { shout(fusion.name, t('合体技能！'), 1.7, true); ring('fever', 1); dress(); },
-    ult: ({ name, text }) => { shout(name, text, 1.4, true); ring('fever', 1); on.knock?.([30, 40, 30]); },
+    in: () => { ring('reject', 0.4); if (!LOOK_SHOWN && !getSave().seen.guardDoor) { hint(t('他停在店门口一直打，快打掉他')); on.firstTime('guardDoor'); setTimeout(() => hint(null), 4200); } }, bite: () => { ring('angry', 0.9); on.knock?.(60); },
+    wave: ({ n, last, form }) => { const fresh = n === 1 && !coin && newHere(fight.n); if (LOOK_SHOWN) { if (fresh) shout(KINDS[fresh].name, once('kind-' + fresh, KINDS[fresh].text), 1.8, true); else if (form) shout(form.name, '', 1.4, true); else shout(last ? t('最后一回合') : t`第 ${n} 回合`, '', 1.1); } else if (fresh) shout(t`新的单：${KINDS[fresh].name}`, KINDS[fresh].text, 2, true); else if (form) shout(form.name, form.text, 1.5, true); else shout(t`第 ${n} 回合`, last ? t('最后一回合') : n === 1 ? TRAITS[tables.traitAt(fight.n)].tip : '', n === 1 ? 1.6 : 1.1); ring('xp', 0.5); },
+    boss: ({ boss }) => { shout(boss.name, LOOK_SHOWN ? '' : boss.size === 2 ? t('大 boss 来了') : t('小 boss 来了'), 1.5, true); ring('angry', 0.9); bossBars(); },
+    warn: () => { ring('error', 0.8); if (LOOK_SHOWN ? on.firstTime('g:warn') : !getSave().seen.guardBreak) hint(LOOK_SHOWN ? t('点 boss 3 下，打断他') : t('快点他！打中 3 下就打断')); },
+    break: () => { shout(t('打断！'), LOOK_SHOWN ? '' : t('boss 倒地，多算一倍'), 1.1, true); ring('perfect', 0.9); on.knock?.(40); on.firstTime('guardBreak'); hint(null); },
+    trick: ({ skill, does }) => { shout(skill, LOOK_SHOWN ? '' : does, 1.3, true); ring('angry', 1); on.knock?.(90); hint(null); },
+    felled: ({ boss }) => { shout(t('全部签收！'), LOOK_SHOWN ? '' : boss.name, 1.5, true); ring('win', 0.9); on.knock?.([40, 60, 40]); hint(null); },
+    boom: ({ n }) => { shout(t('爆单！'), LOOK_SHOWN ? '' : t`${n} 连击，全店疯狂出餐`, 1.4, true); ring('fever', 0.9); on.knock?.([30, 40, 30]); },
+    mark: ({ id }) => { shout(t`${GUARD.combo[id]} 连击`, LOOK_SHOWN ? '' : { fast: t('做菜快一成'), slow: t('订单走慢'), twice: t('有时多出一份') }[id], 1); ring('happy', 0.7); },
+    life: () => { shout(SHOP.life.name, LOOK_SHOWN ? '' : t('救回来了！'), 1.4, true); ring('fever', 0.9); },
+    join: ({ id, gift }) => { shout(FOOD[id].name, LOOK_SHOWN ? '' : gift ? t`上场！还带来「${stepOf(id, gift).name}」` : t('上场！'), gift ? 1.6 : 1.1, true); ring('perfect', 0.8); },
+    evolve: ({ name }) => { shout(name, LOOK_SHOWN ? '' : t('加强版'), 1.6, true); ring('perfect', 1); },
+    fused: ({ fusion }) => { shout(fusion.name, LOOK_SHOWN ? once('fuse-' + fusion.id, fusion.text) : t('合体技能！'), 1.7, true); ring('fever', 1); dress(); },
+    ult: ({ name, text }) => { shout(name, LOOK_SHOWN ? once('ult', text) : text, 1.4, true); ring('fever', 1); on.knock?.([30, 40, 30]); },
     skill: ({ who }) => { cutIn(who); ring('happy', 0.7); },
     aid: ({ aid }) => ring(aid === 'heal' ? 'lid' : 'add', 0.5),
-    event: ({ id }) => { shout(EVENTS[id].name, EVENTS[id].text, 1.7, true); ring('arrive', 0.9); },
+    event: ({ id }) => { shout(EVENTS[id].name, LOOK_SHOWN ? once('event-' + id, EVENTS[id].text) : EVENTS[id].text, 1.7, true); ring('arrive', 0.9); },
     level: ({ extra, strong, n, open: first }) => deal(extra, strong, n, first), over: ({ won }) => { fight.over = 0.001; ring(won ? 'win' : 'lose', 1); shout(won ? t('守住了！') : t('信誉没了'), '', 1.6, true); hint(null); },
   };
   function hear(events) { fight.view.hear(events); for (const e of events) HEARS[e.type]?.(e); }
 
   function bossBars() {
     const { guard, ui } = fight;
-    ui.bosses.replaceChildren(...guard.state.kings.filter((k) => !k.done).map((k) => { k.bar = h('i'); k.left = h('em'); return h('div', { class: k.boss.size === 2 ? 'is-big' : '' }, h('p', null, h('b', null, k.boss.name), k.firm && h('u', null, t('免疫控制')), k.left), h('span', null, k.bar)); }));
+    ui.bosses.replaceChildren(...guard.state.kings.filter((k) => !k.done).map((k) => { k.bar = h('i'); k.left = h('em'); return h('div', { class: k.boss.size === 2 ? 'is-big' : '' }, h('p', null, h('b', null, k.boss.name), k.firm && h('u', null, LOOK_SHOWN ? moreIcon('shield') : t('免疫控制')), k.left), h('span', null, k.bar)); }));
     fight.kings = guard.state.kings.filter((k) => !k.done).length;
     ui.purse.classList.toggle('is-low', fight.kings > 0);
     purseAt();
@@ -409,13 +444,13 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   function face_(card) {
     const { state } = fight.guard;
     // 上菜: a dish that is not on yet
-    if (card.from === 'join') { const d = FOOD[card.dish], aid = !tables.attacks(card.dish); return { feat: aid ? { name: ROLES.aid.name, hex: ROLES.aid.hex } : FEATS[d.feat], hex: d.hex, art: dishPic(card.dish), kind: d.way ?? ROLES[d.role].name, name: d.name, says: aid ? [d.does, t`每 ${d.every} 秒一次`] : [d.role === 'burn' ? t`每层 ${grown(card.dish, d.burn)}` : t`攻击 ${grown(card.dish, d.hit)}`, t`${d.every} 秒/次`, t`${tables.metres(d.far)} 米`], first: !aid }; }
-    if (card.from === 'dish') { const d = state.dishes.find(({ id }) => id === card.dish); return { feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: stepOf(card.dish, card.stat).name, less: stepOf(card.dish, card.stat).less, change: !!CHANGES[card.dish]?.[card.stat], name: d.called ?? FOOD[card.dish].name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: d.cards, evolves: card.evolves }; }
-    if (card.from === 'strong') { const d = state.dishes.find(({ id }) => id === card.dish), two = Object.values(CHANGES[card.dish] ?? {}), i = Object.keys(CHANGES[card.dish] ?? {}).indexOf(card.stat); return { feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: two[i] ? t`${two[i].name}加强` : t('攻击加强'), name: card.name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: card.have }; }
-    if (card.from === 'crew') { const one = SKILLS[card.who], form = one.does === 'heal' ? percent : one.does === 'twice' ? (n) => t`${Math.max(1, Math.round(n))} 轮` : one.does === 'back' ? (n) => t`${Math.round(n * 10) / 10} 步` : ['fire', 'durian', 'whirl'].includes(one.does) ? (n) => `×${Math.round(n * 10) / 10}` : one.does === 'sea' ? (n) => t`每秒 ${Math.round(n)}` : (n) => secs(Math.round(n * 10) / 10); return { hex: SKILL_KINDS[one.kind], art: face(rules.skillsOf(getSave()).find(({ id }) => id === card.who)?.one ?? { face: card.who, grade: card.grade }, { size: 74 }), kind: t('员工技能'), name: one.name, ...(form(card.was) === form(card.to) ? { from: secs(Math.round(card.every[0] * 10) / 10), to: secs(Math.round(card.every[1] * 10) / 10) } : { from: form(card.was), to: form(card.to) }) }; }
-    if (card.from === 'fusion') return { hex: '#8A3BE0', art: h('span', { class: 'gd-two' }, card.fusion.faces.map((id) => face(rules.skillsOf(getSave()).find((one) => one.id === id)?.one ?? { face: id, grade: 0 }, { size: 56 }))), kind: t('合体技能'), name: card.fusion.name, text: card.fusion.text };
+    if (card.from === 'join') { const d = FOOD[card.dish], aid = !tables.attacks(card.dish); return { icon: wayIcon(d), once: ['join-' + card.dish, d.does], feat: aid ? { name: ROLES.aid.name, hex: ROLES.aid.hex } : FEATS[d.feat], hex: d.hex, art: dishPic(card.dish), kind: d.way ?? ROLES[d.role].name, name: d.name, says: aid ? [d.does, t`每 ${d.every} 秒一次`] : [d.role === 'burn' ? t`每层 ${grown(card.dish, d.burn)}` : t`攻击 ${grown(card.dish, d.hit)}`, t`${d.every} 秒/次`, t`${tables.metres(d.far)} 米`], first: !aid }; }
+    if (card.from === 'dish') { const d = state.dishes.find(({ id }) => id === card.dish); return { icon: statIcon(card.stat), feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: stepOf(card.dish, card.stat).name, less: stepOf(card.dish, card.stat).less, change: !!CHANGES[card.dish]?.[card.stat], name: d.called ?? FOOD[card.dish].name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: d.cards, evolves: card.evolves }; }
+    if (card.from === 'strong') { const d = state.dishes.find(({ id }) => id === card.dish), two = Object.values(CHANGES[card.dish] ?? {}), i = Object.keys(CHANGES[card.dish] ?? {}).indexOf(card.stat); return { icon: statIcon(card.stat), feat: FEATS[d.feat], hex: FOOD[card.dish].hex, art: dishPic(card.dish), kind: two[i] ? t`${two[i].name}加强` : t('攻击加强'), name: card.name, from: FORMS[card.stat](card.was), to: FORMS[card.stat](card.to), pips: card.have }; }
+    if (card.from === 'crew') { const one = SKILLS[card.who], form = one.does === 'heal' ? percent : one.does === 'twice' ? (n) => t`${Math.max(1, Math.round(n))} 轮` : one.does === 'back' ? (n) => t`${Math.round(n * 10) / 10} 步` : ['fire', 'durian', 'whirl'].includes(one.does) ? (n) => `×${Math.round(n * 10) / 10}` : one.does === 'sea' ? (n) => t`每秒 ${Math.round(n)}` : (n) => secs(Math.round(n * 10) / 10); return { icon: kindIcon(one.kind), once: ['crew-' + card.who, one.text(card.was, SKILLS[card.who].many?.[card.grade])], hex: SKILL_KINDS[one.kind], art: face(rules.skillsOf(getSave()).find(({ id }) => id === card.who)?.one ?? { face: card.who, grade: card.grade }, { size: 74 }), kind: t('员工技能'), name: one.name, ...(form(card.was) === form(card.to) ? { from: secs(Math.round(card.every[0] * 10) / 10), to: secs(Math.round(card.every[1] * 10) / 10) } : { from: form(card.was), to: form(card.to) }) }; }
+    if (card.from === 'fusion') return { icon: moreIcon('star'), once: ['fuse-card-' + card.fusion.id, card.fusion.text], hex: '#8A3BE0', art: h('span', { class: 'gd-two' }, card.fusion.faces.map((id) => face(rules.skillsOf(getSave()).find((one) => one.id === id)?.one ?? { face: id, grade: 0 }, { size: 56 }))), kind: t('合体技能'), name: card.fusion.name, text: card.fusion.text };
     const one = SHOP[card.shop];
-    return { hex: '#2B7FD8', art: h('img', { src: `${PIC}ticket.webp`, class: 'gd-shopcard', alt: '' }), kind: t('全店'), name: one.name, from: one.what, to: `+${Math.round((['life', 'thick', 'mend', 'crit'].includes(card.shop) ? one.by : one.by - 1) * 100)}%` };
+    return { icon: shopIcon(card.shop), once: ['shop-' + card.shop, one.what], hex: '#2B7FD8', art: LOOK_SHOWN ? shopIcon(card.shop) : h('img', { src: `${PIC}ticket.webp`, class: 'gd-shopcard', alt: '' }), kind: t('全店'), name: one.name, from: one.what, to: `+${Math.round((['life', 'thick', 'mend', 'crit'].includes(card.shop) ? one.by : one.by - 1) * 100)}%` };
   }
   function deal(extra = false, strong = null, n = 0, first = false) {
     const { guard, ui } = fight, { state } = guard;
@@ -423,12 +458,22 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     ring('levelup', 0.7);
     ui.over.hidden = false;
     ui.over.classList.toggle('is-gift', extra || !!strong);
+    if (LOOK_SHOWN) { ui.over.replaceChildren(h('h2', null, first ? t('先上哪一道？') : strong ? t('加强版') : t('选一张')), h('div', { class: 'gd-hand is-pic' }, state.pick.map((card, i) => picCard(card, i)))); return; }
     ui.over.replaceChildren(h('h2', null, first ? [t('先上哪一道？'), h('small', null, t('其他的，升级时再上'))] : strong ? [t`${FOOD[strong].name}第 ${n} 张`, h('small', null, t('加强版，再选一张'))] : extra ? t('小 boss 送你一张') : t`升到 ${state.level} 级`), h('div', { class: 'gd-hand' }, state.pick.map((card, i) => {
       const { hex, art, kind, name, from, to, text, says, pips, first: one, evolves, feat, less, change } = face_(card);
       return h('button', { class: `gd-card tk-on is-r${card.rare}` + (card.from === 'join' ? ' is-join' : '') + (evolves ? ' is-evo' : ''), type: 'button', style: { '--c': hex, '--i': String(i) }, onclick: (event) => choose(i, event.currentTarget) },
         h('s', null, card.from === 'join' ? t('上菜') : card.from === 'strong' ? t('加强版') : change ? t('变化') : RARE[card.rare]), h('i', { class: 'gd-card__art' }, art, card.dish === tables.BASE && chief(fight.how.hero)), h('u', null, kind), h('b', null, name), feat && h('em', { style: { '--c': feat.hex } }, feat.name), text ? h('p', { class: 'is-text' }, text) : says ? h('p', { class: 'is-says' }, says.map((line) => h('span', null, line))) : [h('p', null, from), h('p', { class: 'is-to' }, to), less < 1 && h('p', { class: 'is-less' }, t`攻击 −${Math.round((1 - less) * 100)}%`)],
         pips !== undefined && h('span', { class: 'gd-pips' }, Array.from({ length: GUARD.focus.at(-1) }, (_, k) => h('i', { class: (k < pips ? 'is-on' : k === pips ? 'is-now' : '') + (GUARD.focus.includes(k + 1) ? ' is-star' : '') }))), (one || pips !== undefined) && h('var', null, String((pips ?? 0) + 1)), evolves && h('q', null, t('再送加强版三选一')));
     })));
+  }
+  /** A card in pictures: the dish, what it gets as a picture of its own shape, the name, one line of numbers. What it does stands on it once, the first time it comes up. */
+  function picCard(card, i) {
+    const { hex, art, icon, kind, name, from, to, pips, evolves, less, first, once: said } = face_(card), dish = card.from === 'dish', shop = card.from === 'shop', small = (value) => String(value).replace(/\s*秒\/次$/, t('秒')), words = said ? once(...said) : '';
+    return h('button', { class: `gd-card tk-on is-r${card.rare}` + (evolves || card.from === 'strong' ? ' is-evo' : ''), type: 'button', 'aria-label': `${name} ${kind}`, style: { '--c': hex, '--i': String(i) }, onclick: (event) => choose(i, event.currentTarget) },
+      h('i', { class: 'gd-card__art' }, art), !shop && h('i', { class: 'gd-card__way' }, icon), h('b', null, dish ? kind : name),
+      words ? h('p', { class: 'is-once' }, words) : to !== undefined && h('p', { class: 'is-num' + (!shop && /[^\d.,%×+−\s-]/.test(`${small(from)}${small(to)}`) ? ' is-tall' : '') }, !shop && [h('span', null, small(from)), h('i', { class: 'nt-then' })], h('strong', null, small(to))),
+      less < 1 && h('p', { class: 'is-less' }, h('i', null, moreIcon('hit')), `−${Math.round((1 - less) * 100)}%`),
+      pips !== undefined && h('span', { class: 'gd-pips' }, Array.from({ length: GUARD.focus.at(-1) }, (_, k) => h('i', { class: (k < pips ? 'is-on' : k === pips ? 'is-now' : '') + (GUARD.focus.includes(k + 1) ? ' is-star' : '') }))), (first || pips !== undefined) && h('var', null, String((pips ?? 0) + 1)));
   }
   function choose(i, node) {
     if (fight.picked || performance.now() - fight.dealt < CARD_WAIT) return;

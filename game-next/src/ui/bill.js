@@ -1,7 +1,7 @@
 // After a level: one window over the kitchen, with the 头家 looking over its edge. The stars, what was taken, what
 // was got, one thing that would help, and the way on. The same window tells of a 不打烊 and of a run in the 美食中心.
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
-import { page, goBack, btn, main, progress, pic } from './neat.js';
+import { page, goBack, btn, main, progress, pic, ticked, tickMark } from './neat.js';
 import { giftTile } from './got.js';
 import { clay } from './lifeparts.js';
 import { mergeGifts } from '../game/codes.js';
@@ -87,12 +87,12 @@ export function createBill(ctx, of) {
   /** A page of 阿嬷's recipe book (game/grandma.js). */
   const pageTile = (page) => page && tile([clay('page'), `${page.have}/${page.need}`, t('古早菜谱')]);
   const decorTile = (decor) => decor && tile([h('img', { src: `assets/decor/${decor.id}-${decor.to}.webp`, alt: '' }), VERSION_NAMES[decor.to], DECOR_NAMES[decor.id].kind]);
-  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, glyph('check'), MORE_SHOWN ? t`完成 ${gained.tasks.length} 个任务` : t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
+  const notes = (gained) => [gained?.tasks.length > 0 && h('span', { class: 'nt-tag is-green' }, ticked(), MORE_SHOWN ? t`完成 ${gained.tasks.length} 个任务` : t`每日任务 ${gained.tasks.length} 个`), ...(gained?.opened ?? []).map((id) => h('span', { class: 'nt-tag is-star' }, t`「${data.STAGES[id].name}」开张了！`)), ...(gained?.places ?? []).map((name) => h('span', { class: 'nt-tag is-star' }, t`「${name}」开张了！`))];
 
   /* ------------------------------------------------- one thing that helps */
   function tipRow({ stageId, bought = false }) {
     const save = getSave(), one = upgradesOn(save, stageId, data).map((up) => ({ ...up, next: nextStep(save, stageId, up, data) })).find(({ next }) => next?.open && !next.spare && next.cost <= save.coins);
-    if (bought) return h('div', { class: 'nx-tip is-done' }, h('span', null, t('升级好了')), h('u', null, glyph('check')));
+    if (bought) return h('div', { class: 'nx-tip is-done' }, h('span', null, t('升级好了')), tickMark());
     return one ? h('div', { class: 'nx-tip' }, pic('kitchen', null), h('span', null, t`${one.name}可以升级`), btn(String(one.next.cost), { kind: 'gold', icon: 'coin', name: t`升级「${one.name}」，${one.next.cost} 金币`, go: () => { tip.bought = true; on.buy(stageId, one.id); } })) : null;
   }
 

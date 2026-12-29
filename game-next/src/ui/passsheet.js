@@ -1,7 +1,7 @@
 // 终身卡 and 月卡 (game/cards.js, game/pass.js): the page with the two cards, the 扫荡 buttons on the card of a
 // level and what they bring. They cannot be bought yet: the button says so until payment is connected.
 import { h, glyph } from './dom.js';
-import { page, top, btn, main, cost, pic } from './neat.js';
+import { page, top, btn, main, cost, heading, pic, ticked } from './neat.js';
 import { GUIDE_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { sheetIcon, sweepIcon, manageIcon } from './lifeicons.js';
 import { skillIcon, moreIcon } from './skillicons.js';
@@ -46,10 +46,10 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
 
   const NAMES = { life: t('终身卡'), month: t('月卡') };
   const gifts = (name, { gems, coins, stamina }) => h('div', { class: 'nv-gifts' }, h('span', null, name), [['gem', String(gems)], ['coin', big(coins)], ['drum', String(stamina)]].map(([icon, much]) => h('b', null, pic(icon, null), much)));
-  const boxes = (name, { gems, coins, stamina }) => h('div', null, h('b', null, name), h('div', { class: 'mo-things' }, [['gem', gems], ['coin', coins], ['drum', stamina]].map(([icon, much]) => thing([clay(icon), big(much)]))));
+  const boxes = (name, { gems, coins, stamina }) => h('div', null, heading(name), h('div', { class: 'mo-things' }, [['gem', gems], ['coin', coins], ['drum', stamina]].map(([icon, much]) => thing([clay(icon), big(much)]))));
   const card = (one) => h('article', { class: `nt-card nv-card is-${one.id}`, 'aria-label': NAMES[one.id] },
     h('header', null, emblem(one.id), h('h2', null, NAMES[one.id], h('small', null, one.days ? (one.on ? t`还有 ${one.left} 天` : t`${one.days} 天`) : t('永久'))),
-      one.on ? h('b', { class: 'nv-on' }, glyph('check'), t('已开通')) : h('b', { class: 'nv-soon' }, LOOK_SHOWN && glyph('lock'), t('敬请期待'))),
+      one.on ? h('b', { class: 'nv-on' }, ticked(), t('已开通')) : h('b', { class: 'nv-soon' }, LOOK_SHOWN && glyph('lock'), t('敬请期待'))),
     LOOK_SHOWN ? h('div', { class: 'nv-boxes' }, boxes(t('马上得'), one.now), boxes(t('每天得'), one.daily)) : [gifts(t('马上得'), one.now), gifts(t('每天得'), one.daily)],
     h('ul', null, OWN[one.id](one).map(([icon, words, more]) => h('li', null, h('i', null, icon, more && h('em', null, more)), words))));
 

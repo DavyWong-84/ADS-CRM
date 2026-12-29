@@ -2,7 +2,7 @@
 // four; below it the event itself: what brings points, how far one has come, its five rounds with their big prizes, and
 // the five stages of the round that is looked at. One button takes all that waits.
 import { h, glyph, shake } from './dom.js';
-import { page, top, win, btn, main, pic, face, progress, seg } from './neat.js';
+import { page, top, win, btn, main, pic, face, progress, seg, tickMark } from './neat.js';
 import { clay, everySecond, personPicture, facePicture, me, big } from './lifeparts.js';
 import { stockIcon, staffIcon, chestIcon } from './lifeicons.js';
 import { moreIcon } from './skillicons.js';
@@ -196,7 +196,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   /** The goals of a round, one under the other, and its big prize: what is asked for, how far that is, and the pictures of what it gives. Pictures that shine are taken with a tap. */
   function goals(at, r, points, reached, stages, rounds) {
     const row = (cls, taken, come, what, reward, only, ready = come && !taken) => h('li', { class: cls + (taken ? ' is-taken' : ready ? ' is-ready' : '') }, what,
-      h(ready ? 'button' : 'div', { class: 'nf-gifts' + (ready ? ' tk-on' : ''), ...(ready && { type: 'button', 'aria-label': t('领取'), onclick: (event) => takeGoal(only, event.currentTarget) }) }, reward, taken && h('u', null, glyph('check'))));
+      h(ready ? 'button' : 'div', { class: 'nf-gifts' + (ready ? ' tk-on' : ''), ...(ready && { type: 'button', 'aria-label': t('领取'), onclick: (event) => takeGoal(only, event.currentTarget) }) }, reward, taken && tickMark()));
     const asked = (need) => (FESTS[at].ticket === 'hire' && inTickets(at) ? t`用满 ${far(at, need)} 张招聘券` : inTickets(at) ? t`用满 ${far(at, need)} 张技能碎片券` : t`满 ${need} 分`), end = (r + 1) * PER_ROUND;
     const full = Math.max(0, Math.min(PER_ROUND, reached - r * PER_ROUND));
     return h('ul', { class: 'nf-goals' }, row('nf-goal nf-whole', r < rounds, reached >= end, h('div', { class: 'nf-goal__whole' }, h('b', null, t('大奖')), h('span', null, `${full}/${PER_ROUND}`)), whole(at, r), { round: r }),
@@ -220,12 +220,12 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
       LOOK_SHOWN ? null : h('div', { class: 'nf-far' }, h('div', null, h('b', null, big(points)), h('span', null, t('分')), h('i', { class: 'nt-gap' }), saved > 0 && h('span', { class: 'nf-saved' }, t`手上的够 ${big(saved)} 分`), runs && h('span', null, next ? t`再 ${next - points} 分` : t('全部拿到了'))), progress(next ? points - last : 1, next ? next - last : 1)),
       h('div', { class: 'nf-rounds' }, STAGES.map((_, r) => {
         const done = r < rounds, prize = tileOf(inside(FESTS[at].prizes[r])[0]), many = Number(prize[1].slice(1)) > 1 && prize[1];
-        return h('button', { class: 'tk-on' + (r === shown ? ' is-on' : '') + (done ? ' is-done' : ''), type: 'button', 'aria-pressed': String(r === shown), 'aria-label': t`第 ${r + 1} 回合` + `：${prize[2]}`, onclick: () => { round = r; sfx('tap'); draw(); } }, h('i', null, prize[0], many && !done && h('em', null, many), done && h('u', null, glyph('check'))), h('small', null, t`回合 ${r + 1}`));
+        return h('button', { class: 'tk-on' + (r === shown ? ' is-on' : '') + (done ? ' is-done' : ''), type: 'button', 'aria-pressed': String(r === shown), 'aria-label': t`第 ${r + 1} 回合` + `：${prize[2]}`, onclick: () => { round = r; sfx('tap'); draw(); } }, h('i', null, prize[0], many && !done && h('em', null, many), done && tickMark()), h('small', null, t`回合 ${r + 1}`));
       })),
       LOOK_SHOWN ? goals(at, shown, points, reached, stages, rounds) : h('ul', { class: 'nt-card nf-stages' }, STAGES[shown].map((need, k) => {
         const i = shown * PER_ROUND + k, taken = i < stages, ready = !taken && i < reached;
-        return h('li', { class: taken ? 'is-taken' : ready ? 'is-ready' : '' }, h('b', { class: 'nf-need' }, inTickets(at) ? t`${far(at, need)} 张` : need), things(inside(stageGives(at, i))), taken ? h('u', null, glyph('check')) : h('u', { class: 'nf-wait' }));
-      }), h('li', { class: 'nf-whole' + (shown < rounds ? ' is-taken' : reached >= (shown + 1) * PER_ROUND ? ' is-ready' : '') }, h('b', { class: 'nf-need' }, t('大奖')), whole(at, shown), shown < rounds ? h('u', null, glyph('check')) : h('u', { class: 'nf-wait' })))]),
+        return h('li', { class: taken ? 'is-taken' : ready ? 'is-ready' : '' }, h('b', { class: 'nf-need' }, inTickets(at) ? t`${far(at, need)} 张` : need), things(inside(stageGives(at, i))), taken ? tickMark() : h('u', { class: 'nf-wait' }));
+      }), h('li', { class: 'nf-whole' + (shown < rounds ? ' is-taken' : reached >= (shown + 1) * PER_ROUND ? ' is-ready' : '') }, h('b', { class: 'nf-need' }, t('大奖')), whole(at, shown), shown < rounds ? tickMark() : h('u', { class: 'nf-wait' })))]),
       ORDER_SHOWN ? feet(state, id, runs, now) : now === 'stages' && ((state.waiting > 0 && runs) || state.owed > 0 || cards()) ? h('div', { class: 'nt-foot' }, cards() && !toPick() && !(state.waiting > 0 && runs) && !state.owed ? main(t`选一道菜，拿 ${getSave().login.cards} 张食材卡`, () => { dishes = true; sfx('tap'); draw(); }, { dot: true }) : (state.waiting > 0 && runs) || !toPick() ? main(t('全部领取'), take, { dot: true }) : main(t`选一位 ${toPick()} 级员工`, () => { picking = toPick(); draw(); }, { dot: true })) : null,
     ];
   }

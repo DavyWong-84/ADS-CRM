@@ -10,11 +10,12 @@ const bare = (much) => String(much ?? '').replace(/^[×+]/, '');
 /** A thing one gets: its picture, the number in the corner. taken: faded under a tick; ready: it shines and `go` takes it. */
 export function thing([icon, much = '', name = ''], { taken = false, ready = false, first = false, besides = null, cls = '', go = null } = {}) {
   return h(go ? 'button' : 'span', { class: 'mo-thing ' + cls + (taken ? ' is-taken' : ready ? ' is-ready' : '') + (go ? ' tk-on' : ''), ...(go ? { type: 'button', onclick: (event) => go(event.currentTarget) } : { role: 'img' }), 'aria-label': `${name} ${much}`.trim() },
-    h('i', null, icon), bare(much) !== '' && h('b', null, bare(much)), besides && h('s', null, besides), first && h('u', null, first), taken && h('em', null, glyph('check')));
+    h('i', null, icon), bare(much) !== '' && h('b', null, bare(much)), besides && h('s', null, besides), first && h('u', null, first), null);
 }
 export const things = (data, icons, gifts, how) => h('div', { class: 'mo-things' }, gifts.map((gift) => thing(giftTile(data, icons, gift), how)));
 export const key = (label, { kind = 'gold', cls = '', ...how } = {}) => btn(label, { kind, cls: 'mo-key ' + cls, ...how });
-export const done = () => h('u', { class: 'mo-ok', role: 'img', 'aria-label': t('做好了') }, glyph('check'));
+/** Done and taken: an empty place where the key was. */
+export const done = () => h('u', { class: 'mo-ok', role: 'img', 'aria-label': t('做好了') });
 export const row = (cls, ...inside) => h('li', { class: 'mo-row ' + cls }, inside);
 export const clock = (node) => h('p', { class: 'mo-clock' }, glyph('clock'), node);
 export const rays = () => h('i', { class: 'nf-rays' });

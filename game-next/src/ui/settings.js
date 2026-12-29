@@ -29,7 +29,7 @@ export function createSettings({ data, icons, on, getSettings, setSetting, keeps
     const res = on.redeemCode(input.value);          // stores the save, which redraws this window, before it returns
     if (res.ok) { got = res; input.value = ''; input.blur(); sfx('win'); render(); cheerFor(el); return; }
     shake(input);
-    if (res.reason === 'empty') return;
+    if (res.reason === 'empty') { sfx('error'); input.focus(); return; }
     sfx('error');
     toast(res.reason === 'used' ? t('这个礼包码已经领过了') : t('没有这个礼包码'));
   }

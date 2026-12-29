@@ -76,7 +76,7 @@ export function createTasks({ data, icons, on, plus, getSave, closeSheet, toast,
       return [h('ol', { class: 'mo-days nt-body' }, rules.GIFTS.map((gift, i) => {
         const reward = rules.rewardOf(save, data, gift), parts = rewardParts(reward), now = i === day && ready;
         return h('li', { class: i < taken ? 'is-taken' : now ? 'is-ready' : '' }, h(now ? 'button' : 'div', { class: now ? 'tk-on' : '', ...(now ? { type: 'button', onclick: () => take(waiting.sign()) } : {}), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(reward)}` },
-          h('b', null, now ? t('今天') : t`第 ${i + 1} 天`), h('div', null, parts.map(([icon, much]) => h('span', null, h('i', null, icon), h('u', null, much)))), i < taken && h('em', null, glyph('check'))));
+          h('b', null, now ? t('今天') : t`第 ${i + 1} 天`), h('div', null, parts.map(([icon, much]) => h('span', null, h('i', null, icon), h('u', null, much)))), null));
       })), ready && h('div', { class: 'mo-take' }, main(t('领取'), () => take(waiting.sign()), { dot: true }))];
     },
     daily(save, until) {

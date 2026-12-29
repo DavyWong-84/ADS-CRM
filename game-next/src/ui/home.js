@@ -3,7 +3,7 @@
 // the page 建筑 (building.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
 import { h, glyph, prefersLessMotion, clamp } from './dom.js';
-import { page, top, pill, coinPill, main, cost, progress, pic, raised } from './neat.js';
+import { page, top, pill, coinPill, main, cost, progress, pic, raised, ticked } from './neat.js';
 import { personPicture, me, clay, clockText, everySecond, big } from './lifeparts.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, starsIn } from './venues.js';
 import { decorSlots, chestSlots, levelNumber } from '../game/growth.js';
@@ -61,7 +61,7 @@ export function createHome(ctx) {
     const first = clamp(index - BEHIND, 0, stage.levels.length - STEPS), ends = new Map([...decorSlots(data, stageId).map((slot) => [slot.levels.at(-1), `assets/decor/${slot.id}-0.webp`]), ...chestSlots(data, stageId).map((slot) => [slot.levels.at(-1), 'assets/court/chest.webp'])]);
     return h('button', { class: 'nh-road tk-on', type: 'button', 'aria-label': t('闯关'), onclick: () => on.toMap(stageId) }, stage.levels.slice(first, first + STEPS).map((one, k) => {
       const i = first + k, done = starsOf(one) > 0, now = gated ? i === index : one === level, gift = !done && !now && ends.get(one);
-      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' + (gated ? ' is-shut' : '') : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now ? glyph('check') : now && gated && glyph('lock')), h('small', null, now && gated ? t`头家 ${gated.level} 级` : levelNumber(data, stageId, i)))];
+      return [k > 0 && h('u', { class: starsOf(stage.levels[i - 1]) > 0 ? 'is-done' : '' }), h('span', { class: now ? 'is-now' + (gated ? ' is-shut' : '') : done ? 'is-done' : '' }, gift ? h('img', { class: gift.includes('/decor/') ? 'is-round' : '', src: gift, alt: '', draggable: 'false' }) : h('i', null, done && !now ? ticked() : now && gated && glyph('lock')), h('small', null, now && gated ? t`头家 ${gated.level} 级` : levelNumber(data, stageId, i)))];
     }));
   }
 

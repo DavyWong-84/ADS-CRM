@@ -3,7 +3,7 @@
 // lost in the haze: how long it is stays open. The street is one picture per venue (assets/road/<venue>.webp, four
 // stops long) that joins on to itself.
 import { h, glyph, prefersLessMotion } from './dom.js';
-import { page, win, btn, goBack, coinPill, pill, main, cost, chips, progress, pic } from './neat.js';
+import { page, win, btn, goBack, coinPill, pill, main, cost, chips, progress, pic, tickMark } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
 import { roundStart, bossLevels } from '../game/balance.js';
@@ -33,7 +33,7 @@ export function createRoad(ctx, of) {
 
   const rowOf = (stageId) => [...decorSlots(data, stageId).map((slot) => ({ slot, decor: true })), ...chestSlots(data, stageId).map((slot) => ({ slot }))];
   const bossAt = (stageId) => new Set(bossLevels(stageId).map(([number]) => number));
-  const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(400 - Math.round(p * 10) + z); return node; };
+  const place = (node, p, z = 0, aside = 0) => { node.style.setProperty('--x', ((xOf(p) + aside) * 100).toFixed(3) + '%'); node.style.setProperty('--p', p.toFixed(4)); node.style.zIndex = String(4000 - Math.round(p * 10) + z); return node; };
   const short = (gate) => Math.max(0, ctx.plus.hero.xpFor(gate) - getSave().hero.xp).toLocaleString('en-US');
   const start = (level) => { if (walking()) return; clearTimeout(timer); show('intro', { level }); };
 
@@ -56,7 +56,7 @@ export function createRoad(ctx, of) {
       picture = img(`assets/decor/${slot.id}-${shownVersion(getSave(), slot) ?? 0}.webp`);
       go = () => { sfx('tap'); toast(got ? t`${label}：已经拿到，在「建筑」里换` : t`${label}：过了这里就拿到`); };      // hung up on the page 建筑
     } else { const card = of.chestOf(slot); got = card.got > 0; label = t('宝箱'); picture = img(`assets/ui/${got ? 'chest-open' : 'chest'}.webp`); go = card.go; }
-    return place(h('button', { class: `nw-gift tk-on${got ? ' is-got' : ''}${decor ? ' is-decor' : ''}`, type: 'button', 'aria-label': label, onclick: () => { if (!walking()) go(); } }, picture, got && h('u', null, glyph('check'))), last + 0.5, 1, (last % 2 ? 1 : -1) * 0.07);
+    return place(h('button', { class: `nw-gift tk-on${got ? ' is-got' : ''}${decor ? ' is-decor' : ''}`, type: 'button', 'aria-label': label, onclick: () => { if (!walking()) go(); } }, picture, got && tickMark()), last + 0.5, 1, (last % 2 ? 1 : -1) * 0.07);
   }
   /** Between two rounds: the name of the part of the story that begins there. */
   const chapter = (stageId, turn) => {

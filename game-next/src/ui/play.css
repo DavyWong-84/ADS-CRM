@@ -1,0 +1,257 @@
+/* The look of a game, the last layer over game.css and more.css: how a finger is answered, how one thing stands out among others,
+   how a taken prize leaves its place, the figures with five and six corners, and cards that are pictures. Rules of this layer:
+   what is chosen keeps its colours, it only rises and gets a bright gold rim; nothing is ticked; what the eye sees is not said. */
+
+/* ------------------------------------------------------------------ the finger */
+.tk-touch { position: absolute; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.tk-touch > i { position: absolute; width: 0; height: 0; }
+.tk-touch u { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 4px solid #FFD877; box-sizing: border-box; animation: tk-ring .34s ease-out both; }
+.tk-touch b { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; background: #FFC233; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: tk-spark .4s cubic-bezier(.2, .6, .4, 1) both; }
+@keyframes tk-ring { from { scale: .25; opacity: .95; } to { scale: 1.15; opacity: 0; border-width: 1px; } }
+@keyframes tk-spark { from { transform: rotate(var(--a)) translateX(8px) scale(1.5); } to { transform: rotate(var(--a)) translateX(36px) scale(.3); opacity: 0; } }
+/* the press is drawn by touch.js: the rules of before would press twice */
+.is-game .nt.nt.nt :is(.nt-btn, .nt-main, .nt-back, .nd-row__go, .np-add):active { translate: none; filter: none; }
+/* small things are as easy to hit as large ones */
+.is-game .nt.nt :is(.nt-info, .nt-pill, .nh-gear, .np-again) { position: relative; } .is-game .nt.nt :is(.nt-info, .nt-pill, .np-again)::after { content: ''; position: absolute; inset: -9px -8px; }
+
+/* ------------------------------------------------------------------ the one that is chosen */
+.is-game .nt.nt.nt :is(.nf-rounds .is-on > i, .gd-shelf .is-on, .gd-places > .is-on, .gd-pickskill .is-on, .nk-cell.is-on > .nt-pic, .nu-dishes button.is-on, .tk-layouts__one.is-on, .nl-tile.is-on, .np-look.is-on, .ng-four button.is-on, .nc-all button.is-on, .nr-pictures button.is-on) { --src: var(--k-slot-on); background-color: transparent; translate: 0 -4px; scale: 1.06; z-index: 1; filter: drop-shadow(0 5px 3px rgba(90, 50, 10, .3)) drop-shadow(0 0 5px #FFC94A); transition: translate .14s ease-out, scale .14s ease-out; }
+.is-game .nt.nt.nt.nt :is(.nf-rounds .is-on > small, .nk-cell.is-on > small, .ng-four button.is-on, .tk-layouts__one.is-on, .nu-set.is-on) { color: var(--n-ink); }
+.is-game .nt.gd.nt.nt .gd-list > button.is-on { --src: var(--k-card-on); box-shadow: none; translate: 0 -2px; filter: drop-shadow(0 4px 3px rgba(90, 50, 10, .28)) drop-shadow(0 0 5px #FFC94A); }
+.is-game .nt.gd.nt.nt .gd-steps .is-on { --src: var(--k-slot-on); scale: 1.16; translate: 0 -3px; filter: drop-shadow(0 5px 3px rgba(20, 8, 50, .4)) drop-shadow(0 0 6px #FFC94A); } .is-game .nt.gd.nt .gd-steps .is-on b { color: var(--n-ink); }
+.is-game .nt.nt.gd.nt .gd-speed nav button.is-on { --src: var(--k-card-on); color: var(--n-ink); text-shadow: var(--lit); translate: 0 -3px; scale: 1.05; }
+
+/* ------------------------------------------------------------------ rows of places to turn to: one tray, the chosen one stands on it */
+.is-game .nt.nt.nt.nt:not(.nr-card) :is(.nt-seg, .nt-chips) { gap: 0; height: 46px; padding: 3px 5px 5px; box-sizing: border-box; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; --src: var(--k-tray); --k: .72; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; }
+.is-game .nt.nt.nt.nt:not(.nr-card) .nt-chips { display: flex; align-items: stretch; }
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) :is(.nt-seg, .nt-chips) > button { flex: 1 1 0; min-width: 0; height: auto; padding: 0 3px 3px; justify-content: center; border-image: none; font: 900 17px/20px var(--n-big); color: #7B6350; text-shadow: none; }
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) :is(.nt-seg, .nt-chips) > button.is-on { --src: var(--k-tab-on); --k: .74; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; color: var(--n-ink); font-size: 17px; text-shadow: var(--lit); margin: -5px 0 -3px; z-index: 1; filter: drop-shadow(0 4px 3px rgba(90, 50, 10, .28)) drop-shadow(0 0 4px rgba(255, 201, 74, .9)); }
+
+/* ------------------------------------------------------------------ taken: the picture is gone, the place is there */
+.is-game .nt.nt.nt .mo-thing.is-taken { --src: var(--k-slot); filter: none; animation: none; } .is-game .nt.nt.nt .mo-thing.is-taken > * { visibility: hidden; }
+.is-game .nt.nt.nt :is(.nm-one, .ne-one).is-taken > :is(.nm-pic, .nm-what, .ne-pics, b) { visibility: hidden; }
+.is-game .nt.nt.nt .mo-days .is-ready b { color: var(--n-ink); text-shadow: none; } .is-game .nt.nt.nt .mo-days .is-ready u { color: var(--hot); text-shadow: none; } .is-game .nt.nt.nt .mo-days .is-taken > * > div { visibility: hidden; } .is-game .nt.nt.nt .mo-days .is-taken > * > :not(em) { opacity: 1; }
+.is-game .nt.nt.nt .nf-goals .is-taken .nf-thing { opacity: 1; } .is-game .nt.nt.nt .nf-goals .is-taken .nf-thing > * { visibility: hidden; }
+.is-game .nt.nt.nt .nf-goals .is-taken .nf-goal__what { opacity: .62; }
+.is-game .nt.nt.nt .mo-ok { background: none; border: 0; box-shadow: none; }
+
+/* ------------------------------------------------------------------ figures with corners */
+.nt-radar { --r: 82px; --cy: calc(var(--r) + 40px); position: relative; width: 100%; height: calc(var(--r) * 1.81 + 56px); margin: 0 auto; }
+.nt-radar.is-6 { height: calc(var(--r) * 2 + 80px); }
+.nt-radar__fig { position: absolute; left: 50%; top: var(--cy); width: calc(var(--r) * 2.24); height: calc(var(--r) * 2.24); transform: translate(-50%, -50%); overflow: visible; }
+.nt-radar .is-lip { fill: #B07A26; } .nt-radar .is-rim { fill: #FFD877; stroke: #C98F2B; stroke-width: 3; }
+.nt-radar .is-ground { fill: #FBF3DF; stroke: #C98F2B; stroke-width: 2; } .nt-radar .is-ring { fill: #F4E7CB; } .nt-radar .is-ring.is-odd { fill: #FBF3DF; }
+.nt-radar .is-spoke { stroke: #DCC594; stroke-width: 1.6; } .nt-radar .is-most { fill: none; stroke: #B58A45; stroke-width: 2.4; stroke-dasharray: 6 6; }
+.nt-radar .is-shape { fill: #F5862E; fill-opacity: .72; stroke: #E85630; stroke-width: 4.5; } .nt-radar .is-light { fill: #FFC25C; fill-opacity: .42; }
+.nt-radar .is-bead { fill: #FFD23F; stroke: #A84A12; stroke-width: 2.4; } .nt-radar .is-bead.is-top { fill: #FFF3B0; stroke: #E85630; stroke-width: 3; }
+.nt-radar__at { position: absolute; display: flex; align-items: center; gap: 4px; top: calc(var(--cy) + var(--y) * var(--r)); translate: 0 -50%; }
+.nt-radar__at.is-right { left: calc(50% + var(--x) * var(--r) + 11px); } .nt-radar__at.is-left { right: calc(50% + var(--x) * var(--r) + 11px); flex-direction: row-reverse; }
+.nt-radar__at.is-top { left: 50%; top: 0; translate: -50% 0; } .nt-radar__at.is-bottom { left: 50%; top: auto; bottom: 0; translate: -50% 0; }
+.nt .nt-radar__one { display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: center; padding: 0; background: none; text-align: left; }
+.nt-radar__at.is-left .nt-radar__one { direction: rtl; } .nt-radar__at.is-left .nt-radar__one > * { direction: ltr; text-align: right; }
+.nt-radar__one > i { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; } .nt-radar__one > i > * { width: 100%; height: 100%; object-fit: contain; }
+.is-game .nt.nt .nt-radar__one > b { min-width: 0; text-align: inherit; font: 900 21px/20px var(--n-big); color: var(--n-ink); position: static; font-variant-numeric: tabular-nums; } .is-game .nt.nt .nt-radar__one > small { font: 900 15px/17px var(--n-big); color: var(--n-ink); white-space: nowrap; }
+.nt-radar__one > small:nth-child(2) { grid-row: 1 / 3; }
+.is-game .nt.nt.nt.nt .nt-radar .np-add { flex: none; width: 40px; height: 38px; margin: 0; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; --src: var(--k-red); --k: .55; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; display: grid; place-items: center; }
+.is-game .nt.nt.nt.nt .nt-radar .np-add::before { content: ''; width: 20px; height: 20px; margin-bottom: 3px; background: linear-gradient(#fff, #fff) 50% / 15px 5px no-repeat, linear-gradient(#fff, #fff) 50% / 5px 15px no-repeat; filter: drop-shadow(0 2px 0 #9C2F12); } .is-game .nt.nt .nt-radar .np-add::after { left: -5px; top: -4px; width: 50px; height: 46px; }
+.is-game .nt.nt .nt-radar .np-full { width: auto; margin: 0; font: 900 15px/18px var(--n-big); }
+/* 头家 */
+.np-web { position: relative; margin: 2px 0 4px; } .is-game .nt.nt .np-points { position: absolute; left: 6px; top: 0; font: 900 28px/38px var(--n-big); color: var(--n-red); text-shadow: var(--lit); } .is-game .nt.nt .np-points::before { content: '+'; }
+.is-game .nt.nt .np-again { position: absolute; right: 2px; top: -2px; width: 42px; height: 42px; padding: 0 0 3px; display: grid; place-items: center; border: 0 solid transparent; background: none; box-shadow: none; --src: var(--k-card); --k: .5; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; } .np-again > * { width: 28px; height: 28px; }
+.is-game .nt.nt.nt .np-skills { margin-top: 6px; } .is-game .nt.nt .np-win h2:has(.nt-info) { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+@media (max-height: 800px) { .is-game .nt:has(.nt-in > .nt-foot .nt-main) .np-web .nt-radar { --r: 72px; } }
+@media (max-height: 690px) { .np-web .nt-radar { --r: 62px; } .is-game .nt:has(.nt-in > .nt-foot .nt-main) .np-web .nt-radar { --r: 58px; } }
+@media (min-height: 860px) { .np-web .nt-radar { --r: 100px; } }
+/* 选一位头家: the four on the left, what they are strong in on the right */
+.is-game .nt.nt .ng-panel.is-web { display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 6px; align-items: center; } .is-game .nt.nt.nt .is-web > .ng-four { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; } .ng-panel.is-web > :not(.ng-four, .nt-radar) { grid-column: 1 / -1; }
+.ng-panel.is-web .nt-radar { --r: 58px; } .ng-panel.is-web .nt-radar__one > i { width: 26px; height: 26px; } .is-game .nt.nt .ng-panel.is-web .nt-radar__one { column-gap: 3px; } .is-game .nt.nt .ng-panel.is-web .nt-radar__one > b { font-size: 17px; } .is-game .nt.nt .ng-panel.is-web .nt-radar__one > small { font-size: 13px; }
+/* 员工: on the left what he is strong in, on the right what he can do */
+.ns-able { display: grid; grid-template-columns: minmax(0, 212px) minmax(0, 1fr); gap: 8px; align-items: center; margin: 2px 0 6px; } .ns-able.is-flat { grid-template-columns: 1fr; }
+.ns-able .nt-radar { --r: 54px; } .ns-able .nt-radar__at.is-right { left: calc(50% + var(--x) * var(--r) + 4px); } .ns-able .nt-radar__at.is-left { right: calc(50% + var(--x) * var(--r) + 4px); }
+.ns-able .nt-radar__one > i { width: 24px; height: 24px; } .is-game .nt.nt .ns-able .nt-radar__one { column-gap: 2px; } .is-game .nt.nt .ns-able .nt-radar__one > b { font-size: 17px; line-height: 18px; } .is-game .nt.nt .ns-able .nt-radar__one > small { display: none; } .is-game .nt.nt .ns-able .nt-radar__one > b { grid-row: 1 / 3; } .ns-able .nt-radar { --cy: calc(var(--r) + 28px); height: calc(var(--r) * 1.81 + 42px); }
+.ns-cans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .is-flat > .ns-cans { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.is-game .nt.nt .ns-can { min-width: 0; height: 62px; padding: 0 2px 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0 solid transparent; background: none; box-shadow: none; --src: var(--k-card); --k: .7; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; }
+.ns-can > i { width: 34px; height: 34px; display: grid; place-items: center; } .ns-can > i > * { width: 100% !important; height: 100% !important; object-fit: contain; } .is-game .nt.nt .ns-can > b { font: 900 15px/18px var(--n-big); white-space: nowrap; } .is-game .nt.nt .ns-can > b.nt-up { font-size: 17px; }
+
+/* what a thing does now and what it will do: one size for the word, the old and the new number. The new one is told by its green, never by being bigger. */
+.is-game .nt.nt.nt.nt :is(.nt-raise, .nt-raise .nt-was, .nt-raise .is-same, .nt-raise .nt-up.is-next) { font-size: 17px; line-height: 1.2; }
+.is-game .nt.nt.nt.nt .nt-raised :is(p, s, p > b, .nt-long) { font-size: 21px; } .is-game .nt.nt.nt.nt .nt-raised p > :first-child { font-size: 17px; }
+/* the 装饰 page: cream until the shop is there, not a dark hole */
+.is-building .is-game .nq-shop > .nt-in { background: var(--n-bg2); } .is-building .is-game .nq-shop .nq-window { color: var(--n-ink); font: 900 17px/22px var(--n-big); }
+.is-game .nt.nt.nt .np-turn > :is(b, span) { font: 900 15px/20px var(--n-big); color: var(--n-ink); }
+/* ------------------------------------------------------------------ 外卖: a dish, a skill, an attack in pictures */
+.is-game .nt.nt .nl-stage__many.is-record b { font-size: 28px; line-height: 36px; } .is-game .nt.gd .gd-powers + .gd-team { margin-top: 12px; }
+.is-game .nt.nt.gd .gd-seen__pic > .gd-lv { left: 5px; top: 3px; bottom: auto; right: auto; translate: none; transform: none; }
+.gd-way { display: grid; place-items: center; } .gd-way > * { width: 100%; height: 100%; object-fit: contain; }
+.is-game .nt.gd.nt .gd-dish > .gd-way { order: 3; width: 36px; height: 36px; margin: 1px 0 0; filter: drop-shadow(0 2px 1px rgba(60, 30, 10, .35)); } .is-game .nt.gd.nt.nt .gd-menu > .gd-dish { --src: var(--k-slot); height: 118px; } .is-game .nt.gd.nt.nt .gd-menu > .gd-dish > b { margin-top: 4px; font-size: 15px; }
+.is-game .nt.gd.nt.nt .gd-dish > u { background: none; width: 28px; height: 28px; right: -5px; top: -8px; } .gd-dish > u > * { width: 100%; height: 100%; }
+.is-game .nt.gd.nt .gd-skills > * { position: relative; } .is-game .nt.gd.nt .gd-skills .gd-way { position: absolute; right: -4px; top: -9px; width: 30px; height: 30px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); } .is-game .nt.gd.nt .gd-skills span > b { font-size: 15px; }
+.gd-seen { display: flex; flex-direction: column; gap: 6px; } .gd-seen > header { display: flex; align-items: center; gap: 12px; position: relative; min-height: 84px; padding: 0 44px 0 2px; }
+.gd-seen__pic { position: relative; flex: none; width: 84px; height: 84px; display: grid; place-items: center; border: 0 solid transparent; --src: var(--k-slot); --k: .9; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; } .gd-seen__pic > .tk-icon { width: 68px; height: 68px; --tk-icon: 68px; }
+.gd-seen > header > div { display: grid; gap: 3px; } .is-game .nt.nt .gd-seen > header > div > b { font: 900 21px/28px var(--n-big); } .gd-seen > header > div > span { display: flex; align-items: center; gap: 6px; } .gd-seen > header > div > span > i { width: 34px; height: 34px; } .gd-seen > header > div > span > i > * { width: 100%; height: 100%; object-fit: contain; } .is-game .nt.nt .gd-seen em { font: 900 17px/22px var(--n-big); font-style: normal; color: var(--n-ink); }
+.gd-seen > header > div > b { display: flex; align-items: center; gap: 7px; } .gd-seen > header > div > b > u { width: 27px; height: 27px; } .gd-seen > header > div > b > u > * { width: 100%; height: 100%; object-fit: contain; } .gd-seen > header > div > b > .nt-info { margin-left: 2px; }
+.gd-seen .nt-radar { --r: 70px; } .gd-seen__aid { height: 220px; display: grid; justify-items: center; align-content: center; gap: 4px; } .is-game .nt.nt.gd .gd-seen__aid > i { width: 104px; height: 104px; } .is-game .nt.nt.gd .gd-seen__aid i > * { width: 100% !important; height: 100% !important; object-fit: contain; }
+.is-game .nt.nt .gd-seen__aid > b { font: 900 28px/38px var(--n-big); color: #158A45; text-shadow: var(--lit); } .is-game .nt.nt .gd-seen__aid > span { display: flex; align-items: center; gap: 6px; font: 900 17px/24px var(--n-big); color: var(--n-ink); } .is-game .nt.nt.gd .gd-seen__aid > span > i { width: 30px; height: 30px; }
+.gd-toll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .gd-toll > div { display: grid; gap: 4px; padding: 10px 13px 15px; border: 0 solid transparent; --src: var(--k-card); --k: .8; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; }
+.is-game .nt.nt .gd-toll b { font: 900 17px/20px var(--n-big); color: var(--n-ink); } .is-game .nt.nt .gd-toll p { display: flex; align-items: center; gap: 7px; margin: 0; font: 900 21px/26px var(--n-big); color: var(--n-ink); } .is-game .nt.nt .gd-toll strong { color: #158A45; font: inherit; font-size: 21px; } .is-game .nt.nt .gd-toll i.nt-then { width: 20px !important; height: 16px !important; }
+.gd-told { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; margin: 0 0 10px; } .gd-told > i { width: 40px; height: 40px; display: grid; place-items: center; } .gd-told > i > * { width: 100% !important; height: 100% !important; object-fit: contain; } .gd-told > span { display: grid; } .gd-told b { font-weight: 900; }
+.gd-list6 { list-style: none; margin: 0 0 10px; padding: 0; } .gd-list6 li { display: flex; justify-content: space-between; line-height: 24px; }
+.gd-pickskill { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; padding: 8px 4px 10px; } .is-game .nt.gd.nt.nt .gd-pickskill button { position: relative; height: 106px; padding: 6px 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; border: 0 solid transparent; border-radius: 0; background: none; box-shadow: none; --src: var(--k-slot); --k: .8; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; }
+.is-game .nt.gd.nt.nt .gd-pickskill button.is-on { --src: var(--k-slot-on); } .is-game .nt.gd.nt .gd-pickskill b { font: 900 15px/18px var(--n-big); color: var(--n-ink); white-space: nowrap; } .gd-pickskill .gd-way { position: absolute; right: -5px; top: -8px; width: 34px; height: 34px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); } .gd-pickskill__dish { position: absolute; right: 2px; bottom: 26px; width: 30px; height: 30px; } .gd-pickskill__dish > * { width: 100%; height: 100%; object-fit: contain; }
+.is-game .nt.gd.nt .gd-shelf button { position: relative; } .is-game .nt.gd.nt .gd-shelf button > i:first-child { display: grid; place-items: center; } .is-game .nt.gd.nt .gd-shelf .gd-way { position: absolute; right: -4px; top: -5px; width: 26px; height: 26px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.is-game .nt.nt .gd-foes > div { min-height: 0; } .gd-people__on { position: absolute; right: -5px; top: -6px; width: 30px; height: 30px; } .gd-people__on > * { width: 100%; height: 100%; object-fit: contain; }
+.np-web.is-guard .nt-radar { --r: 78px; } .gd-who.is-short { margin-bottom: 4px; } .is-game .nt.gd.nt .gd-who.is-short .gd-who__skill { display: flex; align-items: center; gap: 6px; } .gd-who__skill > i { flex: none; width: 28px; height: 28px; } .gd-who__skill > i > * { width: 100%; height: 100%; } .is-game .nt.gd.nt .gd-who__skill > b { font: 900 17px/22px var(--n-big); color: var(--n-ink); }
+.gd-boss u > svg { width: 24px; height: 24px; }
+
+/* 三选一: a picture, a name, one number */
+.is-game .nt.nt.gd .gd-hand.is-pic { gap: 17px; padding: 0 13px; box-sizing: border-box; max-width: 440px; } .is-game .nt.nt.gd .is-pic .gd-card { flex: 1 1 0; width: 0; } .is-game .nt.nt.gd .gd-hand.is-pic .gd-card { height: clamp(228px, 60vw, 252px); }
+.gd-hand.is-pic .gd-card__art { height: 104px; margin-top: 14px; flex: none; } .is-game .gd-hand.is-pic .gd-card__art > :not(.nt-face):not(.gd-two) { width: 92px; height: 92px; }
+.gd-card__way { position: absolute; left: -9px; top: -11px; width: 46px; height: 46px; z-index: 1; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 2px rgba(20, 8, 40, .5)); } .gd-card__way > * { width: 100%; height: 100%; object-fit: contain; }
+.is-game .nt.nt.gd .is-pic .gd-card > b { font-size: 21px; line-height: 26px; } .is-game .nt.nt.gd .is-pic .gd-card > p.is-num { display: flex; align-items: center; gap: 5px; margin-top: 4px; font: 900 13px/26px var(--n-big); color: #FFF6DC; text-shadow: var(--rim); } .is-game .nt.nt.gd .is-pic .gd-card > p.is-num strong { font: 900 13px/26px var(--n-big); color: #FFE27A; }
+.is-game .nt.nt.gd .is-pic .gd-card > p.is-num.is-tall { flex-direction: column; gap: 0; margin-top: 1px; line-height: 21px; } .is-game .nt.nt.gd .is-pic .gd-card > p.is-tall > i { rotate: 90deg; scale: .72; margin: -2px 0; } .is-game .nt.nt.gd .is-pic .gd-card > p.is-tall strong { font-size: 21px; line-height: 25px; }
+.is-game .nt.nt.gd .is-pic .gd-card > p.is-once { white-space: normal; text-align: center; padding: 0 5px; font: 800 13px/18px var(--n-big); }
+:lang(th) .is-game .nt.nt.gd .is-pic .gd-card > b { font-size: 14.5px; line-height: 18px; white-space: normal; text-align: center; } :lang(th) .is-game .nt.nt.gd .is-pic .gd-card > p.is-tall { font-size: 13px; line-height: 17px; } :lang(th) .is-game .nt.nt.gd .is-pic .gd-card > p.is-tall strong { font-size: 15.5px; line-height: 20px; } :lang(th) .is-game .nt.nt.gd .is-pic .gd-card > p.is-once { font-size: 12.5px; line-height: 16px; } :lang(th) .is-game .gd-hand.is-pic .gd-card__art { height: 88px; }
+.is-game .nt.nt.gd .is-pic .gd-card > p.is-less { bottom: 24px; display: flex; justify-content: center; align-items: center; gap: 3px; font: 900 15px/18px var(--n-big); color: #FFB59C; } .gd-card > p.is-less > i { width: 20px; height: 20px; } .gd-card > p.is-less > i > * { width: 100%; height: 100%; }
+
+/* ------------------------------------------------------------------ 建筑 */
+.is-game .nt.nt.nt .nb-steps .is-done i { background: var(--k-i-dot) 50% / contain no-repeat; color: #fff; } .is-game .nt.nt.nt .nb-steps .is-done { color: var(--n-ink); } .is-game .nt.nt.nt .nb-steps li:not(.is-done, .is-now) i { filter: grayscale(1) brightness(1.35); opacity: .75; }
+.is-game .nt.nt.nt .nb-steps .is-done + li::before { background: linear-gradient(#FFE08A, #F2A71E) 50% 50% / calc(100% - 4px) 3px no-repeat !important; }
+
+/* ------------------------------------------------------------------ 钱箱: a full one swells and the coins come out */
+.nb-till .nt-pic { position: relative; } .nb-till__out { position: absolute; inset: 0; pointer-events: none; } .nb-till__out u { display: none; position: absolute; left: 50%; bottom: 34%; width: 19px; height: 19px; margin-left: -9px; } .nb-till__out u > * { width: 100%; height: 100%; }
+.nb-till.is-full .nt-pic > :first-child { animation: nb-swell .9s ease-in-out infinite alternate; transform-origin: 50% 100%; } .nb-till.is-full .nb-till__out u { display: block; animation: nb-spill 1.5s calc(var(--i) * .3s) cubic-bezier(.3, .2, .6, 1) infinite both; }
+@keyframes nb-swell { to { scale: 1.16 1.22; } } @keyframes nb-spill { 0% { transform: translate(0, 6px) scale(.4); opacity: 0; } 20% { opacity: 1; } 55% { transform: translate(calc((var(--i) - 2) * 9px), -13px) scale(1); opacity: 1; } 100% { transform: translate(calc((var(--i) - 2) * 15px), 14px) scale(.9); opacity: 0; } }
+
+/* ------------------------------------------------------------------ one margin on every page: 8 px left and right */
+.is-game .nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-body { padding-inline: 8px; }
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) :is(.np-person, .nk-show) { margin-inline: 0; }
+.is-game .nt.nt.nt.nt :is(.nf-banner, .mo-band, .mo-podium, .mo-arena, .nf-goals, .nm-days, .ns-scene) { margin-inline: 8px; } .is-game .nt.nt.nt.nt > .nt-in > .nt-body:is(.mo-list, .mo-posters, .mo-meals) { margin-inline: 0; } .is-game .nt.nt.nt.nt .nt-body .mo-list, .is-game .nt.nt.nt.nj .nj-body :is(.nj-tiles, .nt-hd) { margin-inline: 0; }
+.is-game .nt.nt.nt :is(.nt-chips) { margin-inline: 8px; } .is-game .nt.nt.nt :is(.nt-win, .nt-body, .np-body, .nk-body) .nt-chips { margin-inline: 0; }
+.is-game .nt.nt.nt.nb .nb-looks { padding-inline: 8px; } .is-game .nt.nt.nt.nb .nb-rows { margin-inline: 8px; } .is-game .nt.nt.nt.nt .mo-feet.mo-feet { padding-right: 8px; }
+/* the picture ends where its gold frame ends */
+.is-game .nt.nt.nt.nt :is(.nf-banner, .mo-band, .mo-poster, .mo-podium, .mo-arena, .nm-banner, .nj-sea, .ns-scene, .np-person, .nk-show, .nd-poster) { border-radius: 13px; }
+.is-game .nt.nt.nt.nt:not(.nr-card) :is(.np-person, .nk-show)::before { border-radius: 12px; }
+.is-game .nt.nt.nt.nt :is(.nm-banner, .nj-body > .nj-sea) { clip-path: none; border: 0 solid transparent; border-image: var(--k-frame) 126 126 135 126 / 24px 24px 26px / 10px 7.5px 8.5px stretch; } .is-game .nt.nt.nt.nt .nm-banner { margin: 4px 8px 10px; }
+.is-game .nt.nt.nt :is(.nm-banner, .nj-sea)::after { border-image: var(--k-frame) 126 126 135 126 / 24px 24px 26px / 10px 7.5px 8.5px stretch; }
+
+/* ------------------------------------------------------------------ the lower lip of a card carries no words */
+.is-game .nt.nt.nt .nm-one:not(.is-last) { height: 114px; padding: 7px 4px 13px; } .is-game .nt.nt.nt .nm-one.is-last { padding-bottom: 12px; }
+.is-game .nt.nt.nt.nb .nb-looks button { position: relative; height: 78px; padding: 4px 1px 10px; } .is-game .nt.nt.nt .nl-goals > div { padding: 6px 0 11px; } .is-game .nt.nt.nt .nl-win:is(.is-tight, .has-boss) .nl-goals > div { padding: 3px 0 9px; }
+@media (max-height: 690px) { .is-game .nt.nt.nt .nm-one:not(.is-last) { height: 94px; padding: 5px 4px 11px; } .is-game .nt.nt.nt.nb .nb-looks button { height: 62px; padding: 3px 1px 8px; } }
+
+/* ------------------------------------------------------------------ the bottom row: the chosen place rises, its name stands inside the plate */
+.is-game .nt.nt.nt.nt .nt-nav button.is-on:not([data-place='home'])::before { inset: -7px 1px 2px; background-size: 100% 100%; filter: drop-shadow(0 3px 2px rgba(90, 50, 10, .3)); }
+.is-game .nt.nt.nt.nt .nt-nav button.is-on:not([data-place='home']) { color: var(--n-ink); translate: 0 -2px; } .is-game .nt.nt.nt.nt .nt-nav button.is-on:not([data-place='home']) > :not(.nt-dot) { translate: 0 -5px; } .is-game .nt.nt.nt .nt-nav button.is-on:not([data-place='home']) > i:first-child { scale: 1.12; }
+.is-game .nt.nt.nt.nt .mo-feet .is-on { translate: 0 -4px; z-index: 1; filter: drop-shadow(0 4px 3px rgba(90, 50, 10, .28)) drop-shadow(0 0 4px rgba(255, 201, 74, .9)); } .is-game .nt.nt.nt.nt .mo-feet .is-on b { color: var(--n-ink); }
+/* 活动: three plates on one tray */
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) .nf-tabs { margin: 5px 8px 9px; height: 56px; padding: 3px 5px 5px; gap: 0; box-sizing: border-box; border: 0 solid transparent; --src: var(--k-tray); --k: .72; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; }
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) .nf-tabs button { height: auto; padding: 0 2px 3px 41px; border-image: none; } .is-game .nt.nt.nt.nt .nf-tabs button > i:first-child { left: 6px; top: 50%; translate: 0 -54%; width: 34px; height: 34px; }
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) .nf-tabs button.is-on { --src: var(--k-tab-on); --k: .74; border-image: var(--src) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; margin: -5px 0 -3px; z-index: 1; filter: drop-shadow(0 4px 3px rgba(90, 50, 10, .28)) drop-shadow(0 0 4px rgba(255, 201, 74, .9)); }
+.is-game .nt.nt.nt.nt .nf-tabs b { font: 900 17px/20px var(--n-big); } .is-game .nt.nt.nt.nt .nf-tabs small { font: 900 13px/17px var(--n-big); } .is-game .nt.nt.nt.nt .nf-tabs .is-running small { display: none; }
+
+/* ------------------------------------------------------------------ keys: every large red one is the glossy one of the home page, the pictures in keys are whole */
+.is-game .nt.nt.nt.nt:not(.nr-card, .tk-title) .nt-main:not(.is-off, :disabled) { position: relative; border-image: var(--k-go) 126 126 147 126 fill / 25px 25px 29px / 7px 7px 6px stretch; }
+.is-game .nt.nt.nt.nt:not(.nr-card, .tk-title, .nt-home) .nt-main:not(.is-off, :disabled)::before { content: ''; position: absolute; left: 9px; right: 9px; top: 8px; height: 17px; border-radius: 3px 3px 50% 50% / 3px 3px 8px 8px; background: linear-gradient(rgba(255, 255, 255, .42), rgba(255, 255, 255, .05)); pointer-events: none; } .is-game .nt.nt .nt-main > :not(.nt-dot) { position: relative; }
+.is-game .nt.nt.nt .nt-btn:is(.is-off, :disabled) > i, .is-game .nt.nt.nt :is(.nt-btn, .nt-main) .nt-cost > i { opacity: 1; }
+
+/* ------------------------------------------------------------------ not yet: the thing itself stands in the shade behind a lock */
+.is-game .nt.nt.nt.nb .nb-looks .is-shut img { opacity: 1; filter: brightness(.62) saturate(.55); } .is-game .nt.nt.nt.nb .nb-looks .is-shut { --src: var(--k-slot); }
+.is-game .nt.nt.nt.nb .nb-looks .is-shut small { gap: 0; } .is-game .nt.nt.nt.nb .nb-looks .is-shut small .tk-glyph { position: absolute; left: 50%; top: 30%; translate: -50% 0; width: 30px; height: 30px; }
+
+/* ------------------------------------------------------------------ the sheet before a level */
+.is-game .nt.nt.nt .nt-hd > .nl-ama { left: 0; right: auto; margin: 0; padding: 0; background: none; border: 0; } .is-game .nt.nt.nt .nl-ama > b { display: none; } .is-game .nt.nt.nt .nl-ama > i { width: 36px; height: 36px; margin: 0; } .is-game .nt.nt.nt .nl-ama:not(.is-on) > i { filter: grayscale(.8); opacity: .75; }
+.is-game .nt.nt.nt .nl-menu em { top: -4px; left: 58%; translate: none; }
+.is-game .nt.nt.nt .mo-arena nav .is-on { --src: var(--k-tab-on); color: var(--n-ink); text-shadow: var(--lit); translate: 0 -3px; filter: drop-shadow(0 0 5px #FFC94A); }
+.is-game .nt.nt.nt .np-talent .is-now { --src: var(--k-card-on); }
+
+/* ------------------------------------------------------------------ titles (RULES.md): one kind of big title, one kind of small one, one kind of name on a picture.
+   Big: 21 px on the cream sign with the gold edge, in the middle; pages, windows and the sheet of one person or dish alike. */
+.is-game .nt.nt.nt.nt :is(.nt-top > h1, .nt-win > header h2, .ng-title, .ns-god__name h2) { font: 900 21px/27px var(--n-big); letter-spacing: 1px; color: var(--n-ink); text-shadow: none; }
+/* two purses: one stands on each side, the title stays in the middle */
+.is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { left: 50%; } .is-game .nt.nt:not(.nt-home) .nt-top > :is(.nt-info, .nt-tag.is-star) { order: -2; } .is-game .nt.nt:not(.nt-home) .nt-top > .nt-pill:has(~ .nt-pill) { order: -1; }
+.is-game .nt.nt.nt :is(.ng-title, .ns-god__name) { display: flex; align-items: center; justify-content: center; align-self: center; gap: 6px; height: 46px; min-width: 190px; min-height: 0; padding: 0 30px 3px; border: 0 solid transparent; border-image: var(--k-title) 66 90 78 90 fill / 20px 27px 23px / 7px 6px 6px stretch; }
+.is-game .nt.nt.nt .ns-god__name { position: relative; z-index: 2; margin: -36px 0 2px; } .is-game .nt.nt.nt .ns-god__name .nt-letter { font-size: 21px; min-width: 0; }
+.is-game .nt.nt.nt .ns-god__name .ns-lock { position: absolute; left: calc(100% + 8px); top: 7px; }
+/* small: 17 px in the middle between two gold lines */
+.is-game .nt.nt.nt.nt .nt-hd h2 { font: 900 17px/22px var(--n-big); letter-spacing: 0; color: var(--n-ink); text-shadow: none; white-space: nowrap; }
+.is-game .nt.nt.nt .nt-in-win > .nt-hd, .is-game .nt.nt.nt .ng-panel > .nt-hd { height: 32px; } .is-game .nt.nt.nt .nt-hd h2 > .nt-info { position: relative; width: 26px; height: 26px; margin: -2px 0; }
+.is-game .nt.nt.nt .nv-boxes .nt-hd { height: 22px; } .is-game .nt.nt.nt.nt .nv-boxes .nt-hd h2:is(h2)::before, .is-game .nt.nt.nt.nt .nv-boxes .nt-hd h2:is(h2)::after { width: 38px; height: 12px; }
+/* a name on a picture: 28 px, cream with a dark outline */
+.is-game .nt.nt.nt.nt :is(.nf-say h2, .mo-band__say h2, .mo-poster h3, .mo-arena__name, .nd-poster h2, .nv-card > header h2, .gd-scene__name, .gd-scene__name > b) { font: 900 28px/33px var(--n-big); letter-spacing: 0; color: #FFF3D0; text-shadow: var(--rim); }
+.is-game .nt.nt.nt.nt .nv-card > header h2 small { display: block; font: 900 15px/17px var(--n-big); }
+.is-game .nt.nt.nt.nt .nm-say h2 { font: 900 28px/33px var(--n-big); color: var(--n-ink); text-shadow: var(--lit); } .is-game .nt.nt.nt.nt .nm-say .nm-day { font: 900 17px/22px var(--n-big); color: var(--n-ink); }
+/* one person or thing beside its picture: 21 px, ink */
+.is-game .nt.nt.nt.nt :is(.nk-show__text h2, .np-name h2) { font: 900 21px/26px var(--n-big); color: var(--n-ink); }
+/* a window for one thing: its name is on the sign, so the picture stands in the middle with one word under it */
+.is-game .nt.nt.nt .np-titled .np-win { flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 8px; } .is-game .nt.nt.nt .np-titled .np-win > :is(span, small) { font: 500 17px/21px var(--n-font); color: var(--n-ink); }
+/* sizes that were not among the five */
+.is-game .nt.nt.nt.nt :is(.nh-me span b, .nv-sweeps .nt-btn small, .no-tile b, .nd-times em, .nt-foot .nt-btn small, .nk-usteps > b > small, .nk-urow small, .nk-from small, .ns-more small) { font-size: 13px; line-height: 16px; }
+.is-game .nt.nt.nt.nt.nk .nk-usteps b small, .is-game .nt.nt.nt.nt .ns-god .nk-usteps b small { font-size: 13px !important; } .is-game .nt.nt.nt.nt :is(.nk-urow, .ns-more) > div > b { font-size: 15px; line-height: 18px; } .is-game .nt.nt.nt.nt .nl-stage__many b { font-size: 28px; line-height: 33px; } .is-game .nt.nt.nt.nt .nw-stop.is-now b { font-size: 21px; }
+.is-game .nt.nt.nt.nt .ns-more > .is-next, .is-game .nt.nt.nt.nt .ns-gains li > .is-next { font-size: 17px; line-height: 20px; } .is-game .nt.nt.nt.nt .nk-uall { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; } .is-game .nt.nt.nt.nt .nk-uall span { font-size: 17px; }
+.is-game .nt.nt.nt.nt .nt-pill, .is-game .nt.nt.nt.nt .nt-pill b, .is-game .nt.nt.nt.nt .mo-purse b { font-size: 15px; } .is-game .nt.nt.nt.nt:not(.nt-home) .nt-top .nt-pill:not(.gd-tickets) { padding-left: 24px; }
+.is-game .nt.nt.nt.nt .nh-road small { font-size: 13px; } .is-game .nt.nt.nt.nt .nh-road .is-now small { font-size: 15px; } .is-game .nt.nt.nt.nt .nh-who b, .is-game .nt.nt.nt.nt .nh-head b { font-size: 13px; }
+.is-game .nt.nt.nt.nt :is(.nb-hour b, .ns-scene__hour b) { font-size: 17px; } .is-game .nt.nt.nt.nt :is(.nb-hour, .nb-hour small) { font-size: 13px; }
+.is-game .nt.nt.nt.nt :is(.nb-looks button, .nb-looks small, .gd-three__name, .nc-stage__sign) { font-size: 13px; line-height: 15px; }
+.is-game .nt.nt.nt.nt .nk-show__text p, .is-game .nt.nt.nt.nt .nk-show__text p b { font-size: 21px; } .is-game .nt.nt.nt.nt .nc-stage__best b, .is-game .nt.nt.nt.nt .gd-seen__aid > b { font-size: 28px; line-height: 33px; }
+/* ------------------------------------------------------------------ bold or light (RULES.md): titles, names and keys are bold; rows of numbers, progress, days and whatever explains are light.
+   White letters with an outline on a picture stay bold, light ones could not be read there. */
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) :is(
+  .nt-raise > *, .nt-raise > * *, .nt-raised p > *, .nt-raised p > * *, .is-same,
+  .gd-card > p:is(.is-text, .is-once), .np-turn > :is(b, span), .np-ask small, .np-name small, .nt-radar small, .ol-rows, .np-talent ol li, .np-talent ol li *, .np-worn b, .np-win p,
+  .gd-fair *, .gd-powers *, .gd-team small, .gd-people small, .gd-toll p *, .gd-list6 *, .gd-seen em, .gd-seen__aid > span, .gd-seen__pic > .gd-lv,
+  .nb-mats b, .nb-till b, .nb-steps li, .nk-show__text > span, .nk-show__text p *,
+  .mo-task__text span, .mo-much, .mo-letter > div > span, .mo-pack__say span, .mo-buy > span, .mo-asked, .mo-asked *, .mo-times, .mo-days b, .mo-own > div > b,
+  .nf-goal__what *, .nf-goal__whole span, .nm-n, .nm-every, .nv-card li, .ns-scene__hour, .ns-scene__hour *, .ns-power, .ns-power *, .ns-gains li *, .ns-more > *,
+  .ns-more small, .ns-more > .is-next, .np-needs *, .nk-uall span, .nk-urows small, .nk-urows .is-gift *, .nk-uneeds span, .nk-uneeds span b, .nb-room, .nl-times,
+  .nl-story, .ng-once, .nz-version, .nt-about p, .nt-about li, .gd-bill__rows :is(span, b), .nt-tag
+) { font-family: var(--n-font); font-weight: 500; }
+/* tight places: nothing cut, nothing covered */
+.is-game .nt.nt.nt.nt .np-name .nt-bar { width: 58px; } .is-game .nt.nt.nt.nt .nt-hd + .nl-skills { margin-top: 10px; } .np-body .nt-radar { --r: 78px; }
+:lang(th) .is-game .nt.nt.nt.nt.nt :is(.gd-menu > .gd-dish > b, .nc-slot > span, .gd-skills b) { font-size: 11px; line-height: 13px; white-space: normal; overflow: visible; text-overflow: clip; text-align: center; }
+:lang(th) .is-game .nt.nt.nt.nt.nt :is(.gd-menu > .gd-dish > b, .nc-slot > span) { min-height: 26px; display: grid; place-items: center; } :lang(th) .is-game .nt.nt.nt.nt.nt .gd-menu > .gd-dish > b { margin-top: 0; } :lang(th) .is-game .nt.nt.nt.nt.nt .gd-menu > .gd-dish { height: 124px; }
+:lang(th) .is-game .nt.nt.nt.nt.nt li:has(> .nv-quick) .nt-text > b { font-size: 13px; line-height: 16px; } :lang(th) .is-game .nt.nt.nt.nt li > .nv-quick, :lang(th) .is-game .nt.nt.nt.nt li > .nv-quick ~ .nt-btn { padding-left: 6px; padding-right: 6px; min-width: 0; font-size: 13px; }
+@media (max-width: 440px) { .is-game .nt.nt.nt.nt .nc-all { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 385px) {
+  .is-game .nt.nt.nt.nt .np-name .nt-bar { width: 34px; } .is-game .nt.nt.nt.nt .np-name > small { letter-spacing: -.4px; } .np-body .nt-radar { --r: 68px; }
+  .is-game .nt.nt.nt.nt.nt :is(.gd-menu > .gd-dish > b, .nc-slot > span) { font-size: 13px; letter-spacing: -.5px; } .is-game .nt.nt.nt.nt .nc-all { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .is-game .nt.nt.nt.nt .np-look > b { font-size: 13px; letter-spacing: -.4px; white-space: nowrap; }
+  .is-game .nt.nt.nt .mo-score__one .mo-thing { width: 40px; height: 40px; } .is-game .nt.nt.nt .mo-score__bar { left: 74px; right: 34px; }
+  .is-game .nt.nt.nt.nt li:has(> .nv-quick) { gap: 5px; } .is-game .nt.nt.nt.nt li:has(> .nv-quick) .nt-text > b { white-space: nowrap; } .is-game .nt.nt.nt.nt li > .nv-quick, .is-game .nt.nt.nt.nt li > .nv-quick ~ .nt-btn { padding-left: 6px; padding-right: 6px; min-width: 0; } .is-game .nt.nt.nt.nt li > .nv-quick ~ .nt-btn { min-width: 50px; }
+  :lang(th) .is-game .nt.nt.nt.nt.nt .np-look > b { white-space: normal; font-size: 11px; line-height: 13px; } :lang(th) .is-game .nt.nt.nt.nt.nt li:has(> .nv-quick) .nt-text > b { white-space: normal; font-size: 11px; line-height: 13px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-slot > span { font-size: 10px; line-height: 12px; letter-spacing: -.2px; }
+  :lang(th) .is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { font-size: 17px; left: 51%; }
+}
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .np-titled .np-win__pic { width: 70px; height: 70px; } .is-game .nt.nt.nt.nt .np-titled .np-win__pic > :is(img, svg, .tk-icon) { width: 60px; height: 60px; } .np-body .nt-radar.nt-radar { --r: 53px; } .is-game .nt.nt.nt.nt .np-look { min-height: 92px; } }
+@media (prefers-reduced-motion: reduce) { .tk-touch > i { display: none; } .nb-till.is-full * { animation: none !important; } }
+
+/* ------------------------------------------------------------------ seen by those who tried it for the first time */
+/* the one that is chosen, in every row of things: the same colour, raised, its rim bright */
+.is-game .nt.nt.nt.nt :is(.ns-cells .nt-face.is-picked, .nq-place.is-on, .nq-versions .is-on) { translate: 0 -4px; scale: 1.08; z-index: 2; filter: drop-shadow(0 5px 3px rgba(90, 50, 10, .3)) drop-shadow(0 0 5px #FFC94A); transition: translate .14s ease-out, scale .14s ease-out; }
+.is-game .nt.nt.nt.nt .ns-cells .nt-face.is-picked > i { box-shadow: 0 0 0 3px #FFC21A; border-radius: 9px; } .is-game .nt.nt.nt.nt .nq-place.is-on > img { box-shadow: none; }
+.is-game .nt.nt.nt.nt .nq-versions > button > :is(.nt-tick, u) { display: none; }
+.is-game .nt.nt.nt.nt .nc-all .is-on .tk-icon { opacity: 1; } .is-game .nt.nt.nt.nt .nc-all button.is-on > i { border: 0 solid transparent; border-image: var(--k-slot-on) 66 66 75 66 fill / 15px 15px 17px / 4px stretch; } .is-game .nt.nt.nt.nt .nc-all button.is-on > u, .is-game .nt.nt.nt.nt .nc-all button.is-on u { display: none; }
+.is-game .nt.nt.nt.nb .nb-looks .is-on { --src: var(--k-slot-on); translate: 0 -4px; scale: 1.06; z-index: 1; filter: drop-shadow(0 5px 3px rgba(90, 50, 10, .3)) drop-shadow(0 0 5px #FFC94A); } .is-game .nt.nt.nt.nb .nb-looks .is-on small { color: var(--n-ink); }
+.is-game .nt.nt.nt.nb .nb-looks .is-shut { --src: var(--k-card-off); }
+/* 摆食材: out of it again, first in its row */
+.is-game .nt.nu-arrange .nu-done > .nt-back { position: relative; left: auto; bottom: auto; flex: none; } .is-game .nt.nu-arrange .nu-done > .nt-btn { min-width: 92px; }
+.is-game .nt.nt.nu-arrange .nu-board > header { display: flex; justify-content: center; margin: -27px 0 4px; } .is-game .nt.nt.nu-arrange .nu-board > header > h2 { margin: 0; padding: 3px 30px 9px; border: 0 solid transparent; border-image: var(--k-title, var(--k-sign)) 66 66 75 66 fill / 18px 18px 20px / 5px stretch; font: 900 21px/26px var(--n-big); color: var(--n-ink); text-shadow: var(--lit); }
+/* turning to the next leaf leaves the leaves where they are */
+.is-game .nt.nt.nt .nc-win.is-tall { height: min(600px, 100%); display: flex; flex-direction: column; } .is-game .nt.nt.nt .nc-win.is-tall > .nt-in-win { flex: 1; min-height: 0; }
+.is-game .nt.nt.nt.nt .nt-dim.is-low .nt-win.is-tall { height: calc(100% - 66px); max-height: 660px; }
+/* two lines on a key: both well inside the rim */
+.is-game .nt.nt.nt.nt.nt:not(.nr-card, .nt-home) .nt-foot .nt-main:has(> :is(.nt-cost, .mo-pays)) { height: 64px; padding-top: 5px; padding-bottom: 11px; justify-content: center; } .is-game .nt.nt.nt.nt:not(.nt-home) .nt-foot .nt-main:has(> :is(.nt-cost, .mo-pays)) > span:first-child { line-height: 23px; } .is-game .nt.nt.nt.nt:not(.nt-home) .nt-foot .nt-main > :is(.nt-cost, .mo-pays) { height: 19px; line-height: 19px; }
+.is-game .nt.nt.nt.nt .mo-two { align-items: center; } .is-game .nt.nt.nt.nt.nt .mo-two > .mo-sweep { height: 60px; padding: 4px 6px 10px; } .is-game .nt.nt.nt.nt .mo-two > .mo-sweep .mo-pays { line-height: 18px; }
+/* what rises in the middle of a page keeps clear of its title */
+.is-game .tk-might { top: calc(var(--tk-safe-t) + 58px); }
+/* small things */
+.is-game .nt.nt.nt.nt .nk-tool > u { left: -5px; top: -7px; width: 26px; height: 26px; background: var(--k-i-up) 50% / contain no-repeat; filter: none; } .is-game .nt.nt.nt.nt .nk-tool > u > * { display: none; }
+.is-game .nt.nt.nt.nt .nk-urows { padding-bottom: 13px; } .is-game .nt.nt.nt.nt .nf-goods .nt-face.is-secret > em { display: none; }
+.is-game .nt.nt .no-tile .no-word { white-space: nowrap; }
+.is-game .nt.nt.nt.nt .nl-has { display: inline-flex; gap: 3px; padding: 0; border-radius: 0; background: none; box-shadow: none; } .is-game .nt.nt.nt.nt .nl-has > i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2E7FD6; color: #fff; font: 700 13px/1 var(--n-font); font-style: normal; letter-spacing: 0; text-shadow: none; box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(20, 40, 80, .4); } .is-game .nt.nt.nt.nt .nl-menu button > .nl-has { left: 50%; top: auto; bottom: 20px; translate: -50% 0; }
+.is-game .nt.gd.nt.nt .gd-seen__pic > .gd-lv { display: none; }
+.is-game .nt.gd.nt .gd-skills > button > span:not(.nt-face) { flex: 1; } .is-game .nt.gd.nt.nt .gd-skills > button { gap: 3px; padding: 0 3px 0 4px; }
+.is-game .nt.nt.nt.nt .ns-party > div { align-items: flex-end; } .is-game .nt.nt.nt.nt .ns-party .nt-face { translate: none; } .is-game .nt.nt.nt.nt .ns-cells small { color: var(--n-ink); }
+.is-game .nt.nt.nt.nt .nq-versions .is-on > .nq-hung { display: none; }
+.is-game .nt.nt.nu-arrange .nu-board { margin-top: 12px; }
+.is-game .nt.nt.nt.nt:not(.nt-home) .nt-foot .nt-main > .nt-cost > i, .is-game .nt.nt.nt.nt:not(.nt-home) .nt-foot .nt-main > .nt-cost > i > * { width: 19px; height: 19px; }
+@media (max-width: 385px) { .is-game .nt.nt.nt.nt .ns-ten .nt-face { --w: 28px !important; } .is-game .nt.nt.nt.nt .nm-what { gap: 2px; } .is-game .nt.nt.nt.nt .nm-one:not(.is-last) .nm-what b { letter-spacing: -.6px; } }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .nm-one:not(.is-last) { padding-bottom: 14px; } .is-game .nt.nt.nt.nt .nm-one:not(.is-last) .nm-pic, .is-game .nt.nt.nt.nt .nm-one:not(.is-last) .nm-pic > * { width: 32px; height: 32px; } }

@@ -1,12 +1,13 @@
 // 登录送礼 (game/login.js): the fourteen days on two pages, a week each. On top who comes at the end of it, below six
 // days and the seventh, and one button for what waits today.
 import { h, glyph } from './dom.js';
-import { page, top, main, seg, letter, face, pic } from './neat.js';
+import { page, top, main, seg, letter, face, pic, tickMark } from './neat.js';
 import { clay, big, everySecond, longTime } from './lifeparts.js';
 import { staffLarge } from './lifeicons.js';
 import { giftIcon, giftTile, gotWindow, cheerFor } from './got.js';
 import { ticketIcon } from './guard.js';
 import { pickStaff, pickDish } from './festsheet.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 const S = 4, WEEK = 7, OTHERS = [5, 0, 8];                  // OTHERS: who stands for 自选 on the second page
@@ -39,7 +40,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     if (tickets) return [ticketIcon(), `×${tickets}`, t('外卖券')];
     if (clear) return [clearIcon(), t`${clear} 天`, t('免广告卡')];
     if (month) return [monthIcon(), t`${month} 天`, t('月卡')];
-    if (cards) return [clay('baskets'), `×${cards}`, t('食材卡 自选')];
+    if (cards) return [clay('baskets'), `×${cards}`, LOOK_SHOWN ? t('自选食材卡') : t('食材卡 自选')];
     if (pick) return [face({ grade: S, face: OTHERS[1] }, { size: 60 }), '', t('S 级员工 自选')];
     return [face({ grade: S, face: star }, { size: 60 }), '', titleOf({ grade: S, face: star })];
   }
@@ -65,7 +66,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
   function banner(at) {
     const who = LOGIN[WEEK - 1].star, one = { grade: S, face: who };
     if (at) return h('div', { class: 'nm-banner is-pick' }, h('i', { class: 'nm-rays' }), h('div', { class: 'nm-three' }, OTHERS.map((f) => h('i', { style: staffLarge({ grade: S, face: f }) }))),
-      h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${LOGIN.length} 天`), h('h2', null, letter(S), t('任选一位')), h('p', null, t('十二位 S 级，喜欢谁就带谁走'))));
+      h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${LOGIN.length} 天`), h('h2', null, letter(S), t('任选一位')), !LOOK_SHOWN && h('p', null, t('十二位 S 级，喜欢谁就带谁走'))));
     return h('div', { class: 'nm-banner' }, h('i', { class: 'nm-rays' }), h('i', { class: 'nm-self', role: 'img', 'aria-label': titleOf(one), style: staffLarge(one) }),
       h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${WEEK} 天`), h('h2', null, letter(S), titleOf(one)),
         h('p', null, pic('shop', null), legendOf(one).line), h('p', null, pic('delivery', null), SKILLS[who].text(SKILLS[who].by[S], SKILLS[who].many[S]))));
@@ -78,7 +79,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     const cell = (i) => {
       const [icon, much, name] = tile(i), taken = i < next, now = i === next && state.ready, last = i % WEEK === WEEK - 1;
       return h(now ? 'button' : 'div', { class: 'nm-one' + (last ? ' is-last' : '') + (taken ? ' is-taken' : now ? ' is-now tk-on' : ''), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(i)}`, ...(now ? { type: 'button', onclick: take } : {}) },
-        h('span', { class: 'nm-n' }, now ? t('今天') : t`第 ${i + 1} 天`), h('i', { class: 'nm-pic' }, icon), h('span', { class: 'nm-what' }, h('b', null, name), much && h('em', null, much)), taken && h('u', null, glyph('check')));
+        h('span', { class: 'nm-n' }, now ? t('今天') : t`第 ${i + 1} 天`), h('i', { class: 'nm-pic' }, icon), h('span', { class: 'nm-what' }, h('b', null, name), much && h('em', null, much)), taken && tickMark());
     };
     put([
       top(t('登录送礼'), { back: closeSheet, about: () => [h('p', null, t`来玩的每一天送一份，一共 ${LOGIN.length} 份。漏了一天没关系，下次接着拿。`), h('p', null, t`每一份另外加 ${EVERY.stamina} 体力。`), h('p', null, t('免广告卡和月卡，领的时候就开始算。'))] }),

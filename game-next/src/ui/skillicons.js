@@ -14,11 +14,12 @@ export const INK = '#2A1A14', CREAM = '#FFF4DC', GOLD = '#FFC832', GOLD_DARK = '
 export const SKILL_COLOURS = { freeze: '#2FA8E6', boost: '#FF7A1A', tea: '#2F9E4F', double: '#E5342B', helper: '#8A56DB' };
 
 /** A little clay thing (assets/ui). */
-const MORE = ['strength', 'agility', 'craft', 'charm', 'broom', 'board', 'sheet', 'packet', 'life', 'month', 'again', 'cup', 'star', 'sound', 'music', 'bulb'];
-/** One of the small things in assets/ui/more.webp (tools/kit/icons4.py), four in a row: as big as every drawn picture. */
+const MORE = ['strength', 'agility', 'craft', 'charm', 'broom', 'board', 'sheet', 'packet', 'life', 'month', 'again', 'cup', 'star', 'sound', 'music', 'bulb',
+  'back', 'one', 'many', 'hop', 'line', 'ice', 'bomb', 'twist', 'roll', 'bolt', 'stun', 'slow', 'push', 'twice', 'heal', 'crown', 'fast', 'hit', 'far', 'shield'], ROWS = MORE.length / 4;
+/** One of the small things in assets/ui/more.webp (tools/kit/icons4.py, icons5.py), four in a row: as big as every drawn picture. */
 export function moreIcon(name) {
-  const i = MORE.indexOf(name), x = i % 4, y = Math.floor(i / 4), side = (n) => `${25 * n}%`;
-  return picture('tkl-svg', `<image href="assets/ui/more.webp" x="${-48 * x}" y="${-48 * y}" width="192" height="192" style="clip-path: inset(${side(y)} ${side(3 - x)} ${side(3 - y)} ${side(x)})"/>`);      // only its own cell, whatever box it stands in
+  const i = MORE.indexOf(name), x = i % 4, y = Math.floor(i / 4), side = (n) => `${25 * n}%`, tall = (n) => `${(100 * n) / ROWS}%`;
+  return picture('tkl-svg', `<image href="assets/ui/more.webp" x="${-48 * x}" y="${-48 * y}" width="192" height="${48 * ROWS}" style="clip-path: inset(${tall(y)} ${side(3 - x)} ${tall(ROWS - 1 - y)} ${side(x)})"/>`);      // only its own cell, whatever box it stands in
 }
 export function clayPicture(name) {
   const img = document.createElement('img');

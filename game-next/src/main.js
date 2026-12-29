@@ -88,6 +88,7 @@ const G = {
   arranger: null,  // while the player arranges the trays: takes the fingers (src/arrange.js)
   arrangeThen: null, // what follows: 'start' = the level begins, 'pause' = back to the pause panel
   paidUses: {},    // extra skill uses paid for the level in play
+  paidPrice: 0,    // ... and what they cost
   skillsUsed: 0,   // skills used in it, for the daily tasks
   front: null,     // the shop seen from the street: { stageId, el, look, clip, foot }, el = the window a menu leaves for it
   looking: null,   // the shop page is open; gives the rectangle its window leaves free
@@ -338,6 +339,7 @@ function startLevel(levelId, paidUses = {}) {
     keep(null);
     paidUses = bought.uses;
   }
+  G.paidPrice = bought.price > 0 && paidUses === bought.uses ? bought.price : 0;
   G.paidUses = paidUses;
   G.lesson = lessonOf(level);
   const powers = kit.levelPowers(G.save, level, data, paidUses, { packetSure: !!G.lesson && G.lesson.packet === true, now: life.callbacks.now() });
@@ -510,6 +512,19 @@ const callbacks = {
     stage.trays.layOut(id);
     audio.play('toss');
     return true;
+  },
+  // 摆食材 before a level, and thought better of it: back to the card of the level, and the stamina with him
+  arrangeLeave: () => {
+    if (!G.arranger || G.arrangeThen !== 'start') return;
+    const { level, stageId } = G.entry;
+    G.arranger.stop();
+    G.arranger = null;
+    life.refundLevel();
+    G.save.coins += G.paidPrice;
+    keep(null);
+    toMenu('home');
+    ui.show('map', { stageId });
+    ui.show('intro', { level });
   },
   arrangeDone: () => {
     if (!G.arranger) return;

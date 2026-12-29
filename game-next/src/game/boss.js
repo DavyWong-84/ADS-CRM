@@ -32,12 +32,12 @@ export const BOSSES = {
   landlady: { name: '包租婆', line: '跑了扣双倍', rules: { loss: 2 } },
   foreman: { name: '包工头', line: '三份同一道菜', rules: { same: true } },
   master: { name: '镬气大师', line: '只吃刚起镬的菜', rules: { fresh: true } },
-  rosie: { name: 'Auntie Rosie', line: '没下锅的会改单', rules: { changes: 4 } },
+  rosie: { name: '罗西安娣', line: '没下锅的会改单', rules: { changes: 4 } },
   critic: { name: '美食家', line: '不「刚刚好」就扣分', rules: { perfect: 0.1, plain: -0.05 } },
-  kopi: { name: 'Kopi King', line: '每道都有要求', rules: { wishes: true } },
-  captain: { name: 'Captain', line: '上了第一道，其他要快', rules: { together: 2.2 } },
-  sambal: { name: 'Sambal Queen', line: '等得很急', rules: {} },
-  dato: { name: "Dato' Huat", line: '小费最多，点得也最多', rules: { double: 1, tip: 3 } },
+  kopi: { name: '咖啡之王', line: '每道都有要求', rules: { wishes: true } },
+  captain: { name: '楼面部长', line: '上了第一道，其他要快', rules: { together: 2.2 } },
+  sambal: { name: '参巴女王', line: '等得很急', rules: {} },
+  dato: { name: '土豪老板', line: '小费最多，点得也最多', rules: { double: 1, tip: 3 } },
 };
 
 /**

@@ -2,7 +2,7 @@
 // into a dish, in which order; and what the regular guests always eat). A tap on a line shows the rest in a window.
 // It is one of the five places at the foot; from a level's card or a break it lies on top, with a way back.
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
-import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic, raised, heading } from './neat.js';
+import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic, raised, heading, ticked } from './neat.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { clay, big } from './lifeparts.js';
 import { builtStageIds, stageAccess, stageOfLevel, levelOpen, priceBonus } from './venues.js';
@@ -63,7 +63,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
       h('div', { class: 'nt-text' }, h('b', null, upgrade.name, upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
       next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`打到 ${numberOf(next.from)} 就开` }, glyph('lock'), numberOf(next.from))
         : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
-        : h('span', { class: 'nk-full' }, glyph('check'), t('满级')));
+        : h('span', { class: 'nk-full' }, ticked(), t('满级')));
   }
   // The look of a game: one tool large in its shop with what the next level brings, all of them as pictures below.
   const toolPicture = (id) => (TOOL[id] ? h('img', { src: `assets/${TOOL[id]}.webp`, alt: '', draggable: 'false' }) : clay('kitchen'));
@@ -222,7 +222,8 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     const page = up.one(id, { back: close, open: (next) => open({ up: next }), how: () => open({ up: id, how: true }), from: (what) => open({ up: id, from: what }), lit,
       again: (res, rows) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); if (res.colour === null) raised(el, { icon: dish(id), title: dishName(id), rows }); } });
     if (how) page.append(dishWindow(id, back(id).close));
-    if (from) page.append(win(null, back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('div', null, h('h2', null, ingredientName(data, from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`))), h('h3', { class: 'ns-where' }, t('谁会留下')), sources(from)]));
+    if (from) page.append(LOOK_SHOWN ? win(ingredientName(data, from), back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`)), heading(t('谁会留下')), sources(from)], { cls: 'np-titled' })
+      : win(null, back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('div', null, h('h2', null, ingredientName(data, from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`))), h('h3', { class: 'ns-where' }, t('谁会留下')), sources(from)]));
     if (turned) page.append(up.turned(id, turned, back(id).close));
     return page;
   }

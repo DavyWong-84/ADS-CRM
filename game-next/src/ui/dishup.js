@@ -37,7 +37,7 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
     return [
       h('nav', { class: 'nt-seg nk-ukinds' }, KINDS.map(({ id, name }) => h('button', { class: 'tk-on' + (id === kind ? ' is-on' : ''), type: 'button', 'aria-pressed': String(id === kind), onclick: () => id !== kind && turn(id) }, name, id !== kind && ofKind(id).some((one) => known(one) && info(one).ready) && h('i', { class: 'nt-dot' })))),
       h('div', { class: 'nk-ulist is-' + kind }, ofKind(kind).map((id) => tile(id, open))),
-      h('div', { class: 'nt-card nk-uall' }, h('b', null, t('菜谱总等级')), h('strong', null, String(sum)), progress(sum - next + TOGETHER.every, TOGETHER.every, 'is-green is-thin'), h('small', null, t`${next} 级时全部店收入 +${Math.round((have + TOGETHER.income) * 1000) / 10}%`)),
+      h('div', { class: 'nt-card nk-uall' }, h('b', null, t('菜谱总等级')), !LOOK_SHOWN && h('strong', null, String(sum)), progress(sum - next + TOGETHER.every, TOGETHER.every, 'is-green is-thin'), LOOK_SHOWN ? h('span', null, `${sum}/${next}`) : h('small', null, t`${next} 级时全部店收入 +${Math.round((have + TOGETHER.income) * 1000) / 10}%`)),
     ];
   }
 
@@ -59,7 +59,7 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
       h('div', { class: 'ns-god__stage' }, h('i', { class: 'ns-god__rays' }), h('i', { class: 'ns-god__wave' }), plate(id, at.colour, 'is-large'), arrow(-1, t('上一道')), arrow(1, t('下一道')),
         h('button', { class: 'nt-btn nk-uhow tk-on', type: 'button', onclick: () => how(id) }, pic('kitchen', null), t('做法'))),
       h('div', { class: 'ns-god__sheet' },
-        h('div', { class: 'ns-god__name' }, colourTag(at.colour), h('h2', null, nameOf(id)), h('span', { class: 'nt-tag nk-ukind is-' + kind }, KINDS.find((k) => k.id === kind).name)),
+        h('div', { class: 'ns-god__name' }, !LOOK_SHOWN && colourTag(at.colour), h('h2', null, nameOf(id)), !LOOK_SHOWN && h('span', { class: 'nt-tag nk-ukind is-' + kind }, KINDS.find((k) => k.id === kind).name)),
         h('div', { class: 'nk-usteps' }, h('b', null, String(at.level), h('small', null, `/${TOP}`)), h('span', { role: 'img', 'aria-label': t`${at.level} 级` }, COLOURS.map((_, i) => h('i', { class: `nt-g${i}` }, h('u', { style: { width: `${Math.min(100, Math.max(0, ((at.level - i * PER_COLOUR) / PER_COLOUR) * 100))}%` } }))))),
         h('div', { class: 'nt-in-win' },
           h('div', { class: 'nt-card nk-urows' },

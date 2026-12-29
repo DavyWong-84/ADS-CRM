@@ -1,7 +1,7 @@
 // 名片: what a tap on the picture at the top left shows. To look at, not to work with: how far the next level is, what
 // he wears, what he was born with, and the other pictures he can choose. What is raised is raised on the page 头家.
 import { h, glyph } from './dom.js';
-import { page, win, progress, face as faceOf } from './neat.js';
+import { page, win, progress, face as faceOf, tickMark } from './neat.js';
 import { facePicture, clay } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
 import { MIGHT_SHOWN } from '../upcoming.js';
@@ -28,7 +28,7 @@ export function createNameCard({ data, plus, on, getSave, closeSheet, sfx }) {
     render();
   }
   function pictures(save) {
-    const chosen = save.hero.face, all = plus.portrait.portraits(save), cell = (inside, on_, label, go) => h('button', { class: 'tk-on' + (on_ ? ' is-on' : ''), type: 'button', 'aria-label': label, 'aria-pressed': String(on_), onclick: go }, inside, on_ && h('u', null, glyph('check')));
+    const chosen = save.hero.face, all = plus.portrait.portraits(save), cell = (inside, on_, label, go) => h('button', { class: 'tk-on' + (on_ ? ' is-on' : ''), type: 'button', 'aria-label': label, 'aria-pressed': String(on_), onclick: go }, inside, on_ && tickMark());
     return h('div', { class: 'nr-pictures' }, cell(portrait(plus, { ...save, hero: { ...save.hero, face: null } }, 52), !chosen, hero.character(save)?.name ?? t('头家'), () => pick(null)),
       all.map((one) => cell(faceOf(one, { size: 52 }), chosen?.face === one.face, plus.staff.staffName(one), () => pick(one.face))));
   }

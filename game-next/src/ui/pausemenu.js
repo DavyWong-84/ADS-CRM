@@ -1,6 +1,6 @@
 // While a level stands still: the small window of the pause, and the board on which the trays are arranged.
 import { h, glyph } from './dom.js';
-import { win, btn, main } from './neat.js';
+import { win, btn, main, goBack } from './neat.js';
 import { layoutPicker } from './layouts.js';
 import { dishIcon, plainDish, nameTag, variantIngredients } from './dishes.js';
 import { clay } from './lifeparts.js';
@@ -67,7 +67,7 @@ export function createPauseMenu(ctx, playing) {
         level && dishes(level, chosen, (id) => { sfx('tap'); again({ chosen: id }); }),
         layoutPicker(ctx.getSave(), stageId, data, (id) => { if (on.layOut(id)) again(); }, stageDef)),
         // the two that end it: at the foot like everywhere; in the look of a game right under the board, for at the foot they lie on the trays
-        h('div', { class: 'nu-done' + (LOOK_SHOWN ? ' is-high' : '') }, btn(t('恢复原样'), { cls: 'is-big', go: () => on.arrangeReset() }), main(start ? t('摆好，开档') : t('摆好了'), () => on.arrangeDone()))].filter(Boolean));
+        h('div', { class: 'nu-done' + (LOOK_SHOWN ? ' is-high' : '') }, LOOK_SHOWN && start && goBack(() => on.arrangeLeave(), { icon: 'cross', label: t('不开了') }), btn(t('恢复原样'), { cls: 'is-big', go: () => on.arrangeReset() }), main(start ? t('摆好，开档') : t('摆好了'), () => on.arrangeDone()))].filter(Boolean));
     },
   };
   return { pause, arrange };
