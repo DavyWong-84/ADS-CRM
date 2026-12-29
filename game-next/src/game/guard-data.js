@@ -411,6 +411,7 @@ export const SIGNS = {
 /** What his stars add from which an SS has a light of his own (the third star, staff.js HIGH_STARS): his 拿手菜 shows it. */
 export const SHINE = 0.3;
 export const SKILL_KINDS = { 延时: '#2E8BE0', 晕眩: '#D9478F', 推回: '#2F8F6B', 双份: '#E07B1A', 信誉: '#23A05B', boss: '#C23B34' };
+for (const one of Object.values(SKILLS)) one.hex = SKILL_KINDS[one.kind];      // kept with the skill itself: the name of its kind changes with the language
 export const REST = 2.5;                  // seconds after a 晕眩 before the same order can be stunned again
 /** A card of somebody who came along makes his skill so much stronger and so much sooner, so often at most. */
 export const OWN = { by: 0.2, every: 0.9, most: 2 };

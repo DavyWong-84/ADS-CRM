@@ -93,7 +93,8 @@ export const TOURS = [
     { at: '.gd-lobby .gd-dish:has(u)', say: () => t('有星星的菜，专打它的弱点') }] },
   ...(GROW_SHOWN ? [
     { key: 'crowd', on: 'delivery', steps: [{ at: '.gd-crowd', say: () => t('点一只，就只看它的本事') }] },
-    { key: 'last', on: 'delivery', steps: [{ at: '.gd-over.is-last .gd-hand', say: () => t('第 10 张是终极版，攻击整个变样') }] },
+    { key: 'cards', on: 'delivery', now: true, steps: [{ at: '.gd-over h2 .nt-info', say: () => t('想知道这些卡做什么，点「！」') }] },
+    { key: 'last', on: 'delivery', now: true, steps: [{ at: '.gd-over.is-last .gd-hand', say: () => t('第 10 张是终极版，攻击整个变样') }] },
   ] : []),
   { key: 'fair', on: 'delivery', steps: [
     { at: '.gd-fair', say: () => t('新的：战斗力够「建议」的数字，这一关就好打') },
@@ -128,10 +129,10 @@ export function createShowMe({ root, getSave, where, keep, sfx }) {
     if (!layer.isConnected) { clearInterval(timer); return; }
     const page = where();
     if (told && (!page || page.name !== told)) told = null;
-    if (tour || !page || told || document.hidden || root.classList.contains('is-changing')) return;
+    if (tour || !page || document.hidden || root.classList.contains('is-changing')) return;
     const save = getSave(), again = save.seen[AGAIN];
     for (const one of TOURS) {
-      if (save.seen[seenKey(one.key)] || (one.on && one.on !== page.name) || (one.when && !one.when(save))) continue;
+      if (save.seen[seenKey(one.key)] || (one.on && one.on !== page.name) || (one.when && !one.when(save)) || (told && !one.now)) continue;
       if (one.used?.(save) && !again) { keep([seenKey(one.key)]); continue; }
       if (!find(page.el, one.steps[0].at) && !(one.steps.length > 1 && one.steps.some(({ at: place }) => find(page.el, place)))) continue;
       begin(one, page);
