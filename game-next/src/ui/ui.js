@@ -355,6 +355,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
       mightSum = mightBox.hidden ? more : mightSum + more;
       mightBox.replaceChildren(h('div', { class: 'tk-might__plate' }, clay('might'), h('span', null, t('战斗力')), h('b', null, now.toLocaleString('en-US')), h('u', null, '+' + mightSum.toLocaleString('en-US'))));
       mightBox.hidden = false;
+      hush(mightBox);
       clearTimeout(mightTimer);
       mightTimer = setTimeout(() => { mightBox.hidden = true; }, MIGHT_MS);
     };
@@ -418,8 +419,18 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   function toastTop() {
     if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
     if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
-    if (base?.name === 'home') return 62;     // under the top bar, clear of the big button
+    if (base?.name === 'home') return LOOK_SHOWN ? Math.round(root.clientHeight * .3) : 62;     // under the top bar, clear of the big button
     return base?.name === 'result' ? TOAST_GAP : null;
+  }
+
+  // What is called out has no board of its own: a page's title it would stand on makes way for it.
+  function hush(box) {
+    if (!LOOK_SHOWN) return;
+    const said = box.getBoundingClientRect();
+    for (const title of root.querySelectorAll('.nt-top h1, .nt-win > :first-child > h2')) {
+      const at = title.getBoundingClientRect();
+      title.classList.toggle('is-hushed', at.width > 0 && at.top < said.bottom && at.bottom > said.top);
+    }
   }
 
   function toast(text) {
@@ -428,6 +439,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     toastBox.classList.toggle('is-top', top !== null);
     toastBox.style.top = top === null ? '' : `calc(var(--tk-safe-t) + ${top}px)`;
     toastBox.replaceChildren(h('div', { class: 'tk-toast' }, text));
+    hush(toastBox);
     toastAt = performance.now();
     toastTimer = setTimeout(() => toastBox.replaceChildren(), Math.min(TOAST_MS[2], TOAST_MS[0] + TOAST_MS[1] * String(text).length));
   }

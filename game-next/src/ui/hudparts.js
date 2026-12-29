@@ -7,6 +7,13 @@ import { h, glyph, svgEl, clamp } from './dom.js';
 import { variantIngredients, modLabels, ingredientIcon, dishIcon, nameTag } from './dishes.js';
 import { skillIcon } from './skillicons.js';
 import { t, isLongName } from '../lang/lang.js';
+import { LOOK_SHOWN } from '../upcoming.js';
+
+// Two orders of the same dish with different wishes: each and its pan wear one sign, told apart by letter, shape and colour.
+export function setSign(el, n) {
+  if ((el.dataset.n ?? '') === String(n)) return;
+  el.dataset.n = n; el.hidden = n === ''; el.textContent = n === '' ? '' : 'ABCD'[n % 4];
+}
 
 /* ------------------------------------------------------------ order chit */
 
@@ -17,6 +24,8 @@ const SLIP_WIDTH = { single: 96, duo: 136 };
 const GUIDE_WIDTH = { single: 112, duo: 150 };
 // In the picture kitchen every order is one board of the same width (flat.css).
 const BOARD_WIDTH = { single: 124, duo: 124 };
+// ... but the one of a customer who stands there alone, with a picture of everything that goes in
+const ALONE_WIDTH = 190;
 
 // several wishes share one narrow line: +蛋 +辣 and a cross before what is left out
 const ADD = /^(?:加|เพิ่ม)/, LEAVE = /^(?:不要|ไม่ใส่)/;
@@ -32,23 +41,23 @@ const shortWish = (label) => (LEAVE.test(label) ? [h('i', { class: 'tk-stamp__no
  * @returns {{paper: HTMLElement, width: number, patienceFill: HTMLElement,
  *            items: {el: HTMLElement, hints: {id: string, el: HTMLElement, ticked: boolean, next: boolean}[], showNext: (id: string|null) => void, served: boolean, tickSig: string|null}[]}}
  */
-export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no = 0, board = no > 0) {
+export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no = 0, board = no > 0, alone = false) {
   const duo = orderItems.length === 2;
   const items = orderItems.map((item) => {
     const hints = variantIngredients(data, item).map((ing) => ({
       id: ing.id, ticked: false, next: false,
-      el: guide ? h('i', { class: 'tk-dot' }, glyph('check')) : h('span', { class: 'tk-hint' + (ing.extra ? ' is-extra' : '') }, ingredientIcon(data, icons, ing.id), h('i', { class: 'tk-hint__tick' }, glyph('check'))),
+      el: guide ? h('i', { class: 'tk-dot' }, alone && ingredientIcon(data, icons, ing.id), glyph('check')) : h('span', { class: 'tk-hint' + (ing.extra ? ' is-extra' : '') }, ingredientIcon(data, icons, ing.id), h('i', { class: 'tk-hint__tick' }, glyph('check'))),
     }));
     const name = data.RECIPES[item.recipe].name;
     // short requests first, so that two of them share a line and the chit stays low
     const stamps = modLabels(data, item).sort((a, b) => a.length - b.length);
-    const el = h('div', { class: 'tk-item' },
+    const sign = h('i', { class: 'tk-sign', hidden: true }), el = h('div', { class: 'tk-item' },
       h('div', { class: 'tk-item__head' },
         dishIcon(data, icons, item),
         h('div', { class: 'tk-item__name' + (isLongName(name) ? ' is-long' : '') }, name)),
       stamps.length > 0 && h('div', { class: 'tk-item__mods' + (stamps.length > 1 ? ' is-many' : '') + (stamps.length > 2 ? ' is-three' : ''), 'aria-label': stamps.join('，') }, stamps.map((label) => h('span', { class: 'tk-stamp' }, ...(stamps.length > 1 ? shortWish(label) : [label])))),
       !guide && h('div', { class: 'tk-item__hints' }, hints.map((hint) => hint.el)),
-      h('i', { class: 'tk-item__done' }, glyph('check')));
+      h('i', { class: 'tk-item__done' }, glyph('check')), sign);
     let showNext = () => {};
     if (guide) {
       const picture = h('div', { class: 'tk-next__pic' }), tag = h('div', { class: 'tk-next__name' });
@@ -61,16 +70,16 @@ export function slipPaper(data, icons, orderItems, tilt = 0, guide = false, no =
       showNext(hints[0].id);
       el.append(box);
     }
-    return { el, hints, showNext, served: false, tickSig: null };
+    return { el, sign, hints, showNext, served: false, tickSig: null };
   });
   const patienceFill = h('i', { class: 'tk-patience__fill' });
-  const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${tilt}` + (duo ? ' tk-slip__paper--duo' : '') + (guide ? ' tk-slip__paper--guide' : '') },
+  const paper = h('div', { class: `tk-slip__paper tk-slip__paper--${tilt}` + (duo ? ' tk-slip__paper--duo' : '') + (guide ? ' tk-slip__paper--guide' : '') + (alone ? ' is-alone' : '') },
     h('i', { class: 'tk-slip__clip' }),
     no > 0 && h('i', { class: 'tk-slip__no' }, String(no)),
     h('div', { class: 'tk-slip__items' }, items.map((it) => it.el)),
     h('div', { class: 'tk-patience' }, patienceFill));
   const widths = board ? BOARD_WIDTH : guide ? GUIDE_WIDTH : SLIP_WIDTH;
-  return { paper, items, patienceFill, width: duo ? widths.duo : widths.single };
+  return { paper, items, patienceFill, width: alone ? ALONE_WIDTH : duo ? widths.duo : widths.single };
 }
 
 /* ---------------------------------------------------------- cooking ring */
@@ -89,25 +98,43 @@ export function burnText(station) {
  * `prompts` maps the ring's view to the word on its button. `dump` is the pill that takes
  * the place of the next-ingredient pill when the slot's contents are of no use to anyone.
  */
-export function ringNode(station) {
-  let arc = null, svg = null;
-  if (station.heat) {
+export function ringNode(station, gauge = false) {
+  let arc = null, svg = null, needle = null;
+  if (station.heat && gauge) { needle = svgEl('g', {}); svg = gaugeNode(needle); } else if (station.heat) {
     arc = svgEl('circle', { class: 'tk-ring__arc', cx: 50, cy: 50, r: RING_RADIUS, 'stroke-dasharray': RING_LENGTH, 'stroke-dashoffset': RING_LENGTH });
     svg = svgEl('svg', { class: 'tk-ring__svg', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
     svg.append(svgEl('circle', { class: 'tk-ring__track', cx: 50, cy: 50, r: RING_RADIUS }), arc);
   }
   const pips = h('div', { class: 'tk-ring__pips' });
   const prompt = h('div', { class: 'tk-ring__prompt' });
+  const sign = h('i', { class: 'tk-sign', hidden: true });
   const no = h('i', { class: 'tk-ring__no' });                               // whose order this is (picture kitchen)
   const dump = h('div', { class: 'tk-ring__dump' }, t('长按倒掉'));
   const hat = h('div', { class: 'tk-ring__hat' }, skillIcon('helper'), mateFace());        // 帮手 or 阿弟 has done this one
   const inner = h('div', { class: 'tk-ring__inner', 'data-heat': station.heat ? '1' : '0' },
-    svg, hat, h('div', { class: 'tk-ring__build' }, pips), dump, prompt, no, h('i', { class: 'tk-ring__spin' }));
+    svg, hat, h('div', { class: 'tk-ring__build' }, pips), dump, prompt, no, sign, h('i', { class: 'tk-ring__spin' }));
   return {
-    inner, arc, pips, prompt, dump, no,
+    inner, arc, needle, pips, prompt, dump, no, sign,
     prompts: { ready: station.heat ? station.cookVerb : station.serveVerb, done: station.serveVerb, burnt: t('倒掉') },
   };
 }
+
+/* The gauge along the back rim of a pan, where no finger covers it (LOOK_SHOWN): a needle runs from left to right through four fields, still cooking,
+   just right, late, nearly burnt. Each has its own width, whatever the time it takes, and just right is also the one with stripes. */
+export const GAUGE = { shown: LOOK_SHOWN, just: 0.5, late: 0.77, danger: 0.9 };
+const GAUGE_FROM = 194, GAUGE_SWEEP = 152, GAUGE_R = 44;
+const onGauge = (f, r = GAUGE_R) => { const a = (GAUGE_FROM + GAUGE_SWEEP * f) * Math.PI / 180; return `${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`; };
+const gaugeArc = (from, to, cls) => svgEl('path', { class: cls, d: `M${onGauge(from)}A${GAUGE_R} ${GAUGE_R} 0 0 1 ${onGauge(to)}` });
+function gaugeNode(needle) {
+  const svg = svgEl('svg', { class: 'tk-ring__svg tk-gauge', viewBox: '0 0 100 100', 'aria-hidden': 'true' }), { just, late, danger } = GAUGE;
+  const stripes = Array.from({ length: 6 }, (_, i) => { const f = just + (late - just) * (i + 0.7) / 6.4; return `M${onGauge(f, GAUGE_R - 2.6)}L${onGauge(f + 0.012, GAUGE_R + 2.6)}`; }).join('');
+  // drawn over the middle of the back rim, turned to its place by hud.js setGauge
+  needle.append(svgEl('path', { class: 'tk-gauge__needle', d: 'M50 10.500L43.800 -2Q50 -5.500 56.200 -2Z' }));
+  svg.append(...['rim', 'gold', 'bed'].map((part) => gaugeArc(0, 1, 'tk-gauge__' + part)), gaugeArc(late, danger, 'is-late'), gaugeArc(danger, 1, 'is-danger'), gaugeArc(just, late, 'is-just'), svgEl('path', { class: 'tk-gauge__stripes', d: stripes }), needle);
+  return svg;
+}
+/** The turn that brings the needle to `fraction` of the gauge, in whole degrees. */
+export const gaugeTurn = (fraction) => Math.round(GAUGE_FROM + GAUGE_SWEEP * clamp(fraction, 0, 1) - 270);
 
 /** Dash offset that shows `fraction` (0..1) of the ring, rounded so tiny changes write (and paint) nothing. */
 export function ringOffset(fraction) {

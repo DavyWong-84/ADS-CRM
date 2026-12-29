@@ -10,6 +10,7 @@ import * as restaurant from './data-restaurant.js';
 import { seatBosses } from './boss.js';
 import { laterLevels, venueTools } from './rounds.js';
 import { STORY } from './story.js';
+import { LOOK_SHOWN, ORDER_SHOWN } from '../upcoming.js';
 
 export const CURRENCY = 'RM';
 
@@ -141,7 +142,8 @@ export const STAGES = {
     nameTags: true,   // trays carry name tags and the order slip shows one big "next ingredient"
     stations: [{ type: 'wok', base: 1, max: 3 }],
     // tray layout: two rows of five, far row first (left to right as seen by the cook)
-    trays: ['kwayteow', 'yellowmee', 'radishcake', 'prawn', 'oyster', 'egg', 'sprout', 'chive', 'darksoy', 'sambal'],
+    // the first dish of the game goes into the wok from left to right
+    trays: ORDER_SHOWN ? ['prawn', 'kwayteow', 'yellowmee', 'radishcake', 'oyster', 'egg', 'sprout', 'chive', 'darksoy', 'sambal'] : ['kwayteow', 'yellowmee', 'radishcake', 'prawn', 'oyster', 'egg', 'sprout', 'chive', 'darksoy', 'sambal'],
     recipes: ['ckt', 'hokkien', 'ohchien', 'carrotcake'],
     levels: [
       { id: 'hawker-1', name: '第一晚', recipes: ['ckt'], mods: [], modChance: 0, twoItems: 0,
@@ -227,12 +229,12 @@ export const TUTORIALS = {
     flags: { noBurn: true, noPatience: true },
     steps: [
       // three bubbles; the steps between them have the pointing hand and no words
-      { id: 'prawn', text: '客人的单子上，亮着的就是下一样要放的：虾。点一下写着「虾」的那一盘。', target: 'ingredient:prawn', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' }, waitFor: { type: 'customerArrive' } },
-      { id: 'kwayteow', target: 'ingredient:kwayteow', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
-      { id: 'sprout', target: 'ingredient:sprout', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
+      { id: 'prawn', text: LOOK_SHOWN ? '单子上亮着的先放：虾！点一下这盘。' : '客人的单子上，亮着的就是下一样要放的：虾。点一下写着「虾」的那一盘。', target: 'ingredient:prawn', also: 'hud:slip:0', until: { type: 'add', ingredient: 'prawn' }, allow: { kind: 'ingredient', id: 'prawn' }, waitFor: { type: 'customerArrive' } },
+      { id: 'kwayteow', target: 'ingredient:kwayteow', also: 'hud:slip:0', until: { type: 'add', ingredient: 'kwayteow' }, allow: { kind: 'ingredient', id: 'kwayteow' } },
+      { id: 'sprout', target: 'ingredient:sprout', also: 'hud:slip:0', until: { type: 'add', ingredient: 'sprout' }, allow: { kind: 'ingredient', id: 'sprout' } },
       { id: 'cook', text: '材料齐了！点一下镬，开炒。', target: 'slot:wok0', until: { type: 'cookStart' }, allow: { kind: 'slot', id: 'wok0' } },
       { id: 'wait', target: 'slot:wok0', until: { type: 'cookDone' }, allow: null },
-      { id: 'serve', text: '熟了！趁圈还是绿色，点一下镬就能起镬上菜。', target: 'slot:wok0', until: { type: 'serve' }, allow: { kind: 'slot', id: 'wok0' } },
+      { id: 'serve', text: LOOK_SHOWN ? '刚刚好！针到绿色，点镬上菜。' : '熟了！趁圈还是绿色，点一下镬就能起镬上菜。', target: 'slot:wok0', until: { type: 'serve' }, allow: { kind: 'slot', id: 'wok0' } },
     ],
     after: { noBurn: false, noPatience: false },
   },
@@ -241,7 +243,7 @@ export const TUTORIALS = {
   timing: {
     flags: {},
     steps: [
-      { id: 'burn', text: '熟了！圈是绿色的时候起镬最好。放太久会烧焦，烧焦只能倒掉，白白浪费。', target: 'slot:wok0', until: 'tap', waitFor: { type: 'cookDone' }, free: true },
+      { id: 'burn', text: LOOK_SHOWN ? '熟了！针在绿色里起镬最好，走到红色就快焦了。烧焦只能倒掉。' : '熟了！圈是绿色的时候起镬最好。放太久会烧焦，烧焦只能倒掉，白白浪费。', target: 'slot:wok0', until: 'tap', waitFor: { type: 'cookDone' }, free: true },
     ],
   },
   ...kopitiam.TUTORIALS,

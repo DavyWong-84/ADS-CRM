@@ -107,13 +107,15 @@ export function createRoad(ctx, of) {
   /* ------------------------------------------------- the big guests of a venue */
   // Those the player has come to: whom they are, the cards they leave, how often they still come today.
   const guestsOf = (stageId) => { const { levels } = data.STAGES[stageId], stage = data.STAGES[stageId]; return bossLevels(stageId).map(([number]) => levels[number - 1]).filter((level) => of.isLevelOpen(stage, levels.indexOf(level))); };
+  // the one to be won next stands on top, then those one has had, the best cards first; who comes no more today goes last
+  const byTurn = (id) => { const save = getSave(), place = (level) => (ctx.plus.guestbook.guestState(save, on.now(), level).left <= 0 ? 2 : of.starsOf(level.id) > 0 ? 1 : 0), all = guestsOf(id), had = all.toReversed(); return [...all.filter((level) => place(level) === 0), ...had.filter((level) => place(level) === 1), ...had.filter((level) => place(level) === 2)]; };
   const list = page('is-over nw-guests');
   // all of them in one window, venue by venue: swept from here, or visited
   function guestRows(stageId) {
     const venues = of.stageIds.filter((id) => of.accessOf(id).open && guestsOf(id).length), id = venues.includes(stageId) ? stageId : venues.at(-1), levels = data.STAGES[id].levels, again = () => { if (!list.el.hidden) guestRows(id); }, host = () => list.el, everybody = venues.flatMap(guestsOf);
     const all = ctx.sweeps.sweepAll(everybody, host, again);
     list.put([], null, win(t('大客人'), closeSheet, [venues.length > 1 && chips(venues.map((one) => ({ id: one, name: data.STAGES[one].name })), id, guestRows),
-      h('ul', { class: 'nt-card nt-rows' }, guestsOf(id).reverse().map((level) => {
+      h('ul', { class: 'nt-card nt-rows' }, byTurn(id).map((level) => {
         const { left, most } = ctx.plus.guestbook.guestState(getSave(), on.now(), level), number = levelNumber(data, id, levels.indexOf(level));
         return h('li', { class: left > 0 ? '' : 'is-spent' }, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', { class: 'nw-leaves' }, dropsOf(level, data).slice(0, 4).map((one) => h('i', { role: 'img', 'aria-label': ingredientName(data, one) }, ingredientIcon(data, icons, one))))),
           left > 0 && left <= most && ctx.sweeps.sweepKey(level, host, again),

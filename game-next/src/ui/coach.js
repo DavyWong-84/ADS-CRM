@@ -4,6 +4,7 @@
 // pointer events so a tap on the spotlighted thing still reaches the 3D scene; taps are
 // observed on the window.
 import { h, glyph, clamp, shake, prefersLessMotion } from './dom.js';
+import { GAUGE } from './hudparts.js';
 import { t } from '../lang/lang.js';
 
 // Spotlight radius (CSS px at scale 1) by the kind of thing pointed at.
@@ -22,12 +23,14 @@ const FLASH_MS = 520;          // how long the spotlight lights up after a refus
 export function createCoach({ on, hudAnchor }) {
   const flash = h('i', { class: 'tk-coach__flash' });
   const hole = h('div', { class: 'tk-coach__hole' }, flash);
+  // a step that speaks of two things (`also`) lights both: the dark is then one sheet with two windows cut out of it
+  const dark = h('i', { class: 'tk-coach__dark' }), second = h('i', { class: 'tk-coach__second' });
   const hand = h('div', { class: 'tk-coach__hand' }, h('div', { class: 'tk-coach__finger' }, glyph('hand')));
   const text = h('p', { class: 'tk-coach__text' });
   const more = h('p', { class: 'tk-coach__more' }, t('点任意处继续'));
   const bubble = h('div', { class: 'tk-coach__bubble' }, h('span', { class: 'tk-coach__who' }, t('老头家')), text, more);
   const skip = h('button', { class: 'tk-coach__skip tk-on', type: 'button', onclick: () => on.tutorialSkip() }, t('跳过'));       // always at the same place, over every step
-  const root = h('div', { class: 'tk-coach', hidden: true }, hole, hand, bubble, skip);
+  const root = h('div', { class: 'tk-coach', hidden: true }, dark, hole, second, hand, bubble, skip);
 
   let stepId = null;
   let shownAt = 0;
@@ -70,31 +73,40 @@ export function createCoach({ on, hudAnchor }) {
     if (!target || !target.visible) { layoutPlain(); return; }
 
     const s = clamp(target.s ?? 1, 0.8, 1.6);
+    const pan = GAUGE.shown && key.startsWith('slot:'), wide = pan ? Math.max(1, (target.k ?? 1) * 0.68) : 1;      // the light on a pan takes in its gauge
     const round = !target.w;                       // stage anchors are points, HUD parts are boxes
-    const halfW = round ? SPOT_RADIUS[key.split(':')[0]] * s : target.w / 2 + HUD_SPOT_MARGIN;
+    const halfW = round ? SPOT_RADIUS[key.split(':')[0]] * s * wide : target.w / 2 + HUD_SPOT_MARGIN;
     const halfH = round ? halfW : target.h / 2 + HUD_SPOT_MARGIN;
     const below = target.y < box.h * 0.45;         // bubble goes below targets in the upper part
-    const sig = `${Math.round(target.x)},${Math.round(target.y)},${Math.round(halfW)},${Math.round(halfH)}`;
+    const other = step.also ? hudAnchor(step.also) : null, two = !!other?.visible;
+    const sig = `${Math.round(target.x)},${Math.round(target.y)},${Math.round(halfW)},${Math.round(halfH)}` + (two ? `,${Math.round(other.x)},${Math.round(other.y)},${Math.round(other.w)}` : '');
     if (sig === last) return;
     last = sig;
 
     root.classList.remove('is-plain');
+    root.classList.toggle('is-two', two);
+    if (two) {
+      const w = other.w + 14, x = Math.max(3, other.x - w / 2), right = Math.min(box.w - 3, other.x + w / 2), top = other.y - other.h / 2 - 8, high = other.h + 16, r = 14, round_ = `a${r} ${r} 0 0 1`;
+      second.style.cssText = `width:${right - x}px;height:${high}px;transform:translate3d(${x}px,${top}px,0)`;
+      const card = `M${x + r} ${top}H${right - r}${round_} ${r} ${r}V${top + high - r}${round_} ${-r} ${r}H${x + r}${round_} ${-r} ${-r}V${top + r}${round_} ${r} ${-r}Z`;
+      dark.style.clipPath = `path(evenodd, "M0 0H${box.w}V${box.h}H0Z M${target.x - halfW} ${target.y}a${halfW} ${halfH} 0 1 0 ${halfW * 2} 0a${halfW} ${halfH} 0 1 0 ${-halfW * 2} 0Z ${card}")`;
+    }
     hole.style.width = halfW * 2 + 'px';
     hole.style.height = halfH * 2 + 'px';
     hole.style.borderRadius = round ? '50%' : '20px';
     hole.style.transform = `translate3d(${target.x - halfW}px,${target.y - halfH}px,0)`;
 
-    const handY = below ? target.y + halfH - 6 : target.y - halfH - HAND_SIZE + 6;
+    const handY = pan ? target.y - HAND_SIZE * 0.7 : below ? target.y + halfH - 6 : target.y - halfH - HAND_SIZE + 6;
     hand.style.transform = `translate3d(${target.x - HAND_SIZE / 2}px,${handY}px,0)`;
     hand.classList.toggle('is-down', !below);
 
     const half = box.bubbleW / 2;
     const x = clamp(target.x, half + EDGE, box.w - half - EDGE);
-    const wanted = below ? handY + HAND_SIZE + 10 : handY - 10 - box.bubbleH;
+    const wanted = pan ? target.y - halfH - box.bubbleH - 2 : below ? handY + HAND_SIZE + 10 : handY - 10 - box.bubbleH;
     const y = clamp(wanted, EDGE, box.h - box.bubbleH - EDGE);
     bubble.style.transform = `translate3d(${x - half}px,${y}px,0)`;
     bubble.style.setProperty('--tk-tail-x', clamp(target.x - (x - half), 26, box.bubbleW - 26) + 'px');
-    bubble.dataset.tail = below ? 'up' : 'down';
+    bubble.dataset.tail = below && !pan ? 'up' : 'down';
   }
 
   // No target: an even dim and the bubble in the lower middle, clear of the customers.

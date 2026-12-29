@@ -6,7 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN } from '../upcoming.js';
 import { me, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
@@ -16,10 +16,11 @@ const bought = (save) => Object.values(save.upgrades).some((shop) => Object.valu
 const anyOf = (map) => Object.values(map ?? {}).some((n) => (Array.isArray(n) ? n.some(Boolean) : n));
 
 export const TOURS = [
-  { key: 'home', on: 'home', when: (save) => played(save) > 0, used: (save) => played(save) > 4, also: ['login1'], steps: [
+  { key: 'home', on: 'home', when: (save) => played(save) > 0, used: (save) => played(save) > (ORDER_SHOWN ? 12 : 4), also: ['login1'], steps: [
+    ORDER_SHOWN && { at: '.nh-go .nt-main', say: () => t('从这里开下一关') },
     { at: '[data-side="chest"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
     { at: '[data-side="login"]', say: () => t('每天来一次，再拿一份') },
-    { at: '.nh-go .nt-main', say: () => t('从这里开下一关') }] },
+    !ORDER_SHOWN && { at: '.nh-go .nt-main', say: () => t('从这里开下一关') }].filter(Boolean) },
   { key: 'might', on: 'home', when: (save) => MIGHT_SHOWN && played(save) > 5, steps: [{ at: LOOK_SHOWN ? '.nh-might' : '.nh-me', say: () => t('这是你的战斗力，点头像看每样加了多少') }] },
   { key: 'mightcard', on: 'card', when: () => MIGHT_SHOWN, steps: [
     { at: '.nr-might', say: () => t('升级任何东西，战斗力都会变高') },

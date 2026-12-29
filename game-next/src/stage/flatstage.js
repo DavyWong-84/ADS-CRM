@@ -8,6 +8,7 @@ import { flatPlan, WOK, TRAY_RATIO } from './flatplan.js';
 import { createFx } from './flatfx.js';
 import { customerSpots } from './people2d.js';
 import { lookOf, trayOf } from './foodpictures.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 
 const DIR = './assets/kitchen/';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -132,7 +133,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
   function arrange() {
     if (!b) return;
     const ids = b.order.filter((id) => b.used.has(id));
-    plan = flatPlan({ ...view, trays: ids.length, woks: b.slots.length, layout: b.layout, people: b.people, holds: b.holds.length });
+    plan = flatPlan({ ...view, trays: ids.length, woks: b.slots.length, layout: b.layout, people: b.people, holds: b.holds.length, near: LOOK_SHOWN, boss: !!b.level.boss });
     root.style.setProperty('--fk-s', plan.s.toFixed(3));
     for (const el of [street, scene, veil]) el.style.height = `${plan.counterY + 24}px`;
     awning.style.top = `${view.top - plan.awning * 0.34}px`;
@@ -517,9 +518,10 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     if (!b || !plan) return HIDDEN;
     const [kind, id, part] = key.split(':'), at = (x, y, s = plan.s, more = null) => ({ x, y, s, visible: true, ...more });
     if (kind === 'edge') return at(0, plan.counterY - (b.holds.length ? 18 : 0));      // clear of the kept plates, which reach from side to side on a narrow phone
+    if (kind === 'ends') return at(plan.x0, plan.counterY + 27 * plan.s, plan.s, { w: plan.W });
     if (kind === 'boss') return big ? at(plan.boss.x, plan.boss.y - plan.boss.w * 0.86, plan.s, plan.boss) : HIDDEN;
     if (kind === 'customer' && big) return part === 'body' ? at(plan.boss.x, plan.counterY + 6) : at(plan.boss.x, plan.boss.y - plan.boss.w * 0.5);
-    if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1); }
+    if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1, plan.near ? { near: true, alone: plan.alone ? { x: p.cardX, w: plan.W - plan.head * 2.75 - 14 } : null } : null); }
     if (kind === 'packet') { const p = plan.people[Number(id)]; return p ? at(p.x + plan.head, plan.counterY) : HIDDEN; }
     if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.85, 1.15), { k: s.u / 38.4 / clamp(s.u / 62, 0.85, 1.15) }) : HIDDEN; }
     if (kind === 'hold') { const hold = b.holds[Number(id)]; return hold ? at(hold.x, hold.y) : HIDDEN; }

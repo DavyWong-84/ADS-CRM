@@ -651,6 +651,7 @@ const callbacks = {
     G.tutorial.onTap();
     G.swallowTap = true; // until the next frame, see the canvas pointerdown handler
   },
+  tipOnce,
   tutorialSkip: () => { if (G.tutorial && !G.tutorial.done) { G.tutorial.skip(); audio.play('tap'); } },      // frame() writes down that it was seen
 };
 

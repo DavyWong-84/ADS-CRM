@@ -5,7 +5,8 @@
 // layout work per frame).
 import { h, glyph, rm, clamp, shake, prefersLessMotion } from './dom.js';
 import { variantIngredients, modLabels, ingredientName, nameTag, recipesTaking, kitchenPlan, extrasWanted, missingForSlot } from './dishes.js';
-import { slipPaper, ringNode, ringOffset, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
+import { setSign, slipPaper, ringNode, ringOffset, GAUGE, gaugeTurn, holdTag, pressRing, flameMeter, burnText } from './hudparts.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { shiftWord } from './venues.js';
 import { BOSS, BOSSES } from '../game/boss.js';
 import { createHappenClock, happenBanner, HAPPEN_MS } from './happening.js';
@@ -161,6 +162,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let stage = null;              // the StageDef of the level being played (for its wording)
   let level = null;              // its LevelDef (which dishes and requests are on, for the messages)
   let lastState = null;          // the sim state seen last frame; null = a new run starts with the next frame
+  let lastAnchor = null;         // where things stand, as of the last frame
   let lastTime = 0;              // its time, to notice a restarted sim (time jumps back)
   let size = null;               // { w, h, top } of the HUD; null = measure on the next frame
   let hudAnchors = null;         // cached positions of 'hud:money' / 'hud:heat'
@@ -350,8 +352,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   function showBanner(text, cls, lifeMs, style = null, top = size ? size.top + 36 : 0) {
     const banner = h('div', { class: `tk-banner ${cls}`, style }, text), his = /--(boss|round|glad|gone|happen)/.test(cls);
-    bannerBox.classList.toggle('is-high', his);      // what is said of the big guest stands over his head, not on his face
-    bannerBox.style.paddingTop = his && size ? `${top}px` : '';
+    const low = LOOK_SHOWN && /--fever/.test(cls) && size && lastAnchor?.('customer:0').near ? lastAnchor('edge').y - 62 : 0;       // on the faces, clear of the orders over them
+    bannerBox.classList.toggle('is-high', his || low > 0);      // what is said of the big guest stands over his head, not on his face
+    bannerBox.style.paddingTop = low > 0 ? `${low}px` : his && size ? `${top}px` : '';
     bannerBox.replaceChildren(banner);          // one at a time: two on top of each other cannot be read
     if (lifeMs) setTimeout(() => banner.remove(), lifeMs);
   }
@@ -368,8 +371,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
   // cards are numbered only for the big guest who wants them in turn (game/boss.js rules.steps)
   const inTurn = () => flat && !!lastState?.boss && !!BOSSES[lastState.boss.who]?.rules.steps;
-  function buildSlip(customer) {
-    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, inTurn() ? customer.pos + 1 : 0, flat);
+  function buildSlip(customer, alone = null) {
+    const { paper, items, patienceFill, width } = slipPaper(data, icons, customer.items, customer.pos % 3, !!stage?.nameTags, inTurn() ? customer.pos + 1 : 0, flat, !!alone);
     if (extras) extras.dressSlip(paper, customer);
     const el = h('div', { class: 'tk-slip' + (customer.boss ? ' is-boss' : '') }, paper);
     slipLayer.append(el);
@@ -404,7 +407,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       let slip = slips[pos];
       if (slip && (!customer || customer.uid !== slip.uid)) { slip.el.remove(); slip = slips[pos] = null; }
       if (!customer) continue;
-      if (!slip) slip = slips[pos] = buildSlip(customer);
+      if (!slip) slip = slips[pos] = buildSlip(customer, anchor('customer:' + pos).alone);
 
       slip.items.forEach((rec, index) => {
         const item = customer.items[index];
@@ -413,6 +416,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
           const key = `${customer.uid}:${index}`;
           tickHints(rec, item, progress.get(key) ?? []);
         }
+        setSign(rec.sign, item.served || customer.secret ? '' : signs.get(item.key) ?? '');
         // what a dish says of itself: the one in hand its next ingredient, or only its name while the trays carry the
         // numbers; all others nothing but their names
         const key = `${customer.uid}:${index}`, mine = focusKey === key;
@@ -442,6 +446,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       if (!a.visible) continue;
       if (!slip.height) slip.height = slip.paper.offsetHeight;   // one layout read per new chit
       const s = scaleOf(a) * SLIP_BOOST;
+      if (a.alone) { const scale = a.alone.w / slip.width; place(slip, a.alone.x, a.y, Math.round(scale * 1000) / 1000); continue; }   // beside him
       row.push({ slip, a, s, x: a.x, half: slip.width * s / 2 });
     }
 
@@ -455,7 +460,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const scale = Math.round(s * fit * 1000) / 1000;
       const reach = (slip.width / 2 - SLIP_TAIL_INSET) * scale;
       const tailX = clamp(a.x, x - reach, x + reach);
-      const under = size.top + SLIP_CLEAR + slip.height * scale, y = flat ? under : Math.max(a.y, under);   // hung side by side under the top bar
+      const under = size.top + SLIP_CLEAR + slip.height * scale, y = flat && !a.near ? under : Math.max(a.y, under);   // right over the head, or hung side by side under the top bar
       place(slip, tailX, y, scale);
       shiftPaper(slip, (x - tailX) / scale);
     }
@@ -548,12 +553,12 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   /* ---------------------------------------------------------- cooking rings */
   function buildRing(slot) {
     const station = data.STATIONS[slot.station];
-    const parts = ringNode(station);
+    const parts = ringNode(station, flat && GAUGE.shown);
     const el = h('div', { class: 'tk-ring' }, parts.inner);
     ringLayer.append(el);
     return {
       ...parts, el, shown: true, heat: station.heat,
-      view: '', offset: -1, phase: '',
+      view: '', offset: -1, phase: '', turn: null, late: station.lateText ?? t('快焦了！'),
       call: '', say: '', kitchen: null, dumping: false,
       // Share of the done window that still counts as perfect. Starts from the data table and
       // is corrected the first time the sim's own `perfect` flag drops (upgrades stretch the window).
@@ -563,8 +568,16 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   }
 
   function setArc(ring, fraction) {
+    if (!ring.arc) return;
     const offset = ringOffset(fraction);
     if (offset !== ring.offset) { ring.offset = offset; ring.arc.setAttribute('stroke-dashoffset', offset); }
+  }
+
+  // from: where on the gauge this part of the cooking begins, to: where it ends, k: how far it is
+  function setGauge(ring, from, to, k) {
+    if (!ring.needle) return;
+    const turn = gaugeTurn(from + (to - from) * clamp(k, 0, 1));
+    if (turn !== ring.turn) { ring.turn = turn; ring.needle.setAttribute('transform', `rotate(${turn} 50 50)`); }
   }
 
   // What the pill under a slot says, as [call, text]. Usually it is the station's verb for
@@ -580,6 +593,8 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     } else if (view === 'done' && slot.dish && !canLeave(slot.dish)) {
       return ['idle', t('没人点')];
     }
+    if (ring.needle && view === 'cooking') return ['', ring.phase === 'soon' ? t('快好了') : ''];
+    if (ring.needle && view === 'done' && (ring.phase === 'late' || ring.phase === 'danger')) return ['', ring.late];
     return ['', ring.prompts[view] ?? ''];
   }
 
@@ -594,8 +609,9 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     // also in the moment between the tap and the last ingredient settling.
     const ready = slot.state === 'building' && (slot.match != null || (!ring.heat && slot.dish != null));
     const view = ready ? 'ready' : slot.state;
-    // the pill's words depend on the view and on who is waiting for what
-    if (view !== ring.view || plan !== ring.kitchen) {
+    // the pill's words depend on the view and on who is waiting for what; with the gauge also on how long it has been done
+    if (view !== ring.view || plan !== ring.kitchen || ring.saidIn !== ring.phase) {
+      ring.saidIn = ring.phase;
       ring.kitchen = plan;
       setPrompt(ring, ...promptOf(ring, slot, view, plan));
     }
@@ -614,16 +630,20 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (slot.state === 'building' || !ring.heat) return;      // the card and the trays say what goes in; nothing to time
     if (slot.state === 'cooking') {
       setArc(ring, slot.cookT);
+      setGauge(ring, 0, GAUGE.just, slot.cookT);
+      if (ring.needle) setPhase(ring, slot.cookT > 0.74 ? 'soon' : '');
     } else if (slot.state === 'done') {
       if (slot.perfect) {
         ring.sawPerfect = true;
         setPhase(ring, 'perfect');
         setArc(ring, 1 - slot.doneT / ring.perfectShare);
+        setGauge(ring, GAUGE.just, GAUGE.late, slot.doneT / ring.perfectShare);
       } else {
         if (ring.sawPerfect) { ring.sawPerfect = false; ring.perfectShare = clamp(slot.doneT, 0.05, 0.9); }
         const left = 1 - (slot.doneT - ring.perfectShare) / (1 - ring.perfectShare);
         setPhase(ring, left < 0.4 ? 'danger' : 'late');
         setArc(ring, left);
+        setGauge(ring, GAUGE.late, 1, 1 - left);
       }
     }
   }
@@ -632,6 +652,20 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (phase === ring.phase) return;
     ring.phase = phase;
     ring.inner.dataset.phase = phase;
+  }
+
+  // Orders that are easily mixed up: the same dish, wanted in different ways at the same time.
+  const signs = new Map();       // key of the dish with its wishes -> which sign
+  let signsFor = null;
+  function frameSigns(state, plan) {
+    if (plan === signsFor) return;
+    signsFor = plan;
+    const dishes = new Map();
+    for (const customer of state.customers) if (customer && customer.state !== 'leaving' && !customer.secret) for (const item of customer.items) if (!item.served) dishes.set(item.recipe, (dishes.get(item.recipe) ?? new Set()).add(item.key));
+    const alike = LOOK_SHOWN && !inTurn() ? [...dishes.values()].filter((keys) => keys.size > 1).flatMap((keys) => [...keys]) : [];
+    for (const key of signs.keys()) if (!alike.includes(key)) signs.delete(key);
+    for (const key of alike) if (!signs.has(key)) { const taken = [...signs.values()]; signs.set(key, [0, 1, 2, 3].find((n) => !taken.includes(n)) ?? 0); }
+    if (signs.size) on.tipOnce?.('signs', t('单子很像，认记号放锅！'));
   }
 
   function frameRings(state, anchor, plan, dumpId) {
@@ -643,6 +677,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       const s = scaleOf(a);
       frameRing(ring, slot, plan, slot.id === dumpId);
       setShown(ring, a.visible && slot.state !== 'empty');
+      if (ring.shown) setSign(ring.sign, signs.get(slot.dish?.key ?? plan.targets.get(slot.id)?.key) ?? '');
       if (flat) { const pos = inTurn() ? plan.serves.get(slot.id) : null, no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
       if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); }
       if (ring.shown) place(ring, a.x, a.y, s);
@@ -847,7 +882,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
         if (evt.perfect) praise(/^hold:/.test(evt.from ?? '') ? evt.from : 'slot:' + evt.from, anchor, lastState?.combo ?? 0);
         break;
       case 'happening':
-        if (happens) showBanner(happenBanner(happens), 'tk-banner--happen', HAPPEN_MS, null, Math.max(size.top + 60, anchor('edge').y - 112));      // over the customers, under their cards
+        if (happens) showBanner(happenBanner(happens), 'tk-banner--happen', HAPPEN_MS, null, anchor('customer:0').near ? anchor('edge').y - 64 : Math.max(size.top + 60, anchor('edge').y - 112));      // over the customers, under their cards
         break;
       case 'bossCome': {
         const { name, line } = BOSSES[evt.who];
@@ -910,11 +945,13 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   function frame(state, anchor, extra) {
     if (!lastState || state.time < lastTime) resetRun(state);
     lastState = state;
+    lastAnchor = anchor;
     lastTime = state.time;
     if (!size) measure();
     const plan = planKitchen(state);
     frameTopbar(state);
     frameHeat(state);
+    frameSigns(state, plan);
     frameRings(state, anchor, plan, extra?.dump ?? null);
     frameHolds(state, anchor, plan);
     frameGuide(state, plan);
@@ -935,6 +972,12 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   // Positions of the HUD's own tutorial targets: the stage's anchor shape plus the size
   // of the part (w, h), so the tutorial can light the whole thing.
   function anchorOf(key) {
+    if (key.startsWith('hud:slip:')) {
+      const slip = slips[Number(key.slice(9))];
+      if (!slip || root.hidden || slip.el.hidden) return null;
+      const base = root.getBoundingClientRect(), box = slip.paper.getBoundingClientRect();
+      return { x: box.left - base.left + box.width / 2, y: box.top - base.top + box.height / 2, w: box.width, h: box.height, s: 1, visible: true };
+    }
     if (extras && (key.startsWith('hud:skill:') || key === 'hud:packet')) return extras.anchorOf(key);
     if (!hudAnchors) {
       const base = root.getBoundingClientRect();

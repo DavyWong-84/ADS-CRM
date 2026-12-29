@@ -322,14 +322,14 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   function cutIn(c) {
     const { cut } = fight.ui, one = SKILLS[c.id], hex = c.fusion ? '#8A3BE0' : SKILL_KINDS[one.kind];
     cut.style.setProperty('--c', hex);
-    cut.replaceChildren(face(rules.skillsOf(getSave()).find(({ id }) => id === c.id)?.one ?? { face: c.id, grade: c.grade }, { size: 62 }), h('div', null, h('b', null, c.fusion ? c.fusion.name : one.name), h('span', null, c.fusion ? c.fusion.text : one.text(c.by, c.many))));
+    cut.replaceChildren(face(rules.skillsOf(getSave()).find(({ id }) => id === c.id)?.one ?? { face: c.id, grade: c.grade }, { size: 62 }), h('div', null, h('b', null, c.fusion ? c.fusion.name : one.name), !LOOK_SHOWN && h('span', null, c.fusion ? c.fusion.text : one.text(c.by, c.many))));
     cut.classList.remove('is-on'); void cut.offsetWidth; cut.classList.add('is-on');
   }
   const ring = (name, level = 1, gap = SOUND_GAP) => { const { sounds, clock } = fight; if (clock - (sounds[name] ?? -9) < gap) return; sounds[name] = clock; sfx(name, { level }); };
   const HEARS = {
     send: ({ mode }) => { const name = SOUNDS[mode]; if (name) ring(name, LOUD[name]); },
     done: () => ring('coin', 0.13, 0.17),
-    in: () => { ring('reject', 0.4); if (!getSave().seen.guardDoor) { hint(t('他停在店门口一直打，快打掉他')); on.firstTime('guardDoor'); setTimeout(() => hint(null), 4200); } }, bite: () => { ring('angry', 0.9); on.knock?.(60); },
+    in: () => { ring('reject', 0.4); if (!getSave().seen.guardDoor) { hint(LOOK_SHOWN ? t('堵门了，快打他！') : t('他停在店门口一直打，快打掉他')); on.firstTime('guardDoor'); setTimeout(() => hint(null), 4200); } }, bite: () => { ring('angry', 0.9); on.knock?.(60); },
     wave: ({ n, last, form }) => { const fresh = n === 1 && !coin && newHere(fight.n); if (fresh) shout(t`新的单：${KINDS[fresh].name}`, KINDS[fresh].text, 2, true); else if (form) shout(form.name, form.text, 1.5, true); else shout(t`第 ${n} 回合`, last ? t('最后一回合') : n === 1 ? TRAITS[tables.traitAt(fight.n)].tip : '', n === 1 ? 1.6 : 1.1); ring('xp', 0.5); },
     boss: ({ boss }) => { shout(boss.name, boss.size === 2 ? t('大 boss 来了') : t('小 boss 来了'), 1.5, true); ring('angry', 0.9); bossBars(); },
     warn: () => { ring('error', 0.8); if (!getSave().seen.guardBreak) hint(t('快点他！打中 3 下就打断')); },
@@ -398,7 +398,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     if (e) setVar(ui.event, '--v', `${Math.round((e.left / e.long) * 100)}%`);
     // the words
     const [now] = fight.shouts;
-    if (now !== fight.saying) { fight.saying = now; if (now) ui.shout.replaceChildren(now.words, ...(now.small ? [h('small', null, now.small)] : [])); }
+    if (now !== fight.saying) { fight.saying = now; ui.event.classList.toggle('is-under', LOOK_SHOWN && !!now); if (now) ui.shout.replaceChildren(now.words, ...(now.small ? [h('small', null, now.small)] : [])); }
     if (now) { now.t += dt; const a = Math.min(1, now.t / 0.16), z = Math.min(1, Math.max(0, (now.long - now.t) / 0.25)); ui.shout.style.opacity = Math.min(a, z); ui.shout.style.transform = `scale(${2.1 - 1.1 * (1 - (1 - a) ** 3)}) rotate(-5deg)`; if (now.t > now.long) fight.shouts.shift(); } else if (ui.shout.style.opacity !== '0') ui.shout.style.opacity = '0';
     void view;
   }

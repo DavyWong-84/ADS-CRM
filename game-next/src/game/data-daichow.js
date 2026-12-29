@@ -23,8 +23,8 @@ export const INGREDIENTS = {
 };
 
 export const STATIONS = {
-  claypot: { name: '瓦煲', heat: true, addTime: 0.2, doneWindow: 9, perfectWindow: 2.4, cleanTime: 0.9, cookVerb: '上炉', serveVerb: '上桌', burnText: '煲干了！' },
-  steamer: { name: '蒸笼', heat: true, addTime: 0.2, doneWindow: 14, perfectWindow: 3, cleanTime: 0.6, cookVerb: '开蒸', serveVerb: '出笼', burnText: '蒸老了！' },
+  claypot: { name: '瓦煲', heat: true, addTime: 0.2, doneWindow: 9, perfectWindow: 2.4, cleanTime: 0.9, cookVerb: '上炉', serveVerb: '上桌', burnText: '煲干了！', lateText: '快干了！' },
+  steamer: { name: '蒸笼', heat: true, addTime: 0.2, doneWindow: 14, perfectWindow: 3, cleanTime: 0.6, cookVerb: '开蒸', serveVerb: '出笼', burnText: '蒸老了！', lateText: '快老了！' },
   // 'wok' is shared with stage 1
 };
 

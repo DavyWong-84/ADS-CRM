@@ -97,7 +97,7 @@ export function createBill(ctx, of) {
   }
 
   /* ----------------------------------------------------------- the window */
-  function sheet({ stars = null, name, amount, unit = null, best = false, bar = null, near = null, facts, boss = null, got, notes: lines = [], tip: helps = null, foot, happy, house = true }) {
+  function sheet({ stars = null, name, why = null, amount, unit = null, best = false, bar = null, near = null, facts, boss = null, got, notes: lines = [], tip: helps = null, foot, happy, house = true }) {
     const stamps = stars === null ? null : [0, 1, 2].map((i) => h('i', { class: 'nx-star' }, glyph('star')));
     stamps?.slice(0, stars).forEach((stamp, i) => later(() => { stamp.classList.add('is-on'); sfx('star'); }, STAR_FIRST_MS + i * STAR_EVERY_MS));
     const sum = h('b', null, typeof amount === 'number' ? rm(0, 0) : amount), told = lines.filter(Boolean), helpEl = helps && tipRow(helps);
@@ -107,7 +107,7 @@ export function createBill(ctx, of) {
       h('img', { class: 'nx-hero', src: `assets/scenes/hero-${hero.figureOf(getSave()) ?? 'chen'}-${happy ? 'good' : 'try'}.webp`, alt: '', draggable: 'false' }),
       h('div', { class: 'nx-paper' },
         stamps && h('div', { class: 'nx-stars' }, stamps),
-        h('p', { class: 'nx-name' }, name), h('p', { class: 'nx-sum' }, sum, unit, best && h('span', { class: 'nt-tag is-red' }, t('新纪录'))),
+        h('p', { class: 'nx-name' }, name), why && h('p', { class: 'nx-why' }, why), h('p', { class: 'nx-sum' }, sum, unit, best && h('span', { class: 'nt-tag is-red' }, t('新纪录'))),
         bar && progress(bar[0], bar[1]), near && h('p', { class: 'nx-near' }, near),
         h('div', { class: 'nt-card nx-facts' }, facts.map(([value, label, bad]) => h('div', { class: bad ? 'is-bad' : '' }, h('b', null, String(value)), h('span', null, label)))),
         boss, h('ul', { class: 'nx-got' }, got.flat().filter(Boolean)),
@@ -121,7 +121,7 @@ export function createBill(ctx, of) {
     of.played(stageId);
     const passed = run.stars >= 1 || of.starsOf(level.id) >= 1, gate = nextLevel && passed ? levelGate(getSave(), data, stageId, index + 1) : 0, canGoOn = nextLevel && passed && !gate, moveOn = !nextLevel && nextVenue && of.accessOf(nextVenue).open ? nextVenue : null, goal = level.stars[run.stars];
     // after the very first level he sees the page of the house for the first time
-    const first = canGoOn && stageId === of.stageIds[0] && index === 0 && Object.values(getSave().stars).filter((n) => n > 0).length === 1;
+    const first = !ORDER_SHOWN && canGoOn && stageId === of.stageIds[0] && index === 0 && Object.values(getSave().stars).filter((n) => n > 0).length === 1;
     const onward = first ? { label: t('回主页'), go: () => on.toHome() } : canGoOn ? { label: t('下一关'), go: () => on.next() } : moveOn ? { label: t`进${data.STAGES[moveOn].name}`, go: () => of.goTo(moveOn) } : { label: t('再来一次'), go: () => on.retry() };
     // the shop has grown into the next one: he sees that first
     const go = news?.grown ? () => show('reward', { news: { decor: null, grown: news.grown }, onward: { ...onward, map: () => on.toMap() } }) : onward.go;
@@ -129,7 +129,7 @@ export function createBill(ctx, of) {
       bar: goal !== undefined && [run.money, goal], near: goal !== undefined && [t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就一颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就两颗星`, t`再 ${rm(Math.max(1, Math.ceil(goal - run.money)), 0)} 就三颗星`][run.stars],
       facts: [[run.served, t('上菜')], [run.lost, t('跑掉'), run.lost > 0], [run.burnt, t('烧焦'), run.burnt > 0]],
       boss: bossRow(gained?.guest), got: [coinsOf(reward.coins, gifts, gained), xpTile(gained), pageTile(gained?.page), decorTile(news?.decor), giftTiles(gifts, gained)], notes: [gate > 0 && h('span', { class: 'nt-tag is-star' }, glyph('lock'), t`头家 ${gate} 级，就开 ${levelNumber(data, stageId, index + 1)}`), ...notes(gained)],
-      house: !(ORDER_SHOWN && first), tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
+      tip: goal === undefined ? null : { stageId }, foot: gained?.page?.came ? [btn(onward.label, { cls: 'is-big', go }), main(t('去见阿嬷'), () => ctx.turnTo('staff', { ama: true }))] : [(canGoOn || moveOn) && again(), main(onward.label, go)] });
   }
   function ofEndless({ level, result: run, reward, gifts, gained }) {
     const stageId = level.id.replace(/-endless$/, ''), time = Math.round(run.time), before = reward.before.money;
@@ -141,7 +141,8 @@ export function createBill(ctx, of) {
   }
   function ofCourt({ level, result: run, reward, gifts, gained }) {
     const { floor, before, newBest, got, today } = reward, save = getSave(), next = foodcourt.nextReward(save, data), reached = Math.floor(floor / foodcourt.COURT.every) * foodcourt.COURT.every;
-    sheet({ happy: floor > 0, name: level.today ? t('今日菜单') : foodcourt.COURT.name, amount: String(floor), unit: h('small', null, t('层')), best: newBest,
+    const over = LOOK_SHOWN && run.lost >= level.endless.strikes && t`${run.lost} 位客人等不及跑掉，收摊了`;
+    sheet({ happy: floor > 0, name: level.today ? t('今日菜单') : foodcourt.COURT.name, why: over, amount: String(floor), unit: h('small', null, t('层')), best: newBest,
       bar: [save.court.best, next.floor], near: t`第 ${next.floor} 层有宝箱`,
       facts: [[before > 0 ? before : '—', t('以前最高')], [run.served, t('上菜')], [rm(run.money, 0), t('收入')]],
       got: [coinsOf(reward.coins, [...got, ...today, ...(gifts ?? [])], gained), xpTile(gained), giftTiles([...got, ...today, ...(gifts ?? [])], gained)], notes: [got.length > 0 && h('span', { class: 'nt-tag is-star' }, t`第一次到第 ${reached} 层`), ...notes(gained)],

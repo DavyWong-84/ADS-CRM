@@ -6,10 +6,11 @@ import { mateFace } from './mate.js';
 import { h, prefersLessMotion } from './dom.js';
 import { skillIcon, packetIcon, temperIcon, shardIcon, coinIcon, SKILL_COLOURS, picture, disc, line, dot, INK } from './skillicons.js';
 import { t, localize } from '../lang/lang.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 
 // who walked away
 const crossFace = () => picture('tks-cross', disc(24, 24, 19, '#EF4B3A', 2.4) + line('M12.500 16.500L20 20.500M35.500 16.500L28 20.500', INK, 3) + dot(17.500, 23.500, 2.600, INK) + dot(30.500, 23.500, 2.600, INK) + line('M16.500 35Q24 27.500 31.500 35', INK, 3));
-export const SKILL_BAR_H = 66;                // px the camera keeps free for the row (main.js layout)
+export const SKILL_BAR_H = LOOK_SHOWN ? 0 : 66; // px the camera keeps free for the row (main.js layout); at the two ends of the counter it takes none
 const PACKET_W = 46, PACKET_H = 56;
 const PACKET_LAST_SECONDS = 3;                // it starts to blink this long before it goes
 const CALL_AT = 0.3;                          // patience at which the skill that would help lights up
@@ -20,7 +21,8 @@ const REFUSALS = localize({ 'none-left': '这关用完了', running: '还在用�
  */
 export function createSkillBar({ data, on, powers }) {
   const { SKILLS, TEMPERS, GREET, REGULARS } = powers;
-  const bar = h('div', { class: 'tks-bar' });
+  const bar = h('div', { class: 'tks-bar' + (LOOK_SHOWN ? ' is-ends' : '') });
+  let barAt = '';
   const packetLayer = h('div', { class: 'tk-layer' });
   const waveLayer = h('div', { class: 'tk-layer' });
   const frost = h('i', { class: 'tks-fx tks-fx--freeze' });
@@ -172,6 +174,10 @@ export function createSkillBar({ data, on, powers }) {
   function frame(state, anchor) {
     if (greets) frameWaves(state, anchor);
     if (!state.skills) return;
+    if (LOOK_SHOWN) {        // at the ends of the counter, between the customers and the pans: one on the right, two on both sides
+      const a = anchor('ends'), at = a.visible ? `translate3d(${Math.round(a.x)}px,${Math.round(a.y)}px,0)` : '';
+      if (at && at + a.w !== barAt) { barAt = at + a.w; bar.style.transform = at; bar.style.width = `${Math.round(a.w)}px`; }
+    }
     frameButtons(state);
     framePackets(state, anchor);
   }
