@@ -115,8 +115,9 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   };
   const bossFace = (boss, cls = '') => { const box = h('canvas', { class: 'gd-bossface ' + cls, width: '180', height: '206', role: 'img', 'aria-label': boss.name }); loadGuardArt().then(() => paintBoss(box, boss)).catch(() => {}); return box; };
   const altar = h('canvas', { class: 'gd-scene__pic', width: '900', height: '560', 'aria-hidden': 'true' });
-  let painted = false;
-  const place = () => { if (!painted) { painted = true; paintPlace(altar).catch(() => { painted = false; }); } return altar; };
+  let painted = null;
+  /** The shop in the land of this stage. */
+  const place = (n = 0) => { const at = GROW_SHOWN && n ? tables.groundAt(n) : 0; if (painted !== at) { painted = at; paintPlace(altar, at, () => painted === at).catch(() => { if (painted === at) painted = null; }); } return altar; };
   const newHere = (n) => (FOES_SHOWN ? tables.newFoes(n)[0] : Object.keys(OPENS).find((id) => OPENS[id] === n));
 
   // the special orders of a stage, each with its face
@@ -133,7 +134,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   function scene(save, n) {
     const boss = tables.bossOf(n), two = FOES_SHOWN ? kingsAt(n)[1] : null, trait = TRAITS[tables.traitAt(n)], stars = rules.starsAt(save, n), fresh = newHere(n), last = rules.nextStage(save), wait = rules.waitsFor(save), rage = rules.rageNow(save, n, on.now());
     const go = (by) => { const to = n + by; if (to < 1 || to > last) { sfx('error'); return; } sfx('tap'); stage = to; redo(); };
-    return h('div', { class: 'gd-scene' }, place(), two && bossFace(two, 'is-second'), boss && bossFace(boss), LOOK_SHOWN && boss && (two ? h('b', { class: 'gd-scene__boss is-two' }, fearPics(boss.fears), t('双 boss')) : h('b', { class: 'gd-scene__boss' }, boss.name)), FOES_SHOWN && !two && boss?.fears.length > 0 && h('i', { class: 'gd-scene__fear' + (boss.fears.length > 1 ? ' is-two' : '') }, fearPics(boss.fears)),
+    return h('div', { class: 'gd-scene' }, place(n), two && bossFace(two, 'is-second'), boss && bossFace(boss), LOOK_SHOWN && boss && (two ? h('b', { class: 'gd-scene__boss is-two' }, fearPics(boss.fears), t('双 boss')) : h('b', { class: 'gd-scene__boss' }, boss.name)), FOES_SHOWN && !two && boss?.fears.length > 0 && h('i', { class: 'gd-scene__fear' + (boss.fears.length > 1 ? ' is-two' : '') }, fearPics(boss.fears)),
       rage > 0 && h('b', { class: 'gd-rage' }, t`越输越强 +${percent(rage)}`),
       // what the 头家 throws himself: it comes along to every stage and takes no place
       h('button', { class: 'gd-chief tk-on', type: 'button', 'aria-label': t('头家的飞饼'), onclick: () => window_('chief') }, h('i', null, chief(save.hero.who)), h('i', null, dishPic(tables.BASE)), h('b', null, FOOD[tables.BASE].name)),

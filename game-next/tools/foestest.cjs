@@ -86,6 +86,11 @@ function test(name, body) { try { body(); passed++; console.log(`ok    ${name}`)
     for (const n of [16, 33, 51, 78, 100]) { const menu = guard.menuOf(save, data, n), all = guard.larder(save, data).attack, best = Math.max(...all.map((id) => guard.hitsWeak(id, n))); assert.ok(menu.some((id) => guard.hitsWeak(id, n) === best) && best > 0, `${n} ${menu}`); }
     for (let n = 1; n <= 100; n++) { const some = guard.starred(guard.larder(save, data).attack, n).length; assert.equal(some, tables.weakAt(n).length, `stage ${n}: ${some} stars`); }
   });
+  test('every 大关 is fought in a land of its own, and its picture is there; only the slimes stay in the forest of the beginning', () => {
+    const lands = Array.from({ length: 10 }, (_, c) => { const all = new Set(Array.from({ length: 10 }, (_, i) => tables.groundAt(c * 10 + i + 1))); assert.equal(all.size, 1, `大关 ${c + 1}`); return [...all][0]; });
+    assert.deepEqual(lands, [1, 2, 0, 4, 5, 6, 7, 8, 9, 10]);
+    for (const n of lands) if (n) { const size = fs.statSync(path.join(ROOT, `assets/guard/bg-${n}.webp`)).size; assert.ok(size > 40000 && size < 400000, `${n}: ${size}`); }
+  });
   // one alone on the ground, so that what he does can be watched
   const field = (stage, menu, more = {}) => run.createGuard({ stage, menu: menu.map(dish), rep: 1e7, force: force(1e-3), tough: 1, seed: 4, ...more });
   const until = (g, ok, long = 60) => { const all = []; for (let i = 0; i < long * 30; i++) { if (g.state.pick) g.take(0); const now = g.step(1 / 30); all.push(...now); if (ok(g.state, now)) return all; } return null; };

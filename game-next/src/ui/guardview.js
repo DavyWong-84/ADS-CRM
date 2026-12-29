@@ -159,11 +159,25 @@ export async function paintBoss(canvas, { body, hex }) {
   canvas.getContext('2d').drawImage(sheet, (canvas.width - KING.w * k) / 2, canvas.height - KING.h * k, KING.w * k, KING.h * k);
 }
 
-/** The altar with the shop near by, still, for the lobby. */
-export async function paintPlace(canvas) {
+/** The shop, still, for the lobby: in the land of this stage (ground: its number, see GROUNDS), or at the altar in the forest of the beginning. ok(): false when another stage is being looked at by now. */
+export async function paintPlace(canvas, ground_ = 0, ok = () => true) {
+  const c = canvas.getContext('2d'), { width: w, height: h } = canvas, land = ground_ ? await loadGround(ground_) : null;
+  if (land) {
+    // the far end of the land, with what is special there, and the shop in front of it; the picture is 900 units wide like the one of the run
+    const { shop } = await loadGuardArt(), px = land.width / 900, k = w / 900, big = 1.62, foot = 0.775 * h;
+    if (!ok()) return;
+    c.imageSmoothingQuality = 'high'; c.drawImage(land, 0, (NEAR[ground_] ?? 110) * px, 900 * px, (h / k) * px, 0, 0, w, h); c.fillStyle = 'rgba(16,8,46,.12)'; c.fillRect(0, 0, w, h);
+    const sw = SHOP.w * big * k, sh = SHOP.h * big * k, x = w / 2 - sw / 2, dark = c.createRadialGradient(0, 0, 0, 0, 0, sw * 0.66);
+    dark.addColorStop(0, 'rgba(14,8,40,.62)'); dark.addColorStop(0.6, 'rgba(14,8,40,.4)'); dark.addColorStop(1, 'rgba(14,8,40,0)');
+    c.save(); c.translate(w / 2, foot - sh * 0.1); c.scale(1, 0.42); c.fillStyle = dark; c.fillRect(-sw, -sw, sw * 2, sw * 2); c.restore();
+    c.drawImage(shop, 0, 0, SHOP.w * 2, SHOP.h * 2, x, foot - sh, sw, sh);
+    return;
+  }
   const pic = await new Promise((done, fail) => { const one = new Image(); one.onload = () => done(one); one.onerror = () => fail(new Error('place')); one.src = 'assets/guard/place.webp'; });
-  canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, (canvas.width / pic.width) * pic.height);
+  if (ok()) c.drawImage(pic, 0, 0, w, (w / pic.width) * pic.height);
 }
+/** From which row of its picture the lobby shows a land: so that what is special in it stands over the shop. */
+const NEAR = { 1: 170, 2: 150, 4: 105, 5: 150, 6: 75, 7: 90, 8: 105, 9: 120, 10: 105 };
 
 /* ---------------------------------------------------------------- the view */
 
