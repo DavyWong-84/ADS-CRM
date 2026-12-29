@@ -39,3 +39,7 @@ export const MORE_SHOWN = shown('more', false);
 export const FOES_SHOWN = shown('foes', false);
 /** Only two events that take turns, 招聘节 and 技能节, each giving what the other uses; 金锤子 in the 积分商店 instead of 建筑节 (game/fests.js). Waits for Davy's nod. */
 export const TWO_SHOWN = shown('two', false);
+/** 三选一 of 外卖守店 that goes further (终极版 at the tenth card, 飞饼 that takes something from another dish, cards that come one after the other: game/guard-grow.js), attacks that are easier to see (one colour a dish), the window of the monsters by rounds, and grounds that go with them. Waits for Davy's nod. */
+export const GROW_SHOWN = shown('grow', false);
+/** Rounded letters on every page, and headings no longer in the heaviest of weights (Davy: the other game's letters are the ones he likes, it all looks more at ease): ui/round.css. Waits for Davy's nod. */
+export const ROUND_SHOWN = shown('round', false);

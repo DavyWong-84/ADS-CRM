@@ -4,7 +4,7 @@
 //   ONLY=new: without the old ones once more (they stay as they are when the casts change).
 //   lines: the same by drawing a line through runs at many toughs (steadier; foesline.py reads it: STANDS in foes.js)
 //   same <root>  the runs without the casts are still those of another copy of the game      see <stages>  who gets how far, stars, seconds
-globalThis.location = { search: `?debug=1&show=${process.argv[2] === 'same' ? '' : 'foes,'}more,two` };
+globalThis.location = { search: `?debug=1&show=${process.argv[2] === 'same' ? '' : 'foes,grow,'}more,two` };
 const path = require('path'), { pathToFileURL } = require('url'), { playGuard } = require('./guardbot.cjs');
 const from = (root) => (file) => import(pathToFileURL(path.join(root, file)).href), ROOT = path.join(__dirname, '..');
 const between = (list, x) => { const i = list.findIndex(([at]) => at >= x); if (i < 0) return list.at(-1)[1]; if (i === 0) return list[0][1]; const [a, u] = list[i - 1], [b, v] = list[i]; return u + ((v - u) * (x - a)) / (b - a); };
@@ -23,10 +23,10 @@ async function table(root = ROOT) {
     const waves = data.roundsAt(n), sore = (id) => { let sum = 0; if (data.pairAt) for (let w = 1; w <= waves; w++) for (const [kind, share] of data.pairAt(n, w, waves)) if (data.FOES[kind].fears === data.FOOD[id].feat) sum += share / waves; return sum + (data.bossOf(n)?.fears.includes(data.FOOD[id].feat) ? 0.3 : 0); };
     const worth = (id, foes) => (foes ? 8 * sore(id) : data.FOOD[id].good?.includes(trait) ? 4 : 0) + (['one', 'crit'].includes(data.FOOD[id].role) && data.bossOf(n) ? 2 : 0), order = (foes) => all.filter(data.attacks).sort((a, b) => worth(b, foes) - worth(a, foes) || all.indexOf(a) - all.indexOf(b));
     const lead = data.leadOf(between(LEVEL, n)), food = between(FOOD_GRADE, n), skill = between(SKILL_GRADE, n), more = between(STARS, n);
-    return { s, now: data.stageAt(n, true).tough, waves, order, sore, play(seed, tough, foes, { aims = 1, focus = true, own = null, look } = {}) {
+    return { s, now: data.stageAt(n, true).tough, waves, order, sore, play(seed, tough, foes, { aims = 1, focus = true, own = null, look, grow = false, grown = 1, ups } = {}) {
       const attack = order(foes), first = own ?? attack[seed % Math.min(3, attack.length)], rest = attack.filter((id) => id !== first), three = help && ![first, ...rest.slice(0, 2)].some((id) => HOLD.includes(data.FOOD[id].role)) ? [first, rest[0], help] : [first, ...rest.slice(0, 2)];
-      const menu = [data.BASE, ...three, ...aid].map((id) => ({ id, price: data.FOOD[id].price ?? RECIPES[id].price, grade: id === data.BASE ? 0 : food }));
-      return playGuard({ run }, { stage: n, foes, tough, lead, crowd: s.crowd, usual: s.rep, menu, force, rep: s.rep, skills: (n < 3 ? [] : faces[seed % 4].slice(0, data.takesAt(n - 1))).map((id, i) => ({ id, grade: Math.min(4, Math.floor(skill + ((seed + i) % 3) / 3)), more })), hero: ['chen', 'lin', 'mei', 'hui'][(seed >> 1) % 4], seed: seed + n * 101, focus: focus ? first : null, aims, dt: 1 / Number(process.env.HZ ?? 20) }, look);
+      const menu = [data.BASE, ...three, ...aid].map((id) => ({ id, price: data.FOOD[id].price ?? RECIPES[id].price, grade: id === data.BASE ? 0 : food, ...(ups && { up: ups(id) }) }));
+      return playGuard({ run }, { stage: n, foes, grow, grown, tough, lead, crowd: s.crowd, usual: s.rep, menu, force, rep: s.rep, skills: (n < 3 ? [] : faces[seed % 4].slice(0, data.takesAt(n - 1))).map((id, i) => ({ id, grade: Math.min(4, Math.floor(skill + ((seed + i) % 3) / 3)), more })), hero: ['chen', 'lin', 'mei', 'hui'][(seed >> 1) % 4], seed: seed + n * 101, focus: focus ? first : null, aims, dt: 1 / Number(process.env.HZ ?? 20) }, look);
     } };
   } };
 }
@@ -62,5 +62,5 @@ function print(data) {
   const found = require('fs').readFileSync(0, 'utf8').trim().split('\n').map((line) => JSON.parse(line)), by = Object.fromEntries(found.map((o) => [o.n, o.by]));
   console.log(`[${Array.from({ length: 100 }, (_, i) => Number(by[i + 1] ?? 1).toPrecision(3)).map(Number).join(', ')}]`);
 }
-module.exports = { table, middle };
+module.exports = { table, middle, between };
 if (require.main === module) main().catch((error) => { console.error(error); process.exit(1); });

@@ -6,7 +6,7 @@
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
 import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN, FOES_SHOWN } from '../upcoming.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN, FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
 import { me, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
@@ -40,6 +40,9 @@ export const TOURS = [
     { at: '.nk-utile:has(em), .nk-utile:not(.is-shut)', say: () => t('每道菜都能升到 50 级，点开看看'), tap: true },
     { at: '.nk-uneeds', say: () => t('要用这些食材卡，大客人会留下') },
     { at: LOOK_SHOWN ? '.nk-urows' : '.nk-uone .nt-main', say: () => t('升级后卖得更贵，外卖也更强') }] },
+  ...(GROW_SHOWN ? [{ key: 'rungs', on: 'kitchen', steps: [
+    { at: '.nk-urow.is-skill', say: () => t('升到这里，这道菜就多一样本领') },
+    { at: '.nk-urow.is-skill .nt-info', say: () => t('全部本领都在这里，可以上下拖') }] }] : []),
   { key: 'draw', on: 'draw', used: (save) => save.staff.drawn.look > 0 || save.fest.lap > 0, steps: [
     { at: '.nd-row__go', say: () => t('有券就能抽，1 张抽 1 次') },
     { at: '.nt-info', say: () => t('抽到什么的机会有多大，看这里') }] },
@@ -88,6 +91,10 @@ export const TOURS = [
   { key: 'weak', on: 'delivery', when: () => FOES_SHOWN, steps: [
     { at: '.gd-kinds span:has(.gd-fear)', say: () => t('新的：这只有弱点，下面的小图就是它怕的攻击') },
     { at: '.gd-lobby .gd-dish:has(u)', say: () => t('有星星的菜，专打它的弱点') }] },
+  ...(GROW_SHOWN ? [
+    { key: 'crowd', on: 'delivery', steps: [{ at: '.gd-crowd', say: () => t('点一只，就只看它的本事') }] },
+    { key: 'last', on: 'delivery', steps: [{ at: '.gd-over.is-last .gd-hand', say: () => t('第 10 张是终极版，攻击整个变样') }] },
+  ] : []),
   { key: 'fair', on: 'delivery', steps: [
     { at: '.gd-fair', say: () => t('新的：战斗力够「建议」的数字，这一关就好打') },
     { at: '.gd-fair > :last-child', say: () => t('订单会停在店门口一直打，这是每一下掉的信誉') }] },

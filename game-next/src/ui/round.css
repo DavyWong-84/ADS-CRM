@@ -1,0 +1,8 @@
+/* Rounded letters (upcoming.js ROUND_SHOWN). 有爱圆体 CN, SIL OFL 1.1, only the characters the game uses and under a name of our own (tools/kit/roundfont.py): one weight for what is read, one for names,
+   keys and numbers. Loaded only where something wears them. Thai keeps its own letters. */
+@font-face { font-family: 'TJR'; font-weight: 100 650; font-display: swap; src: url(../../assets/type/round-500.woff2) format('woff2'); }
+@font-face { font-family: 'TJR'; font-weight: 651 950; font-display: swap; src: url(../../assets/type/round-700.woff2) format('woff2'); }
+.tk-root.is-round:not(:lang(th)) { --n-font: 'TJR', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; --n-big: var(--n-font); --tk-font-display: var(--n-font); --tk-font-body: var(--n-font); }
+/* what a 「！」 has to say, with some air between the lines */
+.tk-root.is-round:not(:lang(th)) .nt.nt .nt-about > p { margin: 0 0 13px; font: 500 15px/25px var(--n-font); text-wrap: pretty; } .tk-root.is-round:not(:lang(th)) .nt.nt .nt-about > p:last-child { margin-bottom: 4px; }
+.tk-root.is-round:not(:lang(th)) .nt.nt .nt-about > ul:not(.nk-ladder, .nt-tips) li { font-size: 15px; line-height: 23px; }

@@ -220,7 +220,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const back = (id) => ({ close: () => open({ up: id }) });
   function upPage({ up: id, lit, how, from, turned }) {
     const page = up.one(id, { back: close, open: (next) => open({ up: next }), how: () => open({ up: id, how: true }), from: (what) => open({ up: id, from: what }), lit,
-      again: (res, rows) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); if (res.colour === null) raised(el, { icon: dish(id), title: dishName(id), rows }); } });
+      again: (res, rows) => { over = { up: id, lit: true, turned: res.colour }; render(); up.cheer(el); if (res.colour === null) raised(el, { icon: dish(id), title: dishName(id), rows, more: res.news && `${res.news.name}${res.news.value ? ` ${res.news.value}` : ''}` }); } });
     if (how) page.append(dishWindow(id, back(id).close));
     if (from) page.append(LOOK_SHOWN ? win(ingredientName(data, from), back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`)), heading(t('谁会留下')), sources(from)], { cls: 'np-titled' })
       : win(null, back(id).close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic nk-frame' }, food(from)), h('div', null, h('h2', null, ingredientName(data, from)), h('small', null, t`食材卡 ${getSave().kit.cards[from] ?? 0}`))), h('h3', { class: 'ns-where' }, t('谁会留下')), sources(from)]));

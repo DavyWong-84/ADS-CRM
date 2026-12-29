@@ -15,10 +15,11 @@ try { ts = require('typescript'); } catch { ts = require('/opt/node-tools/node_m
 
 const ROOT = path.resolve(__dirname, '..');
 const CHINESE = /[\u3000-\u303f\u3400-\u9fff\uff01-\uff5e]/, HAN = /[\u3400-\u9fff]/;
-const DATA = ['src/game/data.js', 'src/game/data-kopitiam.js', 'src/game/data-daichow.js', 'src/game/data-restaurant.js', 'src/art/front/names.js', 'src/game/foes.js', 'src/game/growth.js', 'src/game/powers.js', 'src/game/hero.js', 'src/game/foodcourt.js', 'src/game/daily.js', 'src/game/rounds.js', 'src/game/coming.js', 'src/game/staff.js', 'src/game/gems.js', 'src/game/story.js', 'src/game/boss.js', 'src/game/layouts.js', 'src/game/guard-data.js', 'src/game/happenings.js', 'src/game/fests.js', 'src/game/fitout.js', 'src/game/dishup.js', 'src/game/deeds.js', 'src/game/meals.js', 'src/game/coinrun.js'];
+const DATA = ['src/game/data.js', 'src/game/data-kopitiam.js', 'src/game/data-daichow.js', 'src/game/data-restaurant.js', 'src/art/front/names.js', 'src/game/foes.js', 'src/game/guard-grow.js', 'src/game/growth.js', 'src/game/powers.js', 'src/game/hero.js', 'src/game/foodcourt.js', 'src/game/daily.js', 'src/game/rounds.js', 'src/game/coming.js', 'src/game/staff.js', 'src/game/gems.js', 'src/game/story.js', 'src/game/boss.js', 'src/game/layouts.js', 'src/game/guard-data.js', 'src/game/happenings.js', 'src/game/fests.js', 'src/game/fitout.js', 'src/game/dishup.js', 'src/game/deeds.js', 'src/game/meals.js', 'src/game/coinrun.js'];
 const UI = ['src/main.js', 'src/game/dishlesson.js', 'src/game/might.js', 'src/game/strength.js', ...fs.readdirSync(path.join(ROOT, 'src/ui')).filter((f) => f.endsWith('.js')).map((f) => 'src/ui/' + f)];
 // what the shop has painted on its signs stays Chinese (main.js PAINTED; the 福 on the bag)
 // and 万, 亿 shorten numbers in Chinese only (ui/lifeparts.js big)
+// a list of words in both languages (ui/feats.js KEYS) needs no other
 const PAINTED_FIELD = 'sign', PAINTED = ['福', '万', '亿'];
 
 const found = new Map(), loose = [];
@@ -48,7 +49,7 @@ for (const file of new Set([...DATA, ...UI])) {
     if (ts.isStringLiteralLike(node) && HAN.test(node.text) && !PAINTED.includes(node.text)) {
       const field = ts.isPropertyAssignment(node.parent) ? node.parent.name.getText() : '';
       if (field === PAINTED_FIELD) return;
-      if (table || isData) add(node.text, file, node, source); else loose.push(`${file}: ${node.text.slice(0, 600)}`);
+      if (table || isData) add(node.text, file, node, source); else if (!/[\u0e00-\u0e7f]/.test(node.text)) loose.push(`${file}: ${node.text.slice(0, 600)}`);
     }
     if (ts.isTemplateExpression(node) && HAN.test(node.head.text + node.templateSpans.map((span) => span.literal.text).join('')) && !PAINTED.some((sign) => node.getText().includes(`>${sign}<`))) {
       loose.push(`${file}: ${node.getText().slice(0, 80)}`);

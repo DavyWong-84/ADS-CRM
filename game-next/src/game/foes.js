@@ -123,6 +123,9 @@ export function pairAt(n, w, waves) {
   const two = w === 1 ? [0] : all.length === 2 ? [0, 1] : all.length === 3 ? (at <= 0.5 ? [0, 1] : [1, 2]) : at <= 0.4 ? [0, 1] : at <= 0.5 ? [1, 2] : [2, last], parts = two.map((i) => FOES[all[i]].part), sum = parts.reduce((x, y) => x + y, 0);
   return two.map((i, at) => [all[i], parts[at] / sum]);
 }
+/** 背景: the ground of a run goes with who comes; [from, to, number of the picture assets/guard/bg-<n>.webp]. The other 大关 still have the first one. */
+const GROUNDS = [[1, 10, 1], [61, 70, 7], [81, 90, 9]];
+export const groundAt = (n) => GROUNDS.find(([from, to]) => n >= from && n <= to)?.[2] ?? 0;
 /** From which round to which each of them comes: { id: [from, to] }. */
 export const spansAt = (n, waves) => { const spans = {}; for (let w = 1; w <= waves; w++) for (const [id] of pairAt(n, w, waves)) (spans[id] ??= [w, w])[1] = w; return spans; };
 

@@ -138,7 +138,7 @@ export function createBuilding(ctx) {
   // 装修: five steps a level, done by the materials that are put in; coins finish the level.
   function fitRow(fit) {
     if (fit.opens) return row('m_brick', [h('b', null, t('装修')), h('span', null, t('换新样子，收入也会加'))], h('span', { class: 'nt-tag' }, glyph('lock'), t`第 ${fit.opens} 天开放`), 'is-shut');
-    const { hammers } = fit, early = LOOK_SHOWN && fit.puts > 0 && fit.ahead, put_ = (kind) => btn(early ? t`放 ${early.level} 级的` : t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
+    const { hammers } = fit, early = LOOK_SHOWN && fit.puts > 0 && fit.ahead, put_ = (kind) => early && !kind ? h('button', { class: 'nb-put tk-on', type: 'button', 'aria-label': t`放 ${early.level} 级的`, onclick: putIn }, h('i', { class: 'nt-plus', style: { '--w': '38px' } })) : btn(early ? t`放 ${early.level} 级的` : t('放建材'), { kind, off: !fit.puts && 'soft', go: putIn });
     return h('li', { class: 'nb-fit' },
       h('div', { class: 'nb-fit__top' }, h('span', { class: 'nt-pic' }, pic('m_brick', null)),
         h('div', { class: 'nt-text' }, LOOK_SHOWN ? [raise(t('装修'), fit.level, fit.level + 1), raise(t('收入'), percent(fit.share), percent(fit.after))] : [h('b', null, t('装修'), h('small', null, then(fit.level, fit.level + 1))), h('span', null, t('收入 '), then(percent(fit.share), percent(fit.after)))]),

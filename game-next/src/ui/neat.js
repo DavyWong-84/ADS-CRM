@@ -4,7 +4,7 @@ import { h, glyph, prefersLessMotion } from './dom.js';
 import { big, clay } from './lifeparts.js';
 import { staffIcon } from './lifeicons.js';
 import { GRADES } from '../game/staff.js';
-import { LOOK_SHOWN } from '../upcoming.js';
+import { LOOK_SHOWN, ROUND_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** Any picture in a box of the size its place gives it: `clay` name, or a node. */
@@ -79,9 +79,37 @@ export function win(title, close, inside, { low = false, foot = null, icon = nul
       h('div', { class: 'nt-in-win' }, inside), (foot || (low && close)) && h('footer', { class: 'nt-foot' + (foot ? '' : ' is-bare') }, foot)),
     close && goBack(close, { label: t('关闭'), icon: 'cross' }));
 }
+/** A sentence in its parts, so that a line ends behind a comma where it can. `dress`: what makes nodes out of a part. */
+export const clauses = (text, dress = (part) => part) => text.split(/(?<=[，；：])/).map((part) => h('i', { class: 'nt-part' }, dress(part)));
+/** What there is to know, one thing a row: the word it is about, then one sentence. rows: [[word, text or nodes]], empty ones are left out. */
+export const tips = (rows) => h('ul', { class: 'nt-tips' }, rows.filter(Boolean).map(([word, text]) => h('li', null, h('span', null, word), h('p', null, text))));
+/** The sentences of a text, without their full stops. */
+const sentences = (text) => text.split(/(?<=。(?!）))/).map((one) => one.replace(/。$/, '').trim()).filter(Boolean);
+/** A list of names, each with what it brings: the name at the left on a colour, the rest beside it. null: a list of another kind, it stays. */
+function named(list) {
+  const items = [...list.children], textOnly = (el) => [...el.childNodes].every((one) => one.nodeType === 3);
+  if (list.className || items.some((li) => li.className || li.querySelectorAll('b').length !== 1 || !li.querySelector(':scope > span:not([class^="tk-"])') || li.querySelector('button, .is-done') || ![...li.querySelectorAll(':scope > span:not([class^="tk-"])')].every(textOnly))) return null;
+  const words = items.map((li) => li.querySelector('b').textContent);
+  return h('ul', { class: 'nt-tips' + (words.some((word) => word.length > 3) ? ' is-wide' : '') }, items.map((li, i) => h('li', { class: /nt-g\d/.exec(li.innerHTML)?.[0] ?? '' }, h('span', null, words[i]), h('p', null, [...li.querySelectorAll(':scope > span:not([class^="tk-"])')].map((span) => (span.className ? h('b', { class: 'is-much' }, ' ', span.textContent) : sentences(span.textContent).map((one, n, all) => h(all.length > 1 ? 'u' : 'i', { class: 'nt-line' }, clauses(one)))))))));
+}
+/** What is said at ease: every sentence a row of its own, every name with its row. Pictures and all else stay as they are. */
+function aired(nodes) {
+  const out = []; let rows = null;
+  for (const node of [nodes].flat(3).filter(Boolean)) {
+    const plain = node.tagName === 'P' && !node.className && [...node.childNodes].every((one) => one.nodeType === 3 || (one.tagName === 'B' && !one.className));
+    if (!plain) { rows = null; out.push((node.tagName === 'UL' && named(node)) || node); continue; }
+    if (!rows) out.push(rows = h('ul', { class: 'nt-tips is-plain' }));
+    const head = node.querySelector('b')?.textContent ?? '', all = node.textContent.trim();
+    sentences(all).forEach((one, i) => {
+      const word = !i && head && one.startsWith(head) ? head : '';
+      rows.append(h('li', null, h('p', null, word && h('b', { class: 'is-name' }, word), clauses(word ? one.slice(word.length) : one))));
+    });
+  }
+  return out;
+}
 /** What a 「！」 has to say, over the page. */
 export function explain(host, title, nodes) {
-  const box = win(title, () => box.remove(), h('div', { class: 'nt-about' }, nodes));
+  const box = win(title, () => box.remove(), h('div', { class: 'nt-about' }, ROUND_SHOWN ? aired(nodes) : nodes));
   box.classList.add('nt-explain');
   host.querySelector(':scope > .nt-explain')?.remove();
   host.append(box);

@@ -24,7 +24,7 @@ import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
 import { prefersLessMotion } from './dom.js';
 import { createShowMe } from './showme.js';
-import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, MORE_SHOWN } from '../upcoming.js';
+import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, ROUND_SHOWN, MORE_SHOWN } from '../upcoming.js';
 import { clay, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
@@ -139,6 +139,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   root.classList.toggle('is-lit', BRIGHT);
   root.classList.toggle('has-keys', KEYS_SHOWN);
   root.classList.toggle('is-game', LOOK_SHOWN);
+  root.classList.toggle('is-round', ROUND_SHOWN);
   markScrolls(root);
   root.style.visibility = 'hidden';
   const ready = Promise.all([loadStyles(), loadSheet(new URL('./myshop.css', import.meta.url).href), ...plus.STYLES.map(loadSheet)]).then(() => { root.style.visibility = ''; });

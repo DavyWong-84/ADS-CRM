@@ -6,7 +6,7 @@
 //   save.staff.list[…] { gx: exp, gp: [力量 敏捷 手艺 精力 魅力] points he was given }  both only once there is something in them
 // What a stored save may hold is cleaned by readGuard and readLearned in guard-data.js, which save.js uses.
 import { ATTR_ORDER, incomeShare, heroLevel } from './hero.js';
-import { SS_SHOWN, DISH_SHOWN, MORE_SHOWN, FOES_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, DISH_SHOWN, MORE_SHOWN, FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
 import { dishLevel, colourOf, hitPoints, helpOf, COLOUR, GREEN, BLUE, PURPLE, GOLD, DISH } from './dishup.js';
 import { whereabouts, addStock, STARS, starPlus, isHidden, recruit, PERKS } from './staff.js';
 import { strengthOf, hitOf } from './strength.js';
@@ -14,7 +14,7 @@ import { homeOf, learnedDishes } from './foodcourt.js';
 import { dishesFor, DELIVERY } from './delivery.js';
 import { CARD_IDS, canUse } from './cards.js';
 import {
-  GUARD, RAGE, rageOf, SPEEDS, priceOf, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt, FOES, foesAt, shareAt, flyingAt, roundsAt,
+  GUARD, RAGE, rageOf, SPEEDS, priceOf, leadOf, RANK, PER_LEVEL, STAR_LIFT, HIGH_LIFT, LATE, HIGH, takesAt, SIGNS, TOKENS, COMES, LEVEL, EXP, TALENT, TYPES, SKILLS, FOOD, BASE, attacks, MARKUP, TAX, FEES, FEE_ORDER, FIRST, TICKETS, SPRINT, placesAt, stageAt, bossOf, isFirm, traitAt, FOES, foesAt, shareAt, flyingAt, roundsAt, learned,
 } from './guard-data.js';
 
 export { createGuard } from './guard-run.js';
@@ -227,11 +227,12 @@ export function gradeOf(save, data, id) {
   return steps.length ? steps.reduce((sum, one) => sum + Math.min(2, save.kit.grades[one] ?? 0), 0) / steps.length : 0;
 }
 
-/** What its level gives a dish that fights, for createGuard: more attack; green: crits; blue: its cards come more often; purple: a light of its own; gold: a card for nothing as it comes on. */
+/** What its level gives a dish that fights, for createGuard: more attack; green: crits; blue: its cards come more often; purple: a light of its own; gold: a card for nothing as it comes on.
+ *  With GROW_SHOWN also what it has learned on its way (guard-grow.js GROWS), and the card for nothing comes with purple. */
 export function dishUp(save, id) {
   if (!DISH_SHOWN || DISH[id]?.kind !== 'attack') return null;
   const level = dishLevel(save, id), colour = colourOf(level);
-  return { crit: colour >= GREEN ? COLOUR.crit : 0, lure: colour >= BLUE ? COLOUR.lure : 1, shine: colour >= PURPLE ? colour : 0, gift: colour >= GOLD };
+  return { crit: colour >= GREEN ? COLOUR.crit : 0, lure: colour >= BLUE ? COLOUR.lure : 1, shine: colour >= PURPLE ? colour : 0, gift: GROW_SHOWN ? learned(id, level).gifts : colour >= GOLD, ...(GROW_SHOWN && learned(id, level)) };
 }
 
 /** 辣椒佬 comes by himself: { stage, fry, best: [have, need], ready, came }. */

@@ -3,10 +3,12 @@
 // guard.js (the save: stages, team, skills, fees), guard-run.js (one run) and the pages. How hard a stage is stands in
 // STAGES below, found by tools/guardfit.cjs with pretended hands: change a number up here, run that, and put its table in.
 import { t } from '../lang/lang.js';
-import { FOES_SHOWN } from '../upcoming.js';
+import { FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
 import { FOES, weakAt, STANDS, DOUBLE, HALVES } from './foes.js';
+import { CHAINS, GROWN } from './guard-grow.js';
 
-export { FOES, SERIES, CASTS, castAt, foesAt, weakAt, newFoes, pairAt, spansAt, manyAt, shareAt, flyingAt, crewAt, eliteOf, WEAK, FEARS, AFAR, FUSE, CALLS, RISE, HIGH_UP, ELITES, BOSS_TRAITS, traitOf, LONG, GOLDEN } from './foes.js';
+export { FOES, SERIES, CASTS, castAt, foesAt, weakAt, newFoes, pairAt, groundAt, spansAt, manyAt, shareAt, flyingAt, crewAt, eliteOf, WEAK, FEARS, AFAR, FUSE, CALLS, RISE, HIGH_UP, ELITES, BOSS_TRAITS, traitOf, LONG, GOLDEN } from './foes.js';
+export { CHAINS, NONE, MIXES, MIX, LAST, AT, GROWS, RIPE, GROWN, rungsOf, learned } from './guard-grow.js';
 
 export const GUARD = {
   name: '外卖守店', stages: 100,
@@ -269,6 +271,8 @@ export const FOOD = {
   bkt: { name: '肉骨茶', type: 'roast', role: 'aid', aid: 'heal', hex: '#22B573', every: 9, by: 0.05, does: '补信誉' },
 };
 for (const food of Object.values(FOOD)) food.every ??= ROLES[food.role].every;
+// 一道菜一个颜色: the plate under it, the light it draws behind it and the ring where it lands; no two of those that attack alike, so that the player sees on the field whose attack it is
+if (GROW_SHOWN) for (const [id, hex] of Object.entries({ roti: '#FFCB1F', ckt: '#FF4B2E', ohchien: '#A9D92B', carrotcake: '#FFF0C2', wantan: '#1FCFB4', cham: '#3FA9FF', currymee: '#FF8A1A', kangkung: '#2FAE4A', gulurou: '#FF62A8', sambalprawn: '#A64BFF' })) FOOD[id].hex = hex;
 /** Those that are in the game now; the others wait for an update of their own. */
 export const FOOD_IDS = Object.keys(FOOD).filter((id) => !FOOD[id].later);
 export const attacks = (id) => FOOD[id].role !== 'aid';
@@ -437,7 +441,7 @@ export const ULT = { every: 40, first: 20 };
 
 /* ------------------------------------------------------- cards in a run */
 
-export const RARE = ['普通', '稀有', '史诗', '合体'];
+export const RARE = ['普通', '稀有', '史诗', '合体', '终极'];
 export const ODDS = [6, 3.4, 3.2];                      // how often a card of each comes up, against the others
 /** What a card does to one dish: small steps, about a tenth each. add: is added, else it multiplies. less: and the attack becomes so much of what it was, for what flies more often. */
 export const STEPS = {
@@ -468,7 +472,7 @@ export const SHOVE = { by: 1.4, rest: 1.6 }, MUD = { long: 2.2, chill: 0.6 };
 export const MOST = 3;
 for (const [id, two] of Object.entries(CHANGES)) for (const stat of Object.keys(two)) FOOD[id].tops[stat] = MOST;
 /** What a card with this stat does to this dish. */
-export const stepOf = (id, stat) => CHANGES[id]?.[stat] ?? (stat === 'far' && FOOD[id].far < NEAR ? { ...STEPS.far, add: STEPS.far.add * 1.7 } : STEPS[stat]);      // who reaches only a short way gains more with 射程
+export const stepOf = (id, stat) => CHANGES[id]?.[stat] ?? CHAINS[id]?.[stat] ?? (stat === 'far' && FOOD[id].far < NEAR ? { ...STEPS.far, add: STEPS.far.add * 1.7 } : STEPS[stat]);      // who reaches only a short way gains more with 射程
 const NEAR = 11;
 /**
  * 上菜: a card that brings on one more of the dishes that are ready, and is the first card of that dish. It comes up `odds` of the times there is one left, for sure
@@ -537,7 +541,7 @@ export const STAGES = {
   rate: [0.107, 0.15, 0.265, 0.236, 0.275, 0.188, 0.357, 0.713, 0.322, 0.354, 0.264, 0.268, 0.759, 0.395, 0.684, 0.307, 0.387, 1.26, 0.338, 0.495, 0.528, 0.361, 1.37, 0.486, 0.612, 0.396, 0.476, 1.36, 0.393, 0.306, 0.365, 0.383, 1.27, 0.459, 0.913, 0.435, 0.482, 1.42, 0.503, 0.655, 0.591, 0.548, 1.85, 0.836, 0.882, 0.651, 0.935, 2.02, 0.773, 0.398, 1.43, 0.826, 1.99, 0.788, 1.37, 0.768, 0.817, 2.28, 0.803, 1.95, 1, 0.912, 2.65, 1.45, 2.11, 0.987, 1.43, 3.32, 0.959, 1.14, 3.36, 0.923, 3.21, 1.21, 2.16, 0.894, 1.22, 2.67, 0.869, 0.831, 2.44, 0.883, 3.04, 1.47, 1.58, 1.03, 1.63, 2.73, 1.03, 1.82, 1.68, 0.923, 2.14, 2.06, 1.96, 0.808, 2.01, 2.13, 0.78, 3.26],
 };
 /** foes: with the casts of foes.js, whose orders stand STANDS times as much. */
-export const stageAt = (n, foes = FOES_SHOWN) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i] * (foes ? STANDS[i] : 1), crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
+export const stageAt = (n, foes = FOES_SHOWN) => { const i = Math.min(GUARD.stages, Math.max(1, n)) - 1; return { n: i + 1, might: STAGES.might[i], power: STAGES.power[i], hit: STAGES.hit[i], guard: STAGES.guard[i], rep: STAGES.rep[i], tough: STAGES.tough[i] * (foes ? STANDS[i] : 1), grown: GROWN[i], crowd: STAGES.crowd[i], rate: STAGES.rate[i] }; };
 /** What an ordinary player brings to a stage (strength.js strengthOf); for the tools. */
 export const forceAt = (n) => { const { hit, guard, rep } = stageAt(n); return { hit, guard, trust: rep, cut: 0, crit: 0, hurt: 0, boss: 0 }; };
 
