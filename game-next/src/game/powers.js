@@ -99,7 +99,7 @@ export const GREET = {
   from: 'hawker-9', patience: 0.15, callAt: 0.55,
   name: '打招呼', line: '点一下客人，喊一声「马上来！」，他就肯多等一下。每位客人只能一次。',
   calls: ['马上来！', '就快好了！', '坐先，坐先！', '帮你做快快！'],
-  replies: { uncle: '慢慢来～', auntie: '要快手一点哦', office: '拜托，赶时间', student: '好的头家！', grandma: '阿嫲等你', rider: '快快快！', tourist: 'OK，谢谢！', kid: '好香哦！' },
+  replies: { uncle: '慢慢来～', auntie: '要快手一点哦', office: '拜托，赶时间', student: '好的头家！', grandma: '阿嬷等你', rider: '快快快！', tourist: 'OK，谢谢！', kid: '好香哦！' },
 };
 
 // Regulars come back in every venue, the same person each time. Once they know the 头家 well

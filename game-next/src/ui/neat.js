@@ -1,7 +1,7 @@
 // The pieces of the light menus (neat.css): the line at the top, the buttons, the faces, the windows. A page is built
 // from them and holds no style of its own but where something stands. Texts come in translated.
-import { h, glyph, prefersLessMotion } from './dom.js';
-import { big, clay } from './lifeparts.js';
+import { h, glyph, rm, prefersLessMotion, seenAs } from './dom.js';
+import { big, brief, clay } from './lifeparts.js';
 import { staffIcon } from './lifeicons.js';
 import { GRADES } from '../game/staff.js';
 import { LOOK_SHOWN, ROUND_SHOWN } from '../upcoming.js';
@@ -15,7 +15,10 @@ export function pill(icon, value, { go = null, label = null, more = null, cls = 
   return h(go ? 'button' : 'span', { class: `nt-pill tk-on ${cls}`, ...(go ? { type: 'button', onclick: go } : {}), 'aria-label': label }, pic(icon, null), typeof value === 'number' ? big(value) : value, more);
 }
 export const coinPill = (save) => pill('coin', save.coins, { label: t`金币 ${save.coins}` });
-export const gemPill = (save, show) => pill('gem', save.gems, { label: t`钻石 ${save.gems}`, go: () => show('gems'), more: h('em', null, '+') });
+export const gemPill = (save, show) => pill('gem', LOOK_SHOWN ? brief(save.gems) : save.gems, { label: t`钻石 ${save.gems}`, go: () => show('gems'), more: h('em', null, '+') });
+
+/** What something brings or costs. In the look of a game: its coin and the number (`sign`: + or −), everywhere the same money. */
+export const cash = (amount, decimals = 2, sign = '') => (LOOK_SHOWN ? h('span', { class: 'nt-cash' }, pic('coin', null), sign + rm(amount, decimals)) : sign + rm(amount, decimals));
 
 export const round = (icon, label, go, cls = '') => h('button', { class: 'nt-round tk-on ' + cls, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
 
@@ -23,8 +26,9 @@ export const round = (icon, label, go, cls = '') => h('button', { class: 'nt-rou
 export const goBack = (go, { label = t('返回'), icon = 'back', cls = '' } = {}) => h('button', { class: `nt-back tk-on is-${icon} ${cls}`, type: 'button', 'aria-label': label, onclick: go }, glyph(icon));
 
 /** The line at the top of a page. back: where one came from, its button goes to the foot (page.put). `about`: what the 「！」 says, as a function giving nodes. */
-export function top(title, { back = null, about = null, right = [], left = null } = {}) {
-  const line = h('header', { class: 'nt-top' }, left, title && h('h1', null, title), about && info(title, about), h('i', { class: 'nt-gap' }), right);
+/** aboutAs: what the window behind the 「！」 is called, if not like the page. */
+export function top(title, { back = null, about = null, aboutAs = title, right = [], left = null } = {}) {
+  const line = h('header', { class: 'nt-top' }, left, title && h('h1', null, title), about && info(aboutAs, about), h('i', { class: 'nt-gap' }), right);
   if (back) line.goBack = goBack(back);
   return line;
 }
@@ -71,12 +75,22 @@ export const letter = (grade) => h('i', { class: 'nt-letter nt-g' + grade }, GRA
 export const face = (one, { size = 48, count = 0, at = null, cls = '' } = {}) => h('span', { class: `nt-face nt-g${one.grade} ${cls}`, style: { '--w': size + 'px' } }, h('i', null, staffIcon(one)), h('em', null, GRADES[one.grade].letter), one.up > 0 && h('b', { class: 'nt-ups' }, one.up), count > 1 && h('u', null, '×' + count), at && h('s', null, at));
 export const plus = (size = 48) => h('i', { class: 'nt-plus', style: { '--w': size + 'px' } });
 
+/** Is it on the line of the keys at the foot? */
+const nearKeys = ({ currentTarget, clientY }) => [...currentTarget.querySelectorAll(':scope > :is(.nt-foot, .nt-back)')].some((one) => { const r = one.getBoundingClientRect(); return r.height > 0 && clientY > r.top - 14 && clientY < r.bottom + 14; });
 /** A window: in the middle, or `low`: from the foot. Put into a `.nt`; the cross (at the foot on the left, as every way out) and a tap beside it call `close`. */
-export function win(title, close, inside, { low = false, foot = null, icon = null, wide = null, about = null, cls = '' } = {}) {
-  return h('div', { class: 'nt-dim' + (low ? ' is-low' : '') + (close ? ' has-back' : ''), onclick: (event) => { if (event.target === event.currentTarget) close?.(); } },
+export function win(title, close, inside, { low = false, foot = null, icon = null, wide = null, about = null, cls = '', still = false } = {}) {
+  // In the look of a game every window is a sheet with its keys below it, on the one row that every page has (RULES.md 35).
+  const inner = h('div', { class: 'nt-in-win' }, inside);
+  // a large key that stands at the end of what the window says goes down to that row too
+  // what somebody has become carries its name on the sign of the window, as every window does
+  const sign = LOOK_SHOWN && !title && inner.querySelector('.ns-born > h2');
+  const loose = LOOK_SHOWN && !foot ? [...inner.querySelectorAll('.ns-acts > .nt-btn, .ns-born > .nt-btn.is-big')] : [];
+  if (loose.length) { inner.querySelector('.ns-acts')?.remove(); foot = loose; }
+  const row = foot && [foot].flat(3).filter(Boolean), keys = (LOOK_SHOWN ? row?.length > 0 : foot || (low && close)) && h('footer', { class: 'nt-foot' + (foot ? '' : ' is-bare') }, LOOK_SHOWN ? row : foot);
+  return h('div', { class: 'nt-dim' + (LOOK_SHOWN ? ' is-apart' : low ? ' is-low' : '') + (close ? ' has-back' : ''), onclick: (event) => { if (!still && event.target === event.currentTarget && !(LOOK_SHOWN && nearKeys(event))) close?.(); } },
     h('div', { class: 'nt-win ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, style: wide ? { '--wide': wide + 'px' } : null },
-      title && h('header', null, icon && pic(icon, null), h('h2', null, title), about && info(title, about)),
-      h('div', { class: 'nt-in-win' }, inside), (foot || (low && close)) && h('footer', { class: 'nt-foot' + (foot ? '' : ' is-bare') }, foot)),
+      sign ? h('header', null, sign) : title && h('header', null, icon && pic(icon, null), h('h2', null, title), about && info(title, about)),
+      inner, !LOOK_SHOWN && keys), LOOK_SHOWN && keys,
     close && goBack(close, { label: t('关闭'), icon: 'cross' }));
 }
 /** A sentence in its parts, so that a line ends behind a comma where it can. `dress`: what makes nodes out of a part. */
@@ -137,8 +151,8 @@ export function page(cls = '') {
 /** Little stars flying off the middle of a node, `k` times as far and as large; they remove themselves. */
 export function sparks(host, node, colours = ['#FFC832', '#FFF4DC'], k = 1) {
   if (prefersLessMotion() || !node) return;
-  const area = host.getBoundingClientRect(), at = node.getBoundingClientRect();
-  const box = h('div', { class: 'nt-sparks', 'aria-hidden': 'true', style: { left: `${at.left - area.left + at.width / 2}px`, top: `${at.top - area.top + at.height / 2}px` } }, Array.from({ length: 12 }, (_, i) =>
+  const area = host.getBoundingClientRect(), at = node.getBoundingClientRect(), z = seenAs(host);
+  const box = h('div', { class: 'nt-sparks', 'aria-hidden': 'true', style: { left: `${(at.left - area.left + at.width / 2) / z}px`, top: `${(at.top - area.top + at.height / 2) / z}px` } }, Array.from({ length: 12 }, (_, i) =>
     h('i', { style: { '--a': `${i * 30 + (i % 2) * 12}deg`, '--far': `${(i % 2 ? 52 : 76) * k}px`, 'font-size': `${15 * k}px`, color: colours[i % colours.length] } }, glyph('star'))));
   host.append(box);
   setTimeout(() => box.remove(), 900);

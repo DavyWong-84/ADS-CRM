@@ -57,7 +57,7 @@ export function createGemShop({ data, icons, on, plus, getSave, closeSheet, toas
   const about = () => [h('p', null, t('每天的任务、每周宝箱、成就、大客人、7 天活动、外卖都会送钻石。')), h('p', null, t('礼包都是半价。每周的星期一换新，每月的 1 号换新。'))];
   function draw() {
     const save = getSave(), dots = waits(save), day = rules.dayOf(on.now()), until = h('span'), left = () => (tab === 'day' ? rules.secondsToMidnight(on.now()) : offers.shelfLeft(on.now(), tab));
-    const tick = () => { if (rules.dayOf(on.now()) !== day) { draw(); return; } if (tab !== 'stage') until.textContent = t`${left() >= DAY ? daysText(left()) : longTime(left())}后换新`; };
+    const tick = () => { if (rules.dayOf(on.now()) !== day) { draw(); return; } if (tab !== 'stage') until.textContent = left() >= DAY ? daysText(left()) : longTime(left()); };
     tick();
     put([top(t('钻石'), { back: closeSheet, about, right: h('span', { class: 'mo-purse', 'aria-label': t`钻石 ${save.gems}` }, clay('gem'), h('b', null, big(save.gems))) }),
       tab === 'stage' ? posters(save) : [band('is-gems', tab === 'day' ? t('每日特惠') : tab === 'week' ? t('每周礼包') : t('每月礼包'), clock(until), { beside: clay(tab === 'month' ? 'chest' : 'gift'), look: 'chefgold' }), h('ul', { class: 'mo-list nt-body' }, tab === 'day' ? dayRows(save) : shelfRows(save, tab))],

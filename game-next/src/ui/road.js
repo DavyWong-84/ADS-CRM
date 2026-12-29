@@ -2,7 +2,7 @@
 // stops that have been passed, each with its stars; a few more are to be seen ahead, and further on the street is
 // lost in the haze: how long it is stays open. The street is one picture per venue (assets/road/<venue>.webp, four
 // stops long) that joins on to itself.
-import { h, glyph, prefersLessMotion } from './dom.js';
+import { h, glyph, prefersLessMotion, seenAs } from './dom.js';
 import { page, win, btn, goBack, coinPill, pill, main, cost, chips, progress, pic, tickMark } from './neat.js';
 import { DECOR_NAMES } from '../art/front/names.js';
 import { decorSlots, chestSlots, decorState, shownVersion, levelNumber } from '../game/growth.js';
@@ -12,7 +12,7 @@ import { bossPic } from './bosspic.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shopPicture } from './townplan.js';
 import { levelGate } from './venues.js';
-import { ORDER_SHOWN } from '../upcoming.js';
+import { ORDER_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 import { decorPic } from './decorpic.js';
 
@@ -82,7 +82,7 @@ export function createRoad(ctx, of) {
   function stand(p, hop = 0) { place(view.you, p, 5); view.you.style.setProperty('--hop', hop.toFixed(3)); look(p); }
   function look(p) {
     const box = scroller.getBoundingClientRect(), at = view.road.getBoundingClientRect(), under = parseFloat(getComputedStyle(view.pin).bottom);
-    scroller.scrollTop = at.bottom - box.top + scroller.scrollTop - under - (p * STEP / WIDE) * view.road.clientWidth - scroller.clientHeight * STAND;
+    scroller.scrollTop = (at.bottom - box.top) / seenAs(scroller) + scroller.scrollTop - under - (p * STEP / WIDE) * view.road.clientWidth - scroller.clientHeight * STAND;
   }
   function walk(from, to, then) {
     const quick = prefersLessMotion(), started = performance.now(), passed = view.road.querySelector(`.nw-stop[data-i="${from}"]`), arrived = () => {
@@ -129,7 +129,7 @@ export function createRoad(ctx, of) {
       if (ORDER_SHOWN) { guestRows(stageId); return; }
       list.put([], null, win(t('大客人'), closeSheet, h('ul', { class: 'nt-card nt-rows' }, guestsOf(stageId).reverse().map((level) => {
         const { left, most } = ctx.plus.guestbook.guestState(getSave(), on.now(), level), number = levelNumber(data, stageId, data.STAGES[stageId].levels.indexOf(level));
-        return h('li', null, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', null, left <= most ? t`今天还来 ${left} 次` : t('还没请到'))),
+        return h('li', null, bossPic(level.boss.who, 'ok'), h('div', { class: 'nt-text' }, h('b', null, BOSSES[level.boss.who].name), h('span', null, left <= most ? t`今天还会来 ${left} 次` : t('还没请到'))),
           h('span', { class: 'nw-leaves' }, dropsOf(level, data).slice(0, 4).map((id) => h('i', { role: 'img', 'aria-label': ingredientName(data, id) }, ingredientIcon(data, icons, id)))),
           btn(number, { kind: left > 0 && 'red', off: left <= 0 && 'soft', name: t`去第 ${number} 关`, go: () => { if (left > 0) show('intro', { level }); else { sfx('error'); toast(t('今天不来了，明天再请')); } } }));
       })), { wide: 340, about: () => h('p', null, t('大客人吃得满意，会留下食材卡。每位一天来 3 次。')) }));
@@ -157,16 +157,17 @@ export function createRoad(ctx, of) {
       column.replaceChildren(...[
         h('header', { class: 'nt-top' }, h('h1', null, ctx.plus.shopname.shopName(getSave(), data, id)),
           access.open && h('button', { class: 'nt-tag is-star tk-on', type: 'button', 'aria-label': t`${stars} 颗星`, onclick: () => { sfx('tap'); toast(stars === count * 3 ? t('星星全部拿满，A 级小丑卡已经拿到') : t('星星全部拿满，送 1 张 A 级小丑卡')); } }, glyph('star'), String(stars)),
-          h('i', { class: 'nt-gap' }), pill('drum', String(have), { go: () => show('stamina'), label: t('体力') }), coinPill(save)),
+          h('i', { class: 'nt-gap' }), pill('drum', String(have), { go: () => show('stamina'), label: t('体力') }),!LOOK_SHOWN && coinPill(save)),
         shops.filter(({ shut }) => !shut).length > 1 && chips(shops, id, (one) => show('map', { stageId: one })),
         h('i', { class: 'nt-gap' }),
         !access.open && h('div', { class: 'nt-card nw-shut' }, img(shopPicture(id, null, true)), h('b', null, t`「${access.need.name}」` + t`${access.need.levels} 关` + t('都过了，') + t`就大装修成「${stage.name}」`), progress(access.need.have, access.need.levels, 'is-green'), h('small', null, `${access.need.have}/${access.need.levels}`)),
         !access.open && h('i', { class: 'nt-gap' }),
         h('div', { class: 'nt-foot nw-foot' },
           access.open && h('nav', { class: 'nh-side nw-tools is-left' }, endless && !idle && (next >= 0 || wait > 0) && tool('clock', endless.name, () => start(endless))),
+          LOOK_SHOWN && access.open && btn([pic('map', null), t('地图')], { cls: 'is-big nw-map', go: () => show('journey', { stageId: id }) }),
           !access.open ? main(t`回${access.need.name}`, () => show('map', { stageId: access.need.stageId }))
             : next >= 0 || (wait > 0 && !idle) ? main(`${levelNumber(data, id, now)} ${t('开档')}`, () => start(level), { cost: price }) : endless ? main(endless.name, () => start(endless), { cost: price }) : main(t('回主页'), () => on.toHome()),
-          access.open && h('nav', { class: 'nh-side nw-tools is-right' }, guestsOf(id).length > 0 && tool(bossPic('dato'), t('大客人'), () => show('guests', { stageId: id })), tool('map', t('地图'), () => show('journey')))),
+          access.open && h('nav', { class: 'nh-side nw-tools is-right' }, guestsOf(id).length > 0 && tool(bossPic('dato'), t('大客人'), () => show('guests', { stageId: id })), !LOOK_SHOWN && tool('map', t('地图'), () => show('journey')))),
         goBack(() => on.toHome(), { label: t('回主页') }),
       ].filter(Boolean));
       view.walk = to ? () => walk(to - 1, to, then) : null;

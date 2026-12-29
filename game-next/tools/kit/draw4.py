@@ -88,7 +88,6 @@ def hire():
     w=wood('#B87434','#9A5A24',.9); box((24,1.2,1.1),(1.4,-.75,-1.45),w,r=.05); box((24.4,1.5,.16),(1.4,-.75,-.86),clay('#F6CF7C',.4),r=.05); put(tube([V((-11,-1.51,-.86)),V((14,-1.51,-.86))],.05,10),gold())
     for x in (-3.4,1.75,6.9): slab(circle(.36),.08,gold(),(x,-1.4,-1.4),r=.03)
     w_=clay('#FFF8E8',.4)
-    for g,x in ((0,-3.0),(1,-.75),(2,1.7),(1,4.1)): word('DCBA'[g],(x,-1.1,-.72),1.35,mat(GC[g],.3,coat=.6,bump=0),w_)
     for x in (-5.2,8.2): lantern(x,.7,1.5,.72)
     cam(z=.25)
 # ---- 高级招聘: a red stage, gold arch, three of the best on their stands, light from above
@@ -106,7 +105,6 @@ def fine():
     for x in (-1.7,4.7): podium(x,.7,-1.75,1.5,.55,clay('#D8431F',.4),g)
     someone(1,4,(-1.75,.75,.62),.98,9); someone(4,4,(1.5,.1,.98),1.12,0); someone(9,4,(4.8,.75,.62),.98,-9)
     e=mat('#FFF7E6',.3,coat=.6,bump=0); s4=mat('#FFB01E',.2,.5,coat=.8,bump=0)
-    for x,y,z,k in ((-3.1,-.75,-1.05,1.5),(3.05,-1.75,-.75,1.75),(6.5,-.75,-1.05,1.5)): word('S',(x,y,z),k,s4,e)
     coins(46,(-4.6,-.2,-1.75),1.3,.34,5,.8); coins(46,(7.6,-.3,-1.75),1.3,.34,6,.8)
     for x in (-1.75,1.5,4.8):
         l=bpy.data.lights.new('s','SPOT'); l.energy=900; l.spot_size=rad(34); l.spot_blend=.7; l.color=lin('#FFE7B8')[:3]; l.shadow_soft_size=.4; o=bpy.data.objects.new('s',l); bpy.context.scene.collection.objects.link(o); o.location=(x*1.3-.4,-4,9); look_at(o,V((x,.2,.4)))

@@ -29,6 +29,8 @@ function playGuard({ run: { createGuard, dice } }, { focus = 'best', holds = tru
     if (aims < 0) { if ((wait -= dt) <= 0) { wait = 0.5; const a = state.t * 4.8; guard.aim(Math.cos(a) * 7, Math.sin(a) * 8.4, true); } continue; }      // taps round in a circle, without looking
     if (state.ult?.left <= 0 && (state.kings.length || state.mons.length > 45 || state.rep < state.full * 0.5)) guard.useUlt();
     if ((wait -= dt) > 0) continue;
+    const cold = state.dishes.find((d) => d.ice > 0 && d.ice < 3.4);      // a finger breaks the ice, as soon as it is seen
+    if (cold) { wait = 0.35; guard.thaw(cold.id); continue; }
     const king = state.kings.find((k) => k.count > 0 && !k.done);
     if (king) { wait = 0.45; if (roll() < (aims > 1 ? 1 : 0.8)) guard.aim(king.x, king.y, true); continue; }
     wait = aims > 1 ? 0.8 : 1.8;

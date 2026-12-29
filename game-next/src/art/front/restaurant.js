@@ -111,7 +111,7 @@ export async function restaurant(have, man, breathe) {
     inSky: bursts,
   };
 }
-restaurant.look = { style: 'night', when: 'evening', fog: 0x5a3560, fogFar: 44, hill: 0.3, cam: { w: 11.7, x: 0.8, y: 4.95 } };
+restaurant.look = { style: 'night', when: 'evening', fog: 0x5a3560, fogFar: 44, hill: 0.3, cam: { w: 12.3, x: 1.15, y: 4.95 } };
 restaurant.focus = {
   'restaurant-3': { x: X + 0.25, y: 4.35, z: Z - 1.5, w: 2.9 },
   'restaurant-6': { x: X + 3.3, y: 1.0, z: 0.9, w: 3.1 },

@@ -192,6 +192,12 @@ const FLAME_TOP = 3, FLAME_BOTTOM = 59;       // y extent of the flame path in i
  * @returns {{svg: SVGElement, fillTo: (level: number) => void}}  fillTo(0..1) may be called every frame
  */
 export function flameMeter(id) {
+  // the flame of the skills, made of clay like every other picture: dark at first, and it lights up from below
+  if (LOOK_SHOWN) {
+    const lit = h('i', { class: 'is-lit' }, skillIcon('boost')), svg = h('span', { class: 'tk-heat__flame is-clay', 'aria-hidden': 'true' }, h('i', null, skillIcon('boost')), lit);
+    let shown = -1;
+    return { svg, fillTo(level) { const part = Math.round(clamp(level, 0, 1) * 50) / 50; if (part !== shown) { shown = part; lit.style.clipPath = `inset(${((1 - part) * 100).toFixed(0)}% 0 0 0)`; } } };
+  }
   const clipId = `tk-flame-clip-${id}`, gradId = `tk-flame-grad-${id}`;
   const fill = svgEl('rect', { class: 'tk-heat__fill', x: 0, y: FLAME_BOTTOM, width: 44, height: 62, 'clip-path': `url(#${clipId})`, fill: `url(#${gradId})` });
   const svg = svgEl('svg', { class: 'tk-heat__flame', viewBox: '0 0 44 62', 'aria-hidden': 'true' });

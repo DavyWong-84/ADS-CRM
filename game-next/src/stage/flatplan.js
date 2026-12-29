@@ -54,7 +54,7 @@ export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, ho
   const room = floor - y, places = [], stoves = [];
   const need = stacked ? woks * 1.86 : 1.86, leastStoves = stacked ? Math.min(room * 0.55, middle / 2.5 * need) : Math.min(uWide, 60 * s) * need;
   const rowH = rows.length ? Math.min(tall(cell) * (big ? 1.04 : 1.12), (room - leastStoves) / rows.length) : 0;
-  const line = (count, top_) => { const c = inner / Math.max(count, 2.6); for (let i = 0; i < count; i++) places.push({ x: x0 + W / 2 + (i - (count - 1) / 2) * c, y: top_ + rowH / 2, w: c, h: rowH }); };
+  const line = (count, top_) => { const c = inner / Math.max(big ? perRow : count, 2.6); for (let i = 0; i < count; i++) places.push({ x: x0 + W / 2 + (i - (count - 1) / 2) * c, y: top_ + rowH / 2, w: c, h: rowH }); };
   const column = (count, x, from, height) => { for (let i = 0; i < count; i++) places.push({ x, y: from + height * (i + 0.5) / count, w: beside, h: Math.min(height / count, tall(beside) * 1.25) }); };
   let from = y, to = floor;
   if (cols) {
@@ -74,7 +74,7 @@ export function flatPlan({ w, h, top, bottom, trays: n, woks, layout, people, ho
   const square = woks > 3 || (big && woks === 3) ? Math.min(broad / 2 / (stacked ? 2.45 : WOK_WIDE), area / 2 / 1.7) : 0;
   if (square > line1) {
     const u = Math.min(square, 84 * s), wide = Math.min(broad / 2, u * 3.3), pitch = Math.min(area / 2, u * 2.7), y0 = from + (area - pitch * 2) / 2;
-    for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i === 2 && woks === 3 ? 0 : i % 2 - 0.5) * wide, y: y0 + pitch * (i >> 1) + Math.max(pitch * 0.47, u * 0.78), u });
+    for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2 + (i === 2 && woks === 3 ? 0 : i % 2 - 0.5) * wide, y: y0 + pitch * (i >> 1) + Math.max(pitch * 0.47, u * 0.78), u, over: big && i < 2 });     // over: another one stands right in front of it
   } else if (stacked) {
     const u = Math.min(middle / 2.5, area / woks / 1.86, 84 * s), pitch = Math.min(area / woks, u * 2.3), y0 = from + (area - pitch * woks) / 2;
     for (let i = 0; i < woks; i++) stoves.push({ x: x0 + W / 2, y: y0 + pitch * i + pitch * 0.47, u });

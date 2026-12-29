@@ -17,7 +17,7 @@ export const wayIcon = (food) => (food.aid === 'money' ? clay('coin') : moreIcon
 /** The picture of an attack by its feat: beside a monster it says what that one fears. */
 export const featIcon = (feat) => moreIcon(FEAT[feat] ?? 'star');
 /** What a monster can do besides walking up and knocking, the most telling first, as pictures: { flies, bang, calls, … } of game/foes.js. */
-const SIGNS = [['flies', 'wing'], ['bang', 'boom'], ['calls', 'call'], ['far', 'far'], ['splits', 'split'], ['rises', 'rise'], ['hides', 'hide'], ['mends', 'heal'], ['film', 'film'], ['skin', 'shield'], ['cool', 'shield'], ['blinks', 'leap'], ['rage', 'fast']];
+const SIGNS = [['flies', 'wing'], ['bang', 'boom'], ['steals', 'loot'], ['freezes', 'ice'], ['calls', 'call'], ['far', 'far'], ['splits', 'split'], ['rises', 'rise'], ['hides', 'hide'], ['mends', 'heal'], ['film', 'film'], ['skin', 'shield'], ['cool', 'shield'], ['blinks', 'leap'], ['rage', 'fast']];
 export const signsOf = (can) => { const all = SIGNS.filter(([what]) => can[what]).map(([, icon]) => icon); return all.length ? all : can.pace >= 1.6 ? ['fast'] : can.life >= 2.8 ? ['shield'] : []; };
 export const statIcon = (stat) => moreIcon(STAT[stat] ?? 'star');
 /** By what a 员工技能 does (SKILLS[].does), not by its word: that one is in the language of the player. */

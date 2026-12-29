@@ -125,10 +125,10 @@ function test(name, body) { try { body(); passed++; console.log(`ok    ${name}`)
       assert.ok(small > 3 && Object.values(calls).every((left) => left >= 0 && left <= tables.CALLS.most), `${n} ${small}`);
     }
   });
-  test('an élite does what his series does; those of the graveyard stand up once more, with half of a shorter bar', () => {
+  test('an élite does what his series does; the 骷髅兵 stand up once more, with half of a shorter bar', () => {
     for (const [key, one] of Object.entries(SERIES)) assert.ok(tables.ELITES[key] && tables.eliteOf(one.foes[0]) === tables.ELITES[key] && tables.ELITES[key].text.length <= 12, key);
     const lives = new Map(); let up = 0;
-    playGuard({ run }, { stage: 66, menu: ['roti', 'ckt', 'wantan', 'carrotcake'].map(dish), rep: 1e8, force: force(700), tough: 1, focus: 'best', seed: 3 }, (g, events) => { for (const e of events) if (e.type === 'rises' && !e.boss) up++; for (const m of g.state.mons) if (m.K.rises) { lives.set(m.id, m); assert.ok(m.hp <= m.full * (m.risen ? tables.RISE.part : 1) + 1e-6); } });
+    playGuard({ run }, { stage: 61, menu: ['roti', 'ckt', 'wantan', 'carrotcake'].map(dish), rep: 1e8, force: force(700), tough: 1, focus: 'best', seed: 3 }, (g, events) => { for (const e of events) if (e.type === 'rises' && !e.boss) up++; for (const m of g.state.mons) if (m.K.rises) { lives.set(m.id, m); assert.ok(m.hp <= m.full * (m.risen ? tables.RISE.part : 1) + 1e-6); } });
     assert.ok(up > 0 && lives.size > 0);
     for (const n of [5, 15, 25, 35, 45, 55, 65, 75, 85, 95]) assert.ok(tables.traitOf(tables.bossOf(n)).text, `${n}`);
   });
@@ -144,6 +144,25 @@ function test(name, body) { try { body(); passed++; console.log(`ok    ${name}`)
     let thrown = 0, both = 0;
     playGuard({ run }, { stage: 30, menu: ['roti', 'ckt', 'cham', 'wantan'].map(dish), rep: 1e9, force: force(380), tough: 1, focus: 'best', seed: 8 }, (g, events) => { if (g.state.kings.filter((k) => !k.done).length === 2) both++; for (const e of events) if (e.type === 'throw' && tables.LONG.throws[20] === e.what && Math.hypot(e.x, e.y) <= tables.LONG.at + 0.1 && g.state.kings.some((k) => k.boss.far)) thrown++; });
     assert.ok(both > 30 && thrown > 0, `${both} ${thrown}`);
+  });
+  test('偷金币: 飞贼 does not hurt the shop, takes a small part of what this run has earned and runs; beaten he brings it back and a little more, gone it is lost, never more than a part', () => {
+    const { THEFT } = tables, seen = { steal: 0, regained: 0, robbed: 0 }; let before = 0, thief = null;
+    const all = playGuard({ run }, { stage: 52, menu: ['roti', 'ckt', 'cham', 'wantan'].map((id) => ({ ...dish(id), price: 6 })), rep: 1e9, force: force(300), tough: 1, focus: 'best', seed: 4 }, (g, events) => {
+      const sold = g.result().counter; for (const e of events) if (e.type in seen) seen[e.type]++;
+      if (events.some((e) => e.type === 'steal')) assert.ok(sold >= before * (1 - THEFT.most) - 1e-6, `${sold} ${before} ${g.state.t} ${JSON.stringify(events.filter((e) => e.type === 'steal').length)}`); before = sold;
+      for (const m of g.state.mons) if (m.loot >= 0) { thief ??= m; assert.ok(m.K.steals && !m.door && !(m.knock > 0)); }
+    });
+    assert.ok(thief && seen.steal > 10 && seen.regained > 5 && seen.robbed > 0 && seen.steal >= seen.regained + seen.robbed, JSON.stringify(seen)); assert.ok(all.counter > 0);
+    // where nothing is earned on the way (金币挑战) he knocks like the others
+    const kinds = new Set(); playGuard({ run }, { stage: 52, menu: ['roti', 'ckt'].map(dish), rep: 1e9, force: force(200), tough: 1, seed: 4, purse: false }, (g, events) => { for (const e of events) kinds.add(e.type); }); assert.ok(!kinds.has('steal') && kinds.has('in'));
+  });
+  test('冻住: the snowball of a 雪怪 stops one dish for some seconds, never the 飞饼, never two, never the only one; a finger breaks the ice', () => {
+    const { ICE } = tables; let frozen = 0, last = -99, thawed = 0, tapped = false;
+    playGuard({ run }, { stage: 82, menu: ['roti', 'ckt', 'cham', 'wantan'].map(dish), rep: 1e9, force: force(400), tough: 1, focus: 'best', aims: 0, seed: 6 }, (g, events) => {
+      const cold = g.state.dishes.filter((d) => d.ice > 0); assert.ok(cold.length <= 1 && !cold.some((d) => d.id === tables.BASE)); if (cold.length) assert.ok(g.state.dishes.some((d) => d.id !== tables.BASE && !(d.off > 0) && tables.attacks(d.id)));
+      for (const e of events) { if (e.type === 'ice') { frozen++; assert.ok(g.state.t - last >= ICE.rest - 0.1); last = g.state.t; if (frozen === 2) { for (let i = 0; i < 3; i++) assert.equal(g.thaw(e.id), true); assert.equal(g.thaw(e.id), false); assert.ok(!(g.state.dishes.find((d) => d.id === e.id).off > 0.01)); tapped = true; } } if (e.type === 'thaw') thawed++; }
+    });
+    assert.ok(frozen > 3 && thawed > 2 && tapped, `${frozen} ${thawed}`);
   });
   test('击退 and 减速 are cards of four dishes; they hurt nobody more, and a boss who cannot be controlled is not moved', () => {
     const cards = Object.entries(tables.CHANGES).flatMap(([id, all]) => ['shove', 'mud'].filter((what) => all[what]).map((what) => `${id} ${what}`)).sort();

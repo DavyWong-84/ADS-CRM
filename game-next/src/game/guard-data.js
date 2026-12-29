@@ -7,7 +7,7 @@ import { FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
 import { FOES, weakAt, STANDS, DOUBLE, HALVES } from './foes.js';
 import { CHAINS, GROWN } from './guard-grow.js';
 
-export { FOES, SERIES, CASTS, castAt, foesAt, weakAt, newFoes, pairAt, groundAt, spansAt, manyAt, shareAt, flyingAt, crewAt, eliteOf, WEAK, FEARS, AFAR, FUSE, CALLS, RISE, HIGH_UP, ELITES, BOSS_TRAITS, traitOf, LONG, GOLDEN } from './foes.js';
+export { FOES, SERIES, CASTS, castAt, foesAt, weakAt, newFoes, pairAt, groundAt, spansAt, manyAt, shareAt, flyingAt, crewAt, eliteOf, WEAK, FEARS, AFAR, FUSE, CALLS, RISE, THEFT, ICE, HIGH_UP, ELITES, BOSS_TRAITS, traitOf, LONG, GOLDEN } from './foes.js';
 export { CHAINS, NONE, MIXES, MIX, LAST, AT, GROWS, RIPE, GROWN, rungsOf, learned } from './guard-grow.js';
 
 export const GUARD = {
@@ -215,7 +215,7 @@ export const ROLES = {
 export const CRIT = { by: 0.05, hurt: 1.5 };        // how often to begin with; what one counts
 export const FEATS = {
   back: { name: '回旋', hex: '#C98A10', text: '去回各打一次' }, chase: { name: '连炒', hex: '#D8402A', text: '同一单连着炒，越打越痛' }, punch: { name: '重拳', hex: '#8A4A28', text: '还满血的单多痛一倍；送完还有力，再打旁边那单' },
-  sides: { name: '两面煎', hex: '#C98A10', text: '盖下去打一次，翻面再打一次' }, more: { name: '越弹越多', hex: '#C26A1A', text: '第一轮弹 1 单，一轮多弹一单，到 5 单再从头来' }, spout: { name: '连喷', hex: '#B08A10', text: '一口气喷四秒，自己转去单子最多的那边' },
+  sides: { name: '两面煎', hex: '#C98A10', text: '盖下去打一次，翻面再打一次' }, more: { name: '越弹越多', hex: '#C26A1A', text: '第一轮弹 1 只，一轮多弹一只，到 5 只再从头来' }, spout: { name: '连喷', hex: '#B08A10', text: '一口气喷四秒，自己转去单子最多的那边' },
   crack: { name: '破壳', hex: '#D99A00', text: '直接砸中的最痛，蛋液溅到旁边的少一点' }, blind: { name: '看不到路', hex: '#4A3024', text: '黑到找不到店，乱走几秒' }, frost: { name: '冰冻', hex: '#2E8BE0', text: '中了的和旁边的都冻到走得很慢' }, snare: { name: '缠绕', hex: '#2F8F3B', text: '缠越久走越慢' },
   fire: { name: '燃烧', hex: '#E0301E', text: '一直扣血，可以叠层' }, smoke: { name: '熏', hex: '#8A3FD0', text: '一直扣血，可以叠层，能跟燃烧一起扣' }, crit: { name: '暴击', hex: '#D98A00', text: '比别的菜更常暴击，跳大字' }, pierce: { name: '穿透', hex: '#B08A10', text: '一条线全中，不会变弱' },
   crowd: { name: '挤爆', hex: '#D9478F', text: '越多单挤在一起越痛' }, chain: { name: '连锁', hex: '#C98A10', text: '一单接一单传过去' }, lift: { name: '捞起', hex: '#E07B1A', text: '整圈捞起来，抛回远处' }, roll: { name: '滚过就中', hex: '#E0622A', text: '路上碰到的全部扣血，每弹一次再算过' }, drag: { name: '牵引', hex: '#2F8F3B', text: '把旁边的单吸进风里，越吸越挤' }, pull: { name: '聚拢', hex: '#D9402E', text: '把散开的吸到一起' }, big: { name: '专砸大只', hex: '#B84A1A', text: '精英怪和 boss 多痛四成' },
@@ -370,19 +370,19 @@ const two = (s, ss) => [0, 0, 0, 0, s, ss, ss];           // for those there are
 const secs = (by) => Math.round(by * 10) / 10, parts = (by) => Math.round(by * 100);
 /** 守店技能, by face. They come by themselves. does: guard-run.js; every: seconds; many: orders at once, nearest to the door first; by: how much; good: what pretended hands think of it. */
 export const SKILLS = {
-  8: { name: '拉茶拉长', does: 'slow', kind: '延时', every: 21, many: [20, 26, 32, 40, 60, 80, 170], by: of(7.5), good: 6, text: (by, n) => t`${n} 单走慢 ${secs(by)} 秒` },
-  7: { name: '算盘一响', does: 'count', kind: '延时', every: 24, many: [16, 20, 26, 34, 50, 70, 170], by: of(6), good: 4, text: (by, n) => t`${n} 单走慢 ${secs(by)} 秒，这时多赚三成` },
-  1: { name: '甜笑迷人', does: 'stun', kind: '晕眩', every: 26, many: [18, 24, 30, 38, 55, 75, 170], by: of(4), good: 6, text: (by, n) => t`${n} 单晕眩 ${secs(by)} 秒` },
-  0: { name: '火花四溅', does: 'spark', kind: '晕眩', every: 23, many: [10, 13, 16, 20, 28, 36, 50], by: of(3), good: 6, text: (by, n) => t`${n} 单晕眩 ${secs(by)} 秒，再烧一下` },
-  9: { name: '紧急灭火', does: 'freeze', kind: '晕眩', every: 18, many: [8, 11, 14, 18, 26, 36, 60], by: of(5.5), good: 6, text: (by, n) => t`门口的 ${n} 单晕眩 ${secs(by)} 秒` },
-  11: { name: '肚皮一顶', does: 'back', kind: '推回', every: 21, many: [16, 22, 28, 36, 50, 70, 170], by: of(6.5), good: 5, text: (by, n) => t`${n} 单推远 ${secs(by)} 步` },
+  8: { name: '拉茶拉长', does: 'slow', kind: '延时', every: 21, many: [20, 26, 32, 40, 60, 80, 170], by: of(7.5), good: 6, text: (by, n) => t`${n} 只怪走慢 ${secs(by)} 秒` },
+  7: { name: '算盘一响', does: 'count', kind: '延时', every: 24, many: [16, 20, 26, 34, 50, 70, 170], by: of(6), good: 4, text: (by, n) => t`${n} 只怪走慢 ${secs(by)} 秒，这时多赚三成` },
+  1: { name: '甜笑迷人', does: 'stun', kind: '晕眩', every: 26, many: [18, 24, 30, 38, 55, 75, 170], by: of(4), good: 6, text: (by, n) => t`${n} 只怪晕 ${secs(by)} 秒` },
+  0: { name: '火花四溅', does: 'spark', kind: '晕眩', every: 23, many: [10, 13, 16, 20, 28, 36, 50], by: of(3), good: 6, text: (by, n) => t`${n} 只怪晕 ${secs(by)} 秒，再烧一下` },
+  9: { name: '紧急灭火', does: 'freeze', kind: '晕眩', every: 18, many: [8, 11, 14, 18, 26, 36, 60], by: of(5.5), good: 6, text: (by, n) => t`门口 ${n} 只怪晕 ${secs(by)} 秒` },
+  11: { name: '肚皮一顶', does: 'back', kind: '推回', every: 21, many: [16, 22, 28, 36, 50, 70, 170], by: of(6.5), good: 5, text: (by, n) => t`${n} 只怪退 ${secs(by)} 步` },
   2: { name: '双镬齐开', does: 'twice', kind: '双份', every: 18, by: of(3.4), good: 7, text: (by) => t`马上多出 ${Math.max(1, Math.round(by))} 轮菜` },
   4: { name: '十全大补汤', does: 'heal', kind: '信誉', every: 27, by: of(0.15, 3), good: 4, text: (by) => t`信誉补 ${parts(by)}%` },
   6: { name: '龙火超辣', does: 'fire', kind: 'boss', every: 20, by: of(5), long: 4, good: 6, text: (by) => t`喷火：最挤的一边烧 4 秒，烧 boss 也行` },
   5: { name: '拉着聊天', does: 'chat', kind: 'boss', every: 24, many: [8, 10, 12, 16, 22, 30, 50], by: of(4.5), good: 4, text: (by) => t`拉住 boss 和身边的单 ${secs(by)} 秒` },
   // the two who come with SS
-  3: { name: '蝴蝶引路', does: 'lure', kind: '推回', every: 22, many: [16, 20, 26, 34, 50, 80, 170], by: of(5), good: 6, text: (by, n) => t`${n} 单掉头走 ${secs(by)} 秒` },
-  10: { name: '虎啸', does: 'howl', kind: '晕眩', every: 23, many: [12, 16, 20, 28, 40, 60, 170], by: of(3.6), good: 6, text: (by, n) => t`${n} 单晕眩 ${secs(by)} 秒，再推远 4 步` },
+  3: { name: '蝴蝶引路', does: 'lure', kind: '推回', every: 22, many: [16, 20, 26, 34, 50, 80, 170], by: of(5), good: 6, text: (by, n) => t`${n} 只怪掉头走 ${secs(by)} 秒` },
+  10: { name: '虎啸', does: 'howl', kind: '晕眩', every: 23, many: [12, 16, 20, 28, 40, 60, 170], by: of(3.6), good: 6, text: (by, n) => t`${n} 只怪晕 ${secs(by)} 秒，再推远 4 步` },
   // the hidden six: the whole field, or the big ones, and sooner again than the rest. by and many: S, SS (and SSS)
   12: { name: '撒钱', does: 'scatter', kind: '晕眩', every: 20, many: two(2, 3), by: two(2.5, 4), good: 9, text: (by, n) => t`全场停下来捡红包 ${secs(by)} 秒，这时每单收 ${n} 倍钱` },
   13: { name: '黑夜', does: 'night', kind: '晕眩', every: 20, by: two(4, 6), good: 9, text: (by) => t`全场 ${secs(by)} 秒看不到路，互相撞退` },
@@ -401,8 +401,8 @@ export const SIGNS = {
   3: { dish: 'toast', text: '多赚五成变多赚一倍', by: 1 },
   4: { dish: 'bkt', text: '补信誉时，把门口的单推远', by: 3, from: 4 },
   5: { dish: 'ohchien', text: '翻面那一下必定暴击' },
-  6: { dish: 'sambalprawn', text: '一道雷多打 3 单', by: 3 },
-  7: { dish: 'carrotcake', text: '一开始就弹 3 单', by: 3 },
+  6: { dish: 'sambalprawn', text: '一道雷多打 3 只', by: 3 },
+  7: { dish: 'carrotcake', text: '一开始就弹 3 只', by: 3 },
   8: { dish: 'teh', text: '做菜加快 45% 变 70%', by: 0.7 },
   9: { dish: 'kangkung', text: '龙卷风散掉时再炸一次', R: 1.4, k: 1.5 },
   10: { dish: 'wantan', text: '前面后面同时喷', k: 0.4, stay: 0.5 },

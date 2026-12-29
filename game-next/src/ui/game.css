@@ -122,7 +122,7 @@
 .is-game .nt:where(:not(.nr-card)) .nt-face > .nt-ups { left: 0; right: 0; bottom: -2px; height: auto; padding: 0; text-align: center; background: none; box-shadow: none; font-size: 13px; line-height: 14px; color: var(--hot); text-shadow: var(--lit); }
 .is-game .nt:where(:not(.nr-card)) .nt-face:has(> .nt-ups) > u { bottom: auto; top: -3px; }
 .is-game .nt:where(:not(.nr-card)) .nt-face > s { background: none; box-shadow: none; padding: 0; width: 22px; height: 22px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 1px #fff); }
-.is-game .nt:where(:not(.nr-card)) .nt-face.is-picked > i { --src: var(--k-slot-on); }
+.is-game .nt:where(:not(.nr-card)) .nt-face.is-picked:not(.ns-cells *) > i { --src: var(--k-slot-on); }
 .is-game .nt:where(:not(.nr-card)) .nt-letter { min-width: 0; height: auto; padding: 0; background: none; font-size: 21px; line-height: 1; color: color-mix(in srgb, var(--g) 82%, #3B1E00); text-shadow: var(--lit); }
 .is-game .nt:where(:not(.nr-card)) .nt-tag { height: auto; padding: 0; background: none; font-size: 13px; }
 .is-game .nt:where(:not(.nr-card)) .nt-plus { border: 0; border-radius: 2px; background: linear-gradient(#fff, #FFF1EA); box-shadow: inset 0 0 0 1.8px #E85630; } .is-game .nt:where(:not(.nr-card)) .nt-plus::before, .is-game .nt:where(:not(.nr-card)) .nt-plus::after { background: #E85630; box-shadow: none; }

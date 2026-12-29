@@ -2,7 +2,7 @@
 // of 登录送礼 are over), 每日 and 每周 (tasks worth points, chests over the bar of the points), 成就 (each gives one prize). A tap on what shines takes it.
 import { h, glyph, shake } from './dom.js';
 import { page, top, main, progress } from './neat.js';
-import { clay, big, everySecond, longTime } from './lifeparts.js';
+import { clay, farText, everySecond, longTime } from './lifeparts.js';
 import { moreIcon } from './skillicons.js';
 import { giftTile } from './got.js';
 import { rewardParts } from './dailysheet.js';
@@ -37,7 +37,7 @@ export function createTasks({ data, icons, on, plus, getSave, closeSheet, toast,
     sfx('star');
     got.show(gifts, draw);
   }
-  const allKey = () => { const list = waiting[tab](); return list.length > 1 && key(t('全部领取'), { kind: 'red', dot: true, go: () => take(waiting[tab]()) }); };
+  const allKey = () => waiting[tab]().length > 1 && h('div', { class: 'nt-foot is-above' }, main(t('全部领取'), () => take(waiting[tab]()), { dot: true }));
 
   /* ------------------------------------------------------ where 「去做」 leads */
   const toMap = () => on.toMap(), toDraw = (kind) => () => turnTo('draw', { kind });
@@ -52,14 +52,14 @@ export function createTasks({ data, icons, on, plus, getSave, closeSheet, toast,
   // The chests stand at even distances, whatever their points are; the bar fills from one to the next.
   const along = (chests, have) => { let from = 0; for (const [i, { at }] of chests.entries()) { if (have < at) return ((i + (have - from) / (at - from)) / chests.length) * 100; from = at; } return 100; };
   function score(points, chests, open, until) {
-    return h('div', { class: 'mo-score' }, h('div', { class: 'mo-score__sum' }, moreIcon('star'), h('b', null, String(points))), clock(until), allKey(),
+    return h('div', { class: 'mo-score' }, h('div', { class: 'mo-score__sum' }, moreIcon('star'), h('b', null, String(points))), clock(until),
       h('div', { class: 'mo-score__bar' }, progress(along(chests, points), 100), chests.map(({ at, ready, taken, reward }, i) => {
         const [first, besides] = onTile(reward), go = ready ? () => take([() => open(i)]) : taken ? null : (node) => { sfx('tap'); shake(node); toast(`${inWords(reward)} · ${t`还差 ${at - points} 分`}`); };
         return h('div', { class: 'mo-score__one' + (taken ? ' is-taken' : ready ? ' is-ready' : ''), style: { left: `${((i + 1) / chests.length) * 100}%` } }, thing(first, { taken, ready, besides, go }), h('b', null, String(at)));
       })));
   }
   const worth = (n) => thing([moreIcon('star'), String(n), t('分')]);
-  const text = (name, have, goal, full) => h('div', { class: 'mo-task__text' }, h('b', null, name), progress(Math.min(have, goal), goal, full ? 'is-green' : ''), h('span', null, `${big(have)}/${big(goal)}`));
+  const text = (name, have, goal, full) => h('div', { class: 'mo-task__text' }, h('b', null, name), progress(Math.min(have, goal), goal, full ? 'is-green' : ''), h('span', null, farText(have, goal)));
   const opensAfter = (id) => (id === 'endless' ? plus.powers.ENDLESS.openAfter : plus.balance.levelsIn(data.STAGE_ORDER[0])) - 1;       // both are rules of the first venue
   function task({ id, text: name, have, goal, done: is, open = true }) {
     if (!open) return row('mo-task is-shut', worth(rules.TASK_POINTS), h('div', { class: 'mo-task__text' }, h('b', null, name)), h('span', { class: 'mo-lock' }, glyph('lock'), levelNumber(data, data.STAGE_ORDER[0], opensAfter(id))));
@@ -77,21 +77,21 @@ export function createTasks({ data, icons, on, plus, getSave, closeSheet, toast,
         const reward = rules.rewardOf(save, data, gift), parts = rewardParts(reward), now = i === day && ready;
         return h('li', { class: i < taken ? 'is-taken' : now ? 'is-ready' : '' }, h(now ? 'button' : 'div', { class: now ? 'tk-on' : '', ...(now ? { type: 'button', onclick: () => take(waiting.sign()) } : {}), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(reward)}` },
           h('b', null, now ? t('今天') : t`第 ${i + 1} 天`), h('div', null, parts.map(([icon, much]) => h('span', null, h('i', null, icon), h('u', null, much)))), null));
-      })), ready && h('div', { class: 'mo-take' }, main(t('领取'), () => take(waiting.sign()), { dot: true }))];
+      })), ready && h('div', { class: 'nt-foot is-above' }, main(t('领取'), () => take(waiting.sign()), { dot: true }))];
     },
     daily(save, until) {
       const { points, tasks, chests } = rules.dailyState(save, data, on.now());
-      return [score(points, chests, (i) => on.openChest(i), until), list(sorted(tasks).map(task))];
+      return [score(points, chests, (i) => on.openChest(i), until), list(sorted(tasks).map(task)), allKey()];
     },
     weekly(save, until) {
       const { points, chests } = rules.weekState(save, data, on.now());
-      return [score(points, chests, (i) => on.openWeekChest(i), until), list(sorted(rules.weekTasks(save, data, on.now())).map(task))];
+      return [score(points, chests, (i) => on.openWeekChest(i), until), list(sorted(rules.weekTasks(save, data, on.now())).map(task)), allKey()];
     },
     deeds(save) {
-      return [waiting.deeds().length > 1 && h('div', { class: 'mo-take is-top' }, main(t('全部领取'), () => take(waiting.deeds()), { dot: true })), list(deeds.deedsState(save).map(({ id, text: name, have, goal, ready, taken, gifts, go }) => {
+      return [list(deeds.deedsState(save).map(({ id, text: name, have, goal, ready, taken, gifts, go }) => {
         const take_ = () => take([() => on.takeDeed(id)]);
         return row('mo-task is-deed' + (taken ? ' is-done' : ''), thing(giftTile(data, icons, gifts[0]), { ready, go: ready ? take_ : null }), text(name, have, goal, have >= goal), taken ? done() : ready ? key(t('领取'), { kind: 'red', dot: true, go: take_ }) : goDo(go));
-      }))];
+      })), allKey()];
     },
   };
 
@@ -102,7 +102,7 @@ export function createTasks({ data, icons, on, plus, getSave, closeSheet, toast,
   function draw() {
     const save = getSave(), list_ = places(), dots = Object.fromEntries(list_.map(([id]) => [id, waiting[id]().length > 0])), day = rules.dayOf(on.now()), until = h('span');
     if (!list_.some(([id]) => id === tab)) tab = list_.find(([id]) => dots[id])?.[0] ?? 'daily';
-    const tick = () => { if (rules.dayOf(on.now()) !== day) { draw(); return; } const left = tab === 'weekly' ? offers.shelfLeft(on.now(), 'week') : rules.secondsToMidnight(on.now()); until.textContent = t`${left >= DAY ? daysText(left) : longTime(left)}后换新`; };
+    const tick = () => { if (rules.dayOf(on.now()) !== day) { draw(); return; } const left = tab === 'weekly' ? offers.shelfLeft(on.now(), 'week') : rules.secondsToMidnight(on.now()); until.textContent = left >= DAY ? daysText(left) : longTime(left); };
     tick();
     put([top(t('任务'), { back: closeSheet, about }), PAGES[tab](save, until), feet(list_.map(([id, icon, name]) => ({ id, icon, name, dot: dots[id] })), tab, (id) => { tab = id; sfx('tap'); draw(); el.querySelector('.nt-body').scrollTop = 0; })], null, got.window(draw));
     everySecond(until, tick);

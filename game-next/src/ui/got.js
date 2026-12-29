@@ -3,7 +3,7 @@ import { h } from './dom.js';
 import { win, btn, sparks } from './neat.js';
 import { big, clay } from './lifeparts.js';
 import { SKILLS, LOOKS, LOOK_SLOTS } from '../game/powers.js';
-import { MATERIALS, GRADES } from '../game/staff.js';
+import { MATERIALS, GRADES, staffName } from '../game/staff.js';
 import { mergeGifts } from '../game/codes.js';
 import { shardIcon } from './skillicons.js';
 import { pieceIcon, stockIcon, staffIcon, sweepIcon } from './lifeicons.js';
@@ -31,7 +31,7 @@ export function giftTile(data, icons, gift) {
     case 'pieces': return [pieceIcon(gift.slot), `×${gift.count}`, LOOK_SLOTS[gift.slot].piece];
     case 'look': return [h('img', { src: lookPicture(gift.look), alt: '', draggable: 'false' }), LOOKS[gift.look].from ? t`收入 +${LOOKS[gift.look].income * 100}%` : '', LOOKS[gift.look].name];
     case 'bag': return [clay('fubag'), `×${gift.count}`, t('福袋券')];
-    case 'staff': return [staffIcon({ grade: gift.grade, face: gift.face ?? gift.grade }), `×${gift.count}`, t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}`];
+    case 'staff': return [staffIcon({ grade: gift.grade, face: gift.face ?? gift.grade }), `×${gift.count}`, LOOK_SHOWN && gift.face !== undefined && gift.face !== null && gift.count === 1 ? staffName({ grade: gift.grade, face: gift.face }) : t`${GRADES[gift.grade].letter} 级${GRADES[gift.grade].name}`];
     case 'stock': return [giftIcon(gift.id), `×${gift.count}`, MATERIALS[gift.id].name];
     case 'sweeps': return [sweepIcon(), `×${gift.count}`, t('扫荡卡')];
     case 'ticket': return [ticketIcon(), `×${gift.count}`, t('外卖券')];
@@ -47,7 +47,11 @@ export function giftTile(data, icons, gift) {
 export const tiles = (list, cls = '') => h('ul', { class: 'nt-things ' + cls }, list.map(([icon, much, name], i) => h('li', { style: { '--i': String(Math.min(i, 14)) } }, h('i', null, icon), much !== '' && h('b', null, much), h('small', null, name))));
 
 /** The window. `more`: tiles that come before the gifts (a level, a shop that opened). It asks for nothing but to be put away. */
-export function gotWindow({ data, icons, title = t('领到了'), gifts, more = [], close, foot = null }) {
+const SEEN_MS = 520;       // so long a hasty second tap does not put it away unseen
+/** What a key of such a window does, but not before the window has been seen. */
+export const onceSeen = (act) => { const since = performance.now(); return LOOK_SHOWN ? () => { if (performance.now() - since > SEEN_MS) act(); } : act; };
+export function gotWindow({ data, icons, title = t('领到了'), gifts, more = [], close: away, foot = null }) {
+  const close = away && onceSeen(away);
   if (LOOK_SHOWN) document.querySelector('.tk-toasts')?.replaceChildren();      // a word from before would lie over what was got
   const box = win(title, close, [LOOK_SHOWN && h('i', { class: 'nt-raised__rays', 'aria-hidden': 'true' }), tiles([...more, ...mergeGifts(gifts).map((gift) => giftTile(data, icons, gift))], 'is-got')], { cls: 'nt-gotwin', foot: foot ?? btn(t('收下'), { kind: 'red', cls: 'is-big', go: close }) });
   if (LOOK_SHOWN && close && !foot) box.addEventListener('click', (event) => { if (!event.target.closest('button')) close(); });      // a tap anywhere takes it

@@ -22,7 +22,7 @@ import { createTouch } from './touch.js';
 import { stageOfLevel } from './venues.js';
 import { openedBy } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
-import { prefersLessMotion } from './dom.js';
+import { prefersLessMotion, seenAs } from './dom.js';
 import { createShowMe } from './showme.js';
 import { BRIGHT, KEYS_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, ROUND_SHOWN, MORE_SHOWN } from '../upcoming.js';
 import { clay, personPicture } from './lifeparts.js';
@@ -108,15 +108,88 @@ export function uiInsets(width, height) {
 const EMPTY_SAVE = { coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, hints: true, unlockAll: false }, seen: {} };
 
 /** `plus`: what comes on top of cooking (src/plus.js). */
+/** Nothing is cut in half (RULES.md 38). A list of even rows makes them as high as it takes to fill its place; of anything else the row that would
+    be cut is held back. A small arrow below says that it goes on. */
+const EVEN_ROWS = '.mo-list, .mo-board, .nf-board, .nc-all, .mo-meals';
+const INNER = [['.ns-people > .ns-cells', 88, 70, 112], ['.nk-ulist', 132, 104, 158]];       // which, how high a row is, at least, at most
+function wholeRows(el, more) {
+  const room = el.clientHeight, page = el.closest('.nt');
+  if (!room || !page) return;
+  if (el.matches(EVEN_ROWS) && el.children.length > 1) {
+    const style = getComputedStyle(el), gap = parseFloat(style.rowGap) || 0, inner = room - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const usual = parseFloat(style.getPropertyValue('--usual')) || 60, least = parseFloat(style.getPropertyValue('--least')) || usual * 0.85, many = Math.max(1, Math.min(Math.round((inner + gap) / (usual + gap)), Math.floor((inner + gap) / (least + gap)))), lines = style.display === 'grid' ? Math.ceil(el.children.length / style.gridTemplateColumns.split(' ').length) : el.children.length, high = Math.floor(((inner + gap) / many - gap) * 4) / 4;
+    el.style.setProperty('--row', `${lines >= many ? high : usual}px`);
+  }
+  const base = el.getBoundingClientRect(), k = base.height / (el.offsetHeight || 1) || 1, end = base.bottom, rows = [];
+  // a grid of pictures within what scrolls: its rows as high as it takes for whole ones
+  for (const [which, usual, least, most] of INNER) {
+    const grid = el.querySelector(which), first = grid?.firstElementChild;
+    if (!first || el.scrollTop >= 2) continue;
+    const style = getComputedStyle(grid), gap = parseFloat(style.rowGap) || 0, place = (end - first.getBoundingClientRect().top) / k - 6, lines = Math.ceil(grid.children.length / Math.max(1, style.gridTemplateColumns.split(' ').length));
+    let many = Math.max(1, Math.round((place + gap) / (usual + gap))); while (many > 1 && (place + gap) / many - gap < least) many--;
+    const high = Math.floor((place + gap) / many - gap);
+    grid.style.setProperty('--row', `${(lines > many || (lines === many && more)) && high >= least && high <= most ? high : usual}px`);
+    more = el.scrollHeight - el.clientHeight > 8;
+  }
+  const walk = (node, deep) => { for (const one of node.children) { const at = one.getBoundingClientRect(), style = getComputedStyle(one); if (style.position === 'absolute' || !at.height || at.bottom < base.top) continue; if (at.top > end + 8 * k) { if (el.matches('.nx-paper')) continue; break; } const holds = !one.matches('button, article') && (at.height > base.height * 0.5 && one.children.length > 0 || deep < 3 && one.children.length > 3 && at.height > 90 && (style.display === 'grid' || (style.display === 'flex' && (style.flexDirection === 'column' || style.flexWrap === 'wrap')))); if (holds) walk(one, deep + 1); else rows.push(Object.assign(at, { node: one, head: one.matches('.nt-hd, h2, h3, .nt-sub') })); } };
+  const few = el.matches('.nt-gotwin > .nt-in-win') && !el.querySelector('li:nth-child(17)');       // a gift of a few things stands free, its light around it
+  if (more && !few) walk(el, 0);
+  const within = el.matches('.nc-all') ? parseFloat(getComputedStyle(el).paddingBottom) + 8 : -6;       // a panel's own edge below its last row, and as much as a chosen one is raised
+  if (el.matches('.nc-all')) for (const one of el.children) one.style.visibility = more && one.getBoundingClientRect().top > end - within * k - 1 ? 'hidden' : '';       // its panel's edge is drawn over the first line of the row that comes next
+  const cut = rows.filter((at) => at.top < end - within * k - 1 && at.bottom > end + 3 * k && at.height < base.height * 0.5);
+  let from = Math.min(...cut.map((at) => at.top));
+  const over_ = rows.filter((at) => at.bottom <= from + 1).at(-1);                 // a heading does not stand there without what it is about
+  if (over_ && over_.head) from = over_.top;
+  const last = rows.filter((at) => at.bottom <= from + 1).at(-1), first = rows.find((at) => at.top === from), free = last ? (from - last.bottom) / k : 99;
+  const air = first ? Math.max(...[first.node, first.node.firstElementChild].map((one) => { const style = one && getComputedStyle(one); return style && style.borderImageSource !== 'none' ? parseFloat(style.borderImageOutset) || 0 : 0; })) : 0;
+  const hold = cut.length ? (end - from) / k + Math.max(3, Math.min(air + 1, free - 5)) : 0;
+  if (hold) el.style.clipPath = `inset(-20px -20px ${hold.toFixed(1)}px -20px)`; else el.style.removeProperty('clip-path');
+  let arrow = page.querySelector(':scope > .nt-down');
+  const window_ = !!el.closest('.nt-dim, .ns-god'), wanted = more && !few && (window_ || !page.querySelector(':scope > .nt-dim'));
+  if (!wanted) { if (arrow && (arrow.of === el || !arrow.of?.isConnected)) arrow.remove(); return; }
+  if (!arrow) page.append(arrow = h('i', { class: 'nt-down', 'aria-hidden': 'true' }));
+  const host = page.getBoundingClientRect(); arrow.of = el;
+  arrow.classList.toggle('is-window', window_);
+  arrow.style.left = `${(base.left + base.width / 2 - host.left) / k}px`; arrow.style.top = `${(end - host.top) / k - Math.max(0, hold - 8) + 3}px`;       // in the strip kept free for it (even.css .is-goes-on)
+}
+/** How wide the words and pictures of a key really are. */
+function wordsWide(key) {
+  const range = document.createRange(), walker = document.createTreeWalker(key, window.NodeFilter.SHOW_TEXT); let left = Infinity, right = -Infinity;
+  const take = (at) => { if (at.width) { left = Math.min(left, at.left); right = Math.max(right, at.right); } };
+  while (walker.nextNode()) { range.selectNodeContents(walker.currentNode); take(range.getBoundingClientRect()); }
+  for (const picture of key.querySelectorAll(':scope > i, :scope > img, :scope > .tk-icon')) take(picture.getBoundingClientRect());
+  return right > left ? (right - left) / seenAs(key) : 0;
+}
+/** Packs a bill (bill.js, guard.js) so that its paper and the picture above it both fit. */
+function fitBill(box) {
+  const paper = box.querySelector(':scope > .nx-paper'), hold = box.parentElement, hero = box.querySelector(':scope > .nx-hero');
+  if (!paper || !hero || !box.offsetHeight) return;
+  const safe = parseFloat(getComputedStyle(hold).getPropertyValue('--tk-safe-t')) || 0;
+  const set = (full, size) => { box.classList.toggle('is-full', full); box.style.setProperty('--hero', size); hold.style.setProperty('--above', `${size ? Math.round(138 * size) + 8 : 0}px`); };
+  const over = () => paper.scrollHeight - paper.clientHeight > 4, room = () => box.offsetTop - safe - 12;
+  const large = hold.clientHeight <= 690 ? 0.78 : 1;
+  box.classList.remove('is-over');
+  set(false, large);
+  if (!over() && room() >= 138 * large) return;
+  if (!over() && room() >= 138 * 0.72) { set(false, Math.floor(room() / 1.38) / 100); return; }
+  for (const size of [large, 0.86, 0.72, 0.6]) { if (size > large) continue; set(true, size); if (!over()) return; }
+  box.classList.add('is-over');       // what is left over to draw along: the counts, not what was won
+}
 /** No bars at the side: what can be scrolled further down is marked is-goes-on, and its lower edge fades (ui.css). */
 function markScrolls(root) {
-  const mark = (el) => el.classList.toggle('is-goes-on', el.scrollHeight - el.scrollTop - el.clientHeight > 8);
-  const all = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen, .nt):not([hidden]) :is(.tk-scroll, .nt-body, .nt-in-win, .tkd-ways, .tkx-merge__in, .tk-settings .tk-panel)').forEach(mark);
+  const mark = (el) => { const on = el.scrollHeight - el.scrollTop - el.clientHeight > 8; el.classList.toggle('is-goes-on', on); if (LOOK_SHOWN) wholeRows(el, on); };
+  // the words of a key at the foot stay inside it: a size smaller where they would not (Thai, small phones)
+  const fit = () => { if (LOOK_SHOWN) for (const key of root.querySelectorAll('.nt:not([hidden]) .nt-foot > .nt-btn')) { key.classList.remove('is-tight', 'is-tighter'); for (const step of ['is-tight', 'is-tighter']) if (key.clientWidth && wordsWide(key) > key.clientWidth - 18) key.classList.add(step); } };
+  // a bill: 头家 stands whole above it. With much to say the paper is packed closer first, then he gets smaller; with no room left he stays away.
+  const bills = () => { if (LOOK_SHOWN) for (const box of root.querySelectorAll('.nt:not([hidden]) .nx-win.has-sign')) fitBill(box); };
+  const all = () => { fit(); bills(); lists(); }, lists = () => root.querySelectorAll(':is(.tk-sheet, .tk-screen, .nt):not([hidden]) :is(.tk-scroll, .nt-body, .nt-in-win, .tkd-ways, .tkx-merge__in, .nx-paper, .nc-all, .tk-settings .tk-panel)').forEach(mark);
   let due = false;
   const soon = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; all(); }); };
-  root.addEventListener('scroll', (event) => { if (event.target instanceof Element) mark(event.target); }, { capture: true, passive: true });
+  let rest = 0;                                       // while it moves nothing is held back; when it stands still, whole rows again
+  root.addEventListener('scroll', (event) => { const el = event.target; if (!(el instanceof Element)) return; if (LOOK_SHOWN) { el.style.removeProperty('clip-path'); clearTimeout(rest); rest = setTimeout(all, 130); } else mark(el); }, { capture: true, passive: true });
   new MutationObserver(soon).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   addEventListener('resize', soon);
+  if (LOOK_SHOWN) { root.addEventListener('load', soon, true); root.addEventListener('animationend', soon, true); }      // a picture that came in, a window that has opened: measured anew
   soon();
 }
 
@@ -211,7 +284,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     if (id !== 'home') openSheet(id, params);
     holdTaps();
   }
-  const dock = createDock({ data, plus, on, getSave: () => save, toast: (text) => toast(text), sfx, turnTo });
+  const dock = createDock({ data, plus, on, getSave: () => save, toast: (text) => toast(text), sfx, turnTo, wayBack: () => LOOK_SHOWN && cameFrom && base?.name === 'home' && sheets.length === 1 && closeSheet });
 
   const menus = createMenus({
     dock, turnTo, leadBack: (name, params) => leadBack(name, params),
@@ -239,7 +312,7 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
     menus.pause.el, menus.arrange.el, sheetLayer, coach.el, toastBox, xpBox, cheerBox);
   // 带教 (showme.js): told on the page that lies on top; not while cooking, on a bill or under a cheer
   const showMe = createShowMe({ root, getSave: () => save, sfx, keep: (keys) => on.told(keys),
-    where: () => { const name = sheets.at(-1)?.name ?? (base?.name === 'home' ? 'home' : null); return !name || paused || !cheerBox.hidden ? null : { name, el: menus[name].el }; } });
+    where: () => { const name = sheets.at(-1)?.name ?? (base?.name === 'home' ? 'home' : null); return !name || paused || !cheerBox.hidden || (LOOK_SHOWN && root.querySelector('.nt-raised:not(.is-gone)')) ? null : { name, el: menus[name].el }; } });
   coach.el.after(showMe.el);
 
   // One place for the button click sound instead of a call in every handler.
@@ -251,9 +324,9 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // press the big button that is there now (the next step to buy, a window that opens again).
   let lastTap = { at: -1e9, x: 0, y: 0, on: null };
   window.addEventListener('click', (e) => {
-    const on = root.contains(e.target) ? e.target.closest('button') : null, now = performance.now(), near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
+    const on = root.contains(e.target) ? e.target.closest('button') : null, now = LOOK_SHOWN && e.timeStamp > 0 ? e.timeStamp : performance.now(), near = Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX;
     const again = now - lastTap.at < DOUBLE_TAP_MS && near && e.detail > 0;
-    if (again && on && on !== lastTap.on && on.matches('.tk-btn, .nt-btn, .nt-main, [data-once]')) { e.stopPropagation(); e.preventDefault(); return; }
+    if (again && on && on !== lastTap.on && on.matches('.tk-btn, .nt-btn, .nt-main, [data-once]' + (LOOK_SHOWN ? ', .nt-back, .nt-nav button, .mo-feet button' : ''))) { e.stopPropagation(); e.preventDefault(); return; }
     lastTap = { at: now, x: e.clientX, y: e.clientY, on };
   }, { capture: true });
 
@@ -291,11 +364,13 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   }
 
   // a word said on the page before stays there; what a tap has just said about itself is kept
+  // (and so it does with the next key that is pressed: it would lie over the title of what opens)
+  if (LOOK_SHOWN) root.addEventListener('click', (e) => { if (base?.name !== 'hud' && e.target.closest('button')) hushOld(); }, { capture: true });
   const hushOld = () => { if (LOOK_SHOWN && performance.now() - toastAt > 400) toastBox.replaceChildren(); };
   // Where 「去做」 and 「去招聘」 lead away from: the back key of the page they open leads there again.
   let cameFrom = null;
   let mapFrom = null;      // the same for the map, which is no sheet: gone as soon as another page than 主页 follows
-  const leadBack = (name, params) => { cameFrom = MORE_SHOWN && base?.name === 'home' && sheets.length ? { name, params } : null; if (MORE_SHOWN && base?.name === 'map' && !sheets.length) mapFrom = { name, params }; };
+  const leadBack = (name, params) => { cameFrom = MORE_SHOWN && base?.name === 'home' && sheets.length ? { name, params } : null; if (MORE_SHOWN && base?.name === 'map' && !sheets.length) mapFrom = { name, params }; if (LOOK_SHOWN && cameFrom && sheets.length === 1) menus[sheets[0].name].render(); };
 
   function openSheet(name, params) {
     hushOld();
@@ -431,10 +506,10 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // What is called out has no board of its own: a page's title it would stand on makes way for it.
   function hush(box) {
     if (!LOOK_SHOWN) return;
-    const said = box.getBoundingClientRect();
-    for (const title of root.querySelectorAll('.nt-top h1, .nt-win > :first-child > h2')) {
+    const said = (box.querySelector('.tk-toast, .tk-might__plate') ?? box).getBoundingClientRect();
+    for (const title of root.querySelectorAll('.nt-top > :is(h1, .nt-pill, .nt-info, .nt-tag), .nt-win > :first-child > h2')) {
       const at = title.getBoundingClientRect();
-      title.classList.toggle('is-hushed', at.width > 0 && at.top < said.bottom && at.bottom > said.top);
+      title.classList.toggle('is-hushed', at.width > 0 && at.top < said.bottom && at.bottom > said.top && at.left < said.right + 4 && at.right > said.left - 4);
     }
   }
 

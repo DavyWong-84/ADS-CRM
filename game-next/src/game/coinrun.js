@@ -25,7 +25,7 @@ export function coinState(save, now) {
 }
 /** Everything createGuard (guard-run.js) wants to know. */
 export function coinSetUp(save, data, n, seed, now) {
-  return { ...setUp(save, data, n, seed, now), lead: leadNow(save), rounds: COINRUN.rounds, levels: COINRUN.levels, bosses: [bossAt(n)], tough: stageAt(n).tough * COINRUN.soft };
+  return { ...setUp(save, data, n, seed, now), lead: leadNow(save), rounds: COINRUN.rounds, levels: COINRUN.levels, bosses: [bossAt(n)], tough: stageAt(n).tough * COINRUN.soft, purse: false };
 }
 /** Books a run that is over: { won, stage, coins, first, left } */
 export function applyCoin(save, result, now) {

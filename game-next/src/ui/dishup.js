@@ -5,7 +5,7 @@ import { win, main, btn, progress, pic, goBack, sparks, raise, info as infoKey }
 import { createLadder } from './ladder.js';
 import { moreIcon } from './skillicons.js';
 import { LOOK_SHOWN, GROW_SHOWN } from '../upcoming.js';
-import { clay, big } from './lifeparts.js';
+import { clay, big, lacks } from './lifeparts.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { t } from '../lang/lang.js';
 
@@ -26,7 +26,7 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
   /** A dish on the stand of its colour. */
   const plate = (id, colour, cls = '') => h('span', { class: `nk-uplate is-c${colour} ${cls}` }, h('i', null, dishIcon(data, icons, plainDish(id))));
   const colourTag = (colour) => h('i', { class: 'nt-letter nt-g' + colour }, COLOURS[colour].name);
-  const price = (id, level) => rm(Math.round((the.priceOf(id) + data.RECIPES[id].price * rules.priceShare(level)) * 100) / 100);
+  const price = (id, level) => { const much = Math.round((the.priceOf(id) + data.RECIPES[id].price * rules.priceShare(level)) * 100) / 100; return LOOK_SHOWN ? String(Math.round(much * 10) / 10) : rm(much); };
 
   function tile(id, open) {
     const at = info(id), from = known(id) ? null : the.from(id), part = at.top ? 1 : at.needs.reduce((sum, { have, need }) => sum + Math.min(1, have / need), 0) / at.needs.length;
@@ -58,7 +58,7 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
     const arrow = (step, name) => brothers.length > 1 && h('button', { class: `ns-turn tk-on ${step < 0 ? 'is-left' : 'is-right'}`, type: 'button', 'aria-label': name, onclick: () => turn(step) }, glyph(step < 0 ? 'back' : 'next'));
     const raise = (many) => {
       const worth = () => { const now = info(id), much = rules.gainOf(id, now.level); return [now.level, price(id, now.level), much.now, much.what]; }, was = worth(), res = many ? on.raiseMany(id) : on.raiseDish(id);
-      if (!res?.ok) { sfx('error'); toast(res?.reason === 'coins' ? t`还差 ${big(at.coins - getSave().coins)} 金币` : t('食材卡不够，大客人会留下')); return; }
+      if (!res?.ok) { sfx('error'); toast(res?.reason === 'coins' ? lacks('coins', at.coins - getSave().coins, t`还差 ${big(at.coins - getSave().coins)} 金币`) : t('食材卡不够，大客人会留下')); return; }
       sfx(res.colour === null ? 'star' : 'perfect');
       const now = worth();
       again({ ...res, news: ladder?.at(id, now[0]).filter(({ side }) => !side)[0] ?? null }, [[t('等级'), was[0], now[0]], [t('店里卖'), was[1], now[1]], [now[3], was[2], now[2]]]);

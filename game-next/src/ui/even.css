@@ -1,0 +1,383 @@
+/* One set for every row of keys at the foot (RULES.md 34–36), and one kind of money. Only in the look of a game (.is-game).
+   --fh height of every key, --fe distance from the edges, --fg gap between them. A key's box is what the eye sees of it: the
+   pictures of the keys have air around them, the outsets take exactly that away. Geometry is final here, hence the !important. */
+.is-game { --fh: 56px; --fe: 14px; --fb: 18px; --fg: 10px; --fr: calc(var(--fe) + var(--fh) + var(--fg)); }
+@media (max-height: 690px) { .is-game { --fh: 52px; --fb: 14px; } }
+/* the way out: a square as high as the rest */
+.is-game .nt .nt-back:not(.is-pause) { width: calc(var(--fh) * 1.1642) !important; height: calc(var(--fh) * 1.2283) !important; left: calc(max(0px, 50% - 230px) + var(--fe) - var(--fh) * .0821) !important; bottom: calc(var(--tk-safe-b) + var(--fb) - var(--fh) * .1417) !important; }
+.is-game .nt .nt-in > .nt-back:not(.is-pause) { left: calc(var(--fe) - var(--fh) * .0821) !important; }
+/* the row */
+.is-game .nt .nt-foot:not(.mo-feet, .nf-mine, .is-bare) { flex-direction: row; justify-content: center; align-items: center; gap: var(--fg) !important; padding: 10px var(--fe) calc(var(--tk-safe-b) + var(--fb)) !important; min-height: 0 !important; }
+.is-game .nt .nt-foot.is-bare { min-height: calc(var(--tk-safe-b) + var(--fh) + var(--fb) + 8px) !important; }
+.is-game .nt :is(.has-back > .nt-foot, .nt-dim.has-back > .nt-foot, .ns-god__sheet > .nt-foot, .gd-billpage > .nt-foot, .nx-foot):not(.mo-feet, .nf-mine, .is-bare) { padding-left: var(--fr) !important; }
+.is-game .nt :is(.nt-in:has(+ .nt-nav) > .nt-foot, .nt-foot:has(+ .nt-nav)):not(.mo-feet, .nf-mine, .is-bare) { padding-bottom: 18px !important; }
+/* the keys: white ones as wide as their word needs and never narrower than 96, the red one takes what is left */
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot, .nu-done, .ng-panel) > :is(.nt-main, .nt-btn.is-big) { height: var(--fh) !important; margin: 0; padding: 0 12px 5px !important; line-height: 22px; }
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot, .nu-done) > .nt-btn.is-big:not(.is-red, :only-child) { flex: 0 0 auto; min-width: 96px; font-size: 17px; border-image-outset: 9.8px 7.6px 6.3px !important; }
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot, .nu-done, .ng-panel) > :is(.nt-main, .nt-btn.is-big.is-red, .nt-btn.is-big:only-child) { flex: 1 1 0; min-width: 0; max-width: none; width: auto; font-size: 21px; border-image-outset: 11.2px 8.6px 7.2px !important; }
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot, .nu-done, .ng-panel) > :is(.nt-main, .nt-btn.is-big.is-red):not(.is-off, :disabled) { position: relative; border-image: var(--k-go) 126 126 147 126 fill / 25px 25px 29px / 11.1px 8.3px 7.9px stretch !important; }
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot, .nu-done, .ng-panel) > :is(.nt-main, .nt-btn.is-big.is-red):not(.is-off, :disabled)::before { content: ''; position: absolute; left: 7px; right: 7px; top: 5px; height: 17px; border-radius: 3px 3px 50% 50% / 3px 3px 8px 8px; background: linear-gradient(rgba(255, 255, 255, .42), rgba(255, 255, 255, .05)); pointer-events: none; }
+/* on the road: the way back, the map, the red key; the tools stand above that row */
+.is-game .nt.nt.nt .nt-foot.nw-foot { padding-left: var(--fr) !important; } .is-game .nt.nt.nt .nw-foot > .nw-map > i { width: 28px; height: 28px; } .is-game .nt.nt.nt.nw-road .nw-tools.nw-tools { bottom: calc(var(--tk-safe-b) + var(--fb) + var(--fh) + 14px); } .is-game .nt.nt.nt.nw-road .nw-tools.is-left { left: var(--fe); } .is-game .nt.nt.nt.nw-road .nw-tools.is-right { right: var(--fe); }
+/* a price on a key: under its word */
+.is-game .nt.nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot) > :is(.nt-main, .nt-btn.is-big):has(> :is(.nt-cost, .mo-pays)) { display: inline-flex; flex-direction: column; justify-content: center; gap: 0; padding: 0 10px 7px !important; }
+.is-game .nt.nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot) > :is(.nt-main, .nt-btn.is-big):has(> :is(.nt-cost, .mo-pays)) > :first-child { line-height: 22px; } .is-game .nt.nt.nt.nt.nt.nt:not(.nt-home) :is(.nt-foot) > :is(.nt-main, .nt-btn.is-big) > :is(.nt-cost, .mo-pays) { height: 18px; font-size: 17px; line-height: 18px; }
+/* a window: a sheet as wide as the row of keys, standing on that row; its keys are never inside it */
+.is-game .nt.nt.nt .nt-dim.is-apart { flex-direction: column; align-items: center; justify-content: flex-end; padding: calc(var(--tk-safe-t) + 34px) var(--fe) calc(var(--tk-safe-b) + var(--fb) + var(--fh) + 20px); }
+.is-game .nt.nt.nt .nt-dim.is-apart:has(> .nt-foot) { padding-bottom: 0; }
+/* a window of joy: one key, the way back is that key */
+.is-game .nt .nt-dim.is-apart:has(> .nt-win .ns-born):has(> .nt-foot) > .nt-back { display: none; } .is-game .nt .nt-dim.is-apart.has-back:has(> .nt-win .ns-born) > .nt-foot { padding-left: var(--fe) !important; }
+.is-game .nt.nt.nt .ns-now { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 8px; padding: 5px 9px 7px 14px; } .is-game .nt.nt.nt .ns-now > b { flex: 1; min-width: 0; font: 900 15px/19px var(--n-big); color: var(--n-ink); }
+/* what lies behind does not show between the keys */
+.is-game .nt.nt.nt .nt-dim.is-apart { background: linear-gradient(rgba(46, 30, 20, .62) calc(100% - 200px), rgb(40, 26, 18) calc(100% - 96px)); }
+.is-game .nt.nt.nt.nt .nt-dim.is-apart > .nt-win { flex: 0 1 auto; width: 100%; max-width: calc(460px - 2 * var(--fe)); min-height: 0; max-height: none; margin: 0; } .is-game .nt.nt.nt.nt .nt-dim.is-apart > .nt-win.is-tall { flex: 1 1 auto; height: auto; max-height: 640px; }
+.is-game .nt.nt.nt .nt-dim.is-apart > .nt-foot { flex: none; width: calc(100% + 2 * var(--fe)); max-width: 460px; margin: 0 calc(-1 * var(--fe)); padding-top: 20px !important; }
+/* what a gift held: the things in the middle, one key */
+.is-game .nt.nt.nt.nt .nt-dim.is-apart > .nt-win.nt-gotwin { max-width: 400px; margin: auto 0; } .is-game .nt .nt-dim.is-apart:has(> .nt-gotwin):has(> .nt-foot) > .nt-back { display: none; } .is-game .nt .nt-dim.is-apart.has-back:has(> .nt-gotwin) > .nt-foot { padding-left: var(--fe) !important; }
+/* before a level: sweeping is a line of the card */
+.is-game .nt.nt.nt .nl-win .nv-sweeps { margin: 12px 0 2px; justify-content: center; }
+/* choosing the 头家: the four heads as high as the figure beside them, and all of it on the edges of the key */
+.is-game .nt.nt.nt .ng-panel.is-web { padding: 4px var(--fe) calc(var(--tk-safe-b) + var(--fb)); row-gap: 8px; align-items: stretch; } .is-game .nt.nt.nt.nt .is-web > .ng-four { grid-auto-rows: 1fr; } .is-game .nt.nt.nt.nt .is-web > .ng-four button { height: auto; }
+.is-game .nt.nt.nt .ng-panel.is-web > .ng-once { justify-self: center; margin: -4px 0 2px; } .is-game .nt.nt.nt .ng-panel.is-web > .nt-radar { width: auto; margin: 0; }
+/* how far: every bar of a page as long and as high as the next, the number in a place of its own at the right (RULES.md 37) */
+.is-game .nt.nt.nt .mo-task__text, .is-game .nt.nt.nt .nf-goal__what { grid-template-columns: minmax(0, 1fr) var(--far, 62px); gap: 3px 8px; } .is-game .nt.nt.nt.nt :is(.mo-task__text, .nf-goal__what) > span { text-align: right; white-space: nowrap; font: 900 15px/16px var(--n-big); }
+.is-game .nt.nt.nt.nt:not(.nr-card) .nt-bar { height: 13px; } .is-game .nt.nt.nt.nt.nt:not(.nr-card) :is(.nh-me, .nk-utile, .np-name) .nt-bar { height: 10px; }
+.is-game .nt.nt.nt .mo-kept { grid-template-columns: minmax(0, 1fr) var(--far, 62px); } .is-game .nt.nt.nt .mo-kept b { text-align: right; }
+/* so and so many pieces of what it takes: the bar, its words below it */
+.is-game .nt.nt.nt .ns-step { height: auto; min-height: 58px; padding: 7px 9px 8px 12px; } .is-game .nt.nt.nt .ns-step small { margin: 0; line-height: 17px; }
+.is-game .nt.nt.nt.nt .nt-foot > .nt-btn.is-gold > :is(i, img):first-child { width: 24px; height: 24px; }
+.is-game .nt.nt.nt :is(.np-ask, .ns-step) > div:not(.nt-bar) { display: grid; gap: 4px; align-content: center; } .is-game .nt.nt.nt .np-ask small { margin: 0; line-height: 17px; }
+.is-game .nt.nt.nt.nt .nt-foot > .nc-skill { width: var(--fh); height: var(--fh); border-image-outset: 9px 7px 7px; }
+/* what is new in the house: five skills in one row, three pictures a row on every phone */
+.is-game .nt.nt.nt .nt-in-win:has(> .no-news) > .nt-things { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .is-game .nt.nt.nt .nt-in-win:has(> .no-news) > .nt-things > li { width: auto; min-width: 0; } .is-game .nt.nt.nt .no-news .no-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.is-game .nt.nt.nt .ns-high { padding-top: 10px; padding-bottom: 13px; height: auto; }
+/* only white keys: they share the row */
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) .nt-dim > .nt-foot:not(:has(> :is(.nt-main, .is-red, .is-gold))) > .nt-btn.is-big { flex: 1 1 0; }
+/* the heads of the staff */
+.is-game .nt.nt.nt.nt .ns-people .ns-cell .nt-face { height: var(--row, 88px); }
+/* what goes on below: whole rows, and an arrow */
+.is-game .is-goes-on { -webkit-mask-image: none; mask-image: none; } .is-game .nt.nt.nt.nt > .nt-in > :is(.mo-list, .mo-board).nt-body { padding-bottom: 3px; scroll-snap-type: y proximity; } .is-game .nt.nt.nt .mo-list.nt-body > li { flex: 0 0 var(--row, 60px); height: auto; scroll-snap-align: start; } .is-game .nt.nt.nt .mo-board.nt-body > li { --usual: 54; flex: 0 0 var(--row, 54px); height: auto; scroll-snap-align: start; } .is-game .nt.nt.nt .mo-board.nt-body { --usual: 54; }
+.nt-down { position: absolute; z-index: 6; width: 22px; height: 12px; margin: -3px 0 0 -11px; pointer-events: none; background: #E85630; clip-path: polygon(0 0, 24% 0, 50% 46%, 76% 0, 100% 0, 50% 100%); animation: nt-down 1.5s ease-in-out infinite; filter: none; } .nt-down.is-window { z-index: 21; } @keyframes nt-down { 50% { transform: translateY(3px); } } @media (prefers-reduced-motion: reduce) { .nt-down { animation: none; } }
+/* the key above the places at the foot */
+.is-game .nt.nt.nt .nt-in.nt-in > .nt-foot.is-above { padding: 10px var(--fe) 14px !important; }
+/* money: one coin, one number */
+.nt-cash { display: inline-flex; align-items: center; gap: 2px; color: inherit; } .nt-cash > i, .nt-cash > i > * { width: 1.25em !important; height: 1.25em !important; } .is-game .nt.nt.nt .nl-goals .nt-cash { gap: 3px; font: inherit; color: inherit; } .is-game .nt.nt.nt .nl-goals .nt-cash > i { background: none; } .is-game .nt.nt.nt .nl-goals .nt-cash > i > * { display: block; }
+.is-flat .is-game .tk-money__cur { width: 22px; height: 22px; align-self: center; } .is-flat .is-game .tk-money__cur > * { width: 22px; height: 22px; display: block; }
+/* the bill: the name on the sign like on every window, as wide as the row of keys */
+.is-game .nt.nt.nt .nx-win { max-width: calc(460px - 2 * var(--fe)) !important; } .is-game .nt.nt.nt .nx-hold { padding: calc(var(--tk-safe-t) + 112px) var(--fe) calc(var(--tk-safe-b) + var(--fh) + var(--fb) + 22px); }
+.is-game .nt.nt.nt .nx-win.has-sign > header { position: absolute; left: 50%; top: -24px; z-index: 2; margin: 0; translate: -50% 0; } .is-game .nt.nt.nt .nx-win.has-sign > .nx-hero { bottom: calc(100% - 4px); }
+.is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper { display: flex; flex-direction: column; gap: 10px; padding: 102px 14px 16px; } .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper > * { flex: none; margin-top: 0 !important; margin-bottom: 0 !important; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-stars { top: 24px; gap: 6px; } .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper:not(:has(.nx-stars)) { padding-top: 38px; } .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper > ul:empty { display: none; }
+.is-game .nt.nt.nt.nt .nx-paper > .nt-bar { margin: 0 auto; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-bar + .nx-near { margin-top: -6px !important; }
+.is-game .nt.nt.nt.nt .nx-sum { flex-flow: row wrap; align-items: center; justify-content: center; gap: 0 6px; } .is-game .nt.nt.nt.nt .nx-coin, .is-game .nt.nt.nt.nt .nx-coin > * { width: 40px; height: 40px; display: block; }
+.nx-xp { display: flex; align-items: center; gap: 10px; padding: 6px 16px 9px 10px; border: 0 solid transparent; --k: .8; border-image: var(--k-card) 66 66 75 66 fill / var(--w4) / var(--o4) stretch; text-align: left; } .nx-xp > i, .nx-xp > i > * { width: 44px; height: 44px; display: block; flex: none; } .nx-xp > div:not(.nt-bar) { flex: 1; min-width: 0; } .nx-xp small { display: block; font: 700 15px/19px var(--n-font); color: var(--n-ink); } .is-game .nt.nt .nx-xp .nt-bar { width: 100%; height: 15px; margin-top: 3px; } .nx-xp .nt-bar i { transition: width .6s ease-out; } .is-game .nt.nt .nx-xp > b { font: 900 21px/24px var(--n-big); color: #C25A12; } .nx-xp.is-gaining > i { animation: nx-hop .5s ease-out 2; }
+.is-game .nt.nt.nt.nt .nx-got { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .is-game .nt.nt.nt.nt .nx-got > li { flex: 0 0 84px; max-width: none; width: 84px; } .is-game .nt.nt.nt.nt .nx-got:has(> li:nth-child(4)) { gap: 6px; } .is-game .nt.nt.nt.nt .nx-got:has(> li:nth-child(4)) > li { flex-basis: calc(25% - 5px); width: calc(25% - 5px); max-width: 84px; }
+/* ---- nothing on top of anything else, on small phones and in Thai too ---- */
+/* the arrow has a strip of its own under the list */
+.is-game .nt.nt.nt .is-goes-on:not(.nt-gotwin *) { margin-bottom: 14px; }
+/* one of the staff: his figure on a line of its own, what he can do in one row below */
+.is-game .nt.nt.nt .ns-able { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 2px 0 8px; } .is-game .nt.nt.nt .ns-able .nt-radar { --r: 56px; width: 100%; }
+.is-game .nt.nt.nt .ns-able > .ns-cans { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 7px; } .is-game .nt.nt.nt .ns-able > .ns-cans:has(> :nth-child(6)) { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.is-game .nt.nt.nt .ns-can { height: auto; min-height: 68px; padding: 6px 3px 9px; justify-content: flex-start; gap: 1px; } .is-game .nt.nt.nt.nt .ns-can > b { font-size: 13px; line-height: 15px; white-space: normal; text-align: center; margin: auto 0; } .is-game .nt.nt.nt.nt .ns-can > b.nt-up { font-size: 17px; line-height: 18px; white-space: nowrap; }
+@media (max-height: 690px) { .is-game .nt.nt.nt .ns-able .nt-radar { --r: 48px; } .is-game .nt.nt.nt .ns-can { min-height: 62px; } .is-game .nt.nt.nt .ns-can > i { width: 30px; height: 30px; } }
+/* six numbers of the team: two rows of three, so that each has its place */
+.is-game .nt.nt.gd .gd-powers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* the tab bars: as wide as what stands below them */
+.is-game .nt.nt.nt .nt-seg { width: 100%; max-width: none; margin-inline: 0; } .is-game .nt.nt.nt > .nt-in > .nt-seg { width: auto; align-self: stretch; margin-inline: 8px; }
+/* a list ends above the round key of the places */
+.is-game .nt.nt.nt > .nt-in:has(+ .nt-nav) > .nt-body:last-child { margin-bottom: 20px; } .is-game .nt.nt.nt > .nt-in:has(+ .nt-nav) > .nt-body.is-goes-on:last-child { margin-bottom: 30px; }
+/* a row of keys keeps its words inside: ui.js marks a key whose words are too wide */
+.is-game .nt.nt.nt.nt.nt.nt.nt .nt-foot > .nt-btn.is-tight { font-size: 17px; letter-spacing: -.3px; } .is-game .nt.nt.nt.nt.nt.nt.nt .nt-foot > .nt-btn.is-tighter { font-size: 15px; letter-spacing: -.4px; }
+/* how it is played: four beside each other, pictures that keep off the words */
+.is-game .nt.nt.nt.no-help .no-pic > .tks-helppic > img.is-guest { object-fit: cover; object-position: 0 50%; width: 58px; height: 58px; }
+@media (max-width: 385px) { .is-game .nt.nt.nt.no-help .nt-body:not(.is-few) .no-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .is-game .nt.nt.nt.no-help .no-tile .no-pic { flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; } .is-game .nt.nt.nt.no-help .no-tile .no-pic > * { zoom: .74; } }
+/* the place where shops are dressed */
+.is-game .nt.nt.nt.nt.nq-shop .nt-chips { margin: 0 8px; padding-top: 3px; clip-path: none; background: none; } .is-game .nt.nt.nt.nt.nq-shop .nt-top { margin-bottom: 8px; }
+/* two cards of members */
+/* six gifts beside each other, six things a card can do in one row; a name of 21 on a lower band where there is little room */
+.is-game .nt.nt.nt .nv-boxes { gap: 12px; } .is-game .nt.nt.nt.nt .nv-boxes > div { min-width: 0; justify-items: stretch; } .is-game .nt.nt.nt.nt .nv-boxes .mo-things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 5px; } .is-game .nt.nt.nt.nt .nv-boxes .mo-thing { width: 100%; max-width: 50px; }
+.is-game .nt.nt.nt .nv-card:has(li:nth-child(6)) > ul { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 2px; padding-inline: 8px; } :lang(th) .is-game .nt.nt.nt .nv-card:has(li:nth-child(6)) > ul { grid-template-columns: repeat(6, minmax(0, 1fr)); } :lang(th) .is-game .nt.nt.nt .nv-card:has(li:nth-child(6)) li { font-size: 11px; line-height: 13px; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt .nv-card > header h2 { font-size: 21px; line-height: 23px; } .is-game .nt.nt.nt.nt.nt .nv-card > header h2 small { font-size: 13px; line-height: 15px; } .is-game .nt.nt.nt .nv-card > header { height: 52px; } .is-game .nt.nt.nt .nv-emblem, .is-game .nt.nt.nt .nv-emblem > * { width: 48px; height: 48px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nv-card > header h2 { white-space: nowrap; line-height: 26px; } }
+/* the dishes to choose from: a list of its own in the window, whole rows */
+.is-game .nt.nt.nt .nc-win > .nt-in-win { display: flex; flex-direction: column; overflow: hidden; } .is-game .nt.nt.nt .nc-win > .nt-in-win > * { flex: none; } .is-game .nt.nt.nt.nt.nt .nc-win .nc-all { --usual: 66; --least: 60; flex: 1 1 0; min-height: 0; overflow: hidden auto; grid-auto-rows: var(--row, 66px); gap: 0; padding: 7px 4px 9px; scroll-snap-type: y proximity; } .is-game .nt.nt.nt .nc-all > button { scroll-snap-align: start; justify-content: center; } .is-game .nt.nt.nt.nt .nc-all button > i, .is-game .nt.nt.nt.nt .nc-all .tk-icon { height: 40px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-win .nc-all { --usual: 74; --least: 70; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .nc-stage { height: 100px; } .nc-stage > * { zoom: .76; } }
+.is-game .nt.nt.nt .nc-pick .nt-seg { width: 100%; }
+.is-game .nt.nt.nt .nk-utile { height: var(--row, 132px); }
+@media (max-height: 690px) { .is-game .nt.nt.nt .nk-utile > .nk-uplate { zoom: .78; } .is-game .nt.nt.nt.ns-staff .ns-scene { height: 116px; } .is-game .nt.nt.ns-staff .ns-scene .ns-stand { zoom: .8; } .is-game .nt.nt.nt.ns-staff .nt-hd { height: 24px; } }
+/* the places at the foot of a page (目标 / 排名 / 礼包): as high, as far from the edges and from each other as the keys everywhere */
+.is-game .nt.nt.nt.nt .mo-feet.mo-feet { height: auto; gap: var(--fg); padding: 12px var(--fe) calc(var(--tk-safe-b) + var(--fb)) var(--fr); } .is-game .nt.nt.nt .mo-feet > button { height: var(--fh); } .is-game .nt.nt.nt .mo-feet .nt-dot { right: -3px; top: -5px; }
+/* keys of a list: one width, so that their edges stand below each other */
+.is-game .nt.nt.nt .mo-list > li .mo-key { min-width: 98px; } .is-game .nt.nt.nt .nb-rows > li > .nt-btn { width: 106px; min-width: 0; padding-inline: 6px; } .is-game .nt.nt.nt.nt.nt .nb-rows .nt-raise { grid-template-columns: minmax(0, 1fr) 46px 28px 50px; } .is-game .nt.nt.nt.nt .nb-rows .nt-raise > * { padding: 0; }
+:lang(th) .is-game .nt.nt.nt.nt.nt.nt .nt-chips > button { font-size: 13px; letter-spacing: -.3px; }
+/* stored meals: the plate above, what it gives or when it comes below it */
+.is-game .nt.nt.nt.nt .mo-meals { grid-auto-rows: var(--row, 104px); --usual: 104; --least: 92; } .is-game .nt.nt.nt .mo-meal { justify-content: space-between; padding-bottom: 8px; } .is-game .nt.nt.nt .mo-meal > i { flex: 1 1 0; min-height: 0; height: auto; } .is-game .nt.nt.nt .mo-meal > span { position: static; margin: 0; line-height: 20px; }
+/* the festival: a lower picture on top, so that every row has room for its bar */
+.is-game .nt.nt.nt.nf-fest .nf-banner:not(.is-score) { height: 106px; } .is-game .nt.nt.nt .nf-goal { padding-bottom: 4px; } .is-game .nt.nt.nt.nt .nf-goal__what > b { line-height: 18px; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nf-fest .nf-banner:not(.is-score) { height: 90px; } .is-game .nt.nt.nt.nf-fest .nf-rounds { margin-block: 4px; } .is-game .nt.nt.nt.nf-fest .nf-goals { gap: 5px; } .is-game .nt.nt.nt.nf-fest .nf-goal .nt-bar { height: 10px; } .is-game .nt.nt.nt .nf-goal__what { gap: 1px 8px; } }
+:lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-banner h2 { font-size: 21px; line-height: 28px; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-tabs :is(b, small) { font-size: 15px; line-height: 18px; white-space: nowrap; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-tabs small { font-size: 13px; }
+/* a shop's rows: words, then what is, the arrow, what will be: three columns the same in every row */
+.is-game .nt.nt.nt.nt.nt .nb-rows .nt-raise { grid-template-columns: minmax(0, 1fr) 40px 42px 38px; padding-right: 16px; } .is-game .nt.nt.nt.nt .nb-rows .nt-raise > :nth-child(3) { justify-self: center; } .is-game .nt.nt.nt.nt .nb-rows .nt-raise > :not(:first-child) { text-align: right; }
+@media (max-width: 385px) { .is-game .nt.nt.nt .nb-rows > li > .nt-btn { width: 92px; } .is-game .nt.nt.nt.nt.nt .nb-rows .nt-raise { grid-template-columns: minmax(0, 1fr) 36px 36px 34px; padding-right: 12px; } .is-game .nt.nt.nt .mo-list > li .mo-key, .is-game .nt.nt.nt .mo-key { min-width: 84px; padding-inline: 7px; } :lang(th) .is-game .nt.nt.nt.nt .mo-key { font-size: 15px; min-width: 74px; } }
+/* the points shop: the name in its own place, the picture in the middle, what is left beside it */
+.is-game .nt.nt.nt.nt.nt .nf-goods li { grid-template: 'n n n' 19px 'x i s' minmax(0, 1fr) 'b b b' 32px / minmax(0, 1fr) auto minmax(0, 1fr); } .is-game .nt.nt.nt.nt.nt .nf-goods li > i, .is-game .nt.nt.nt.nt.nt .nf-goods li:not(:has(> small:not(:empty))) > i { grid-column: 2; } .is-game .nt.nt.nt.nt.nt .nf-goods li > small { margin: 0 6px 0 2px; justify-self: end; font-size: 13px; line-height: 15px; white-space: nowrap; }
+:lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li { grid-template-rows: 32px minmax(0, 1fr) 32px; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > b { font-size: 13px; line-height: 16px; align-self: center; padding: 0 5px; text-wrap: balance; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > small { white-space: normal; text-align: center; line-height: 14px; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt .nf-goods li { grid-template-rows: 18px minmax(0, 1fr) 29px; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li { grid-template-rows: 30px minmax(0, 1fr) 28px; } :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > b { line-height: 15px; } .is-game .nt.nt.nt.nt.nt .nf-banner.is-score { height: 76px; } }
+/* ---- the bills: on the keys like every window, 头家 with both arms free, large stars ---- */
+.is-game .nt.nt.nt .nx-hold.nx-hold { align-items: flex-end; padding: calc(var(--tk-safe-t) + 60px) var(--fe) calc(var(--tk-safe-b) + var(--fh) + var(--fb) + 26px); } .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-hero { width: 176px; height: 138px; bottom: calc(100% + 8px); filter: drop-shadow(0 4px 6px rgba(40, 18, 8, .45)); }
+.is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper { padding: 118px 14px 18px; gap: 11px; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-stars { top: 22px; gap: 4px; height: 90px; align-items: flex-end; z-index: 1; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-star { width: 66px; height: 66px; margin-bottom: 0; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-star:nth-child(2) { width: 88px; height: 88px; margin-bottom: 4px; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-star:not(.is-on) { opacity: .5; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign .nx-stars:has(.is-on)::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; background: repeating-conic-gradient(rgba(255, 200, 70, .55) 0deg, rgba(255, 200, 70, .55) 8deg, rgba(255, 200, 70, 0) 11deg, rgba(255, 200, 70, 0) 19deg, rgba(255, 200, 70, .55) 22.5deg); -webkit-mask: radial-gradient(closest-side, transparent 12%, #000 34%, transparent 88%); mask: radial-gradient(closest-side, transparent 12%, #000 34%, transparent 88%); animation: gx-turn 26s linear infinite; }
+.is-game .nt.nt.nt.nt .nx-coin, .is-game .nt.nt.nt.nt .nx-coin > * { width: 46px; height: 46px; } .is-game .nt.nt.nt.nt .nx-sum { position: relative; z-index: 1; } .is-game .nt.nt.nt.nt .nx-sum > .nt-info { width: 30px; height: 30px; margin-left: 4px; }
+.is-game .nt.nt.nt.nt .nx-facts.is-four { grid-template-columns: repeat(4, 1fr); } .is-game .nt.nt.nt .nx-xp.is-dish > i > * { object-fit: contain; } .is-game .nt.nt.nt .nx-notes { flex-direction: column; align-items: center; gap: 2px; } .is-game .nt.nt.nt .gd-billpage .nx-notes .nt-tag { text-shadow: none; font: 700 15px/20px var(--n-font); color: var(--n-ink); }
+.nx-bill::before { filter: blur(5px) saturate(1.05); background: linear-gradient(rgba(52, 38, 28, .22), rgba(52, 38, 28, .42)), var(--room) 50% 40% / cover; } .gd-billpage:has(.nx-hold) { max-width: none; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-hero { width: 140px; height: 104px; bottom: calc(100% + 6px); } .is-game .nt.nt.nt.nt .nx-win.has-sign > .nx-paper { padding: 92px 12px 14px; gap: 7px; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-stars { top: 18px; height: 70px; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-star { width: 52px; height: 52px; } .is-game .nt.nt.nt.nt .nx-win.has-sign .nx-star:nth-child(2) { width: 68px; height: 68px; }
+ .is-game .nt.nt.nt.nt .nx-coin, .is-game .nt.nt.nt.nt .nx-coin > * { width: 38px; height: 38px; } .is-game .nt.nt.nt .nx-hold.nx-hold { padding-top: calc(var(--tk-safe-t) + 30px); padding-bottom: calc(var(--tk-safe-b) + var(--fh) + var(--fb) + 22px); } .is-game .nt.nt.nt .nx-xp { padding: 3px 14px 6px 8px; } .nx-xp > i, .nx-xp > i > * { width: 38px; height: 38px; } .is-game .nt.nt.nt .nx-facts > div { padding: 4px 0 6px; } }
+/* rays: soft edges, none in the middle */
+.is-game .nt.nt .nt-raised__rays, .is-game .nt.nt.nt .nt-gotwin .nt-raised__rays { width: 440px; height: 440px; margin: -220px 0 0 -220px; background: repeating-conic-gradient(rgba(255, 214, 90, .5) 0deg, rgba(255, 214, 90, .5) 7deg, rgba(255, 214, 90, 0) 10deg, rgba(255, 214, 90, 0) 17deg, rgba(255, 214, 90, .5) 20deg); -webkit-mask: radial-gradient(closest-side, transparent 22%, #000 46%, transparent 98%); mask: radial-gradient(closest-side, transparent 22%, #000 46%, transparent 98%); }
+/* ---- the fight ---- */
+/* the dishes stand on round plates of stone */
+.is-game .nt.gd.gd .gd-pot__plate { border-radius: 50%; width: min(60px, 96%); aspect-ratio: 2.05; bottom: 20px; background: radial-gradient(ellipse 62% 54% at 50% 34%, color-mix(in srgb, var(--c) 40%, #fff), color-mix(in srgb, var(--c) 88%, #fff) 70%); box-shadow: 0 1px 0 rgba(255, 255, 255, .55) inset, 0 6px 0 color-mix(in srgb, var(--c) 58%, #1a1040), 0 11px 10px -1px rgba(10, 4, 30, .55); }
+.is-game .nt.gd.gd .gd-pot__plate::after { inset: -4px; border-radius: 50%; -webkit-mask: radial-gradient(ellipse closest-side, transparent 86%, #000 89%); mask: radial-gradient(ellipse closest-side, transparent 86%, #000 89%); } .is-game .nt.gd.gd :is(.gd-pot.is-aid, .gd-pot.is-base) .gd-pot__plate { width: min(48px, 96%); }
+.is-game .nt.gd.gd .gd-pot.is-wait { opacity: .6; filter: grayscale(.9) brightness(.9); } .is-game .nt.gd.gd .gd-pot.is-wait .gd-pot__plate { background: rgba(14, 8, 34, .55); box-shadow: none; } .is-game .nt.gd.gd .gd-pot.is-wait .gd-pot__plate::after { display: none; }
+/* the key of 头家 and the faces beside it: round, with nothing square behind them */
+.is-game .nt.gd.gd .gd-ult, .is-game .nt.gd.gd .gd-ult > i { border-radius: 50%; } .is-game .nt.gd.gd .gd-crew__one > i { border-radius: 0; inset: 4px 3px 5px; background: conic-gradient(rgba(0, 0, 0, 0) var(--k, 100%), rgba(20, 12, 50, .6) 0); }
+/* what the staff call out: his face without a cut edge, words that fit beside it */
+.is-game .nt.gd.gd .gd-cut-in > .nt-face { -webkit-mask: linear-gradient(#000 74%, transparent 97%); mask: linear-gradient(#000 74%, transparent 97%); } .is-game .nt.gd.gd .gd-cut-in > .nt-face::before { inset: -6px; opacity: .8; } .is-game .nt.gd.gd .gd-cut-in > div { max-width: calc(var(--app-w, 100vw) - 176px); }
+:lang(th) .is-game .nt.gd.gd.gd .gd-cut-in b { display: block; font: 900 28px/38px var(--n-big); white-space: normal; text-wrap: balance; } :lang(th) .is-game .nt.gd.gd.gd .gd-shout { font-size: 28px; line-height: 38px; padding: 0 16px; letter-spacing: 0; text-wrap: balance; }
+:lang(th) .is-game .nt.gd.gd.gd .gd-dishes { bottom: calc(var(--tk-safe-b) + 24px); } :lang(th) .is-game .nt.gd.gd.gd .gd-pot > span { white-space: normal; overflow: visible; font-size: 10.5px; line-height: 13px; bottom: auto; top: 72px; left: -2px; right: -2px; }
+/* cooking: what a guest pays stands before him and hardly rises */
+.is-flat .is-game .tk-float__in.is-low { animation-name: tk-float-low; } .is-flat .is-game .tk-float--money.is-low { font-size: 21px; line-height: 26px; } @keyframes tk-float-low { 0% { opacity: 0; transform: translateY(8px) scale(.6); } 14% { opacity: 1; transform: translateY(-3px) scale(1.15); } 24% { transform: translateY(-4px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+.is-game .nt.nt.nt.nt .nx-win.has-sign:has(.nx-got:not(:empty)) > .nx-paper { padding-top: 96px; } .is-game .nt.nt.nt.nt .nx-win.has-sign:has(.nx-got:not(:empty)) .nx-stars { top: 18px; height: 74px; } .is-game .nt.nt.nt.nt .nx-win.has-sign:has(.nx-got:not(:empty)) .nx-star { width: 56px; height: 56px; } .is-game .nt.nt.nt.nt .nx-win.has-sign:has(.nx-got:not(:empty)) .nx-star:nth-child(2) { width: 72px; height: 72px; }
+/* the level card: the picture close under the sign, as wide as the cards below it; short lines beside a heading on small phones */
+.is-game .nt.nt.nt.nt .nl-win .nl-stage { margin: -8px -3px 0; } @media (max-width: 385px) { .is-game .nt.nt.nt .nt-hd h2::before, .is-game .nt.nt.nt .nt-hd h2::after { width: 38px; } .is-game .nt.nt.nt .nl-win .nt-hd h2 { gap: 5px; } }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .nx-win.has-sign:has(.nx-got:not(:empty)) > .nx-paper { padding-top: 84px; } }
+/* the picture over the lobby where a boss waits: he large at the right, his name and what he fears below him */
+.is-game .nt.nt.gd .gd-stage .gd-scene .gd-bossface:not(.is-second) { right: 82px; bottom: 26px; width: 118px; height: 134px; } .is-game .nt.nt.gd .gd-stage .gd-scene .gd-bossface.is-second { right: 164px; bottom: 30px; width: 92px; height: 106px; } .is-game .nt.nt.gd .gd-scene .gd-scene__fear { right: 76px; bottom: 112px; } .is-game .nt.nt.gd .gd-scene .gd-scene__boss { right: 76px; } .is-game .nt.nt.gd .gd-scene .gd-scene__boss.is-two { right: 90px; width: 150px; justify-content: center; }
+@media (max-height: 690px) { .is-game .nt.nt.gd .gd-stage .gd-scene .gd-bossface:not(.is-second) { width: 96px; height: 110px; bottom: 22px; right: 74px; } .is-game .nt.nt.gd .gd-stage .gd-scene .gd-bossface.is-second { width: 76px; height: 87px; right: 142px; bottom: 25px; } .is-game .nt.nt.gd .gd-scene .gd-scene__fear { bottom: 92px; } }
+/* what a card shows fills it */
+.is-game .nt.nt.nt.gd .gd-hand.is-pic .gd-card { height: clamp(236px, 63vw, 262px); } .is-game .nt.nt.nt.gd .gd-hand.is-pic .gd-card:not(:has(.is-tall, .is-once)) .gd-card__art { height: 132px; margin-top: 16px; } .is-game .nt.nt.nt.gd .gd-hand.is-pic .gd-card:not(:has(.is-tall, .is-once)) .gd-card__art > :not(.nt-face):not(.gd-two):not(.gd-chief__face) { width: 112px; height: 112px; max-width: 98%; } .is-game .nt.nt.nt.gd .is-pic .gd-card > p.is-hit strong { font-size: 21px; }
+/* a hint of the fight stands clear of what the staff call out */
+.is-game .nt.gd.gd .gd-hint:not(.is-at) { top: 50%; }
+:lang(th) .is-game .nt.gd.gd.gd .gd-pot > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.is-game .nt.gd.gd .gd-billpage:has(.nx-hold) > .nt-foot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; }
+/* one of the five sizes, and a question in light letters */
+.is-game .nt.nt.nt .ng-name { font-size: 21px; } @media (max-width: 385px) { .is-game .nt.nt.nt .ng-name { font-size: 17px; } } @media (min-width: 600px) { .is-game .nt.nt.nt .ng-name { font-size: 28px; } } .is-game .nt.nt.nt .nt-win .np-say { font-weight: 500; font-size: 15px; line-height: 22px; }
+/* 建筑: the arrow of a row clear of the % before it; the five looks always five in a row */
+.is-game .nt.nt.nt.nt.nt.nt .nb-rows .nt-raise { grid-template-columns: minmax(0, 1fr) 40px 46px 38px; } .is-game .nt.nt.nt.nt.nt .nb-rows .nt-raise > :nth-child(3) { justify-self: end; } @media (max-width: 385px) { .is-game .nt.nt.nt.nt.nt.nt .nb-rows .nt-raise { grid-template-columns: minmax(0, 1fr) 34px 40px 36px; } }
+.is-game .nt.nt.nt.nb .nb-looks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* 员工: two rows of people on a small phone */
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.ns-staff .ns-scene { height: 100px; } .is-game .nt.nt.nt.ns-staff .ns-scene .ns-stand { zoom: .72; } }
+/* 登录送礼: the number in the corner of the picture, the name has its line */
+.is-game .nt.nt.nt .nm-pic { position: relative; } .is-game .nt.nt.nt .nm-pic > em { position: absolute; left: 62%; bottom: -5px; width: auto; height: auto; font: 900 17px/20px var(--n-big); font-style: normal; color: var(--n-ink); text-shadow: var(--lit); white-space: nowrap; } .is-game .nt.nt.nt.nt .nm-one:not(.is-last) .nm-pic > em { width: auto; height: auto; }
+.is-game .nt.nt.nt.nt.nt .nm-say h2 { font: 900 21px/27px var(--n-big); } .is-game .nt.nt.nt.nt.nt .nm-say { right: 14px; width: 49%; gap: 4px; } .is-game .nt.nt.nt.nt .nm-say p { font-size: 13px; line-height: 17px; font-weight: 700; }
+:lang(th) .is-game .nt.nt.nt.nt.nt .nm-what b { font-size: 12px; letter-spacing: -.2px; overflow: visible; }
+/* 美食中心 in Thai: names of two lines whole, two rows of dishes on a small phone */
+:lang(th) .is-game .nt.nt.nt.nt.nt .nc-all button > span { display: block; font-size: 10.5px; line-height: 12px; min-height: 24px; max-width: none; overflow: visible; -webkit-line-clamp: none; overflow-wrap: normal; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-slot { padding-bottom: 7px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-slot .tk-icon { height: 48px; }
+@media (max-height: 690px) { :lang(th) .is-game .nt.nt.nt.nt.nt.nt .nc-win .nc-all { --usual: 66; --least: 62; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-all button > i, :lang(th) .is-game .nt.nt.nt.nt.nt .nc-all .tk-icon { height: 36px; } }
+/* 积分商店: every picture in the middle of its card, what is left small at its lower right */
+.is-game .nt.nt.nt.nt.nt.nt .nf-goods li { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'n' 'i' 'b'; } .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > i, .is-game .nt.nt.nt.nt.nt.nt .nf-goods li:not(:has(> small:not(:empty))) > i { grid-column: 1; max-height: 40px; } .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > small, :lang(th) .is-game .nt.nt.nt.nt.nt.nt.nt .nf-goods li > small { position: absolute; right: 8px; bottom: 38px; margin: 0; font-size: 13px; line-height: 15px; white-space: nowrap; }
+.is-game .nt.nt.nt .nf-goods .nt-face.is-secret { --w: 38px !important; width: 38px; height: 38px; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt.nt .nf-goods li > small, :lang(th) .is-game .nt.nt.nt.nt.nt.nt.nt .nf-goods li > small { bottom: 32px; } .is-game .nt.nt.nt.nt .nf-banner.is-score .nf-how { display: none; } .is-game .nt.nt.nt .nf-goods .nt-face.is-secret { --w: 32px !important; width: 32px; height: 32px; } }
+:lang(th) .is-game .nt.nt.nt.nt.nt .is-last .nm-what b { font-size: 21px; }
+/* light behind what is won: soft edges everywhere */
+.is-game :is(.nd-rays, .nm-rays, .ns-god__rays, .nd-shine, .nf-rays, .nb-one__rays, .ns-born__rays, .tk-great__rays, .tk-levelup__rays, .gd-card__art), .is-game .nv-card > header::before { --rays: repeating-conic-gradient(var(--ray) 0deg, var(--ray) 7deg, transparent 10.5deg, transparent 16.5deg, var(--ray) 20deg); }
+.is-game .nd-rays, .is-game .nm-rays, .is-game .ns-god__rays { --ray: rgba(255, 255, 255, .5); background: var(--rays); } .is-game .nd-shine { --ray: rgba(255, 200, 60, .42); background: var(--rays); } .is-game .nf-rays { --ray: rgba(255, 255, 255, .17); background: var(--rays); } .is-game .is-shine .ns-god__rays { --ray: rgba(255, 214, 96, .8); background: var(--rays); }
+.is-game .nt.nt .nv-card > header::before { --ray: rgba(255, 220, 130, .16); background: var(--rays); } .is-game .nt.nt.nt .nb-one > .nb-one__rays { --ray: rgba(255, 206, 80, .5); background: var(--rays); } .is-game .ns-born > .ns-born__rays { --ray: var(--gs); background: var(--rays); } .is-game .tk-great__rays { --ray: rgba(255, 208, 64, .9); background: var(--rays); } .is-game .tk-levelup__rays { --ray: rgba(255, 214, 92, .34); background: var(--rays); }
+.is-game .gd-card__art { --ray: rgba(255, 255, 255, .2); background: var(--rays); } .is-game .gd-card.is-r4 .gd-card__art { --ray: rgba(255, 214, 90, .5); background: var(--rays); }
+/* the nine parts of a frame meet on whole points: no thin lines between them */
+@supports (width: round(1.5px, 1px)) { .is-game .nt, .is-game .nt :where(*), .is-game .tk-hud, .is-game .tk-hud :where(*), .is-game .tk-coach :where(*) { --w4: round(calc(22px * var(--k, 1)), 1px) round(calc(22px * var(--k, 1)), 1px) round(calc(25px * var(--k, 1)), 1px); --o4: round(calc(9px * var(--k, 1)), 1px) round(calc(8px * var(--k, 1)), 1px) round(calc(6px * var(--k, 1)), 1px); } }
+/* 镬气 in the kitchen: the same clay flame as the skill */
+.is-game .tk-heat__flame.tk-heat__flame.is-clay { padding: 0; border-radius: 0; background: none; box-shadow: none; position: relative; display: block; width: 36px; height: 38px; flex: none; } .tk-heat__flame.is-clay > i { position: absolute; inset: 0; filter: brightness(.45) saturate(.35); } .tk-heat__flame.is-clay > i.is-lit { filter: none; } .tk-heat__flame.is-clay > i > * { width: 100% !important; height: 100% !important; object-fit: contain; }
+/* 阿嬷: a tap on her face; a gold rim while she comes along */
+.is-game .nt.nt.nt.nt .nl-ama { width: 40px; height: 40px; } .is-game .nt.nt.nt.nt .nl-ama > i { width: 38px; height: 38px; border-radius: 50%; } .is-game .nt.nt.nt.nt .nl-ama.is-on > i { box-shadow: 0 0 0 2.5px #FFC21A, 0 0 7px 2px rgba(255, 190, 40, .55); background: #FFF6DC; }
+/* 头家 stands on his stand, inside the frame, on every height of screen: both hang on the lower edge */
+.is-game .nt.nt.nt.nt.nt:not(.nr-card) .np-person { --man: 136px; --low: 13px; } .is-game .nt.nt.nt.nt.nt.is-snug:not(.nr-card) .np-person { --man: 90px; --low: 9px; }
+.is-game .nt.nt.nt.nt.nt.nt.nt:not(.nr-card) .np-figure { top: auto; bottom: calc(var(--low) + var(--man) * .15); left: 20px; width: var(--man); } .is-game .nt.nt.nt.nt.nt.nt.nt:not(.nr-card) .np-podium { top: auto; bottom: var(--low); left: calc(20px + var(--man) * .1); width: calc(var(--man) * .84); line-height: 0; } .is-game .nt.nt.nt.nt.nt.nt.nt:not(.nr-card) .np-podium img { width: 100% !important; height: auto !important; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt.is-snug:not(.nr-card) .np-person { --man: 72px; --low: 8px; } }
+/* a window that names somebody: the name on its sign */
+.is-game .nt.nt.nt .nt-win:has(.ns-born) > header h2 { display: flex; align-items: center; gap: 6px; } .is-game .nt.nt.nt .ns-born { padding-top: 14px; }
+.is-game .nt.nt.nt.nt.gd .is-pic .gd-card > p.is-num:not(.is-tall) strong { font-size: 21px; line-height: 26px; }
+.is-game ::selection { background: #FFD877; color: #3B3029; }
+.is-game .nt.nt.nt .nt-win:has(.nz-code) .nz-code { padding-bottom: 12px; }
+/* 主页: the shop is what one looks at. The street behind it steps back, 头家 stands beside the plot with his shadow, names under their pictures */
+.is-game .nt-home .nh-street { opacity: .6; filter: blur(1.1px) saturate(.88); }
+.is-game .nt-home .nh-shop__hero { height: min(36%, 132px); right: 0; bottom: 1px; background: radial-gradient(50% 50%, rgba(66, 44, 20, .5) 35%, transparent) 50% 100% / 62% 11% no-repeat; }
+.is-game .nt-home .nh-side { gap: 5px; } .is-game .nt-home .nh-side .nh-side__one > i:first-child { width: 46px; height: 46px; } .is-game .nt-home .nh-side .nh-side__one > span { margin-top: -3px; }
+.is-game .nt-home .nh-beside .nh-side__one { background: radial-gradient(50% 50%, rgba(80, 52, 20, .36) 30%, transparent) 50% 46px / 74% 13px no-repeat; } .is-game .nt-home .nh-beside .nh-side__one > i:first-child { width: 54px; height: 54px; } .is-game .nt-home .nh-beside .nh-side__one > span { margin-top: -2px; }
+.is-game .nt-home .nh-might b { color: #FFE9B0; text-shadow: var(--rim); }
+.is-game .nt.nt.nt.nt .nh-road u { display: flex; align-items: center; } .is-game .nt.nt.nt.nt .nh-road u.is-done::before { flex: 1; height: 7px; margin: 0 1px; translate: 0 -.5px; }
+.is-game .nt.nt.nt.nt .nt-nav button[data-place='home'] > i:first-child { margin-top: -17px; margin-bottom: 4px; } .is-game .nt.nt.nt.nt .nt-nav button[data-place='home']::before { top: -15px; } .is-game .nt.nt.nt.nt .nt-nav button[data-place='home'] > span { translate: 0 3px; } :lang(th) .is-game .nt.nt.nt.nt .nt-nav button[data-place='home'] > span { translate: 0 4px; }
+@media (max-height: 690px) { .is-game .nt-home .nh-side { gap: 2px; } .is-game .nt-home .nh-side .nh-side__one > i:first-child { width: 42px; height: 42px; } .is-game .nt-home .nh-beside .nh-side__one { background-position: 50% 41px; } .is-game .nt-home .nh-beside .nh-side__one > i:first-child { width: 48px; height: 48px; } }
+/* 谁升级？: ten in two rows of five, five in a row to choose from */
+.is-game .nt.nt.nt.nt.nt .ns-ten { display: grid; grid-template-columns: repeat(5, max-content); justify-content: space-between; gap: 7px 0; padding: 0 12px; } .is-game .nt.nt.nt.nt.nt .ns-ten .nt-face { --w: 38px !important; } .is-game .nt.nt.nt.nt .nt-win .ns-cells { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* 我的员工: the head stands on the line with the name, nothing lies over a chin */
+.is-game .nt.nt.nt.nt .ns-people .ns-cell .nt-face > i::after { inset: auto 3px 3px; height: 20px; background: #FFFCF2; box-shadow: 0 -1px 0 rgba(120, 80, 30, .16); } .is-game .nt.nt.nt.nt .ns-people .ns-cell .nt-face > i > * { top: 4px; height: calc(100% - 25px) !important; width: 100% !important; object-fit: contain; object-position: 50% 100%; }
+/* 抽卡 「！」: the letter of a card is part of it */
+.is-game .nt.nt.nt.nt .nd-chance i { overflow: visible; }
+/* 菜谱, one dish: the light behind a white dish is warm too; the key stands over the column */
+.is-game .nt.nt.nt .nk-uone.nt-g0 .ns-god__stage, .is-game .nt.nt.nt.nk-uone.nt-g0 .ns-god__stage { background: radial-gradient(75% 85% at 50% 55%, #FFFDF6, #F8E9C8 60%, #F5E3BE); } .is-game .nt.nt .nk-uone.nt-g0 .ns-god__rays { --ray: rgba(255, 255, 255, .75); }
+.is-game .nt.nt.nt.nt .nk-uhow { right: max(14px, calc(var(--app-w, 100vw) / 2 - 230px + 14px)); top: 14px; }
+.is-game .nt.nt.nt.nt .nk-usteps { gap: 12px; padding: 0 18px; } .is-game .nt.nt.nt.nt .nk-usteps > span { gap: 0; } .is-game .nt.nt.nt.nt .nk-usteps .nt-g0 u { min-width: 9px; background: #F2A32B; }
+.is-game .nt.nt.nt .nk-flow.is-asks > li { justify-content: flex-start; }
+/* three keys beside the way out: the white ones share, the red one is the widest */
+.is-game .nt.nt.nt.nt.nt:not(.nt-home) .nt-dim > .nt-foot:has(> :nth-child(3)):has(> :is(.nt-main, .is-red, .is-gold)) > .nt-btn.is-big { flex: 1 1 0; min-width: 0; padding-inline: 4px; } .is-game .nt.nt.nt.nt.nt:not(.nt-home) .nt-dim > .nt-foot:has(> :nth-child(3)) > .nt-main { flex: 1.25 1 0; min-width: 0; }
+/* 日常: every place as high as the next */
+.is-game .nt.nt.nt .mo-posters > .mo-poster { flex: 1 1 0; height: auto; min-height: 128px; max-height: 196px; }
+/* 开张！ and what went up: as wide as every window */
+.is-game .nt.nt .nt-raised { width: min(430px, calc(100% - 32px)); margin-left: 0; translate: -50% 0; } .is-game .nt.nt .nt-raised.is-gone { translate: -50% -26px; }
+/* the three on the steps: the third has its number as far from the edge as the others */
+.is-game .nt.nt.nt.nt .mo-step.is-3 > div { padding-bottom: 7px; }
+.is-game .nt.nt.nt.nt .nw-road .nt-tag.is-star > :is(.tk-glyph, svg), .is-game .nt.nt.nt.nt.nw-road .nt-tag.is-star > :is(.tk-glyph, svg) { width: 21px; height: 21px; font-size: 0; background: var(--k-i-star) 50% / contain no-repeat; } .is-game .nt.nt.nt.nt.nw-road .nt-tag.is-star > * > * { display: none; }
+.is-game .nt.nt.nt .np-say { text-align: center; }
+/* 大关地图: all fifteen on the page */
+.is-game .nt.nt.nt.nt .nj-map { height: min(calc(34 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); } .is-game .nt.nt.nt.nt .is-far .nj-tile { height: 72px; padding-bottom: 5px; } .is-game .nt.nt.nt.nt .is-far .nj-tile .nj-pic { height: 41px; } .is-game .nt.nt.nt.nt .is-far .nj-emblem.is-real { --s: 47px; }
+@media (max-width: 385px) { .is-game .nt.nt.nt .mo-band__pic { width: 58px; height: 58px; right: 104px; bottom: 10px; } .is-game .nt.nt.nt.nt .nb-rows > li > .nt-btn { width: 86px; } .is-game .nt.nt.nt.nt .gd-places b { letter-spacing: -.6px; text-overflow: clip; overflow: visible; } }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .no-news .no-tile { height: 90px; padding: 4px 3px 5px; } .is-game .nt.nt.nt.nt .no-news .no-tiles { gap: 6px; } .is-game .nt-home .nh-shop__hero { height: min(33%, 132px); } }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt .nj-map { height: min(calc(29 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); } .is-game .nt.nt.nt.nt .is-far .nj-tile { height: 68px; } }
+/* led here by 去做 or 去用: only the way back stands in the row of the five places */
+.is-game .nt.nt.nt.nt .nt-nav.is-led { position: relative; } .is-game .nt.nt.nt.nt .nt-nav.is-led > .nt-back { position: absolute; flex: none; left: max(14px, calc(var(--app-w, 100vw) / 2 - 230px + 14px)); bottom: calc(var(--tk-safe-b) + 3px); top: auto; margin: 0; }
+/* 战斗力 +N: below the tabs of a page, over none of their words */
+.is-game .tk-might { top: calc(var(--tk-safe-t) + 116px); }
+/* a word that is called out: what stands in the line of the title makes way for it */
+.is-game:has(.tk-toasts.is-top > *, .tk-might:not([hidden])) .nt .nt-top > :is(.nt-pill, .nt-info, .nt-tag).is-hushed { opacity: 0; }
+.is-game .nt.nt.nt.nt .mo-list.is-goes-on { margin-bottom: 26px; }
+.is-game .nt.nt.nt.nt .nm-one u, .is-game .nt.nt.nt.nt .nm-one .nm-much { max-width: 100%; }
+@media (max-width: 385px) { .is-game .nt.nt.nt.nt.nd-draw > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1, .is-game .nt.nt.nt.nt:has(.nd-rows) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { left: 54%; } .is-game .nt.nt .nf-banner:has(> .mo-band__keys) .nf-beside { display: none; } }
+@media (max-height: 690px) { .is-game .nt.nt.nt:not(:has(.nt-in > .nt-foot .nt-main)) .np-web:not(.is-guard) .nt-radar { --r: 78px; } }
+/* cooking: the red packet beside the ear, the key of a pan at the back on its own belly (the gauge of the one in front stays free), a front edge to the counter */
+.is-flat .is-game .tks-packet { scale: 1; } .is-flat .is-game .tks-packet__in { scale: .8; }
+.is-flat .is-game .tk-ring__inner.is-behind .tk-ring__prompt { top: calc(33px + 17px * var(--wok, 1)); }
+.fk.is-look .fk-counter::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(rgba(255, 250, 238, .95), rgba(255, 250, 238, .25)); box-shadow: 0 3px 6px rgba(40, 20, 30, .28); }
+.is-game .nt.nt.no-help .tk-heat__flame.tk-heat__flame.is-clay { width: 58px; height: 60px; }
+/* the bill: coins dropping into the sum */
+.is-game .nt.nt.nt.nt .nx-coin { position: relative; } .nx-coin.is-raining > u { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; animation: nx-rain .52s cubic-bezier(.5, 0, .9, .6) var(--late) both; } .is-game .nt.nt.nt.nt .nx-coin.is-raining > u, .is-game .nt.nt.nt.nt .nx-coin.is-raining > u > * { width: 24px; height: 24px; }
+.nx-coin.is-raining > :first-child { animation: nx-thump .16s ease-in-out .3s 5 alternate both; } @keyframes nx-rain { 0% { opacity: 0; translate: var(--at) -150px; } 20% { opacity: 1; } 92% { opacity: 1; } 100% { opacity: 0; translate: 11px 8px; } } @keyframes nx-thump { to { scale: 1.12; } }
+.is-less .nx-coin.is-raining > u { display: none; } @media (prefers-reduced-motion: reduce) { .nx-coin.is-raining > u { display: none; } .nx-coin.is-raining > :first-child { animation: none; } }
+/* the map: a name of two parts breaks between them */
+.is-game .nt.nt .nj-name > b > u { display: inline-block; text-decoration: none; white-space: nowrap; } .is-game .nt.nt.nt.nt .is-far .nj-tile { height: auto; min-height: 76px; }
+:lang(th) .is-game .nt.nt.nt .is-far .nj-name > b { display: grid; justify-items: center; font-size: 10.5px; line-height: 12.5px; text-align: center; } :lang(th) .is-game .nt.nt.nt .nj-tiles:not(.is-far) .nj-name > b { font-size: 13px; white-space: nowrap; letter-spacing: -.2px; } :lang(th) .is-game .nt.nt.nt .nj-tiles:not(.is-far) .nj-name > em { font-size: 13px; } :lang(th) .is-game .nt.nt.nt.nt .nj-tiles:not(.is-far) .nj-name { gap: 2px; align-items: center; }
+:lang(th) .is-game .nt.nt.nt.nt .nj-map { height: min(calc(31 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); }
+@media (max-height: 690px) { :lang(th) .is-game .nt.nt.nt.nt .nj-map { height: min(calc(26 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); } }
+/* a larger screen (tablet, computer): the pages and the fight grow with it, so that they are filled as on a phone (main.js layout) */
+.is-lit.is-game .nt { zoom: var(--z, 1); --app-w: var(--page-w, 100vw); }
+/* ---- the second look by other eyes ---- */
+/* one of the staff who has much to say, on a small phone: his face beside the figure */
+@media (max-height: 690px) { .is-game .nt.nt.nt .ns-one:has(+ .ns-able > .nt-radar) { float: left; width: 104px; flex-direction: column; align-items: flex-start; gap: 5px; padding: 6px 0 0 2px; } .is-game .nt.nt.nt .ns-one + .ns-able:has(> .nt-radar) { display: block; } .is-game .nt.nt.nt .ns-one + .ns-able > .nt-radar { --r: 44px; width: auto; margin-left: 108px; } .is-game .nt.nt.nt .ns-one + .ns-able:has(> .nt-radar) > .ns-cans { clear: both; padding-top: 8px; } }
+/* the key of the row with the steps as wide as the others */
+.is-game .nt.nt.nt .nb-rows .nb-fit__top > .nt-btn { width: 106px; min-width: 0; padding-inline: 6px; } @media (max-width: 385px) { .is-game .nt.nt.nt.nt .nb-rows .nb-fit__top > .nt-btn { width: 86px; } }
+/* chosen: raised, its rim bright, a little larger. Larger by its frame, not by its scale: the parts of a frame that is scaled part from each other */
+.is-game .nt.nt.nt.nt.nt :is(.nf-rounds .is-on > i, .gd-shelf .is-on, .gd-places > .is-on, .gd-pickskill .is-on, .nk-cell.is-on > .nt-pic, .nu-dishes button.is-on, .tk-layouts__one.is-on, .nl-tile.is-on, .np-look.is-on, .ng-four button.is-on, .nc-all button.is-on, .nr-pictures button.is-on, .ns-cells .nt-face.is-picked, .nq-place.is-on, .nq-versions .is-on, .nb-looks .is-on, .gd-steps .is-on) { scale: 1; --o4: calc(round(9px * var(--k, 1), 1px) + 3px) calc(round(8px * var(--k, 1), 1px) + 3px) calc(round(6px * var(--k, 1), 1px) + 3px); }
+/* the lines between the three goals end above the lip of their card */
+.is-game .nt.nt.nt .nl-goals > div { position: relative; border-left: 0; } .is-game .nt.nt.nt .nl-goals > div + div::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 13px; width: 1px; background: #E3D7C1; }
+/* two lines on a key of a small phone */
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt.nt.nt:not(.nt-home) .nt-foot > :is(.nt-main, .nt-btn.is-big):has(> :is(.nt-cost, .mo-pays)) > :first-child { font-size: 17px; line-height: 20px; } .is-game .nt.nt.nt.nt.nt.nt.nt:not(.nt-home) .nt-foot > :is(.nt-main, .nt-btn.is-big) > :is(.nt-cost, .mo-pays) { height: 16px; font-size: 15px; line-height: 16px; } }
+/* a word said by a guest: dark and readable */
+.is-game .nt.nt.nt :is(.no-help, .no-news) .tks-helpsay, .is-game .nt.nt.nt.no-help .tks-helpsay { color: var(--n-ink); -webkit-text-stroke: 4px #FFFCF2; }
+/* one's own place in a ranking: its columns are those of the rows above */
+.is-game .nt.nt.nt.nt .mo-own { padding-left: 4px; margin-inline: 8px; } .is-game .nt.nt.nt.nt .mo-chest > .tk-icon { top: -4px; width: 46px; height: 46px; } .is-game .nt.nt.nt.nt .mo-chest { height: 58px; padding-bottom: 3px; }
+/* the last row of a list on a card has as much room below as the others */
+.is-game .nt.nt.nt.nt .nt-win .nt-rows { padding-bottom: 6px; }
+/* 活动: the prizes of the round in the same columns as those of its steps */
+.is-game .nt.nt.nt.nt .nf-goals .nf-whole { padding-right: 9px; } .is-game .nt.nt.nt.nt .nf-whole .nf-gifts { gap: 5px; }
+/* a word above a key: both off the edge of the card */
+.is-game .nt.nt.nt.nt .mo-offers :is(.mo-clock, .mo-left), .is-game .nt.nt.nt.nt .mo-buy { padding-top: 5px; }
+/* a dish at level one is written as dark as at any other */
+.is-game .nt.nt.nt.nt .gd-lv, .is-game .nt.nt.nt.nt .nk-ulv { color: var(--n-ink); }
+/* 我的员工: heads on the page, no card behind them whose sides would stop in mid-air */
+.is-game .nt.nt.nt.nt.nt .ns-people { border-image: none; background: none; box-shadow: none; }
+/* small phones: words inside their tiles, pictures off the words */
+@media (max-height: 690px) {
+  .is-game .nt.nt.nt.nt .no-news .no-pic { zoom: .84; }
+  .is-game .nt.nt.nt.nt .nj-map { height: min(calc(30 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); }
+  .is-game .nt.nt.nt.nb .nb-looks .is-shut small .tk-glyph { top: 13%; width: 26px; height: 26px; }
+  .is-game .nt.gd.nt.nt .gd-sides { bottom: 15px; }
+}
+@media (max-width: 385px) {
+  .is-game .nt.nt.nt.nt.gd .gd-places { gap: 4px; padding-inline: 0; } .is-game .nt.nt.nt.nt.nt.gd .gd-places b { letter-spacing: -.8px; }
+  .is-game .nt.gd.nt.nt.nt .gd-pickskill b { font-size: 13px; }
+  .is-game .nt.nt.nt .mo-offer h3, .is-game .nt.nt.nt .mo-offer__what { right: 12px; width: 172px; }
+  .is-game .nt.nt.nt .nd-poster__art i { left: calc(50% + 24px); width: max(calc(100cqw + 48px), 257.2cqh); }
+  .is-game .nt.nt.nt.nt .nm-one:not(.is-last) .nm-pic > em { font-size: 15px; left: 54%; }
+  .is-game .nt.nt.nt .mo-band.is-food .nt-bar { max-width: 176px; }
+}
+/* the ticket on a key: what one has and what it takes are one number */
+.is-game .nt.nt.nt .nd-ticket em { margin-right: -3px; }
+/* two keys for sweeping, one width */
+.is-game .nt.nt.nt.nt .nl-win .nv-sweeps > .nt-btn { flex: 0 1 136px; min-width: 0; justify-content: center; }
+/* what a guest may ask: the names on one line, with a price or without */
+.is-game .nt.nt.nt.nt .nk-flow.is-asks > li { align-content: start; }
+/* the red dot of one of the team on the corner of the tile */
+.is-game .nt.nt.nt.nt .gd-team .nt-dot { right: 4px; top: -4px; }
+/* 装饰: the ground under the shop is that of every page */
+.is-game .nt.nt.nt.nt .nq-panel { isolation: isolate; background: none; box-shadow: none; clip-path: none; } .is-game .nt.nt.nt.nt .nq-panel::after { content: ''; position: absolute; z-index: -1; left: calc(50% - var(--app-w, 100vw) / 2); width: var(--app-w, 100vw); top: 0; height: calc(100 * var(--vh, 1vh)); background: var(--k-wall) 50% 0 / 96px auto; }
+
+/* ---- Thai: longer words, two lines, letters above and below the line ---- */
+:lang(th) .is-game .nt.nt.nt.nt.nt.gd .gd-places b { font-size: 11px; line-height: 13px; min-height: 26px; letter-spacing: -.2px; white-space: normal; overflow: visible; text-overflow: clip; text-align: center; display: grid; place-items: center; }
+:lang(th) .is-game .nt.nt.nt.nt .nl-stage__name { font-size: 21px; line-height: 27px; }
+:lang(th) .is-game .nt.nt.nt.nt .nl-tile > span { font-size: 13px; letter-spacing: -.2px; }
+:lang(th) .is-game .nt.nt.nt.nt .mo-own > div > b { font-size: 15px; line-height: 19px; white-space: nowrap; }
+:lang(th) .is-game .nt.nt.nt.nt .mo-task__text > b { font-size: 15px; }
+:lang(th) .is-game .nt.nt.nt .nk-utile b { font-size: 13px; line-height: 15px; min-height: 30px; white-space: normal; text-align: center; display: grid; place-items: center; }
+:lang(th) .is-game .nt.nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1.nt-word { left: 50%; }
+:lang(th) .is-game .nt.nt.nt.nt.nt .nd-poster h2 { font-size: 17px; line-height: 24px; }
+:lang(th) .is-game .nt.nt.nt.nt.nt:not(.nr-card) .np-name h2 { margin-top: -4px; line-height: 30px; }
+:lang(th) .is-game .nt.nt.nt .is-web > .ng-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } :lang(th) .is-game .nt.nt.nt.nt.nt .ng-four b { font-size: 11px; line-height: 14px; white-space: normal; letter-spacing: -.2px; }
+:lang(th) .is-game .nt.nt.nt.nt.nt li > .nv-quick ~ .nt-btn, :lang(th) .is-game .nt.nt.nt .ne-guests li > .nt-btn:last-child { min-width: 52px; }
+:lang(th) .is-game .nt.nt.nt.nz-settings .nt-rows > * > b, :lang(th) .is-game .nt.nt.nt .nz-settings .nt-rows > * > b { font-size: 15px; line-height: 20px; }
+:lang(th) .is-game .nt.nt.nt.nt .mo-feet b { letter-spacing: -.3px; }
+:lang(th) .is-game .nt.nt.nt.nt .is-far .nj-tile { min-height: 80px; padding-bottom: 9px; } :lang(th) .is-game .nt.nt.nt.nt .is-far .nj-tile .nj-pic { height: 38px; }
+@media (max-height: 690px) {
+  :lang(th) .is-game .nt.nt.nt.nt .nj-map { height: min(calc(25 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); }
+  :lang(th) .is-game .nt.nt.nt.nt .no-news .no-tile { height: 74px; } :lang(th) .is-game .nt.nt.nt.nt .no-news .no-pic { zoom: .66; }
+  :lang(th) .is-game .nt.nt.nt.nt .nk-cells { row-gap: 3px; } :lang(th) .is-game .nt.nt.nt.nt .nk-show { height: 176px; }
+}
+@media (max-width: 385px) {
+  :lang(th) .is-game .nt.nt.nt .nj-tiles:not(.is-far) .nj-name > b { font-size: 11px; letter-spacing: -.3px; }
+  :lang(th) .is-game .nt.nt.nt.nt .nb-rows > li > .nt-btn { font-size: 13px; }
+}
+:lang(th) .is-game .nt.nt.nt.nt .nj-pin > span, :lang(th) .is-game .nt.nt.nt.nt :is(.nj-city, .nj-town > span) { font-size: 11px; line-height: 13px; }
+@media (min-height: 691px) { :lang(th) .is-game .nt.nt.nt.nt .nj-map { height: min(calc(34 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); } }
+@media (max-height: 690px) { :lang(th) .is-game .nt.nt.nt.nt .nj-map { height: min(calc(27 * var(--vh, 1vh)), calc((min(var(--app-w, 100vw), 460px) - 46px) * 304 / 390)); } }
+:lang(th) .is-game .nt.nt.nt.nt.nt.gd .gd-places b { margin-inline: -4px; max-width: none; letter-spacing: -.5px; }
+:lang(th) .is-game .nt.nt.nt.nt.nt.nt .nf-goods li:has(> small:not(:empty)) > i { translate: -16px 0; }
+@media (max-width: 385px) { :lang(th) .is-game .nt.nt.nt.gd .gd-seen :is(h2, h3, b:first-child) { white-space: nowrap; letter-spacing: -.4px; } }
+.is-game .nt.nt.nt .mo-thing > b { white-space: nowrap; }
+@media (max-height: 690px) { .is-game .nt.nt.nt.nt.nt .no-news .no-tile { padding-bottom: 9px; } }
+/* the road: the 头家 stands behind the number of his stop, not on it */
+.is-game .nt.nt.nt .nw-street > .nw-you { margin-bottom: 18px; }
+@media (max-width: 385px) { :lang(th) .is-game .nt.nt.nt.nt.nt.nt.gd .gd-places b { font-size: 10px; line-height: 12px; } }
+/* 平台收费: what a fee is now and what it becomes stay inside their card */
+.is-game .nt.nt.nt .gd-toll > div { grid-template-columns: minmax(0, 1fr); padding-inline: 11px; } .is-game .nt.nt.nt .gd-toll p { gap: 5px; white-space: nowrap; }
+@media (max-width: 385px) {
+  .is-game .nt.nt.nt .gd-toll :is(p, p strong) { font-size: 17px; } .is-game .nt.nt.nt .gd-toll p { gap: 3px; } .is-game .nt.nt.nt .gd-toll p i:not(.nt-then) { width: 20px; height: 20px; }
+  .is-game .nt.nt.nt .mo-posters .mo-poster .nl-who { right: 100px; }
+}
+:lang(th) .is-game .nt.nt.gd .gd-scene__facts > span { font-size: 13px; } :lang(th) .is-game .nt.nt.gd .gd-scene__facts { gap: 0 8px; }
+.is-lit.is-game .nt.gd .gd-run { max-width: none; } .is-lit.is-game .nt.nt.gd .gd-run > .gd-speed { left: 12px; } .is-lit.is-game .nt.nt.gd .gd-run > .nt-back.is-pause { left: 12px !important; }
+
+/* ---- after the second play test ---- */
+/* many things in one gift: they are drawn along above the key, which always stands free */
+.is-game .nt.nt.nt.nt.nt .nt-gotwin:has(li:nth-child(17)) > .nt-in-win { max-height: calc(100 * var(--vh, 1vh) - var(--tk-safe-t) - var(--tk-safe-b) - var(--fh) - var(--fb) - 106px); overflow: hidden auto; margin: 0 -10px; padding: 4px 10px 8px; scrollbar-width: none; }
+.is-game .nt.nt.nt.nt.nt .nt-gotwin:has(li:nth-child(17)) > header { margin-bottom: 14px; }
+.is-game .nt.nt.nt.nt .nt-gotwin .nt-things:has(> li:nth-child(17)) b { font-size: 15px; line-height: 18px; }
+.is-game .nt.nt.nt.nt.nt .nt-gotwin:has(li:nth-child(17)) .nt-raised__rays { display: none; }
+/* a bill with much on it: everything a size smaller, so that 头家 stands whole above it; --hero is what the room above allows (ui.js) */
+.is-game .nt.nt.nt.nt .nx-win.has-sign.has-sign > .nx-hero { width: calc(176px * var(--hero, 1)); height: calc(138px * var(--hero, 1)); }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full > .nx-paper.nx-paper.nx-paper { padding: 78px 12px 14px; gap: 8px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.has-sign > .nx-paper.nx-paper.nx-paper:not(:has(.nx-stars)) { padding-top: 34px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full > .nx-paper.nx-paper.nx-paper:not(:has(.nx-stars)) { padding-top: 24px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-stars.nx-stars { top: 14px; height: 60px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-star.nx-star { width: 46px; height: 46px; margin-bottom: 0; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-star.nx-star:nth-child(2) { width: 60px; height: 60px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-got > li { padding: 4px 2px 6px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-got :is(li > i, li > i > *) { width: 38px; height: 38px; }
+.is-game .nt.nt.nt.nt .nx-win.has-sign.is-full.is-full .nx-facts > div { padding: 3px 0 5px; }
+.is-game .nx-win.is-over > .nx-paper > :is(.nx-facts) { order: 5; }
+.is-game .nx-win.is-over > .nx-paper > .nx-xp { order: 4; }
+.is-game .nx-win.is-over > .nx-paper > .nx-got { order: 3; }
+.is-game .nx-win.is-over > .nx-paper > .nx-notes { order: 6; }
+.is-game .nx-win.is-over > .nx-paper > .nx-tip { order: 7; }
+.is-game .nt.nt.nt .nx-hold.nx-hold.nx-hold:has(> .is-full) { padding-top: calc(var(--tk-safe-t) + 26px + var(--above, 84px)); }
+/* a name under a thing may take two lines */
+.is-game .nt.nt.nt.nt .nx-got small { white-space: normal; text-align: center; text-wrap: balance; padding: 0 3px; line-height: 15px; }
+:lang(th) .is-game .nt.nt.nt.nt .nx-got small { font-size: 12px; line-height: 14px; }
+/* what is called out over a page stands in the line of its title, which makes way for it: never over what the page shows */
+.is-game.is-game.is-game :is(.tk-might, .tk-xpchips) { top: calc(var(--tk-safe-t) + 6px); }

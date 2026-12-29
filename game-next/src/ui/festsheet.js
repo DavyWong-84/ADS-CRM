@@ -1,12 +1,12 @@
 // 活动 (game/fests.js): the three events that take turns, and the shop for 福袋积分, on one page. On top which of the
 // four; below it the event itself: what brings points, how far one has come, its five rounds with their big prizes, and
 // the five stages of the round that is looked at. One button takes all that waits.
-import { h, glyph, shake } from './dom.js';
+import { h, glyph, shake, seenAs } from './dom.js';
 import { page, top, win, btn, main, pic, face, progress, seg, tickMark } from './neat.js';
-import { clay, everySecond, personPicture, facePicture, me, big } from './lifeparts.js';
+import { clay, everySecond, personPicture, facePicture, me, big, farText, lacks } from './lifeparts.js';
 import { stockIcon, staffIcon, chestIcon } from './lifeicons.js';
 import { moreIcon } from './skillicons.js';
-import { board, clock as moreClock, done as moreDone, feet as moreFeet, key, medal as moreMedal, ownRow, podium, row as moreRow, thing, things as moreThings } from './moreparts.js';
+import { bare, board, clock as moreClock, done as moreDone, feet as moreFeet, key, medal as moreMedal, ownRow, podium, row as moreRow, thing, things as moreThings } from './moreparts.js';
 import { buildingPicture } from './townplan.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
@@ -47,7 +47,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   const tileOf = (gift) => (gift.kind === 'secret' ? [face({ grade: PICKS.S, face: 12 + HIDDEN_SHOWN }, { size: 52, cls: 'is-secret' }), '', t('隐藏员工 随机')] : gift.kind === 'pick' ? [tagged(staffIcon({ grade: gift.grade, face: 4 }), gift.grade), '', t`自选 ${GRADES[gift.grade].letter} 级员工`] : gift.kind === 'lot' ? [tagged(clay('hat'), gift.grade), '', t`随机 ${GRADES[gift.grade].letter} 级员工`] : giftTile(data, icons, gift));
   // how far one is: in tickets where tickets are what counts, else in points
   const inTickets = (at) => LOOK_SHOWN && !!FESTS[at].ticket, far = (at, points) => (LOOK_SHOWN ? asTickets(at, points) : points);
-  const things = (gifts) => gifts.map((gift) => { const [icon, much, name] = tileOf(gift); return h('span', { class: 'nf-thing', role: 'img', 'aria-label': `${name} ${much}` }, h('i', null, icon), much !== '' && h('b', null, much.replace(/^[×+]/, ''))); });
+  const things = (gifts) => gifts.map((gift) => { const [icon, much, name] = tileOf(gift); return h('span', { class: 'nf-thing', role: 'img', 'aria-label': `${name} ${much}` }, h('i', null, icon), much !== '' && h('b', null, LOOK_SHOWN ? bare(much) : much.replace(/^[×+]/, ''))); });
   const inside = (reward) => giftsIn(getSave(), data, reward);
   // ... and behind the 福袋 the 积分 that are sure to be in them
   const whole = (at, r) => {
@@ -76,12 +76,12 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   }
   /** The pictures of a goal are its key: they fly off into the bag. */
   function takeGoal(only, tapped) {
-    const flying = [...tapped.querySelectorAll('.nf-thing')].map((one) => [one, one.getBoundingClientRect()]), area = el.getBoundingClientRect(), res = on.festTake(only);
+    const flying = [...tapped.querySelectorAll('.nf-thing')].map((one) => [one, one.getBoundingClientRect()]), area = el.getBoundingClientRect(), k = seenAs(el), res = on.festTake(only);
     if (!res.ok) { sfx('error'); if (res.reason === 'full') toast(t('员工住满了，先去合成')); return; }
     if (only.round !== undefined) { sfx('win'); got = res.gifts.length ? res.gifts : null; picking = toPick(); round = null; draw(); cheerFor(el); return; }
     sfx('star');
     draw();
-    flying.forEach(([one, at], i) => { one.classList.add('is-flying'); Object.assign(one.style, { left: `${at.left - area.left}px`, top: `${at.top - area.top}px`, 'animation-delay': `${i * 70}ms` }); one.addEventListener('animationend', () => one.remove()); el.append(one); });
+    flying.forEach(([one, at], i) => { one.classList.add('is-flying'); Object.assign(one.style, { left: `${(at.left - area.left) / k}px`, top: `${(at.top - area.top) / k}px`, 'animation-delay': `${i * 70}ms` }); one.addEventListener('animationend', () => one.remove()); el.append(one); });
   }
   const toPick = () => Object.keys(PICKS).find((letter) => getSave().fest.picks[letter] > 0) ?? null;
   function choose() {
@@ -112,9 +112,9 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   /* ------------------------------------------------------------------ the page */
   const tabs = (state, now) => h('nav', { class: 'nf-tabs' }, [...FESTS.map(({ id, name }, i) => {
     const away = (i - state.at + FESTS.length) % FESTS.length, runs = !away && state.begun, from = shift(getSave().fest.from, (state.n + away) * FEST.days).split('-').map(Number);
-    return [i, id, name, runs ? t('进行中') : t`${from[1]} 月 ${from[2]} 日`, runs, runs && state.waiting > 0];
+    return [i, id, name, runs ? t('进行中') : LOOK_SHOWN ? t`${from[1]} 月 ${from[2]} 日起` : t`${from[1]} 月 ${from[2]} 日`, runs, runs && state.waiting > 0];
   }), [SHOP, SHOP, t('积分商店'), big(getSave().fest.score), false, false]].map(([key, id, name, under, runs, dot]) =>
-    h('button', { class: 'tk-on' + (key === now ? ' is-on' : '') + (runs ? ' is-running' : ''), type: 'button', 'aria-pressed': String(key === now), onclick: () => { if (key === now) return; tab = key; round = null; sfx('tap'); draw(); } }, pic(TAB_ICON[id], null), h('b', null, name), h('small', null, under), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有礼物可以拿') }))));
+    h('button', { class: 'tk-on' + (key === now ? ' is-on' : '') + (runs ? ' is-running' : ''), type: 'button', 'aria-pressed': String(key === now), onclick: () => { if (key === now) return; tab = key; round = null; sfx('tap'); draw(); } }, pic(TAB_ICON[id], null), h('b', null, LOOK_SHOWN && language() === 'th' ? name.replace(/เทศ\u2060?กาล\u2060?/, '') : name), h('small', null, under), dot && h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有礼物可以拿') }))));
 
   const banner = (id, title, under, facts) => h('div', { class: 'nf-banner is-' + id }, h('i', { class: 'nf-rays' }), h('i', { class: 'nf-beside' }, BESIDE[id]()), h('img', { class: 'nf-host', src: personPicture(me.who, FEST.look), alt: '', draggable: 'false' }),
     h('div', { class: 'nf-say' }, h('h2', null, title), under, facts));
@@ -163,8 +163,8 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   const places = (state, at, runs, now) => { const save = getSave(), has = runs && plus.fests.packState(save, on.now()).length > 0; return moreFeet([{ id: 'stages', icon: clay('fest'), name: t('目标'), dot: runs && (state.waiting > 0 || state.owed > 0) }, RANK_SHOWN && { id: runs ? 'rank' : 'prizes', icon: moreIcon('cup'), name: runs ? t('排名') : t('排名奖励') }, has && { id: 'packs', icon: clay('gift'), name: t('礼包'), dot: plus.fests.packState(save, on.now()).some(({ ready }) => ready) }], now, (id) => { part = id; sfx('tap'); draw(); el.querySelector('.nt-body')?.scrollTo(0, 0); }); };
   /* what waits is taken with the key in the picture on top, so that the page under it never moves; with nothing to take it leads to the draws */
   const topKey = (state, id, runs) => {
-    const waits = runs && state.waiting > 0, pick = !waits && toPick(), one = (words, go) => h('div', { class: 'mo-band__keys' }, key(words, { kind: 'red', dot: true, go }));
-    return waits || (state.owed > 0 && !pick) ? one(t('全部领取'), take) : pick ? one(t`选 ${pick} 级员工`, () => { picking = pick; draw(); }) : cards() ? one(t('选一道菜'), () => { dishes = true; sfx('tap'); draw(); }) : wayKey(id, runs);
+    const waits = runs && state.waiting > 0, pick = !waits && toPick(), one = (words, go) => (LOOK_SHOWN ? h('div', { class: 'nt-foot is-above' }, main(words, go, { dot: true })) : h('div', { class: 'mo-band__keys' }, key(words, { kind: 'red', dot: true, go })));
+    return waits || (state.owed > 0 && !pick) ? one(t('全部领取'), take) : pick ? one(t`选 ${pick} 级员工`, () => { picking = pick; draw(); }) : cards() ? one(t('选一道菜'), () => { dishes = true; sfx('tap'); draw(); }) : LOOK_SHOWN ? null : wayKey(id, runs);
   };
   const wayKey = (id, runs) => { const way = runs && (id !== 'hire' || plus.staff.hireOpen(getSave())) && WAYS[id]; return way && h('div', { class: 'mo-band__keys' }, key(way[0], { kind: 'red', go: () => { sfx('tap'); turnTo(way[1], way[2]); leadBack('fest', null); } })); };
   /** Who stands where, on the podium and below it, oneself always in sight with the chest that shows what the places bring. */
@@ -177,8 +177,8 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
   /** 礼包 of the event: one for nothing every day, the others for 钻石, three of each while it runs. */
   function packsPage() {
     const save = getSave();
-    return [h('ul', { class: 'mo-list nt-body' }, plus.fests.packState(save, on.now()).map(({ id, gems, left, short, ready, gifts }) => {
-      const tiles = moreThings(data, icons, gifts), buy = (event) => { const res = on.buyPack(id); if (res.ok) { sfx('buy'); got = res.gifts; draw(); cheerFor(el); return; } sfx('error'); shake(event.currentTarget); toast(res.reason === 'gems' ? t`还差 ${res.missing} 颗钻石` : t('这次买完了')); };
+    return [h('ul', { class: 'mo-list nt-body' }, [...plus.fests.packState(save, on.now())].sort((a, b) => (LOOK_SHOWN ? !a.left - !b.left : 0)).map(({ id, gems, left, short, ready, gifts }) => {
+      const tiles = moreThings(data, icons, gifts), buy = (event) => { const res = on.buyPack(id); if (res.ok) { sfx('buy'); got = res.gifts; draw(); cheerFor(el); return; } sfx('error'); shake(event.currentTarget); toast(res.reason === 'gems' ? lacks('gems', res.missing, t`还差 ${res.missing} 颗钻石`) : t('这次买完了')); };
       if (!left) return moreRow('mo-pack is-done', tiles, moreDone());
       return moreRow('mo-pack' + (gems ? '' : ' is-free'), tiles, h('div', { class: 'mo-buy' }, h('span', null, gems ? t`剩 ${left} 次` : t('每天 1 次')), gems ? key(String(gems), { icon: 'gem', off: short && 'soft', name: `${gems} ${t('钻石')}`, go: buy }) : key(t('免费'), { kind: 'red', dot: ready, go: buy })));
     }))];
@@ -200,7 +200,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
     const asked = (need) => (FESTS[at].ticket === 'hire' && inTickets(at) ? t`用满 ${far(at, need)} 张招聘券` : inTickets(at) ? t`用满 ${far(at, need)} 张技能碎片券` : t`满 ${need} 分`), end = (r + 1) * PER_ROUND;
     const full = Math.max(0, Math.min(PER_ROUND, reached - r * PER_ROUND));
     return h('ul', { class: 'nf-goals' }, row('nf-goal nf-whole', r < rounds, reached >= end, h('div', { class: 'nf-goal__whole' }, h('b', null, t('大奖')), h('span', null, `${full}/${PER_ROUND}`)), whole(at, r), { round: r }),
-      STAGES[r].map((need, k) => { const i = r * PER_ROUND + k; return row('nf-goal', i < stages, i < reached, h('div', { class: 'nf-goal__what' }, h('b', null, asked(need)), progress(Math.min(points, need), need, points >= need ? 'is-green' : ''), h('span', null, `${big(far(at, Math.min(points, need)))}/${big(far(at, need))}`)), things(inside(stageGives(at, i))), { stage: i }); }));
+      STAGES[r].map((need, k) => { const i = r * PER_ROUND + k; return row('nf-goal', i < stages, i < reached, h('div', { class: 'nf-goal__what' }, h('b', null, asked(need)), progress(Math.min(points, need), need, points >= need ? 'is-green' : ''), h('span', null, LOOK_SHOWN ? farText(far(at, Math.min(points, need)), far(at, need)) : `${big(far(at, Math.min(points, need)))}/${big(far(at, need))}`)), things(inside(stageGives(at, i))), { stage: i }); }));
   }
 
   /** An event: the one that runs, or one that is still to come (then it can only be looked at). */
@@ -213,7 +213,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
     tick(); everySecond(clock, tick);
     if (MORE_SHOWN && now === 'rank') return [podiumPage(state, clock), feet(state, id, runs, now)].flat();
     return [
-      MORE_SHOWN ? withKey(banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')), h('p', { class: 'nf-used' }, h('i', null, stockIcon(FESTS[at].ticket ?? 'brick')), inTickets(at) ? t`已用 ${big(far(at, points))} 张` : String(points))), topKey(state, id, runs)) : banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')),
+      MORE_SHOWN ? withKey(banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), LOOK_SHOWN ? '' : runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')), h('p', { class: 'nf-used' }, h('i', null, stockIcon(FESTS[at].ticket ?? 'brick')), inTickets(at) ? t`已用 ${big(far(at, points))} 张` : String(points))), LOOK_SHOWN ? wayKey(id, runs) : topKey(state, id, runs)) : banner(id, name, h('p', { class: 'nf-left' }, glyph('clock'), runs ? t('还剩') : t('还有'), ' ', clock, !runs && ' ' + t('开始')),
         inTickets(at) ? h('p', { class: 'nf-used' }, h('i', null, stockIcon(FESTS[at].ticket)), t`已用 ${big(far(at, points))} 张`) : h('ul', { class: 'nf-counts' }, Object.entries(counts).map(([what, worth]) => h('li', { 'aria-label': inTickets(at) ? t`${COUNTED[what][1]} 算 ${far(at, worth)} 张` : t`${COUNTED[what][1]} +${worth} 分` }, h('i', null, COUNTED[what][0]()), inTickets(at) ? t`${far(at, worth)} 张` : `+${worth}`)))),
       RANK_SHOWN && !MORE_SHOWN && seg([{ id: 'stages', name: t('阶段奖励'), dot: runs && state.waiting > 0 && now !== 'stages' ? t('有礼物可以拿') : null }, runs && { id: 'rank', name: t('排名') }, { id: 'prizes', name: t('排名奖励') }].filter(Boolean), now, (id) => { part = id; sfx('tap'); draw(); }),
       ...(now === 'packs' ? packsPage() : now === 'rank' ? rankPage(state) : now === 'prizes' ? prizePage(state, at, runs) : [
@@ -226,6 +226,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
         const i = shown * PER_ROUND + k, taken = i < stages, ready = !taken && i < reached;
         return h('li', { class: taken ? 'is-taken' : ready ? 'is-ready' : '' }, h('b', { class: 'nf-need' }, inTickets(at) ? t`${far(at, need)} 张` : need), things(inside(stageGives(at, i))), taken ? tickMark() : h('u', { class: 'nf-wait' }));
       }), h('li', { class: 'nf-whole' + (shown < rounds ? ' is-taken' : reached >= (shown + 1) * PER_ROUND ? ' is-ready' : '') }, h('b', { class: 'nf-need' }, t('大奖')), whole(at, shown), shown < rounds ? tickMark() : h('u', { class: 'nf-wait' })))]),
+      LOOK_SHOWN && MORE_SHOWN && now === 'stages' && topKey(state, id, runs),
       ORDER_SHOWN ? feet(state, id, runs, now) : now === 'stages' && ((state.waiting > 0 && runs) || state.owed > 0 || cards()) ? h('div', { class: 'nt-foot' }, cards() && !toPick() && !(state.waiting > 0 && runs) && !state.owed ? main(t`选一道菜，拿 ${getSave().login.cards} 张食材卡`, () => { dishes = true; sfx('tap'); draw(); }, { dot: true }) : (state.waiting > 0 && runs) || !toPick() ? main(t('全部领取'), take, { dot: true }) : main(t`选一位 ${toPick()} 级员工`, () => { picking = toPick(); draw(); }, { dot: true })) : null,
     ];
   }
@@ -236,7 +237,7 @@ export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo,
       banner(SHOP, t('积分商店'), h('p', { class: 'nf-left is-big' }, clay('score'), h('b', null, big(save.fest.score))), h('p', { class: 'nf-how' }, clay('fubag'), t`开 1 个福袋 +${LUCK.score}`)),
       h('ul', { class: 'nf-goods' }, scoreShop(save, on.now()).map(({ id, price, left, ready }) => {
         const [icon, , name] = tileOf(id === 'look' ? { kind: 'look', look: FEST.look } : id === 'pickS' ? { kind: 'pick', grade: PICKS.S } : id === 'ticket' ? { kind: 'ticket', count: 1 } : id === 'hidden' ? { kind: 'secret' } : { kind: 'stock', id, count: 1 });
-        return h('li', { class: 'nt-card' + (left === 0 ? ' is-out' : '') }, h('i', null, icon), h('b', null, name), h('small', null, left === null ? '' : LOOK_SHOWN ? t`剩 ${left} 次` : t`还能换 ${left} 次`),
+        return h('li', { class: 'nt-card' + (left === 0 ? ' is-out' : '') }, h('i', null, icon), h('b', null, name), h('small', null, left === null ? '' : LOOK_SHOWN ? t`剩 ${left}` : t`还能换 ${left} 次`),
           h('button', { class: 'nt-btn tk-on ' + (ready ? 'is-gold' : 'is-off'), type: 'button', 'aria-label': t`用 ${price} 积分换${name}`, onclick: () => buy(id) }, pic('score', null), String(price)));
       })),
     ];

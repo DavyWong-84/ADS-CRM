@@ -9,7 +9,7 @@ import { page, top, coinPill, gemPill, goBack, btn, pic, letter, sparks } from '
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shardIcon, bagPicture, skillIcon } from './skillicons.js';
 import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
-import { big, clay } from './lifeparts.js';
+import { big, clay, lacks } from './lifeparts.js';
 import { lookPicture } from './heropanel.js';
 import { giftTile, giftIcon } from './got.js';
 import { stageOfLevel } from './venues.js';
@@ -76,7 +76,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
       tile: (gift) => (gift.kind === 'coins' ? { icon: clay('coin'), name: `+${big(gift.amount)}`, prize: gift.size } : { icon: gift.grade === undefined ? shardIcon(gift.skill) : LOOK_SHOWN ? shardIcon(gift.skill) : h('i', { class: `nd-skill nt-g${gift.grade}` }, skillIcon(gift.skill)), name: `${SKILLS[gift.skill].short} ×${gift.count}`, prize: gift.size ?? 0, tint: gift.grade }),
     },
     staff: { sure: () => { const near = staff.mergeState(getSave()).slice(0, 2).map(({ grade, have, need }) => ({ grade, missing: Math.max(0, need - have) })).sort((a, b) => a.missing - b.missing)[0]; return near.missing ? [[letter(near.grade), t`还差 ${near.missing}`, glyph('next'), letter(near.grade + 1)]] : [[letter(near.grade), glyph('next'), letter(near.grade + 1), h('b', { class: 'nt-up' }, t('可以合成'))]]; }, name: t('普通招聘'), picture: () => staffIcon({ grade: 2, face: 7 }), ...hiring('coins', [[2, 0], [1, 7], [1, 5], [0, 8], [0, 9]]) },
-    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[t`再 ${left.star} 抽`, letter(4)], [t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
+    fine: { sure: () => { const left = staff.sureIn(getSave()); return [[LOOK_SHOWN ? t`再抽 ${left.star} 次` : t`再 ${left.star} 抽`, letter(4)], [LOOK_SHOWN ? t`再抽 ${left.look} 次` : t`再 ${left.look} 抽`, lookPart('apron')]]; }, name: t('高级招聘'), picture: () => staffIcon({ grade: 4, face: 4 }), ...hiring('gems', [[4, 6], [3, 1], [3, 11], [2, 5], [1, 2]]) },
   };
 
   /* ----------------------------------------------------------- behind the ! */
@@ -187,9 +187,9 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
     if (res?.ok) { play(kind, count, res.gifts, { ticket, fest: res.fest, score: kind === 'bag' && FESTS_SHOWN ? plus.fests.LUCK.score * count : 0 }); return; }
     sfx('error');
     shake(tapped);
-    if (res?.reason === 'coins') toast(t`金币不够，还差 ${big(res.missing)}`);
-    else if (res?.reason === 'ticket') toast(t`福袋券不够，还差 ${res.missing} 张`);
-    else if (res?.reason === 'gems') toast(t`还差 ${res.missing} 颗钻石`);
+    if (res?.reason === 'coins') toast(lacks('coins', res.missing, t`金币不够，还差 ${big(res.missing)}`));
+    else if (res?.reason === 'ticket') toast(lacks('bag', res.missing, t`福袋券不够，还差 ${res.missing} 张`));
+    else if (res?.reason === 'gems') toast(lacks('gems', res.missing, t`还差 ${res.missing} 颗钻石`));
     else if (res?.reason === 'full') { toast(t('员工住满了，先去合成')); clear(); showing.hidden = true; turnTo('staff', { tab: 'merge' }); }
   }
   // a tap anywhere hurries the show on; once it is over, it leads back
@@ -217,7 +217,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   function render(params = null) {
     if (el.hidden) { clear(); showing.hidden = true; }
     const save = getSave();
-    put([top(t('抽卡'), { back: closeSheet, about: chances, right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: LOOK_SHOWN ? 'nd-posters' : 'nd-rows' }, DRAWS.map(kindRow)))], dock(null));
+    put([top(t('抽卡'), { back: closeSheet, about: chances, ...(LOOK_SHOWN && { aboutAs: t('概率') }), right: [gemPill(save, show), coinPill(save)] }), h('div', { class: 'nt-body' }, h('ul', { class: LOOK_SHOWN ? 'nd-posters' : 'nd-rows' }, DRAWS.map(kindRow)))], dock(null));
     if (params?.kind) el.querySelector(`[data-kind="${params.kind}"]`)?.scrollIntoView?.({ block: 'nearest' });
     icons.release?.();
   }

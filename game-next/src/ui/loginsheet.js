@@ -79,7 +79,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     const cell = (i) => {
       const [icon, much, name] = tile(i), taken = i < next, now = i === next && state.ready, last = i % WEEK === WEEK - 1;
       return h(now ? 'button' : 'div', { class: 'nm-one' + (last ? ' is-last' : '') + (taken ? ' is-taken' : now ? ' is-now tk-on' : ''), 'aria-label': t`第 ${i + 1} 天` + ` ${inWords(i)}`, ...(now ? { type: 'button', onclick: take } : {}) },
-        h('span', { class: 'nm-n' }, now ? t('今天') : t`第 ${i + 1} 天`), h('i', { class: 'nm-pic' }, icon), h('span', { class: 'nm-what' }, h('b', null, name), much && h('em', null, much)), taken && tickMark());
+        h('span', { class: 'nm-n' }, now ? t('今天') : t`第 ${i + 1} 天`), h('i', { class: 'nm-pic' }, icon, LOOK_SHOWN && much && h('em', null, much)), h('span', { class: 'nm-what' }, h('b', null, name), !LOOK_SHOWN && much && h('em', null, much)), taken && tickMark());
     };
     put([
       top(t('登录送礼'), { back: closeSheet, about: () => [h('p', null, t`来玩的每一天送一份，一共 ${LOGIN.length} 份。漏了一天没关系，下次接着拿。`), h('p', null, t`每一份另外加 ${EVERY.stamina} 体力。`), h('p', null, t('免广告卡和月卡，领的时候就开始算。'))] }),

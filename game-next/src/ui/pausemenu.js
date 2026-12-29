@@ -18,16 +18,22 @@ export function createPauseMenu(ctx, playing) {
   const one = (icon, label, go) => h('button', { class: 'nu-one tk-on', type: 'button', onclick: go }, h('i', null, sign(icon)), h('span', null, label));
   const setting = (key, icon, label) => { const value = getSettings()[key] === true; return h('button', { class: 'nu-set tk-on' + (value ? ' is-on' : ''), type: 'button', role: 'switch', 'aria-checked': String(value), 'aria-label': label, onclick: () => setSetting(key, !value) }, sign(icon), h('span', null, label)); };
 
+  let asking = false;
   const pause = {
     el: h('section', { class: 'nt is-over nu-pause', hidden: true }),
     render() {
       const { endless, court } = playing(), leave = endless || court;
+      if (asking) {      // the 体力 is spent: asked once, as on the way out of 外卖
+        const back = () => { asking = false; this.render(); };
+        this.el.replaceChildren(win(t('现在收档？'), back, h('p', { class: 'np-say' }, t('这一关的体力已经用掉了')), { wide: 280, foot: [btn(t('收档'), { cls: 'is-big', go: () => { asking = false; on.toHome(); } }), main(t('继续'), () => { asking = false; resume(); })] }));
+        return;
+      }
       this.el.replaceChildren(win(t('休息一下'), resume, [
         h('div', { class: 'nu-row' }, one('retry', t('重来'), () => on.retry()), one('swap', t('摆食材'), () => on.arrange()),
           // a run without a last customer ends with its bill
-          leave ? one('star', t('收档算账'), () => on.closeShop()) : one('home', t('回主页'), () => on.toHome())),
+          leave ? one('star', t('收档算账'), () => on.closeShop()) : one('home', t('回主页'), () => { if (!LOOK_SHOWN) { on.toHome(); return; } sfx('tap'); asking = true; this.render(); })),
         h('div', { class: 'nu-sets' }, setting('sfx', 'sound', t('音效')), setting('music', 'music', t('音乐')), setting('hints', 'bulb', t('提示'))),
-      ], { wide: 280, foot: main(t('继续'), resume) }));
+      ], { wide: 280, foot: main(t('继续'), resume), still: LOOK_SHOWN }));      // still: the kitchen goes on with its keys only, never by a finger that falls beside the window
     },
   };
 

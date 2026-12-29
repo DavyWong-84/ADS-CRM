@@ -7,7 +7,7 @@
  * fears: a feat of a dish (FOOD): what such a dish does to them counts WEAK.foe times; most fear nothing. far: does not come to the door but stands
  * out there and throws (AFAR). What they can do besides goes with how they look and is named as in KINDS, and: hides, is seen only from near; splits, so many small ones
  * when it is done; flies, the dishes that stay on the ground (FOOD `low`) do not reach it until it comes down at the door; bang, blows itself up at the door (FUSE), as hard as
- * so many hits of an ordinary one; calls, brings so many small ones again and again (CALLS), crew: what they look like. hex: of the sparks when it is done.
+ * so many hits of an ordinary one; steals, does not knock but takes coins of this run and runs off with them (THEFT); freezes, what it throws freezes a dish for a while (ICE); calls, brings so many small ones again and again (CALLS), crew: what they look like. hex: of the sparks when it is done.
  */
 const foe = (name, text, fears, life, pace, size, late, part, more = {}) => ({ name, text, fears, life, pace, size, late, part, pays: 1, exp: 1, foe: true, ...more });
 export const FOES = {
@@ -39,13 +39,13 @@ export const FOES = {
   lotus: foe('莲花仙', '旁边的怪会回血', null, 2, 0.88, 1.12, 1.2, 0.12, { mends: 0.06, hex: '#FF9AC4' }),
   // 5 哥布林
   gob: foe('哥布林', '一群一群来', null, 1.15, 1.02, 1, 1.2, 1, { hex: '#5DBB3A' }),
-  gobrun: foe('飞贼', '跑得很快', null, 0.55, 2.05, 0.92, 0.9, 0.95, { hex: '#A6D93A' }),
+  gobrun: foe('飞贼', '偷了金币就往外跑', null, 0.55, 2.05, 0.92, 0.9, 0.95, { steals: true, hex: '#A6D93A' }),
   gobshield: foe('盾兵', '盾牌挡掉头 2 下', 'crit', 3, 0.76, 1.2, 1.7, 0.45, { film: 2, hex: '#8A97A8' }),
   rocket: foe('火箭兵', '会飞，到门口自爆', 'crit', 1.1, 1.45, 1.05, 1, 0.4, { flies: true, bang: 5, hex: '#FF7A3C' }),
   ogre: foe('大块头', '血很厚，打店最痛', null, 5, 0.7, 1.5, 3, 0.34, { hex: '#6F8FC8' }),
   gobwitch: foe('巫师', '站远远丢，还叫小兵', null, 1.7, 0.95, 1.1, 1.2, 0.24, { far: true, throws: 'beam', calls: 2, crew: 'gob', hex: '#2FB59A' }),
   // 6 墓地
-  bonesword: foe('骷髅兵', '一群一群来', 'roll', 1.2, 1.05, 1.02, 1.3, 1, { hex: '#EFE3C8' }),
+  bonesword: foe('骷髅兵', '倒了再站起来一次', 'roll', 1.2, 1.05, 1.02, 1.3, 1, { rises: true, hex: '#EFE3C8' }),
   batty: foe('紫蝙蝠', '会飞，飞得很快', null, 0.5, 2, 0.92, 0.9, 0.8, { flies: true, hex: '#7A4BE0' }),
   mummy: foe('木乃伊', '血很厚', 'roll', 4.2, 0.66, 1.25, 2, 0.42, { hex: '#E3CF9A' }),
   bonebow: foe('骷髅弓手', '站远远射骨箭', null, 1, 1.02, 1.05, 1, 0.42, { far: true, throws: 'bone', hex: '#DDE8C0' }),
@@ -55,7 +55,7 @@ export const FOES = {
   snowman: foe('雪人', '一群一群来', 'fire', 1.3, 0.98, 1.05, 1.3, 1, { hex: '#EAF6FF' }),
   waddle: foe('滑冰企鹅', '滑得很快', null, 0.55, 2.2, 0.92, 0.9, 0.95, { hex: '#3A5A8A' }),
   tusker: foe('长牙海象', '血很厚', null, 4.6, 0.66, 1.4, 2.2, 0.4, { hex: '#A8765A' }),
-  yeti: foe('雪怪', '站远远丢雪球', null, 1.3, 0.95, 1.2, 1.2, 0.4, { far: true, throws: 'snow', hex: '#8FD0F5' }),
+  yeti: foe('雪怪', '丢雪球，冻住一道菜', null, 1.3, 0.95, 1.2, 1.2, 0.4, { far: true, throws: 'snow', freezes: true, hex: '#8FD0F5' }),
   icecube: foe('冰块怪', '变慢、晕眩、推开都没用', 'fire', 1.9, 1, 1.15, 1.9, 0.6, { cool: true, hex: '#7FD0FF' }),
   frostfairy: foe('冰仙子', '会飞，一路叫雪人', null, 1.8, 0.85, 1.05, 1.2, 0.2, { flies: true, calls: 2, crew: 'snowman', hex: '#BFEFFF' }),
   // 8 火山
@@ -157,10 +157,17 @@ export const FUSE = { r: 10, by: 1.8, long: 1 };
 export const CALLS = { first: 3, every: 6, most: 2, r: 6.5 };
 /** 复活: lies there so long, and stands up with so much of a whole bar; the first bar is so much shorter that both together are what it would stand without. */
 export const RISE = { down: 1.3, part: 0.5 };
+/**
+ * 偷金币: part: how much of what this run has earned one of them grabs at the door; most: all that are away at one time or gone for good are never more than so much of it;
+ * by: how fast he is with the sack on his back; back: whoever beats him gets it all back, and so many orders' worth on top. Never from the bag of the player, and the shop is not hurt.
+ */
+export const THEFT = { part: 0.03, most: 0.15, by: 0.62, back: 1 };
+/** 冻住: one dish at a time and never the 飞饼, so long; a finger on it takes off so much; and so many seconds until the next one. */
+export const ICE = { long: 4, tap: 1.4, rest: 9 };
 /** What an élite does besides, by the series he is of. */
 export const ELITES = {
   riders: { blinks: 3, text: '一打到就往前冲' }, packs: { splits: 3, text: '倒了变三只' }, slimes: { splits: 4, text: '倒了变四只' }, plants: { mends: 0.05, text: '旁边的怪会回血' }, goblins: { calls: 2, crew: 'gob', text: '一路叫小兵' },
-  bones: { rises: true, text: '倒了再站起来一次' }, snow: { cool: true, text: '变慢、晕眩、推开都没用' }, lava: { bang: 8, text: '到门口就自爆' }, sea: { film: 8, text: '壳挡掉头 8 下' }, castle: { skin: 0.12, text: '一下打不掉很多血' },
+  bones: { rage: 0.9, text: '血越少，冲得越快' }, snow: { cool: true, text: '变慢、晕眩、推开都没用' }, lava: { bang: 8, text: '到门口就自爆' }, sea: { film: 8, text: '壳挡掉头 8 下' }, castle: { skin: 0.12, text: '一下打不掉很多血' },
 };
 const HOME = Object.fromEntries(Object.entries(SERIES).flatMap(([key, { foes }]) => foes.map((id) => [id, key])));
 export const eliteOf = (look) => ELITES[HOME[look]];
@@ -190,4 +197,4 @@ export function shareAt(n, waves) {
 }
 
 /** By stage: how much an order of these stands, against one of those they take the place of (STAGES.tough), so that a stage is as hard as it was. Found by tools/foesfit.cjs lines, foesline.py. */
-export const STANDS = [0.775, 0.715, 0.69, 0.643, 0.608, 0.563, 0.512, 0.485, 0.422, 0.417, 0.495, 0.494, 0.52, 0.586, 0.622, 0.642, 0.64, 0.613, 0.628, 0.658, 0.616, 0.623, 0.663, 0.702, 0.736, 0.76, 0.747, 0.72, 0.697, 0.664, 1.28, 1.15, 1.09, 1.07, 0.939, 0.866, 0.807, 0.716, 0.684, 0.684, 1.52, 1.44, 1.49, 1.51, 1.47, 1.54, 1.57, 1.56, 1.65, 1.72, 0.627, 0.583, 0.547, 0.546, 0.536, 0.561, 0.652, 0.676, 0.744, 0.848, 0.895, 0.904, 0.907, 0.96, 1.0, 0.946, 0.879, 0.796, 0.668, 0.663, 1.08, 1.03, 1.01, 1.06, 0.925, 0.764, 0.671, 0.557, 0.478, 0.502, 1.34, 1.2, 1.17, 1.19, 1.22, 1.3, 1.28, 1.24, 1.18, 1.13, 1.12, 1.01, 1.0, 0.941, 0.914, 0.929, 0.95, 1.02, 1.08, 1.24];
+export const STANDS = [0.775, 0.715, 0.69, 0.643, 0.608, 0.563, 0.512, 0.485, 0.422, 0.417, 0.495, 0.494, 0.52, 0.586, 0.622, 0.642, 0.64, 0.613, 0.628, 0.658, 0.616, 0.623, 0.663, 0.702, 0.736, 0.76, 0.747, 0.72, 0.697, 0.664, 1.28, 1.15, 1.09, 1.07, 0.939, 0.866, 0.807, 0.716, 0.684, 0.684, 1.52, 1.44, 1.49, 1.51, 1.47, 1.54, 1.57, 1.56, 1.65, 1.72, 0.828, 0.72, 0.664, 0.659, 0.628, 0.672, 0.784, 0.789, 0.864, 0.957, 0.799, 0.825, 0.825, 0.885, 0.928, 0.854, 0.784, 0.693, 0.574, 0.581, 1.08, 1.03, 1.01, 1.06, 0.925, 0.764, 0.671, 0.557, 0.478, 0.502, 1.19, 1.09, 1.09, 1.12, 1.15, 1.22, 1.2, 1.17, 1.12, 1.08, 1.12, 1.01, 0.935, 0.813, 0.723, 0.685, 0.731, 0.832, 0.938, 1.16];

@@ -6,6 +6,7 @@ import { shardIcon, coinIcon, bagIcon, lookIcon } from './skillicons.js';
 import { staminaIcon, pieceIcon, gemIcon, stockIcon, staffIcon, homeIcon } from './lifeicons.js';
 import { MATERIALS, GRADES } from '../game/staff.js';
 import { nameTag } from './dishes.js';
+import { LOOK_SHOWN } from '../upcoming.js';
 import { t, language } from '../lang/lang.js';
 
 /** The same people as clay figures: standing on their platform, and head and shoulders. */
@@ -18,9 +19,18 @@ export const personPicture = (who, outfit = 'singlet') => `assets/hero/${who}/fi
 export const me = { who: 'chen' };
 
 /** A large number in few characters: 9800, 12.5万, 1.2百万 → 120万 (in Thai 125K, 1.2M). */
+/** How far something is, short enough for its place beside a bar: 28/30, 7300/1万, 1万/1万. */
+/** What is missing and where there is more of it; `before`: the words of the look before. */
+export const lacks = (what, n, before) => (!LOOK_SHOWN ? before : { coins: () => t`还差 ${big(n)} 金币，闯关能赚`, gems: () => t`还差 ${n} 颗钻石，做任务能拿`, bag: () => t`还差 ${n} 张福袋券，活动里有`, scroll: () => t`还差 ${n} 张技能卷轴，技能节有`, hammer: () => t`还差 ${n} 把金锤子，积分商店有` }[what]());
+export const farText = (have, goal) => `${brief(have)}/${brief(goal)}`;
+/** The same where there is little room: 9800, 1.1万, 12.5万. */
+export function brief(n) {
+  const whole = Math.floor(n);
+  return whole < 10000 ? String(whole) : language() === 'th' ? `${Math.floor(whole / 1000)}K` : whole < 100000 ? t`${Math.floor(whole / 1000) / 10}万` : big(whole);
+}
 export function big(n) {
   const whole = Math.floor(n), cut = (value) => String(value >= 100 ? Math.floor(value) : Math.floor(value * 10) / 10);
-  if (language() === 'th') return whole < 100000 ? String(whole) : whole < 1e6 ? cut(whole / 1000) + 'K' : cut(whole / 1e6) + 'M';
+  if (language() === 'th') return whole < 100000 ? String(whole) : whole < 1e6 ? cut(whole / 1000) + 'K' : (whole < 1e7 ? String(Math.floor(whole / 1e4) / 100) : cut(whole / 1e6)) + 'M';
   return whole < 100000 ? String(whole) : whole < 1e8 ? cut(whole / 1e4) + '万' : cut(whole / 1e8) + '亿';
 }
 

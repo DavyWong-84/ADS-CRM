@@ -90,7 +90,7 @@ export const CUSTOMER_TYPES = {
   auntie: { name: '安娣', patience: 1.0, tip: 0.8, tempers: { rush: 0.25, easy: 0.15 } },
   office: { name: '上班族', patience: 0.95, tip: 1.4, tempers: { rush: 0.7 } },
   student: { name: '学生', patience: 1.05, tip: 0.6, tempers: { rush: 0.15, easy: 0.3 } },
-  grandma: { name: '阿嫲', patience: 1.15, tip: 0.9, tempers: { picky: 0.4, easy: 0.5 } },
+  grandma: { name: '阿嬷', patience: 1.15, tip: 0.9, tempers: { picky: 0.4, easy: 0.5 } },
   rider: { name: '外卖骑手', patience: 0.95, tip: 1.1, tempers: { rush: 1 } },
   tourist: { name: '游客', patience: 1.1, tip: 1.8, tempers: { picky: 0.5, easy: 0.35 } },
   kid: { name: '小朋友', patience: 0.95, tip: 0.5, tempers: { rush: 0.5 } },

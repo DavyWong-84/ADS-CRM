@@ -10,11 +10,12 @@ import { createTutorial } from './game/tutorial.js';
 import { createDishLesson } from './game/dishlesson.js';
 import { createStage } from './stage/stage.js';
 import { createKitchen } from './stage/flatstage.js';
-import { BRIGHT } from './upcoming.js';
+import { BRIGHT, LOOK_SHOWN } from './upcoming.js';
 import { createArranger } from './arrange.js';
 import { LAYOUTS, layoutOf, layoutOpen } from './game/layouts.js';
 import { createIcons } from './stage/icons.js';
 import { createUI, uiInsets } from './ui/ui.js';
+import { scaleMedia } from './ui/dom.js';
 import { tellAgain } from './ui/showme.js';
 import { homeStageId } from './ui/venues.js';
 import { createAudio } from './audio/audio.js';
@@ -29,7 +30,8 @@ const app = $('app'), canvas = $('scene'), boot = $('boot');
 const params = new URLSearchParams(location.search);
 
 // On wide screens the game stays a phone-shaped column in the middle.
-const MAX_ASPECT = 0.72;
+const MAX_ASPECT = LOOK_SHOWN ? 0.76 : 0.72;
+const PAGE_W = 412, PAGE_H = 725, PAGE_MOST = 1.6;       // the pages are laid out for a phone of this size; on a larger screen they grow with it (even.css --z)
 const LONG_PRESS_MS = 520;
 const HINT_LEVELS = 3; // the next ingredient is highlighted on the counter in a venue's first levels...
 // ...and in every level that brings something new to cook (a dish, a request, a station)
@@ -120,6 +122,7 @@ async function buildScreens() {
   next.setSave(G.save);
   await next.ready;
   ui = next;
+  if (LOOK_SHOWN) scaleMedia(parseFloat(app.style.getPropertyValue('--z')) || 1);
   if (!here) return;
   old.remove();
   ui.show(here.name, here.params);
@@ -225,6 +228,7 @@ function layout() {
   if (sideways.matches) pause();
   const w = Math.min(W, Math.round(H * MAX_ASPECT));
   app.style.width = w + 'px'; app.style.setProperty('--app-w', w + 'px');
+  if (LOOK_SHOWN) { const z = Math.max(1, Math.min(w / PAGE_W, H / PAGE_H, PAGE_MOST)); app.style.setProperty('--z', z.toFixed(3)); app.style.setProperty('--page-w', w / z + 'px'); app.style.setProperty('--vh', H / z / 100 + 'px'); if (ui) scaleMedia(z); }
   if (!stage) return;
   const inset = safeInsets(), room = uiInsets(w, H);
   // room the overlay needs: the top bar and one order slip above the customers while

@@ -1,15 +1,15 @@
 // 体力: what there is of it, and 三餐, the meals that come three times a day and wait until they are eaten (game/meals.js); below them 吃点心 for
 // 钻石. The page also comes up by itself when a level could not be started for lack of stamina.
-import { h, shake } from './dom.js';
+import { h, shake, seenAs } from './dom.js';
 import { page, top, main, progress, heading } from './neat.js';
-import { clay, everySecond, clockText, longTime } from './lifeparts.js';
+import { clay, everySecond, clockText, longTime, lacks } from './lifeparts.js';
 import { dishPicture } from '../stage/foodpictures.js';
 import { band, clock, key, row, thing, takings } from './moreparts.js';
 import { t } from '../lang/lang.js';
 
 const SHELF = 12;           // so many places are to be seen, filled or not
 /** Why 钻石 did not buy it, said the same way everywhere. */
-export const refused = ({ reason, missing }) => (reason === 'gems' ? t`还差 ${missing} 颗钻石` : reason === 'full' ? t('体力是满的，先去开档') : reason === 'limit' ? t('今天吃饱了，明天再来') : reason === 'empty' ? t('还没有饭，到时间再来') : t('现在用不上，晚一点再来'));
+export const refused = ({ reason, missing }) => (reason === 'gems' ? lacks('gems', missing, t`还差 ${missing} 颗钻石`) : reason === 'full' ? t('体力是满的，先去开档') : reason === 'limit' ? t('今天吃饱了，明天再来') : reason === 'empty' ? t('还没有饭，到时间再来') : t('现在用不上，晚一点再来'));
 
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createMeals({ data, icons, on, plus, getSave, closeSheet, toast, sfx, adKey }) {
@@ -25,9 +25,9 @@ export function createMeals({ data, icons, on, plus, getSave, closeSheet, toast,
     sfx('star');
     if (index === null) { got.show([{ kind: 'stamina', count: res.stamina }], draw); return; }
     draw();
-    const fly = node.querySelector('i'), area = el.getBoundingClientRect();
+    const fly = node.querySelector('i'), area = el.getBoundingClientRect(), k = seenAs(el);
     if (!fly || !from) return;
-    fly.className = 'mo-fly'; Object.assign(fly.style, { left: `${from.left - area.left + 14}px`, top: `${from.top - area.top + 18}px` });
+    fly.className = 'mo-fly'; Object.assign(fly.style, { left: `${(from.left - area.left) / k + 14}px`, top: `${(from.top - area.top) / k + 18}px` });
     fly.addEventListener('animationend', () => fly.remove()); el.append(fly);
   }
   const meal = ({ name, dish }, foot, go) => h(go ? 'button' : 'div', { class: 'mo-meal' + (go ? ' tk-on' : ' is-later'), ...(go && { type: 'button', onclick: (event) => go(event.currentTarget) }) }, h('b', null, name), h('i', null, h('img', { src: dishPicture(dish), alt: '', draggable: 'false' })), h('span', null, foot));

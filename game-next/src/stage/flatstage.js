@@ -74,7 +74,7 @@ function picturesOf({ stageId, stageDef, level, data, wok = 'iron', types = [], 
 export function createFlatKitchen({ host, before, calm = () => false }) {
   const street = div('fk-street'), scene = div('fk-scene'), veil = div('fk-veil'), people = div('fk-people'), awning = div('fk-awning'), counter = div('fk-counter'), shelf = div('fk-layer'), stoves = div('fk-layer'), trayBox = div('fk-layer'), flying = div('fk-layer');
   const fxCanvas = document.createElement('canvas'); fxCanvas.className = 'fk-fx';
-  const root = div('fk', street, scene, people, veil, counter, shelf, stoves, trayBox, flying, fxCanvas, awning);
+  const root = div(LOOK_SHOWN ? 'fk is-look' : 'fk', street, scene, people, veil, counter, shelf, stoves, trayBox, flying, fxCanvas, awning);
   root.hidden = true;
   host.insertBefore(root, before);
   const fx = createFx(fxCanvas);
@@ -378,7 +378,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
           } });
         }
         if (!guest || !from) break;
-        const w = plan.head * 1.75, to = { x: guest.x, y: plan.counterY - plan.head * 0.5, w };
+        const w = plan.head * (LOOK_SHOWN ? 1.5 : 1.75), to = { x: guest.x, y: plan.counterY - plan.head * (LOOK_SHOWN ? 0.12 : 0.5), w };       // on the counter in front of him, clear of his face
         fly(plateOf(evt.dish), 1, from, to, {
           dur: 430, up: 70 * plan.s, swell: 0.4, turn: 360,
           done: () => {
@@ -523,7 +523,7 @@ export function createFlatKitchen({ host, before, calm = () => false }) {
     if (kind === 'customer' && big) return part === 'body' ? at(plan.boss.x, plan.counterY + 6) : at(plan.boss.x, plan.boss.y - plan.boss.w * 0.5);
     if (kind === 'customer') { const p = plan.people[Number(id)]; if (!p) return HIDDEN; return part === 'body' ? at(p.x, plan.counterY + 6) : at(p.x, p.card, plan.card / 1.1, plan.near ? { near: true, alone: plan.alone ? { x: p.cardX, w: plan.W - plan.head * 2.75 - 14 } : null } : null); }
     if (kind === 'packet') { const p = plan.people[Number(id)]; return p ? at(p.x + plan.head, plan.counterY) : HIDDEN; }
-    if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.85, 1.15), { k: s.u / 38.4 / clamp(s.u / 62, 0.85, 1.15) }) : HIDDEN; }
+    if (kind === 'slot') { const s = b.slotById.get(id); return s ? at(s.x, s.y, clamp(s.u / 62, 0.85, 1.15), { k: s.u / 38.4 / clamp(s.u / 62, 0.85, 1.15), over: s.over }) : HIDDEN; }
     if (kind === 'hold') { const hold = b.holds[Number(id)]; return hold ? at(hold.x, hold.y) : HIDDEN; }
     if (kind === 'ingredient') { const t = b.trays.get(id); return t ? at(t.x + (t.dx || 0), t.y + (t.dy || 0) + (part === 'tag' ? t.ph * 0.36 : 0), clamp(t.pw / 92, 0.9, 1.15)) : HIDDEN; }
     return HIDDEN;

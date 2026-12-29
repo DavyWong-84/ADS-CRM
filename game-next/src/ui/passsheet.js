@@ -5,8 +5,8 @@ import { page, top, btn, main, cost, heading, pic, ticked } from './neat.js';
 import { GUIDE_SHOWN, LOOK_SHOWN } from '../upcoming.js';
 import { sheetIcon, sweepIcon, manageIcon } from './lifeicons.js';
 import { skillIcon, moreIcon } from './skillicons.js';
-import { big, clay, clockText, everySecond } from './lifeparts.js';
-import { gotWindow, cheerFor } from './got.js';
+import { big, brief, clay, clockText, everySecond } from './lifeparts.js';
+import { gotWindow, cheerFor, onceSeen } from './got.js';
 import { thing } from './moreparts.js';
 import { t } from '../lang/lang.js';
 
@@ -46,7 +46,7 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
 
   const NAMES = { life: t('终身卡'), month: t('月卡') };
   const gifts = (name, { gems, coins, stamina }) => h('div', { class: 'nv-gifts' }, h('span', null, name), [['gem', String(gems)], ['coin', big(coins)], ['drum', String(stamina)]].map(([icon, much]) => h('b', null, pic(icon, null), much)));
-  const boxes = (name, { gems, coins, stamina }) => h('div', null, heading(name), h('div', { class: 'mo-things' }, [['gem', gems], ['coin', coins], ['drum', stamina]].map(([icon, much]) => thing([clay(icon), big(much)]))));
+  const boxes = (name, { gems, coins, stamina }) => h('div', null, heading(name), h('div', { class: 'mo-things' }, [['gem', gems], ['coin', coins], ['drum', stamina]].map(([icon, much]) => thing([clay(icon), brief(much)]))));
   const card = (one) => h('article', { class: `nt-card nv-card is-${one.id}`, 'aria-label': NAMES[one.id] },
     h('header', null, emblem(one.id), h('h2', null, NAMES[one.id], h('small', null, one.days ? (one.on ? t`还有 ${one.left} 天` : t`${one.days} 天`) : t('永久'))),
       one.on ? h('b', { class: 'nv-on' }, ticked(), t('已开通')) : h('b', { class: 'nv-soon' }, LOOK_SHOWN && glyph('lock'), t('敬请期待'))),
@@ -87,10 +87,10 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
     if (!res.ok) { sfx('error'); return; }
     sfx('win');
     refresh(level, host, redraw);
-    const place = host(), after = rules.sweepState(getSave(), data, on.now(), level), again = card ? Math.min(1, after.cards) : Math.min(count, after.times), close = () => box.remove();
+    const place = host(), after = rules.sweepState(getSave(), data, on.now(), level), again = card ? Math.min(1, after.cards) : Math.min(count, after.times), close = onceSeen(() => box.remove());
     place.querySelector(':scope > .nt-dim.is-sweep')?.remove();
     const box = gotWindow({ data, icons, title: t`扫了 ${res.times} 次`, close, more: [[clay('coin'), `+${big(res.coins)}`, t('金币')], [clay('hat'), `+${res.xp}`, t('经验')]], gifts: res.gifts,
-      foot: [btn(t('收下'), { kind: again ? '' : 'red', cls: 'is-big', go: close }), again > 0 && btn(t`再扫 ${again} 次`, { kind: 'red', cls: 'is-big', go: () => go(level, again, host, card, redraw) })] });
+      foot: [btn(t('收下'), { kind: again ? '' : 'red', cls: 'is-big', go: close }), again > 0 && btn(t`再扫 ${again} 次`, { kind: 'red', cls: 'is-big', go: onceSeen(() => go(level, again, host, card, redraw)) })] });
     box.classList.add('is-sweep', 'nt-explain');
     place.append(box);
     cheerFor(place);
@@ -117,7 +117,7 @@ export function createPass({ data, icons, plus, on, getSave, closeSheet, show, t
       }
       if (!sum.times) { sfx('error'); show('stamina', { need: true }); return; }
       sfx('win'); redraw();
-      const place = host(), close = () => box.remove(), box = gotWindow({ data, icons, title: t`扫了 ${sum.times} 次`, close, more: [[clay('coin'), `+${big(sum.coins)}`, t('金币')], [clay('hat'), `+${sum.xp}`, t('经验')]], gifts: [...sum.gifts.values()], foot: [btn(t('收下'), { kind: 'red', cls: 'is-big', go: close })] });
+      const place = host(), close = onceSeen(() => box.remove()), box = gotWindow({ data, icons, title: t`扫了 ${sum.times} 次`, close, more: [[clay('coin'), `+${big(sum.coins)}`, t('金币')], [clay('hat'), `+${sum.xp}`, t('经验')]], gifts: [...sum.gifts.values()], foot: [btn(t('收下'), { kind: 'red', cls: 'is-big', go: close })] });
       box.classList.add('is-sweep', 'nt-explain'); place.append(box); cheerFor(place);
     }, { cost: cost('drum', STAMINA.level * count) });
   }

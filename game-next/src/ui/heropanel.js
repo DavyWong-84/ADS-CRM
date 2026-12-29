@@ -5,7 +5,7 @@
 import { h, glyph, prefersLessMotion } from './dom.js';
 import { page, top, coinPill, btn, main, win, heading, progress, pic, price, then, seg, cost as costTag, raised, changes, info as tellMore, tickMark } from './neat.js';
 import { createBag } from './bag.js';
-import { personPicture, me, big, clay } from './lifeparts.js';
+import { personPicture, me, big, clay, lacks } from './lifeparts.js';
 import { attrIcon, pieceIcon, stockIcon } from './lifeicons.js';
 import { skillIcon, shardIcon, bagIcon, moreIcon } from './skillicons.js';
 import { radar } from './radar.js';
@@ -21,7 +21,7 @@ export const lookPicture = (id, who = null) => (id === 'singlet' && who ? person
 const percent = (part) => `${Math.round(part * 1000) / 10}%`;
 
 export function createHeroPanel(ctx) {
-  const { data, icons, on, plus, getSave, toast, sfx, dock, turnTo } = ctx, bag = createBag(ctx);
+  const { data, icons, on, plus, getSave, toast, sfx, dock, turnTo, leadBack } = ctx, bag = createBag(ctx);
   const { hero, collection } = plus, { ATTRS, ATTR_ORDER } = hero;
   const { LOOK_SLOTS, RARITY_NAMES, SKILLS, SKILL_ORDER, skillGrade, GEAR_NEEDS, BAG } = plus.powers;
   const SLOTS = Object.keys(LOOK_SLOTS);
@@ -63,7 +63,7 @@ export function createHeroPanel(ctx) {
   function raiseTalent() {
     // 「煮快 4%」: what it is and how much, apart
     const words = (line) => line.replace(/\s*[+\d.%]+\s*$/, ''), number = (line) => line.slice(words(line).length).trim(), was = hero.talentState(getSave()), res = on.raiseTalent();
-    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'hero' ? t`头家 ${res.need} 级才能强化` : t('天赋已经满级')); return; }
+    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? lacks('coins', res.missing, t`金币不够，还差 ${big(res.missing)}`) : res.reason === 'hero' ? t`头家 ${res.need} 级才能强化` : t('天赋已经满级')); return; }
     sfx('buy');
     pulse('.np-talent .is-now');
     const now = hero.talentState(getSave());
@@ -165,7 +165,7 @@ export function createHeroPanel(ctx) {
 
   /* ------------------------------------------------------------ the windows */
   const need = (ok, picture, text) => h('li', { class: ok ? 'is-done' : '' }, h('i', { class: 'nt-i' }, picture), h('span', null, text), glyph(ok ? 'check' : 'cross'));
-  const wayToDraw = (kind) => (collection.bagOpen(getSave(), data) ? btn(t('去抽'), { icon: 'cards', go: () => turnTo('draw', { kind }) }) : h('small', null, t`第 ${numberOf(BAG.from)} 关开抽卡`));
+  const wayToDraw = (kind) => (collection.bagOpen(getSave(), data) ? btn(t('去抽'), { icon: 'cards', go: () => { const from = over.gear ? { slot: over.gear } : { skill: over.skill }; turnTo('draw', { kind }); if (LOOK_SHOWN) leadBack('hero', from); } }) : h('small', null, t`第 ${numberOf(BAG.from)} 关开抽卡`));
   const windowOf = (title, picture, note, inside, foot, about) => (LOOK_SHOWN ? win(title, close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic' }, picture), note), inside], { foot, about, cls: 'np-titled' })
     : win(title, close, [h('div', { class: 'np-win' }, h('i', { class: 'np-win__pic' }, picture), h('div', null, h('h2', null, title, about && tellMore(title, about)), note)), inside], { foot, cls: 'np-window' }));
 
@@ -179,7 +179,7 @@ export function createHeroPanel(ctx) {
       h('div', { class: 'np-looks' }, Object.keys(LOOKS).filter((id) => LOOKS[id].slot === slot && (!LOOKS[id].from || hero.ownsLook(save, id))).map((id) => {
         const own = hero.ownsLook(save, id);
         return h(own ? 'button' : 'div', { class: `np-look np-r${LOOKS[id].rarity} tk-on` + (id === worn ? ' is-on' : own ? '' : ' is-shut'), ...(own ? { type: 'button', 'aria-pressed': String(id === worn), onclick: () => putOn(id) } : {}) },
-          h('i', null, look(id), !own && h('em', null, glyph('lock'))), h('b', null, LOOKS[id].name), h('small', null, own ? (id === worn ? t('穿着') : t('换上')) : t`${RARITY_NAMES[LOOKS[id].rarity]}才有`));
+          h('i', null, look(id), !own && h('em', null, glyph('lock'))), h('b', null, LOOKS[id].name), h('small', null, own ? (slot === 'wok' && LOOK_SHOWN ? (id === worn ? t('在用') : t('换这口')) : id === worn ? t('穿着') : t('换上')) : t`${RARITY_NAMES[LOOKS[id].rarity]}才有`));
       })),
     ], next && btn(next.rarity > rarity && rarity ? t`升到「${RARITY_NAMES[next.rarity]}」` : t('升级'), { kind: 'red', cls: 'is-big np-wide', go: () => raiseGear(slot), off: !next.ready && 'soft' }));
   }
@@ -201,19 +201,20 @@ export function createHeroPanel(ctx) {
         !skill.passive && h('div', { class: 'nt-card' }, h('small', null, t('每关送')), h('span', null, info.nextUses > info.uses ? then(t`${info.uses} 次`, t`${info.nextUses} 次`) : h('b', null, t`${info.uses} 次`))),
         // every level of every skill helps in 外卖 as well (game/strength.js)
         MIGHT_SHOWN && h('div', { class: 'nt-card' }, h('small', null, t('外卖攻击、信誉')), h('b', { class: 'nt-up' }, `+${percent(plus.strength.stepGives('skill')[0][1] * info.level)}`))),
+      LOOK_SHOWN && info.need === null && h('p', { class: 'np-say' }, t('已经满级')),
       info.nextTurn && h('div', { class: 'nt-card np-turn' }, h('i', { class: `np-dot nt-g${skillGrade(info.nextTurn.at)}` }), h('b', null, t`${info.nextTurn.at} 级`), h('span', null, info.nextTurn.say), h('span', { class: 'np-scroll' + (hold('scroll') >= info.nextTurn.scrolls ? ' is-full' : ''), role: 'img', 'aria-label': t`技能卷轴：要 ${info.nextTurn.scrolls}，有 ${hold('scroll')}` }, stockIcon('scroll'), `${big(hold('scroll'))}/${info.nextTurn.scrolls}`)),
       info.need !== null && h('div', { class: 'nt-card np-ask' }, h('i', { class: 'nt-i' }, shardIcon(id)), h('div', null, progress(info.shards, info.need, 'is-thin ' + (info.shards >= info.need ? 'is-green' : '')), h('small', null, `${t('技能碎片')} ${info.shards}/${info.need}`)), info.shards < info.need && wayToDraw('skill')),
-    ], info.need !== null && btn([t('升级'), info.coins > 0 && costTag('coin', big(info.coins))], { kind: 'red', cls: 'is-big np-wide', go: () => (info.ready ? raiseSkill(id) : (sfx('error'), toast(info.shards < info.need ? t`还差 ${info.need - info.shards} 片技能碎片` : info.scrolls && info.scrolls.have < info.scrolls.need ? t`还差 ${info.scrolls.need - info.scrolls.have} 张技能卷轴` : t`金币不够，还差 ${big(info.coins - getSave().coins)}`))), off: !info.ready && 'soft' }), LOOK_SHOWN && (() => h('p', null, skill.line(info.value))));
+    ], info.need !== null && btn([t('升级'), info.coins > 0 && costTag('coin', big(info.coins))], { kind: 'red', cls: 'is-big np-wide', go: () => (info.ready ? raiseSkill(id) : (sfx('error'), toast(info.shards < info.need ? t`还差 ${info.need - info.shards} 片技能碎片` : info.scrolls && info.scrolls.have < info.scrolls.need ? lacks('scroll', info.scrolls.need - info.scrolls.have, t`还差 ${info.scrolls.need - info.scrolls.have} 张技能卷轴`) : lacks('coins', info.coins - getSave().coins, t`金币不够，还差 ${big(info.coins - getSave().coins)}`)))), off: !info.ready && 'soft' }), LOOK_SHOWN && (() => h('p', null, skill.line(info.value))));
   }
   function resetWindow() {
     const save = getSave(), cost = hero.resetPrice(save), back = () => {
-      if (save.coins < cost) { sfx('error'); toast(t`还差 ${cost - save.coins} 金币`); return; }
+      if (save.coins < cost) { sfx('error'); toast(lacks('coins', cost - save.coins, t`还差 ${cost - save.coins} 金币`)); return; }
       over = null;
       if (!on.retrain().ok) { sfx('error'); return; }
       sfx('buy');
       toast(t`${hero.freePoints(getSave())} 点都拿回来了，重新加吧`);
     };
-    return win(t('重新加点'), close, h('p', { class: 'np-say' }, t('加过的点全部拿回来，再加一次。')), { foot: btn(big(cost), { kind: 'gold', icon: 'coin', cls: 'is-big np-wide', go: back, off: save.coins < cost && 'soft' }), wide: 280 });
+    return win(t('重新加点'), close, h('p', { class: 'np-say' }, t('加过的点全部拿回来，再加一次。')), { foot: LOOK_SHOWN ? main(t('重新加点'), back, { cost: costTag('coin', big(cost)), off: save.coins < cost && 'soft' }) : btn(big(cost), { kind: 'gold', icon: 'coin', cls: 'is-big np-wide', go: back, off: save.coins < cost && 'soft' }), wide: 280 });
   }
   /** The gear has become a new kind. */
   function bornWindow(slot, before) {
@@ -237,7 +238,9 @@ export function createHeroPanel(ctx) {
     if (!LOOK_SHOWN) { toast(t`${done.length} 个技能升级了`); return; }
     raised(el, { icon: clay('scroll'), title: t('升级成功'), most: MANY_ROWS, rows: done.map(({ id, from, to }) => [[skillIcon(id), SKILLS[id].name], from, to]) });
   }
-  const windowNow = () => (over.gear ? gearWindow(over.gear) : over.skill ? skillWindow(over.skill) : over.thing ? bag.thingWindow(getSave(), over.thing, close) : over.reset ? resetWindow() : bornWindow(over.born, over.before));
+  const askAll = () => { const cost = collection.upgradeAllCost(getSave(), data); return cost > getSave().coins / 3 && LOOK_SHOWN ? open({ all: cost }) : upgradeAll(); };
+  const allWindow = (cost) => win(t('一键升级'), close, h('p', { class: 'np-say' }, t('把能升的技能一次升完')), { foot: main(t('升级'), () => { over = null; upgradeAll(); render(); }, { cost: costTag('coin', big(cost)) }), wide: 280 });
+  const windowNow = () => (over.all ? allWindow(over.all) : over.gear ? gearWindow(over.gear) : over.skill ? skillWindow(over.skill) : over.thing ? bag.thingWindow(getSave(), over.thing, close) : over.reset ? resetWindow() : bornWindow(over.born, over.before));
   function render(params = null) {
     if (params && params !== asked) {
       asked = params;
@@ -251,7 +254,7 @@ export function createHeroPanel(ctx) {
       h('div', { class: 'nt-body np-body' }, person(save),
         seg([{ id: 'points', name: t('技能点'), dot: free || ready }, { id: 'talent', name: t('天赋'), dot: hero.talentReady(save) }, bagOpen && { id: 'bag', name: t('背包') }].filter(Boolean), tab, (id) => { tab = id; sfx('tap'); render(); }),
         tab === 'bag' ? bag.grid(save, (id) => open({ thing: id })) : tab === 'talent' ? talentPage(save) : pointsPage(save, skills)),
-      tab === 'points' && (free ? h('div', { class: 'nt-foot' }, main(t('自动加点'), auto)) : ready && h('div', { class: 'nt-foot' }, main(t('一键升级'), upgradeAll, { cost: h('span', { class: 'nt-cost' }, h('i', null, clay('coin')), h('b', null, big(collection.upgradeAllCost(getSave(), data)))) }))),
+      tab === 'points' && (free ? h('div', { class: 'nt-foot' }, main(t('自动加点'), auto)) : ready && h('div', { class: 'nt-foot' }, main(t('一键升级'), askAll, { cost: h('span', { class: 'nt-cost' }, h('i', null, clay('coin')), h('b', null, big(collection.upgradeAllCost(getSave(), data)))) }))),
     ], dock('hero'), over && windowNow());
     icons.release?.();
   }

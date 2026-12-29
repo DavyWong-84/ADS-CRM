@@ -443,7 +443,7 @@ const TYPES = {
     };
   },
 
-  // 阿嫲: grey bun, glasses, samfu top with knot buttons, jade bangle
+  // 阿嬷: grey bun, glasses, samfu top with knot buttons, jade bangle
   grandma(R) {
     const skin = pick(R, C.skin), hair = pick(R, [C.hair[3], C.hair[4], 0xc9c6c8]);
     const top = pick(R, [0x8d5fb8, 0x2f9b8f, 0xd0607c, 0x4d78c4]), frame = pick(R, [C.gold, 0x8a3b3b, P.black]);

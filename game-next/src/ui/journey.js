@@ -212,7 +212,9 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
   let map = null;                            // the picture, drawn once
   let about = null;                          // number of the venue whose window is open
 
-  const nameOf = (venue) => venue.name ?? data.STAGES[venue.id].name;
+  /** The name of a place yet to come, cut where a line may end: 武吉免登 · KTV; in Thai behind the word for street, island, restaurant. */
+  const partsOf = (name) => name.replace(/\u2060/g, '').split(/ (?=\D|\d+ )|(?<=[\u0e00-\u0e7f]) (?=\d)|(?<=^(?:ถนน|เกาะ|ย่าน|ร้านอาหาร|เก็นติ้ง))/).filter(Boolean);
+  const nameOf = (venue) => (LOOK_SHOWN ? (venue.name ?? data.STAGES[venue.id].name).replace(/(?<=..)渔村$/, '') : venue.name ?? data.STAGES[venue.id].name);
   const starsOf = (level) => getSave().stars[level.id] ?? 0;
   const done = (id) => roundsDone(getSave(), id) >= ROUNDS || !!getSave().shops[id];
   // like on the home page: scaffolding until the venue trades, which it does from its last finished round on
@@ -257,7 +259,7 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
     const { id, n, plan } = venue, open = !plan && accessOf(id).open;
     return h('button', { class: 'nj-tile tk-on' + (venue === now ? ' is-here' : '') + (plan ? ' is-coming' : open ? '' : ' is-shut'), type: 'button', onclick: () => enter(venue) },
       h('span', { class: 'nj-pic' }, plan ? emblem(id) : image(pictureOf(id)), venue === now && me(), !plan && !open && h('i', { class: 'nj-lock' }, glyph('lock'))),
-      h('span', { class: 'nj-name' }, h('em', null, String(n)), h('b', null, nameOf(venue))),
+      h('span', { class: 'nj-name' }, h('em', null, String(n)), h('b', null, LOOK_SHOWN && plan ? partsOf(nameOf(venue)).map((part) => h('u', null, part)) : nameOf(venue))),
       open && rounds(id, data.STAGES[id]));
   }
 
@@ -273,11 +275,13 @@ export function createJourney({ data, on, plus, getSave, accessOf }) {
     ], { wide: 320, foot: plan ? h('p', { class: 'nj-wait' }, t('等更新')) : main(t('知道了'), close) });
   }
 
-  function render() {
+  let from = null;      // the shop from whose road he came
+  function render(params = null) {
+    if (params?.stageId) from = params.stageId;
     const now = here();
     map ??= mapArt(venues, wayThrough(venues));
     put([
-      top(t('大关地图'), { back: () => on.toHome() }),
+      top(t('大关地图'), { back: () => (LOOK_SHOWN && from ? on.toMap(from) : on.toHome()) }),
       h('div', { class: 'nt-body nj-body' }, h('div', { class: 'nj-sea' }, h('div', { class: 'nj-map' }, map, town(now), venues.filter(spotOf).map(pin), h('span', { class: 'nj-city' }, coming.find(({ id }) => LENS.venues[id])?.place))),
       h('div', { class: 'nj-tiles' }, built.map((venue) => tile(venue, now))),
       coming.length > 0 && heading(t('走出老街'), h('small', null, t('等更新'))),

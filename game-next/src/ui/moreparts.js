@@ -2,11 +2,11 @@
 // gets, the row it stands in, the key beside it, the places of a page at its foot, the band at its head, the podium of a ranking.
 import { h, glyph } from './dom.js';
 import { btn } from './neat.js';
-import { clay, personPicture, facePicture, me } from './lifeparts.js';
+import { clay, personPicture, facePicture, me, brief } from './lifeparts.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { t } from '../lang/lang.js';
 
-const bare = (much) => String(much ?? '').replace(/^[×+]/, '');
+export const bare = (much) => { const text = String(much ?? '').replace(/^[×+]/, ''); return /^\d{5,}$/.test(text) ? brief(+text) : text; };
 /** A thing one gets: its picture, the number in the corner. taken: faded under a tick; ready: it shines and `go` takes it. */
 export function thing([icon, much = '', name = ''], { taken = false, ready = false, first = false, besides = null, cls = '', go = null } = {}) {
   return h(go ? 'button' : 'span', { class: 'mo-thing ' + cls + (taken ? ' is-taken' : ready ? ' is-ready' : '') + (go ? ' tk-on' : ''), ...(go ? { type: 'button', onclick: (event) => go(event.currentTarget) } : { role: 'img' }), 'aria-label': `${name} ${much}`.trim() },

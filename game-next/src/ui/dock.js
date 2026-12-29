@@ -2,6 +2,7 @@
 // nowhere else; the way to the levels starts on 主页.
 // What opens each of them and when it carries a red dot is asked from the rules; a tap goes there from any of the others.
 import { h, glyph } from './dom.js';
+import { goBack } from './neat.js';
 import { clay } from './lifeparts.js';
 import { stageOfLevel, builtStageIds, canAffordUpgrade } from './venues.js';
 import { levelNumber, stageOpen } from '../game/growth.js';
@@ -11,7 +12,7 @@ import { t } from '../lang/lang.js';
 
 const HERO_FROM = 'hawker-3';           // the level from which on the 头家's page is there
 
-export function createDock({ data, plus, on, getSave, toast, sfx, turnTo }) {
+export function createDock({ data, plus, on, getSave, toast, sfx, turnTo, wayBack = null }) {
   const { collection, hero, staff, balance, business, fitout } = plus, first = builtStageIds(data)[0];
   const numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
   const from = (levelId) => ({ open: (save) => cameTo(save, levelId, data), when: () => t`打到 ${numberOf(levelId)} 就开` });
@@ -30,7 +31,9 @@ export function createDock({ data, plus, on, getSave, toast, sfx, turnTo }) {
   ];
   /** The row, with the place `now` lit; null: a page that is none of the five, all of them lead away from it. */
   return function dock(now) {
-    const save = getSave();
+    const save = getSave(), back = wayBack?.();
+    // led here by 「去做」 or 「去用」: the way back stands there instead of the five places
+    if (back) return h('nav', { class: 'nt-nav is-led' }, goBack(back));
     return h('nav', { class: 'nt-nav' }, PLACES.map(({ id, icon, name, open, when, dot }) => {
       const isOpen = open(save), waiting = isOpen && id !== now && dot(save);
       return h('button', { class: 'tk-on' + (id === now ? ' is-on' : '') + (isOpen ? '' : ' is-shut'), type: 'button', 'data-place': id, 'aria-label': isOpen ? name : name + t('，') + when(),

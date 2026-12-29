@@ -11,6 +11,7 @@ import { shiftWord } from './venues.js';
 import { BOSS, BOSSES } from '../game/boss.js';
 import { createHappenClock, happenBanner, HAPPEN_MS } from './happening.js';
 import { createMate } from './mate.js';
+import { clay } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
 const GOAL_BAR_SHARE = 0.9;                   // where the 3-star tick sits on the goal bar
@@ -123,11 +124,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   const heatBox = h('div', { class: 'tk-heat', role: 'img', 'aria-label': t('镬气') },
     flame.svg, h('div', { class: 'tk-heat__text' }, heatLabel, comboBox, h('span', { class: 'tk-heat__bar' }, heatFill)));
 
-  const moneyValue = h('span', { class: 'tk-money__val' }, '0.00');
+  const moneyValue = h('span', { class: 'tk-money__val' }, LOOK_SHOWN ? '0' : '0.00');
   const goalFill = h('i', { class: 'tk-goal__fill' });
   const goalTicks = [0, 1, 2].map(() => h('i', { class: 'tk-goal__tick' }, glyph('star')));
   const moneyBox = h('div', { class: 'tk-money' },
-    h('div', { class: 'tk-money__row' }, h('span', { class: 'tk-money__cur' }, data.CURRENCY), moneyValue),
+    h('div', { class: 'tk-money__row' }, h('span', { class: 'tk-money__cur' }, LOOK_SHOWN ? clay('coin') : data.CURRENCY), moneyValue),
     h('div', { class: 'tk-goal' }, h('div', { class: 'tk-goal__track' }, goalFill), goalTicks));
   const servedValue = h('span', { class: 'tk-served__val' }, '0/0');
   const topbar = h('div', { class: 'tk-topbar' },
@@ -168,7 +169,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   let hudAnchors = null;         // cached positions of 'hud:money' / 'hud:heat'
   let shown = nothingShown();    // what the DOM currently displays, to skip writes that change nothing
   let feverOn = false, feverMax = 0, ended = false;
-  let rolled = 0, holdMoney = 0, lastFrame = 0;     // the sum the board shows while coins fly there, and until when it waits for them
+  let rolled = 0, holdMoney = 0, lastFrame = 0, paidSoFar = 0;     // the sum the board shows while coins fly there, and until when it waits for them
   let hintsShown = null;
   let guided = [], guideSig = '', focusKey = '', numbered = false;     // the one order the screen speaks of (frameGuide)
   let boardOpen = false;      // ... but for as long as the player arranges the trays the board speaks (markForBoard)
@@ -192,7 +193,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
   function resetRun(state) {
     shown = nothingShown();
     feverOn = false; feverMax = 0; ended = false;
-    rolled = state.money; holdMoney = 0;
+    rolled = state.money; holdMoney = 0; paidSoFar = 0;
     kitchen = null; kitchenSig = ''; tickedFor = null;
     root.classList.remove('is-fever', 'is-ended');
     heatLabel.textContent = t('镬气');
@@ -276,7 +277,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     if (money !== shown.money) {
       shown.money = money;
       // four figures fill the board on a narrow phone: the cents go
-      moneyValue.textContent = money >= 1000 ? money.toFixed(0) : money.toFixed(2);
+      moneyValue.textContent = LOOK_SHOWN || money >= 1000 ? money.toFixed(0) : money.toFixed(2);
       moneyValue.classList.toggle('is-long', moneyValue.textContent.length > 5);
       const scale = clamp(level.court ? (state.served % level.endless.wave) / level.endless.wave : level.endless ? money / Math.max(level.record, 1) : (money / state.goal[2]) * GOAL_BAR_SHARE, 0, 1);
       if (scale !== shown.goalScale) { shown.goalScale = scale; goalFill.style.transform = `scaleX(${scale})`; }
@@ -324,7 +325,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       root.classList.toggle('is-fever', fever);
       if (fever) {
         feverMax = state.fever;
-        showBanner(t('镬气全开！'), 'tk-banner--fever', FEVER_BANNER_MS);
+        showBanner(t('镬气全开！'), 'tk-banner--fever', LOOK_SHOWN ? 1000 : FEVER_BANNER_MS);
       } else {
         heatLabel.textContent = t('镬气');
         shown.feverSecs = -1;
@@ -352,7 +353,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
 
   function showBanner(text, cls, lifeMs, style = null, top = size ? size.top + 36 : 0) {
     const banner = h('div', { class: `tk-banner ${cls}`, style }, text), his = /--(boss|round|glad|gone|happen)/.test(cls);
-    const low = LOOK_SHOWN && /--fever/.test(cls) && size && lastAnchor?.('customer:0').near ? lastAnchor('edge').y - 62 : 0;       // on the faces, clear of the orders over them
+    const low = LOOK_SHOWN && /--fever/.test(cls) && size && lastAnchor?.('customer:0').near ? lastAnchor('edge').y - 8 : 0;       // on the counter, clear of the orders and the faces
     bannerBox.classList.toggle('is-high', his || low > 0);      // what is said of the big guest stands over his head, not on his face
     bannerBox.style.paddingTop = low > 0 ? `${low}px` : his && size ? `${top}px` : '';
     bannerBox.replaceChildren(banner);          // one at a time: two on top of each other cannot be read
@@ -679,7 +680,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
       setShown(ring, a.visible && slot.state !== 'empty');
       if (ring.shown) setSign(ring.sign, signs.get(slot.dish?.key ?? plan.targets.get(slot.id)?.key) ?? '');
       if (flat) { const pos = inTurn() ? plan.serves.get(slot.id) : null, no = pos == null ? '' : String(pos + 1); if (no !== ring.noShown) { ring.noShown = no; ring.no.textContent = no; } }
-      if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); }
+      if (ring.wok !== a.k && a.k) { ring.wok = a.k; ring.inner.style.setProperty('--wok', a.k); ring.inner.classList.toggle('is-behind', !!a.over); }
       if (ring.shown) place(ring, a.x, a.y, s);
       // the sign under a pot (上桌) lies over the ring of the pot in front of it, never under it
       const over = String(Math.max(1, 3000 - Math.round(a.y))); if (ring.shown && ring.over !== over) { ring.over = over; ring.el.style.zIndex = over; }
@@ -748,6 +749,7 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     return room;
   }
 
+  const lowFloats = new Map();
   // Returns the text's element, or null when its anchor is off screen.
   function float(key, anchor, cls, ...content) {
     const a = anchor(key);
@@ -769,7 +771,10 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     const lift = key.startsWith('customer:') && Number(key.split(':')[1]) % 2 === 1 ? FLOAT_STAGGER : 0;
     const half = inner.offsetWidth * s / 2 + 6;       // long texts stay on screen
     const x = clamp(a.x, half, size.w - half);
-    const y = Math.max(a.y - (stackOffset(key, FLOAT_ROW[cls] ?? 0) + lift) * full, size.top + 30);
+    // what a guest pays or says stands before him, under his order: one text at a time in each of two rows
+    const said = LOOK_SHOWN && key.startsWith('customer:') && a.near !== undefined && anchor('edge').y;
+    if (said) { inner.classList.add('is-low'); const row = cls.includes('--money') ? 'pay' : 'say', old = lowFloats.get(key + row); old?.remove(); lowFloats.set(key + row, el); }
+    const y = said ? said - (cls.includes('--money') ? 16 : 46) : Math.max(a.y - (stackOffset(key, FLOAT_ROW[cls] ?? 0) + lift) * full, size.top + 30);
     el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s})`;
     setTimeout(() => el.remove(), FLOAT_LIFE_MS);
     return el;
@@ -873,9 +878,11 @@ export function createHud({ data, icons, on, hintsOn, extras = null }) {
     switch (evt.type) {
       case 'customerPaid': {
         const key = `customer:${evt.pos}:body`;
-        float(key, anchor, 'tk-float--money', '+' + rm(evt.amount));
+        // whole coins, and all of them together what the board says
+        const before = Math.round(paidSoFar); paidSoFar += evt.amount;
+        float(key, anchor, 'tk-float--money', '+' + (LOOK_SHOWN ? Math.max(1, Math.round(paidSoFar) - before) : rm(evt.amount)));
         coinsFrom(key, anchor, evt.tip > 0 ? 7 : 5);
-        if (evt.tip > 0) float(key, anchor, 'tk-float--tip', t`小费 +${rm(evt.tip)}`);
+        if (evt.tip > 0 && !LOOK_SHOWN) float(key, anchor, 'tk-float--tip', t`小费 +${rm(evt.tip)}`);
         break;
       }
       case 'itemServed':

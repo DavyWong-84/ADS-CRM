@@ -2,9 +2,9 @@
 // into a dish, in which order; and what the regular guests always eat). A tap on a line shows the rest in a window.
 // It is one of the five places at the foot; from a level's card or a break it lies on top, with a way back.
 import { h, glyph, rm, prefersLessMotion } from './dom.js';
-import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic, raised, heading, ticked } from './neat.js';
+import { page, top, coinPill, btn, price, main, win, seg, chips, progress, pips, then, pic, raised, heading, ticked, cash } from './neat.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
-import { clay, big } from './lifeparts.js';
+import { clay, big, lacks } from './lifeparts.js';
 import { builtStageIds, stageAccess, stageOfLevel, levelOpen, priceBonus } from './venues.js';
 import { upgradesOn, cheapestSteps, nextStep } from '../game/save.js';
 import { levelNumber } from '../game/growth.js';
@@ -46,7 +46,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   const turn = (next) => { tab = next; over = null; sfx('tap'); render(); el.querySelector('.nt-body').scrollTop = 0; };
   const placeOf = () => (venue && access(venue).open ? venue : stageIds.filter((id) => access(id).open).at(-1) ?? stageIds[0]);
   const shops = () => stageIds.filter((id, i) => access(id).open || access(stageIds[i - 1])?.open);
-  const venueChips = () => shops().length > 1 && chips(shops().map((id) => ({ id, name: plus.shopname.shopName(getSave(), data, id), shut: !access(id).open && (() => { sfx('error'); toast(t`「${access(id).need.name}」都过关了才开张`); }) })), placeOf(), (id) => { venue = id; sfx('tap'); render(); });
+  const venueChips = () => shops().length > 1 && chips(shops().map((id) => ({ id, name: LOOK_SHOWN ? data.STAGES[id].name : plus.shopname.shopName(getSave(), data, id), shut: !access(id).open && (() => { sfx('error'); toast(t`「${access(id).need.name}」都过关了才开张`); }) })), placeOf(), (id) => { venue = id; sfx('tap'); render(); });
   const pulse = (selector) => { if (!prefersLessMotion()) el.querySelector(selector)?.animate([{ scale: 1 }, { scale: 1.3 }, { scale: 0.95 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); };
 
   /* ---------------------------------------------------------------- 厨具 */
@@ -62,13 +62,13 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     return h('li', { 'data-tool': upgrade.id }, h('i', { class: 'nt-pic nk-tool' }, picture ? h('img', { src: `assets/${picture}.webp`, alt: '', draggable: 'false' }) : clay('kitchen')),
       h('div', { class: 'nt-text' }, h('b', null, upgrade.name, upgrade.levels.length > 4 ? h('small', null, t`${have}/${upgrade.levels.length} 级`) : pips(have, upgrade.levels.length)), h('span', null, effectLine(upgrade, have))),
       next && !next.open ? h('span', { class: 'nk-wait', role: 'img', 'aria-label': t`打到 ${numberOf(next.from)} 就开` }, glyph('lock'), numberOf(next.from))
-        : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - save.coins)} 金币`); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
+        : next ? price(next.cost, save.coins, () => { if (save.coins < next.cost) { sfx('error'); toast(lacks('coins', next.cost - save.coins, t`还差 ${big(next.cost - save.coins)} 金币`)); return; } on.buy(id, upgrade.id); pulse(`[data-tool="${upgrade.id}"] .nk-tool`); }, t`买${upgrade.name}，${next.cost} 金币`)
         : h('span', { class: 'nk-full' }, ticked(), t('满级')));
   }
   // The look of a game: one tool large in its shop with what the next level brings, all of them as pictures below.
   const toolPicture = (id) => (TOOL[id] ? h('img', { src: `assets/${TOOL[id]}.webp`, alt: '', draggable: 'false' }) : clay('kitchen'));
   function buyTool(id, upgrade, next) {
-    if (getSave().coins < next.cost) { sfx('error'); toast(t`还差 ${big(next.cost - getSave().coins)} 金币`); return; }
+    if (getSave().coins < next.cost) { sfx('error'); toast(lacks('coins', next.cost - getSave().coins, t`还差 ${big(next.cost - getSave().coins)} 金币`)); return; }
     const had = haveOf(getSave(), id, upgrade);
     tool = upgrade.id;
     on.buy(id, upgrade.id);
@@ -132,7 +132,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   }
   // Only dishes of venues the player can enter are shown.
   const known = (id) => stageIds.some((stage) => access(stage).open && data.STAGES[stage].recipes.includes(id));
-  const dearer = (gain) => h('ul', { class: 'nt-card nk-dearer' }, gain.filter(({ recipe }) => known(recipe)).slice(0, 6).map(({ recipe, from, to }) => h('li', null, h('i', null, dish(recipe)), h('b', null, dishName(recipe)), h('span', null, then(rm(from), rm(to))))));
+  const dearer = (gain) => h('ul', { class: 'nt-card nk-dearer' }, gain.filter(({ recipe }) => known(recipe)).slice(0, 6).map(({ recipe, from, to }) => h('li', null, h('i', null, dish(recipe)), h('b', null, dishName(recipe)), h('span', null, LOOK_SHOWN && pic('coin', 'nt-coin'), then(rm(from), rm(to))))));
   /** The big guests who leave its cards: the furthest ones the player can reach first, then the next one along the road. They are visited from 闯关 (road.js). */
   function sources(id) {
     const all = sourcesOf(id, data).map((level) => { const { stage, stageId, index } = stageOfLevel(data, level.id); return { level, number: numberOf(level.id), open: access(stageId).open && levelOpen(getSave(), !!getSettings().unlockAll, stage, index, data) }; });
@@ -140,7 +140,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
     const rows = [...reached.slice(-2).reverse(), ...next].slice(0, 2);
     return h('ul', { class: 'nt-card nt-rows nk-from' }, rows.map(({ level, number, open }) => {
       const { left, most } = plus.guestbook.guestState(getSave(), on.now(), level), { name } = BOSSES[level.boss.who];
-      return h('li', { class: open ? '' : 'is-shut' }, bossPic(level.boss.who, 'ok'), h('b', null, name), h('small', null, open && left <= most ? t`今天还来 ${left} 次` : ''), h('span', { class: 'nk-shut' }, !open && glyph('lock'), number));
+      return h('li', { class: open ? '' : 'is-shut' }, bossPic(level.boss.who, 'ok'), h('b', null, name), h('small', null, open && left <= most ? t`今天还会来 ${left} 次` : ''), h('span', { class: 'nk-shut' }, !open && glyph('lock'), number));
     }));
   }
   function foodWindow(id) {
@@ -173,7 +173,7 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   }
   const fromLevel = (id) => { const stage = data.STAGES[stageOf(id)]; return numberOf(stage.levels[stage.levels.findIndex(({ recipes }) => recipes.includes(id))].id); };
   const order = (ids) => h('span', { class: 'nk-order' }, ids.map((id, i) => [i > 0 && h('i', { class: 'nt-then' }, '›'), h('i', null, food(id))]));
-  const recipeRow = (id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open({ dish: id }) }, h('i', { class: 'nk-dish' }, dish(id)), h('div', { class: 'nt-text' }, h('b', null, dishName(id)), order(data.RECIPES[id].steps)), h('b', { class: 'nk-price' }, rm(priceOf(id))));
+  const recipeRow = (id) => h('button', { class: 'tk-on', type: 'button', onclick: () => open({ dish: id }) }, h('i', { class: 'nk-dish' }, dish(id)), h('div', { class: 'nt-text' }, h('b', null, dishName(id)), order(data.RECIPES[id].steps)), h('b', { class: 'nk-price' }, cash(priceOf(id))));
   function guests(save) {
     if (only || !collection.regularsOpen(save, data)) return null;
     return h('div', { class: 'nt-card nk-guests' }, Object.entries(REGULARS.people).map(([id, person]) => {
@@ -193,9 +193,9 @@ export function createKitchen({ data, icons, on, plus, getSave, getSettings, sho
   function dishWindow(id, shut = close) {
     const recipe = data.RECIPES[id], station = data.STATIONS[recipe.station], asks = Object.values(recipe.mods), fans = Object.values(REGULARS.people).filter(({ likes }) => likes.includes(id));
     if (LOOK_SHOWN) return win(t('做法'), shut, [
-      h('div', { class: 'np-win nk-made' }, h('i', { class: 'nk-plate' }, dish(id)), h('div', null, h('h2', null, recipe.name), h('b', { class: 'nk-price' }, rm(priceOf(id))), station.heat && h('span', { class: 'nk-time' }, clay('clock'), t`${recipe.cook.toFixed(1)} 秒`))),
+      h('div', { class: 'np-win nk-made' }, h('i', { class: 'nk-plate' }, dish(id)), h('div', null, h('h2', null, recipe.name), h('b', { class: 'nk-price' }, cash(priceOf(id))), station.heat && h('span', { class: 'nk-time' }, clay('clock'), t`${recipe.cook.toFixed(1)} 秒`))),
       h('ol', { class: 'nk-flow' }, recipe.steps.map((one, i) => h('li', null, h('i', null, food(one)), h('u', null, String(i + 1)), h('b', null, ingredientName(data, one))))),
-      asks.length > 0 && [heading(t('客人有时会说')), h('ul', { class: 'nk-flow is-asks' }, asks.map((mod) => h('li', { class: mod.add ? '' : 'is-not' }, h('i', null, food(mod.add ?? mod.skip)), h('b', null, mod.label), mod.price > 0 && h('em', null, `+${rm(mod.price)}`))))],
+      asks.length > 0 && [heading(t('客人有时会说')), h('ul', { class: 'nk-flow is-asks' }, asks.map((mod) => h('li', { class: mod.add ? '' : 'is-not' }, h('i', null, food(mod.add ?? mod.skip)), h('b', null, mod.label), mod.price > 0 && h('em', null, cash(mod.price, 2, '+')))))],
       fans.length > 0 && collection.regularsOpen(getSave(), data) && h('p', { class: 'nk-fans' }, fans.map((person) => h('i', null, guestPicture(person))), t`${fans.map(({ name }) => name).join(t('、'))}最爱吃`),
     ], { wide: 356 });
     return win(null, shut, [

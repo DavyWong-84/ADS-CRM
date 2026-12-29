@@ -2,6 +2,8 @@
 // SVG, so nothing is fetched and nothing depends on an emoji font), icon nodes with a
 // fallback for missing art, money formatting and the one-off shake.
 
+import { LOOK_SHOWN } from '../upcoming.js';
+
 /**
  * h('div', { class: 'a b', onclick: fn, style: { left: '4px' }, 'aria-label': 'x' }, child, 'text', [more])
  * null / false children are skipped, so callers can write `cond && node`.
@@ -118,9 +120,12 @@ export function iconNode(url, id, name, extraClass = '') {
   return img;
 }
 
-/** RM amounts: two decimals for money that was earned, none for round targets. */
+/** What something earns or costs, as text: two decimals for money that was earned, none for round targets. In the look of a game there is
+    one kind of money, coins: a bare number, its coin stands beside it (neat.js cash). */
 export function rm(amount, decimals = 2) {
-  return 'RM' + amount.toFixed(decimals);
+  if (!LOOK_SHOWN) return 'RM' + amount.toFixed(decimals);
+  const cents = Math.round(amount * 100) / 100;
+  return !decimals ? String(Math.round(amount)) : Number.isInteger(cents) ? String(cents) : cents.toFixed(decimals).replace(/0$/, '');
 }
 
 export function clamp(v, lo, hi) {
@@ -137,3 +142,14 @@ export function shake(el) {
     [{ translate: '0' }, { translate: '-6px 0' }, { translate: '6px 0' }, { translate: '-4px 0' }, { translate: '3px 0' }, { translate: '0' }],
     { duration: 320, easing: 'ease-out' });
 }
+/** How much larger something is seen than it is laid out: pages grow with the screen (main.js layout). What is measured is divided by it before it is written as a place. */
+const grown = new WeakMap();
+/** The rules of the looks that ask how high or wide the screen is: asked in the measure of the pages, which grow with a large screen (main.js layout). */
+export function scaleMedia(z) {
+  for (const sheet of document.styleSheets) {
+    let list = grown.get(sheet);
+    if (!list) { let rules; try { rules = [...sheet.cssRules]; } catch { continue; } if (!rules.length) continue; list = rules.filter((rule) => rule instanceof window.CSSMediaRule && /(?:height|width)\s*:\s*\d+px/.test(rule.media.mediaText)).map((rule) => ({ rule, said: rule.media.mediaText })); grown.set(sheet, list); }
+    for (const { rule, said } of list) { const now = z === 1 ? said : said.replace(/(\d+(?:\.\d+)?)px/g, (_, n) => `${(n * z).toFixed(1)}px`); if (rule.media.mediaText !== now) rule.media.mediaText = now; }
+  }
+}
+export const seenAs = (el) => el.getBoundingClientRect().width / el.offsetWidth || 1;

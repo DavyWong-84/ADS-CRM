@@ -2,16 +2,16 @@
 // income), 装修 (building materials and coins, for the looks: game/fitout.js), the look the building wears, and the way to the 装饰
 // inside. The only page for all of this; one of the five places at the foot (dock.js).
 // What a building earns and what is open is asked from the rules (ctx.plus); this file shows it.
-import { h, glyph, prefersLessMotion, shake } from './dom.js';
+import { h, glyph, prefersLessMotion, shake, seenAs } from './dom.js';
 import { page, top, pill, btn, win, cost, chips, progress, pic, then, raise, raised, price, pulse, sparks, ticked } from './neat.js';
-import { clay, big, longTime, everySecond } from './lifeparts.js';
+import { clay, big, longTime, everySecond, lacks } from './lifeparts.js';
 import { stockIcon } from './lifeicons.js';
 import { gotWindow, cheerFor } from './got.js';
 import { builtStageIds, stageAccess, homeStageId } from './venues.js';
 import { TOWN, shopPicture, buildingPicture } from './townplan.js';
 import { lookPicture } from './heropanel.js';
 import { LOOK_SHOWN } from '../upcoming.js';
-import { t } from '../lang/lang.js';
+import { t, language } from '../lang/lang.js';
 
 const COINS_FLY_MS = 620, COINS_COUNT_MS = 450, MOST_COINS = 12;
 const CHEER_MS = 1700;
@@ -20,7 +20,7 @@ const percent = (share) => (share > 0 ? '+' : '') + `${Math.round(share * 1000) 
 
 /** Confetti and a word over something that has just become better. */
 export function cheer(node, word, layer, ms = CHEER_MS) {
-  const box = node.getBoundingClientRect(), area = layer.getBoundingClientRect(), at = { left: `${box.left + box.width / 2 - area.left}px`, top: `${box.top + box.height * (LOOK_SHOWN && box.height < 120 ? -0.1 : 0.5) - area.top}px` };
+  const box = node.getBoundingClientRect(), area = layer.getBoundingClientRect(), k = seenAs(layer), at = { left: `${(box.left + box.width / 2 - area.left) / k}px`, top: `${(box.top + box.height * (LOOK_SHOWN && box.height < 120 * k ? -0.1 : 0.5) - area.top) / k}px` };
   if (!prefersLessMotion()) node.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.92, 0.84)', offset: 0.18 }, { transform: 'scale(1.05, 1.1)', offset: 0.48 }, { transform: 'scale(1)' }], { duration: 560, easing: 'ease-out' });
   const bits = prefersLessMotion() ? [] : Array.from({ length: 22 }, (_, i) => {
     const turn = (i / 22) * Math.PI * 2, out = 46 + ((i * 37) % 54);
@@ -52,9 +52,9 @@ export function createBuilding(ctx) {
       if (from !== null && landed) requestAnimationFrame(render);
     }
     function fly(start, amount) {
-      const area = layer.getBoundingClientRect(), goal = (el.isConnected ? el : layer).getBoundingClientRect();
-      const x = start.left + start.width / 2 - area.left, y = start.top + start.height / 2 - area.top, dx = goal.left + 14 - area.left - x, dy = goal.top + 13 - area.top - y;
-      const float = h('b', { class: 'nh-float', style: { left: x + 'px', top: y + start.height / 2 + 18 + 'px' } }, `+${big(amount)}`);
+      const area = layer.getBoundingClientRect(), goal = (el.isConnected ? el : layer).getBoundingClientRect(), k = seenAs(layer);
+      const x = (start.left + start.width / 2 - area.left) / k, y = (start.top + start.height / 2 - area.top) / k, dx = (goal.left - area.left) / k + 14 - x, dy = (goal.top - area.top) / k + 13 - y;
+      const float = h('b', { class: 'nh-float', style: { left: x + 'px', top: y + start.height / 2 / k + 18 + 'px' } }, `+${big(amount)}`);
       layer.append(float);
       setTimeout(() => float.remove(), 1500);
       if (prefersLessMotion()) { from = null; render(); return; }
@@ -127,7 +127,7 @@ export function createBuilding(ctx) {
   }
   function improve() {
     const was = shopOf(at), res = on.improveShop(at);
-    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'staff' ? t`要 ${res.need} 位员工看店才能升` : t('现在还不能升')); return; }
+    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? lacks('coins', res.missing, t`金币不够，还差 ${big(res.missing)}`) : res.reason === 'staff' ? t`要 ${res.need} 位员工看店才能升` : t('现在还不能升')); return; }
     sfx('buy');
     setTimeout(() => sfx('star'), 260);
     if (LOOK_SHOWN) { const now = shopOf(at); raised(el, { icon: clay('e_roof'), title: t('升级成功'), rows: [[t('等级'), was.level, now.level], [t('每小时'), big(was.hour), big(now.hour)]] }); cheer(picture(), '', fx); }
@@ -157,7 +157,7 @@ export function createBuilding(ctx) {
   }
   function finish() {
     const was = fitOf(at), res = on.fitDone(at);
-    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? t`金币不够，还差 ${big(res.missing)}` : res.reason === 'hammers' ? t`还差 ${res.missing} 把金锤子` : t('建材还没放齐')); return; }
+    if (!res.ok) { sfx('error'); toast(res.reason === 'coins' ? lacks('coins', res.missing, t`金币不够，还差 ${big(res.missing)}`) : res.reason === 'hammers' ? lacks('hammer', res.missing, t`还差 ${res.missing} 把金锤子`) : t('建材还没放齐')); return; }
     sfx(res.look || res.outfit ? 'win' : 'buy');
     if (res.outfit) { over = { kind: 'look', look: res.outfit }; render_(); cheerFor(el); return; }
     if (!res.look) setTimeout(() => sfx('star'), 260);
@@ -172,7 +172,7 @@ export function createBuilding(ctx) {
     const list = [...fit.looks, { ...fit.outfit, outfit: true }].sort((a, b) => a.at - b.at);
     return h('div', { class: 'nb-looks' }, list.map((one) => h('button', { class: 'nt-card tk-on' + ((tried ?? fit.looks.find(({ on: worn }) => worn).id) === one.id ? ' is-on' : '') + (one.own ? '' : ' is-shut'), type: 'button', 'aria-label': one.outfit ? t('老板时装') : t(one.name), onclick: () => tryOn(fit, one) },
       h('img', { src: one.outfit ? lookPicture(one.id) : buildingPicture(at, one.id), alt: '', draggable: 'false' }),
-      h('small', null, one.own ? (one.outfit ? t('老板时装') : t(one.name)) : [glyph('lock'), t`装修 ${one.at} 级`]))));
+      h('small', null, one.own ? (one.outfit ? t('老板时装') : LOOK_SHOWN ? t(one.name).replace(/^ร้าน\u2060?/, '') : t(one.name)) : [glyph('lock'), LOOK_SHOWN ? t`${one.at} 级` : t`装修 ${one.at} 级`]))));
   }
   function tryOn(fit, one) {
     sfx('tap');
@@ -191,7 +191,7 @@ export function createBuilding(ctx) {
         h('div', { class: 'nb-stage__pic' }, h('img', { src: look ? buildingPicture(at, look) : shopPicture(at, null, !need), alt: '', draggable: 'false' }))),
       name && h('b', { class: 'nb-tried' }, t(name)),
       shop && h('button', { class: 'nb-plate tk-on', type: 'button', 'aria-label': t`店名：${nameOf(at)}，改名`, onclick: () => { sfx('tap'); over = { naming: true }; typed.value = nameOf(at); render_(); typed.focus(); typed.select(); } }, h('b', null, nameOf(at)), glyph('pen')),
-      shop && h('span', { class: 'nb-hour' }, pic('coin', null), h('b', null, '+' + big(shop.hour)), t('每小时')),
+      shop && h('span', { class: 'nb-hour' }, pic('coin', null), h('b', null, '+' + big(shop.hour)), LOOK_SHOWN ? t('/小时') : t('每小时')),
       !need && h('button', { class: 'nh-side__one nb-decor tk-on', type: 'button', onclick: () => show('myshop', { stageId: at }) }, pic('gift', null), h('span', null, t('装饰'))));
   }
 
@@ -208,7 +208,7 @@ export function createBuilding(ctx) {
     if (!res.ok) {
       if (res.reason === 'same') { over = null; render_(); return; }
       sfx('error'); shake(typed);
-      if (res.reason === 'gems') toast(t`还差 ${res.missing} 钻石`);
+      if (res.reason === 'gems') toast(lacks('gems', res.missing, t`还差 ${res.missing} 钻石`));
       return;
     }
     typed.blur(); over = null;
@@ -218,7 +218,7 @@ export function createBuilding(ctx) {
   }
   function nameWindow() {
     const gems = shopname.namePrice(getSave(), at), shut = () => { typed.blur(); over = null; render_(); };
-    return win(t('改店名'), shut, [typed, h('p', { class: 'nb-room' }, t`最多 ${shopname.NAMING.room / 2} 个中文字`)], { wide: 300, foot: gems ? btn([t('改名'), cost('gem', gems)], { kind: 'red', cls: 'is-big', off: getSave().gems < gems && 'soft', go: rename }) : btn([t('改名'), h('small', null, t('第一次免费'))], { kind: 'red', cls: 'is-big', go: rename }) });
+    return win(t('改店名'), shut, [typed, h('p', { class: 'nb-room' }, t`最多 ${language() === 'th' ? shopname.NAMING.room : shopname.NAMING.room / 2} 个字`)], { wide: 300, foot: gems ? btn([t('改名'), cost('gem', gems)], { kind: 'red', cls: 'is-big', off: getSave().gems < gems && 'soft', go: rename }) : btn([t('改名'), h('small', null, t('第一次免费'))], { kind: 'red', cls: 'is-big', go: rename }) });
   }
 
   // Not trading yet: how far it is.
@@ -236,7 +236,7 @@ export function createBuilding(ctx) {
     purse.render();
     put([
       top(t('建筑'), { about, right: purse.el }),
-      chips(stageIds.map((id) => ({ id, name: nameOf(id), shut: access(id).open ? null : () => turn(id) })), at, turn),
+      chips(stageIds.map((id) => ({ id, name: LOOK_SHOWN ? data.STAGES[id].name : nameOf(id), shut: access(id).open ? null : () => turn(id) })), at, turn),
       stage(shop, fit),
       shop ? [looks(fit), h('ul', { class: 'nt-card nt-rows nb-rows' }, tillRow(), growRow(shop), fitRow(fit))] : soon(),
     ], dock('building'), over?.naming ? nameWindow() : over && gotWindow({ data, icons: ctx.icons, gifts: [over], close: () => { over = null; render_(); } }));

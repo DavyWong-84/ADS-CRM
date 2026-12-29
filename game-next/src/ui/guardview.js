@@ -160,13 +160,14 @@ export async function paintBoss(canvas, { body, hex }) {
 }
 
 /** The shop, still, for the lobby: in the land of this stage (ground: its number, see GROUNDS), or at the altar in the forest of the beginning. ok(): false when another stage is being looked at by now. */
-export async function paintPlace(canvas, ground_ = 0, ok = () => true) {
+export async function paintPlace(canvas, ground_ = 0, ok = () => true, bare = false) {
   const c = canvas.getContext('2d'), { width: w, height: h } = canvas, land = ground_ ? await loadGround(ground_) : null;
   if (land) {
     // the far end of the land, with what is special there, and the shop in front of it; the picture is 900 units wide like the one of the run
     const { shop } = await loadGuardArt(), px = land.width / 900, k = w / 900, big = 1.62, foot = 0.775 * h;
     if (!ok()) return;
-    c.imageSmoothingQuality = 'high'; c.drawImage(land, 0, (NEAR[ground_] ?? 110) * px, 900 * px, (h / k) * px, 0, 0, w, h); c.fillStyle = 'rgba(16,8,46,.12)'; c.fillRect(0, 0, w, h);
+    c.clearRect(0, 0, w, h); c.imageSmoothingQuality = 'high'; c.drawImage(land, 0, (NEAR[ground_] ?? 110) * px, 900 * px, (h / k) * px, 0, 0, w, h); c.fillStyle = 'rgba(16,8,46,.12)'; c.fillRect(0, 0, w, h);
+    if (bare) return;
     const sw = SHOP.w * big * k, sh = SHOP.h * big * k, x = w / 2 - sw / 2, dark = c.createRadialGradient(0, 0, 0, 0, 0, sw * 0.66);
     dark.addColorStop(0, 'rgba(14,8,40,.62)'); dark.addColorStop(0.6, 'rgba(14,8,40,.4)'); dark.addColorStop(1, 'rgba(14,8,40,0)');
     c.save(); c.translate(w / 2, foot - sh * 0.1); c.scale(1, 0.42); c.fillStyle = dark; c.fillRect(-sw, -sw, sw * 2, sw * 2); c.restore();
@@ -195,7 +196,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
 
   function resize() {
     W = canvas.clientWidth || 412; H = canvas.clientHeight || 725;
-    dpr = max(1, min(lean() ? 1 : 2, window.devicePixelRatio || 1) - sharp);
+    const seen = canvas.getBoundingClientRect().width / W || 1;       // a page that has grown with a large screen (even.css --z)
+    dpr = max(1, min(lean() ? 1 : 2, (window.devicePixelRatio || 1) * seen) - sharp);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     cam = camera(W, H);
     plates.clear();
@@ -313,6 +315,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
       if (room(420)) coins(e.x, e.y, z, e.kind === 'rich' ? 14 : e.gold ? 9 : KINDS[e.kind].pays > 2 ? 4 : 1);
       if (!GROW_SHOWN && now - said > 0.34) { said = now; word(e.x, e.y, z + 2.6, t('签收！'), '#fff', 14); }
     },
+    steal(e) { shopHit = 0.2; burst(0, -0.6, 1.2, '#FFD23C', 9, 1.1); },
+    regained(e) { coins(e.x, e.y, high(e.x, e.y), 6); },
     knock(e) { shopHit = 0.25; hurtBy = max(hurtBy, 0.18); burst(e.x * 0.14, e.y * 0.14, 0.6, SPLASH[e.what], 7, 0.9); },
     in(e) { hurtBy = 0.35; shopHit = 0.3; burst(e.x, e.y, 0, '#FF3A3A', 8); },
     // orders at the door hit again and again: what a moment takes is told in one number
@@ -341,7 +345,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     bang(e) { const z = high(e.x, e.y); hurtBy = max(hurtBy, 0.4); shopHit = 0.35; jolt = max(jolt, 0.6); burst(e.x, e.y, z, '#FF8A2E', 16, 2); shards(e.x, e.y, z, ['#FFD27A', '#E8622B', '#4A2A1A'], 10, { power: 1.9, size: 0.26 }); puff(e.x, e.y, z, 6, 1.7); spill(e.x, e.y, 2.6, '#6A2A14', '#FFB52E', 1.1); ringOf(e.x, e.y, 5.2, '#FF7A2E', { T: 0.5, wide: true }); },
     call(e) { const z = high(e.x, e.y); ringOf(e.x, e.y, 3.8, '#7FD0FF', { T: 0.55 }); ringOf(e.x, e.y, 2.4, '#FFFFFF', { T: 0.4 }); puff(e.x, e.y, z, 3); },
     falls(e) { const z = high(e.x, e.y); puff(e.x, e.y, z, 4, e.boss ? 2 : 1); ringOf(e.x, e.y, e.big * 1.6, '#FFF0C0', { T: 0.4 }); },
-    rises(e) { const z = high(e.x, e.y); ringOf(e.x, e.y, e.big * 2.6, '#FFD84A', { T: 0.7, wide: true }); burst(e.x, e.y, z, '#FFE27A', e.boss ? 22 : 10, 1.6); if (!e.boss) word(e.x, e.y, z + e.big * 2.2 + 0.8, t('复活！'), '#FFE27A', 16, 1.1, { line: '#8A2A08' }); },
+    rises(e) { const z = high(e.x, e.y); ringOf(e.x, e.y, e.big * 2.6, '#FFD84A', { T: 0.7, wide: true }); burst(e.x, e.y, z, '#FFE27A', e.boss ? 22 : 10, 1.6); if (!e.boss && e.big > 1.3) word(e.x, e.y, z + e.big * 2.2 + 0.8, t('复活！'), '#FFE27A', 16, 1.1, { line: '#8A2A08' }); },
     high(e) { if (now - missed < 2.5 || texts.length > 20) return; missed = now; word(e.x, e.y, high(e.x, e.y) + HIGH_UP + 2.4, t('打不到'), '#D9ECFF', 15, 0.8); },
     firm(e) { word(e.x, e.y, high(e.x, e.y) + 5.6, t('控不住！'), '#FFE27A', 18, 0.8); },
     miss(e) { if (texts.length < 20) word(e.x, e.y, high(e.x, e.y) + 5, t('挡住'), '#CFE3FF', 16, 0.5); },
@@ -633,10 +637,11 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
   /** 复活: a heart beside the bar as long as he has a second life. */
   function heart(x, y, r) { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * 0.1, x - r * 0.9, y - r * 1.4, x, y - r * 0.45); c.bezierCurveTo(x + r * 0.9, y - r * 1.4, x + r * 1.7, y - r * 0.1, x, y + r); c.closePath(); c.lineJoin = 'round'; c.lineWidth = r * 0.9; c.strokeStyle = '#3A1030'; c.stroke(); c.fillStyle = '#FF4F86'; c.fill(); }
   function lifeBar(x, y, w, v) { c.fillStyle = '#23143F'; c.beginPath(); c.roundRect(x - w / 2 - 1, y - 1, w + 2, 5, 2.5); c.fill(); c.fillStyle = v > 0.5 ? '#6BE36F' : v > 0.25 ? '#FFC83A' : '#FF5340'; c.beginPath(); c.roundRect(x - w / 2, y, max(2, w * v), 3, 1.5); c.fill(); }
+  const sack = Object.assign(new Image(), { src: 'assets/ui/more.webp' });      // what 飞贼 carries: the cell 'loot' (tools/kit/icons7.py)
   function monster(m) {
     const z = high(m.x, m.y), hop = m.hop > 0 ? sin((1 - m.hop / 0.45) * PI) * 1.3 : 0, grow = clamp(m.born / 0.25 + 0.2), K = m.K ?? KINDS[m.kind], R = HEFT * m.big, near = m.hit > 0 ? 1 - 0.28 * sin((1 - m.hit / KNOCK.show) * PI) : 1, up = lift(m), p = at(m.x * near, m.y * near, z + hop + up * (HIGH_UP + 0.2 * sin(now * 3.4 + m.id))), lying = m.down > 0 ? min(1, (RISE.down - m.down) * 6, m.down * 5) : 0, lit = K.bang ? (m.door ? 1 : m.rush ? 0.45 : 0) : 0;
     if (m.kind === 'packet') { shadow(m.x, m.y, z, 0.5); const jump = abs(sin(m.step * 1.4)); stamp('packet', p.x, p.y - p.k * (1 + 0.5 * jump), 2.5 * p.k * grow, 0.2 * sin(m.step * 1.4)); return; }
-    const one = castOf(m), [name, hex] = one ? [] : lookOf(m), [, w, h, cx, foot] = one ? [0, ...SHEET[one].slice(3)] : FOES[name], k = ((p.k * R * (one ? BULK : 1)) / FOE_PPU) * grow, dx = -m.x, a = atan2(-m.y, abs(dx) + 0.001), view = a < -0.45 ? 0 : a < 1.12 ? 1 : 2, lost = m.blind > 0, cold = ((m.slow > 0 && !m.knot) || m.nipped > st.t) && !lost, sheet = one ? walker(one, lost ? 'dark' : cold ? 'cold' : m.gold || m.kind === 'rich' ? 'gold' : '') : foe(name, lost ? DARK : cold ? FROZEN : hex), faint = K.hides ? clamp((12.8 - m.r) / 1.8, 0.16, 1) : 1;
+    const one = castOf(m), [name, hex] = one ? [] : lookOf(m), [, w, h, cx, foot] = one ? [0, ...SHEET[one].slice(3)] : FOES[name], k = ((p.k * R * (one ? BULK : 1)) / FOE_PPU) * grow, off = m.loot >= 0 ? -1 : 1, dx = -m.x * off, a = atan2(-m.y * off, abs(dx) + 0.001), view = a < -0.45 ? 0 : a < 1.12 ? 1 : 2, lost = m.blind > 0, cold = ((m.slow > 0 && !m.knot) || m.nipped > st.t) && !lost, sheet = one ? walker(one, lost ? 'dark' : cold ? 'cold' : m.gold || m.kind === 'rich' ? 'gold' : '') : foe(name, lost ? DARK : cold ? FROZEN : hex), faint = K.hides ? clamp((12.8 - m.r) / 1.8, 0.16, 1) : 1;
     if (m.cool) lies(m.x, m.y, z + 0.01, (u) => { c.strokeStyle = '#FFD24A'; c.globalAlpha = 0.85; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * 1.3 * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });
     else if (K.mends) lies(m.x, m.y, z + 0.01, (u) => { const v = (now * 0.9 + m.id * 0.3) % 1; c.strokeStyle = '#6CF09A'; c.globalAlpha = 1 - v; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 4.2 * v * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });
     if (K.elite || m.kind === 'rich' || m.gold) lies(m.x, m.y, z + 0.01, (u) => { c.strokeStyle = m.kind === 'rich' || m.gold ? '#FFD23C' : m.kind === 'stout' ? '#9FC2FF' : '#FF5A7A'; c.globalAlpha = 0.65 + 0.3 * sin(now * 6); c.lineWidth = 2.2; c.beginPath(); c.arc(0, 0, R * 1.35 * u, 0, PI2); c.stroke(); c.globalAlpha = 1; });
@@ -659,6 +664,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     else if ((GROW_SHOWN ? !one && blink(m, 0.35) : m.white > 0) || (lit === 1 && sin(now * 30) > 0.2)) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.75; body(sheet, how); c.globalCompositeOperation = 'source-over'; }
     c.restore(); c.globalAlpha = 1;
     const top = p.y - (foot - 8) * k;
+    // 飞贼 on his way out: the sack over his shoulder jumps along, and now and then something glitters behind him
+    if (m.loot >= 0 && !lying) { const w = 2.15 * R * p.k * grow, bob = abs(sin(m.step * 1.6)); if (sack.width) c.drawImage(sack, 0, 1760, 160, 160, p.x - (dx < 0 ? -0.62 : 0.62) * R * p.k - w / 2, p.y - (1.35 + 0.16 * bob) * R * p.k - w / 2, w, w); if (!lean() && room(380) && chance() < 0.12) parts.push({ k: 0, t: 0, T: 0.5, x: m.x, y: m.y, z: z + 0.9, vx: 0, vy: 0, vz: 1.5, hex: '#FFD23C', r: 0.13 }); }
     if (lying) { if (m.down < 0.7 && !lean()) { c.globalCompositeOperation = 'lighter'; glow(p.x, p.y - 0.5 * R * p.k, R * p.k * 2.4, '#FFD84A', 0.8 * (1 - m.down / 0.7)); c.globalCompositeOperation = 'source-over'; } heart(p.x, p.y - 1.5 * R * p.k, 4.5); return; }
     if (m.film > 0 || m.cool || K.mends || K.rage) adorn(c, m.kind, { can: K, x: p.x, y: p.y, u: R * p.k * grow, top, now, id: m.id, film: m.film, worn: 1 - m.hp / m.full });
     if (m.kind === 'tin' && (now * 0.8 + m.id * 0.37) % 1 < 0.3) star(p.x + sin(m.id) * 5, top + 7, 3.6, '#FFFFFF');
@@ -672,7 +679,8 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     if (lost) { const b = 0.35 * sin(now * 7 + m.id); c.save(); c.translate(p.x + sin(now * 4 + m.id) * 2, top - 2); c.rotate(b); c.textAlign = 'center'; c.font = `900 ${m.big > 1.1 ? 15 : 11}px ${FONT}`; outlined('?', 0, 0, '#FFE9C8', '#2A1812', 3); c.restore(); }
     if (m.stun > 0) for (let i = 0; i < 3; i++) { const b = now * 6 + (i * PI2) / 3 + m.id; star(p.x + cos(b) * 8, top - 2 + sin(b) * 2.5, 3.2, '#FFE46B'); }
     const second = K.rises && !m.risen;
-    if ((m.hp < m.full && (m.big > 1.1 || st.t - m.seen < 1.6)) || second) { lifeBar(p.x, top - 6, m.big > 1.1 ? 26 : 16, max(0, m.hp / m.full)); if (second) heart(p.x + 19, top - 4.5, 4); }
+    if (second && m.big <= 1.1 && !(m.hp < m.full && st.t - m.seen < 1.6)) heart(p.x, top - 5, 3);      // a whole crowd of them: only the heart
+    else if ((m.hp < m.full && (m.big > 1.1 || st.t - m.seen < 1.6)) || second) { lifeBar(p.x, top - 6, m.big > 1.1 ? 26 : 16, max(0, m.hp / m.full)); if (second) heart(p.x + 19, top - 4.5, 4); }
   }
   function king(m) {
     const z = high(m.x, m.y), { boss } = m, R = boss.size === 2 ? 2.7 : 2.15, grow = clamp(m.born / 0.8), p = at(m.x, m.y, z), k = ((p.k * R) / KING.ppu) * grow, sheet = kingSheet(boss), lying = m.down > 0 ? min(1, (RISE.down - m.down) * 5, m.down * 4) : 0, still = m.fall > 0 || m.count > 0 || m.stun > 0 || lying > 0;

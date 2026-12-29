@@ -5,7 +5,7 @@
 import {
   GUARD, BASE, FLOW, FOOD, EVOLVES, GRADED, CHANGES, KINDS, BODIES, PACE, HARDER, LIGHT, TRAITS, EVENTS, BOSS, SKILLS, SIGNS, SHINE, HIGH, REST, OWN, FUSIONS, ULTS, ULT, stepOf, SHOP, ODDS, LEARN, CRIT, FORCE,
   FIRM, JOIN, SPRINT, TOGETHER, HOLDS, runnersAt, roundsAt, levelsAt, traitAt, sharesAt, bossesAt, elitesAt, eliteKinds, FORMS, formsAt, stageAt, attacks, KNOCK, attackAt, bitten, forceAt,
-  CHAINS, NONE, MIXES, MIX, LAST, RIPE, FOES, pairAt, foesAt, weakAt, manyAt, eliteOf, traitOf, WEAK, AFAR, FUSE, CALLS, RISE, LONG, SHOVE, MUD, GOLDEN,
+  CHAINS, NONE, MIXES, MIX, LAST, RIPE, FOES, pairAt, foesAt, weakAt, manyAt, eliteOf, traitOf, WEAK, AFAR, FUSE, CALLS, RISE, THEFT, ICE, LONG, SHOVE, MUD, GOLDEN,
 } from './guard-data.js';
 import { FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
 
@@ -51,7 +51,7 @@ const edges = ({ w, h, at }) => Array.from({ length: 64 }, (_, i) => { const a =
  *  grow: the cards of guard-grow.js as well: 终极版, 飞饼 that takes something from another dish, cards one after the other
  *  rounds, levels, bosses: a run of another length and with another boss than the stage has (coinrun.js)
  */
-export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage), rounds = roundsAt(stage), levels = levelsAt(stage), foes = FOES_SHOWN, grow = GROW_SHOWN, grown = grow && foes ? stageAt(stage).grown : 1, bosses = bossesAt(stage, foes) }) {
+export function createGuard({ stage, menu, help = {}, force = forceAt(stage), good = {}, rep = force.trust, skills = [], hero = null, seed = 1, screen = [412, 725], tough = stageAt(stage).tough ?? 1, lead = 1, crowd = stageAt(stage).crowd ?? 1, usual = stageAt(stage).rep ?? rep, attack = attackAt(stage), rounds = roundsAt(stage), levels = levelsAt(stage), foes = FOES_SHOWN, grow = GROW_SHOWN, purse = true, grown = grow && foes ? stageAt(stage).grown : 1, bosses = bossesAt(stage, foes) }) {
   const roll = dice(seed * 7919 + stage), cam = camera(...screen), edge = edges(cam), trait = TRAITS[traitAt(stage)], shares = foes ? [['plain', 1]] : Object.entries(sharesAt(stage));
   const waves = rounds, top = levels, pickOne = (list) => list[floor(roll() * list.length)];
   const graded = (key, grade = 0) => lerp(GRADED[key][floor(grade)], GRADED[key][min(2, floor(grade) + 1)], grade % 1);
@@ -79,7 +79,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     shop: { hit: 1, every: 1 }, had: {}, fused: null, ult: hero ? { ...ULTS[hero], left: ULT.first, every: ULT.every, used: 0 } : null, aim: null, pick: null, over: null, event: null, shake: 0,
     done: 0, extra: 0, strong: null, open: main.length < ready.filter(({ id }) => attacks(id)).length, dishes, pool, crew, mons: [], kings: [], hits: [], rifts: [], shots: [], pair: [],
   };
-  const { mons, kings } = state, sold = { counter: 0, orders: 0, tips: 0 };
+  const { mons, kings } = state, sold = { counter: 0, orders: 0, tips: 0 }, taken = { away: 0, lost: 0 };      // taken: what thieves carry, and what is gone for good
   const burst = { n: 0, p: 0, t: 0 };       // how many have burst of late (咖喱面 of its master)
   let events = [], told = [], ids = 0, throws = 0, more = 0, next = 0, rest = 0.8;
   const say = (type, data) => { events.push(data ? { type, ...data } : { type }); };
@@ -195,6 +195,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     const { K } = m;
     if (K.rises && !m.risen) { m.risen = true; m.down = RISE.down; m.hp = 0; m.fire = m.smoke = null; m.stun = m.slow = m.blind = m.back = 0; say('falls', { x: m.x, y: m.y, big: m.big }); return; }
     m.gone = true;
+    if (m.loot >= 0) { taken.away -= m.loot; sold.counter += m.loot; sold.tips += d.price * THEFT.back; say('regained', { x: m.x, y: m.y }); }
     d.sent++;
     state.sent += 1; state.exp += K.elite ? K.exp : K.exp * each * (m.gold ? 3 : 1) * (state.form ? alike(state.form) : 1) / (manys?.[state.wave - 1] ?? 1);
     if (!m.called) book(d.price, K.pays * (m.gold ? GOLDEN.pays : 1));
@@ -938,12 +939,16 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
       if (m.slow > 0) { m.slow -= dt; if (v > 0) v *= m.chill; }
       if ((m.rush = !!K.bang && r < FUSE.r && v > 0 && !(m.slow > 0 || m.mud > 0))) v *= FUSE.by;
       if (m.mud > 0) { m.mud -= dt; if (v > 0 && !(m.slow > 0)) v *= MUD.chill; }
+      if (m.loot >= 0) {      // 飞贼: he has what he wanted, and away he goes
+        v = m.back > 0 ? 0 : -v * THEFT.by;
+        if (r > edge[floor((((atan2(m.y, m.x) % PI2) + PI2) % PI2) / PI2 * 64) % 64] - 0.5) { m.gone = true; taken.away -= m.loot; taken.lost += m.loot; say('robbed', { x: m.x, y: m.y }); continue; }
+      }
       // 召唤: a few small ones come up beside him, a few times
       if (m.calls > 0 && r > CALLS.r && r < REACH + 2 && (m.call -= dt) <= 0 && mons.length < GUARD.crowd) { m.call = CALLS.every; m.calls--; m.hit = KNOCK.show; for (let i = 0; i < K.calls; i++) { const a = atan2(m.y, m.x) + (i - (K.calls - 1) / 2) * 1.6 + PI; come('mini', { x: m.x + cos(a) * 1.5, y: m.y + sin(a) * 1.5, hop: 0.45, look: K.crew, called: true }); } say('call', { x: m.x, y: m.y, big: m.big }); }
       // who fights from afar stops out there and throws, until he has nothing left to throw
       if (m.left > 0) {
         if (v > 0) v = r < m.stand - 0.4 ? -0.6 * v : r <= m.stand ? 0 : v;
-        if (r < m.stand + 0.9 && !(m.blind > 0) && (m.wait -= dt * (m.slow > 0 ? m.chill : 1)) <= 0) { m.wait = AFAR.every; m.left--; m.hit = KNOCK.show; state.shots.push({ x: m.x, y: m.y, t: 0, T: AFAR.fly, what: K.throws, late: K.late }); say('throw', { x: m.x, y: m.y, what: K.throws }); }
+        if (r < m.stand + 0.9 && !(m.blind > 0) && (m.wait -= dt * (m.slow > 0 ? m.chill : 1)) <= 0) { m.wait = AFAR.every; m.left--; m.hit = KNOCK.show; state.shots.push({ x: m.x, y: m.y, t: 0, T: AFAR.fly, what: K.throws, late: K.late, ices: K.freezes }); say('throw', { x: m.x, y: m.y, what: K.throws }); }
       }
       if (m.lost && m.r < m.lost) { m.lost = 0; m.tired = true; m.blind = FOG; m.sees = state.t + FOG + REST * 0.8; }
       if (m.blind > 0 && !(m.back > 0)) {      // does not see the way: here and there, never to the door and never away for good
@@ -959,12 +964,15 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     crowd_();
     // who gets to the door stays there and knocks until his order is delivered: the first knock is what makes it late
     let knocks = 0;
-    if (state.shots.length) { for (const one of state.shots) if ((one.t += dt) >= one.T) { knocks += one.takes ? bitten(one.takes, force) : bitten(attack * one.late, force) * AFAR.by; say('knock', { x: one.x, y: one.y, what: one.what }); } state.shots = state.shots.filter((one) => one.t < one.T); }
+    if (state.shots.length) { for (const one of state.shots) if ((one.t += dt) >= one.T) { knocks += one.takes ? bitten(one.takes, force) : bitten(attack * one.late, force) * AFAR.by; say('knock', { x: one.x, y: one.y, what: one.what }); if (one.ices) ice(); } state.shots = state.shots.filter((one) => one.t < one.T); }
     for (const m of mons) {
       if (m.gone || m.orbit || m.down > 0) continue;
+      if (m.loot >= 0) { m.door = false; continue; }
       m.door = hypot(m.x / 1.05, m.y) < DOOR + (m.door ? 0.6 : 0);
       if (m.K.flies) m.air = !m.door;      // it comes down to knock
       if (!m.door) continue;
+      // 偷金币: a grab into the box, and off again
+      if (m.K.steals && purse && m.kind !== 'mini') { if (m.stun > 0 || still) continue; m.loot = min(sold.counter * THEFT.part, max(0, (sold.counter + taken.away + taken.lost) * THEFT.most - taken.away - taken.lost)); sold.counter -= m.loot; taken.away += m.loot; m.hit = KNOCK.show; m.tired = true; m.door = false; say('steal', { x: m.x, y: m.y }); continue; }
       if (!m.came) { m.came = true; m.knock = KNOCK.first; state.late++; state.combo = 0; say('in', { x: m.x, y: m.y, runner: !!m.runner, bang: !!m.K.bang }); if (m.K.bang) m.fuse = FUSE.long; }
       // 自爆: it does not knock, it flashes and is gone with a bang; whoever is stunned or cold takes longer
       if (m.K.bang) { if (m.stun > 0 || still || (m.fuse -= dt * (m.slow > 0 ? m.chill : 1)) > 0) continue; m.gone = true; knocks += bitten(attack, force) * m.K.bang * (m.kind === 'mini' ? 0.5 : 1); state.shake = max(state.shake, 0.35); say('bang', { x: m.x, y: m.y, big: m.big, look: m.look, kind: m.kind }); continue; }
@@ -985,10 +993,17 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
       if (m.r > 4.4 && m.r < 7.6 && !m.air) { const i = round(atan2(m.y, m.x) / (PI / 4)), dx = m.x - cos((PI / 4) * i) * POST, dy = m.y - sin((PI / 4) * i) * POST, d = hypot(dx, dy) || 0.01; if (d < 1.35) { m.x += (dx / d) * (1.35 - d); m.y += (dy / d) * (1.35 - d); } }
     }
   }
+  /** 冻住: the snowball of a 雪怪 freezes one of the dishes that attack, never the last one that can and never two at once. */
+  function ice() {
+    const all = main.filter((d) => d.id !== BASE && !(d.off > 0));
+    if (all.length < 2 || state.cold > 0 || dishes.some((d) => d.ice > 0)) return;
+    const d = pickOne(all); d.ice = d.off = ICE.long; state.cold = ICE.long + ICE.rest; say('ice', { id: d.id });
+  }
   function cook(dt) {
     const fast = (state.crazy > 0 ? ULTS.chen.by : 1) * (state.quick > 0 ? 1 + state.quicker : 1) * (state.hall > 0 ? 2 : 1) * state.shop.every * (state.combo >= GUARD.combo.fast ? 1.1 : 1) * (eventIs('market') ? 1.3 : 1) * (eventIs('rain') ? 0.82 : 1) * (state.damp > 0 ? 0.5 : 1);
     for (const d of dishes) {
       d.tap = max(0, d.tap - dt);
+      if (d.ice > 0 && (d.ice -= dt) <= 0) { d.ice = 0; say('thaw', { id: d.id }); }
       if (d.off > 0) { d.off -= dt; continue; }
       const aid = d.role === 'aid';
       d.cook = min(1, d.cook + (dt / d.every) * (aid ? 1 : fast));
@@ -1020,7 +1035,7 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     if (state.open) { state.open = false; state.pick = pool.filter(({ id }) => attacks(id)).slice(0, 3).map(joins); say('level', { level: 1, open: true }); return events; }
     state.t += dt;
     if ((burst.t -= dt) <= 0) { burst.t = SIGNS[0].every; burst.n = burst.p = 0; }
-    for (const key of ['scatter', 'night', 'hall', 'crazy', 'quick', 'rich', 'more', 'still', 'safe', 'count', 'sure', 'damp', 'hasten', 'shake']) state[key] = max(0, (state[key] ?? 0) - dt);
+    for (const key of ['scatter', 'night', 'hall', 'crazy', 'quick', 'rich', 'more', 'still', 'safe', 'count', 'sure', 'damp', 'hasten', 'shake', 'cold']) state[key] = max(0, (state[key] ?? 0) - dt);
     if (state.ult) state.ult.left = max(0, state.ult.left - dt);
     spawn(dt);
     if (state.over) return events;
@@ -1041,6 +1056,8 @@ export function createGuard({ stage, menu, help = {}, force = forceAt(stage), go
     state, step, take, useUlt, need, cam,
     /** The finger is here. tap: it has just come down; on a boss who is about to do something it makes the dishes hurry. */
     aim(x, y, tap = false) { state.aim = { x, y, t: state.t }; state.aim.hits = !!marked(); if (tap) flick(); if (tap && kings.some((k) => k.count > 0 && hypot(k.x - x, k.y - y) < BOSS.ring)) for (const d of main) d.cook = min(1, d.cook + 0.18); },
+    /** A finger on a frozen dish breaks a piece off the ice. */
+    thaw(id) { const d = dishes.find((one) => one.id === id); if (!(d?.ice > 0)) return false; d.ice -= ICE.tap; d.off = max(0, d.off - ICE.tap); if (d.ice <= 0) { d.ice = 0; told.push({ type: 'thaw', id }); } return true; },
     give: (n) => { state.exp += n; },
     /** The player goes: what was sent counts. */
     close() { if (!state.over) state.quit = true; finish(false); },
