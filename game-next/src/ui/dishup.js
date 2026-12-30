@@ -4,8 +4,10 @@ import { h, glyph, rm } from './dom.js';
 import { win, main, btn, progress, pic, goBack, sparks, raise, info as infoKey } from './neat.js';
 import { createLadder } from './ladder.js';
 import { moreIcon } from './skillicons.js';
-import { LOOK_SHOWN, GROW_SHOWN } from '../upcoming.js';
+import { LOOK_SHOWN, GROW_SHOWN, LANE_SHOWN } from '../upcoming.js';
 import { clay, big, lacks } from './lifeparts.js';
+import { kinSign } from './lane.js';
+import { KINS, PLATES } from '../game/lane-data.js';
 import { ingredientIcon, ingredientName, dishIcon, plainDish } from './dishes.js';
 import { t } from '../lang/lang.js';
 
@@ -25,13 +27,15 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
   const waiting = () => ids.some((id) => known(id) && info(id).ready);
   /** A dish on the stand of its colour. */
   const plate = (id, colour, cls = '') => h('span', { class: `nk-uplate is-c${colour} ${cls}` }, h('i', null, dishIcon(data, icons, plainDish(id))));
+  /** 2.0: the family a dish strikes with or helps. */
+  const kinOf = (id) => KINS[DISH[id].kin ?? PLATES[id]?.kin], kinTag = (id) => LANE_SHOWN && h('i', { class: 'gd-kin', style: { '--c': kinOf(id).hex }, role: 'img', 'aria-label': kinOf(id).name }, kinSign(DISH[id].kin ?? PLATES[id].kin));
   const colourTag = (colour) => h('i', { class: 'nt-letter nt-g' + colour }, COLOURS[colour].name);
-  const price = (id, level) => { const much = Math.round((the.priceOf(id) + data.RECIPES[id].price * rules.priceShare(level)) * 100) / 100; return LOOK_SHOWN ? String(Math.round(much * 10) / 10) : rm(much); };
+  const price = (id, level) => { const much = Math.round((the.priceOf(id) + data.RECIPES[id].price * rules.priceShare(level)) * 100) / 100; return LOOK_SHOWN ? much.toFixed(2) : rm(much); };
 
   function tile(id, open) {
     const at = info(id), from = known(id) ? null : the.from(id), part = at.top ? 1 : at.needs.reduce((sum, { have, need }) => sum + Math.min(1, have / need), 0) / at.needs.length;
     return h('button', { class: `nk-utile tk-on nt-g${at.colour}` + (from ? ' is-shut' : ''), type: 'button', 'data-dish': id, 'aria-label': from ? `${nameOf(id)} ${from}` : `${nameOf(id)} ${t`${at.level} 级`}`, onclick: () => (from ? (sfx('error'), toast(t`打赢 ${from} 就学会${nameOf(id)}`)) : open(id)) },
-      plate(id, at.colour), h('b', null, nameOf(id)), from ? h('span', { class: 'nk-ufrom' }, glyph('lock'), from) : [h('span', { class: 'nk-ulv' }, t`${at.level} 级`), at.top ? null : progress(part, 1, 'is-thin ' + (at.ready ? 'is-green' : ''))],
+      plate(id, at.colour), kinTag(id), h('b', null, nameOf(id)), from ? h('span', { class: 'nk-ufrom' }, glyph('lock'), from) : [h('span', { class: 'nk-ulv' }, t`${at.level} 级`), at.top ? null : progress(part, 1, 'is-thin ' + (at.ready ? 'is-green' : ''))],
       !from && at.ready && h('em', { role: 'img', 'aria-label': t('可以升级') }, glyph('up')));
   }
   /** The page with all of a kind. */
@@ -72,7 +76,8 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
         h('div', { class: 'nt-in-win' },
           h('div', { class: 'nt-card nk-urows' },
             row(clay('coin'), t('店里卖'), null, price(id, at.level), !at.top && price(id, at.level + 1)),
-            row(clay(KIND_ICON[kind]), gain.what, gain.where, gain.now, !at.top && gain.next),
+            row(LANE_SHOWN ? kinTag(id) : clay(KIND_ICON[kind]), gain.what, gain.where, gain.now, !at.top && gain.next),
+            LANE_SHOWN && rules.besideOf(id, at.level) && ((one) => row(clay('shop'), one.what, one.where, one.now, !at.top && one.next))(rules.besideOf(id, at.level)),
             ladder ? nextSkill(id, at.level) : nextColour < COLOURS.length ? row(colourTag(nextColour), brings[nextColour - 1], t`${nextColour * PER_COLOUR + 1} 级变${COLOURS[nextColour].name}色`, null, null, 'is-gift') : null),
           at.top ? h('p', { class: 'nt-none' }, t('已经到顶了')) : h('div', { class: 'nt-card nk-uneeds' }, at.needs.map(({ id: what, need, have }) => h('button', { class: 'tk-on', type: 'button', 'aria-label': `${ingredientName(data, what)} ${have}/${need}`, onclick: () => from(what) }, h('i', null, food(what)), h('div', null, h('small', null, ingredientName(data, what)), h('span', null, h('b', { class: have < need ? 'nt-no' : 'nt-up' }, big(have)), `/${big(need)}`)))))),
         h('div', { class: 'nt-foot' }, !at.top && [btn(LOOK_SHOWN && many.n > 1 ? [h('b', null, t`升到 ${at.level + many.n} 级`), h('span', { class: 'nt-cost' }, COIN(), h('b', null, big(many.price)))] : t('连升'), { cls: 'is-big nk-umany', name: t('连升'), go: () => raise(true), off: at.ready ? false : 'soft' }),
@@ -84,6 +89,6 @@ export function createDishUp({ data, icons, on, plus, getSave, toast, sfx }, the
     ladder ? ladder.at(id, colour * PER_COLOUR + 1).map((one) => h('p', { class: 'nk-uborn__new' + (one.side ? ' is-side' : '') }, ladder.gem(one), h('b', null, one.name), one.value && h('strong', null, one.value))) : h('p', { class: 'ns-one__gift' }, BRINGS[DISH[id].kind]()[colour - 1]), btn(t('好了'), { kind: 'red', cls: 'is-big', go: close })), { wide: 310 });
   const cheer = (el) => requestAnimationFrame(() => sparks(el, el.querySelector('.nk-uborn .nk-uplate') ?? el.querySelector('.nk-uone .nk-uplate'), ['#FFC832', '#FFF4DC', '#E85630'], 2));
   const about = () => [h('p', null, t('每道菜自己升级，最高 50 级，每 10 级换一个颜色。升级用它自己的食材卡和金币，食材卡只有大客人会留下。')), GROW_SHOWN && h('p', null, t('每换一个颜色，就学会一样新本领。点开一道菜，按「！」看它全部的本领。')),
-    h('ul', null, [[t('战斗攻击'), t('外卖里会打的菜：攻击力一直加。最高的 5 道菜，也加店的防御和信誉。')], [t('战斗辅助'), t('帮外卖的菜：学会了就有用，不用上场。')], [t('生活·煮菜'), t('帮全部店：客人多等、小费、收入、经验。')]].map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))))];
+    h('ul', null, (LANE_SHOWN ? [[t('攻击菜'), t('外卖里会打的菜：攻击力一直加。最高的 5 道菜，也加店的防御和信誉。')], [t('辅助菜'), t('学会了就有用，不用上场，一直加同菜系的伤害。')]] : [[t('战斗攻击'), t('外卖里会打的菜：攻击力一直加。最高的 5 道菜，也加店的防御和信誉。')], [t('战斗辅助'), t('帮外卖的菜：学会了就有用，不用上场。')], [t('生活·煮菜'), t('帮全部店：客人多等、小费、收入、经验。')]]).map(([name, text]) => h('li', null, h('b', null, name), h('span', null, text))))];
   return { list, one, turned, cheer, about, waiting, plate, kinds: KINDS.map(({ id }) => id) };
 }

@@ -34,6 +34,7 @@ export * as guardData from './game/guard-data.js';
 export * as portrait from './game/portrait.js';
 export * as cheatsheet from './game/cheatsheet.js';
 export * as dishup from './game/dishup.js';
+export * as lane from './game/lane-data.js';
 export * as ads from './game/ads.js';
 export * as login from './game/login.js';
 export * as deeds from './game/deeds.js';
@@ -74,5 +75,5 @@ export * as looks from './art/looks.js';
 export { dressUpgrades } from './art/upgrades.js';
 
 
-export const STYLES = ['./ui/showme.css', './ui/skillbar.css', './ui/bright.css', './ui/flat.css', './ui/life.css', './ui/neat.css', './ui/menus.css', './ui/road.css', './ui/levelstart.css', './ui/bill.css', './ui/pausemenu.css', './ui/cooking.css', './ui/home.css', './ui/building.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/passsheet.css', './ui/court.css', './ui/staff.css', './ui/kitchen.css', './ui/settings.css',  './ui/draw.css', './ui/bag.css', './ui/namecard.css', './ui/starter.css', './ui/loginsheet.css', './ui/fest.css', './ui/guard.css', './ui/game.css', './ui/more.css', './ui/play.css', './ui/round.css', './ui/even.css'].map((file) => new URL(file, import.meta.url).href);
+export const STYLES = ['./ui/showme.css', './ui/skillbar.css', './ui/bright.css', './ui/flat.css', './ui/life.css', './ui/neat.css', './ui/menus.css', './ui/road.css', './ui/levelstart.css', './ui/bill.css', './ui/pausemenu.css', './ui/cooking.css', './ui/home.css', './ui/building.css', './ui/who.css', './ui/heropanel.css', './ui/dailysheet.css', './ui/journey.css', './ui/passsheet.css', './ui/court.css', './ui/staff.css', './ui/kitchen.css', './ui/settings.css',  './ui/draw.css', './ui/bag.css', './ui/namecard.css', './ui/starter.css', './ui/loginsheet.css', './ui/fest.css', './ui/guard.css', './ui/lane.css', './ui/game.css', './ui/more.css', './ui/play.css', './ui/round.css', './ui/even.css'].map((file) => new URL(file, import.meta.url).href);
 

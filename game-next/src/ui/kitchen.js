@@ -19,7 +19,7 @@ const tidyRm = (amount) => rm(amount, Number.isInteger(amount) ? 0 : 2);
 
 /* What an upgrade is seen as: a picture of the game that shows the same thing. */
 const TOOL = {
-  wok: 'kitchen/wok-iron', fire: 'tools/fire', thick: 'kitchen/wok-iron', steady: 'tools/fire', pot: 'kitchen/st-pot', charcoal: 'kitchen/st-roaster', mesh: 'kitchen/st-grill',
+  wok: 'kitchen/wok-iron', fire: 'tools/fire', thick: 'kitchen/wok-iron', steady: LOOK_SHOWN ? 'kitchen/stove' : 'tools/fire', pot: 'kitchen/st-pot', charcoal: 'kitchen/st-roaster', mesh: 'kitchen/st-grill',
   rack: 'kitchen/shelf', stools: 'tools/stools', sign: 'tools/sign', tables: 'tools/tables', fan: 'tools/ceilingfan', fans: 'tools/fan', cloth: 'tools/cloth', tank: 'tools/tank', carpet: 'tools/carpet',
   window: 'food/roastduck', lantern: 'tools/lantern', prawns: 'food/prawn', beans: 'food/in_kopi', homekaya: 'food/kaya', herbs: 'food/herbs', hei: 'ui/kitchen', secret: 'tools/secret',
 };

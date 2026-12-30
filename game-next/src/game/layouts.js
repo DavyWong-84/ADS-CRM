@@ -53,7 +53,7 @@ function inTheMiddle(types, zs, middle) {
  * }}
  */
 export function setOut(id, cols, types) {
-  const six = cols > 5, n = cols * 2;
+  const six = cols > 5;
   const usual = { w: trayWidth(cols), d: D.trayD, lane: 0.43, shelf: 0.86, spare: null, props: false };
   switch (id) {
     case 'sides': {

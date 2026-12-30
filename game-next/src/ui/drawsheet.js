@@ -5,7 +5,7 @@
 // The show is built once and stays (nt-stay): a draw changes the save, and the shell redraws the page while the show
 // has only just begun; render() touches the rows only.
 import { h, glyph, prefersLessMotion, shake } from './dom.js';
-import { page, top, coinPill, gemPill, goBack, btn, pic, letter, sparks } from './neat.js';
+import { page, top, coinPill, gemPill, goBack, pic, letter, sparks } from './neat.js';
 import { ingredientIcon, ingredientName } from './dishes.js';
 import { shardIcon, bagPicture, skillIcon } from './skillicons.js';
 import { pieceIcon, staffIcon, stockIcon } from './lifeicons.js';
@@ -25,7 +25,7 @@ const HURRY_MS = 700;            // taps that follow a skip or a close this quic
 const ROWS_OF_TEN = [3, 4, 3];
 
 export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo }) {
-  const { collection, daily, staff } = plus, { BAG, SHARD_DRAW, SKILLS, SKILL_ORDER, LOOKS, LOOK_SLOTS } = plus.powers;
+  const { collection, staff } = plus, { BAG, SHARD_DRAW, SKILLS, SKILL_ORDER, LOOKS, LOOK_SLOTS } = plus.powers;
   const { GRADES, HIRE, MANY } = staff;
   const { el, put } = page('nd-draw');
   const lookPart = (id) => h('img', { src: lookPicture(id), alt: '', draggable: 'false' });
@@ -36,7 +36,7 @@ export function createDraw({ data, icons, on, plus, getSave, show, closeSheet, t
   const someone = (grade, face) => h('i', { class: `nd-one nt-g${grade}` }, staffIcon({ grade, face }), h('em', null, GRADES[grade].letter));
 
 
-  const person = (one) => ({ icon: staffIcon(one), name: staff.legendOf(one)?.title ?? staff.staffName(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
+  const person = (one) => ({ icon: staffIcon(one), name: staff.calledOf(one), prize: one.grade >= 3 ? 2 : one.grade === 2 ? 1 : 0, grade: one.grade });
   const hiring = (how, faces) => ({
     pay: how, ticket: HIRE[how].ticket, opens: () => stockIcon(HIRE[how].ticket), most: HIRE[how].odds.findLastIndex((odds) => odds > 0), icon: () => clay('hat'), inside: () => faces.map(([grade, face]) => someone(grade, face)), closed: hireFrom,
     cost: (count) => staff.hireCost(collection.drawPrice(getSave(), data), count, how),

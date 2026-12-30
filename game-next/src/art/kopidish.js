@@ -731,7 +731,7 @@ function mintLeaf(len = 0.052) {
 // 咖喱面 curry mee: orange-red broth, yellow noodles, tofu puffs, sprouts, mint, sambal.
 // flags: { charsiu }
 function currymee(flags, seed) {
-  const b = bowl({ r: 0.172, h: 0.108, rim: C.enamelGreen }), g = group([b], null, 'dish-currymee'), R = rng(seed);
+  const b = bowl({ r: 0.172, h: 0.108, rim: C.enamelGreen }), g = group([b], null, 'dish-currymee');
   const y0 = b.userData.foodY + 0.012, brothR = 0.153;
   g.add(part(patch(round(brothR), () => y0, (x, y, z, f) => mix(mix(K.curry, P.curryCream, 0.45), mix(K.curry, K.curryOil, 0.3), Math.pow(f, 5)), { fr: [0.4, 0.75, 1], seg: 28, skirt: 0.003 }), null, LIQUID_KIND));
   g.add(part(merge([
@@ -814,9 +814,3 @@ export function _devGrill(ingredients, opts) {
   return group([bake(brazier), food], null, 'devGrill');
 }
 
-export function _devBar(ingredients, opts) {
-  const tray = bake(group([part(rbox(D.barW, 0.02, D.barD, 0.008, 1), C.steel, 'metal', { p: [0, 0.01, 0] })]));
-  const food = barFood(ingredients, opts);
-  food.position.y = 0.02;
-  return group([tray, food], null, 'devBar');
-}

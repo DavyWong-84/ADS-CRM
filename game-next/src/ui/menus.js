@@ -5,7 +5,7 @@
 // The game has several venues (stages). The road remembers which one it is showing; the kitchen page and the
 // guide open on that venue unless they are given another.
 import { h } from './dom.js';
-import { btn, main } from './neat.js';
+import { main } from './neat.js';
 import { builtStageIds, stageOfLevel, stageAccess, levelOpen, homeStageId } from './venues.js';
 import { levelNumber } from '../game/growth.js';
 import { createMyShop } from './myshop.js';

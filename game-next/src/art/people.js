@@ -475,7 +475,7 @@ const TYPES = {
       sleeve: 'long', sleeveColor: brand, legs: P.black, shoes: 0xf2f2f2,
       torso: { bands: [[0.33, P.black], [0.47, brand], [0.6, P.reflective], [0.67, brand], [0.955, skin]] },
       dress(f) {
-        const { sk, k } = f;
+        const { sk } = f;
         fringe(f, { yaw: 0.3, tilt: 0.55, reach: 0.5 });
         // open-face helmet with a racing stripe, visor pushed up, chin strap
         f.skull.add(part(capGeo(sk, { tilt: 0.75, reach: 1.7, pad: 0.17 }), brand, 'soft'));
@@ -708,42 +708,3 @@ export function customer(type, seed = 1) {
 
 /* -------------------------------------------------------------------- dev */
 
-// Several customers in a row at the counter's spacing, updated together (for the viewer).
-function row(list, pitch = D.customerX[2] - D.customerX[1]) {
-  const g = group([], null, 'customers');
-  list.forEach((c, i) => { c.position.x = (i - (list.length - 1) / 2) * pitch; g.add(c); });
-  g.userData.update = (t, dt) => { for (const c of list) c.userData.update(t, dt); };
-  return g;
-}
-
-// Set a mood and run its cross-fade to the end, so a still shot shows the settled pose.
-function moody(c, mood) {
-  c.userData.setMood(mood);
-  for (let i = 0; i < 4; i++) c.userData.update(0, 0.1);
-  return c;
-}
-
-// All eight types side by side. mood / seed are optional.
-export function _devLineup(mood = 'neutral', seed = 1) {
-  return row(CUSTOMER_TYPE_IDS.map((id, i) => moody(customer(id, seed + i), mood)));
-}
-
-// The four moods of one type side by side.
-export function _devMoods(type = 'uncle', seed = 1) {
-  return row(MOODS.map((mood) => moody(customer(type, seed), mood)));
-}
-
-// One customer already settled into a mood.
-export function _devMood(type = 'uncle', mood = 'happy', seed = 1) {
-  return moody(customer(type, seed), mood);
-}
-
-// One type frozen part-way through an action ('cheer' | 'wave' | 'walk') at `time` seconds.
-export function _devAction(type = 'uncle', action = 'cheer', time = 0.4, seed = 1) {
-  const c = customer(type, seed);
-  if (action === 'walk') c.userData.walk = true; else c.userData[action]();
-  for (let t = 0; t < time; t += 1 / 60) c.userData.update(t, 1 / 60);
-  // the viewer calls update once more: keep the frozen pose
-  c.userData.update = () => {};
-  return c;
-}

@@ -34,7 +34,7 @@ export function defaultSave() {
     stars: {},
     best: {},
     upgrades: {},
-    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' },     // effects, guardSpeed: 特效 and how fast a run goes (guard.js); lang: '' = the phone's
+    settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, laneZoom: 1, laneAuto: false, lang: '' },     // effects, guardSpeed: 特效 and how fast a run goes (guard.js); lang: '' = the phone's
     seen: {},
     trays: {},       // per venue, the ingredients in the order the player put them on the counter
     decor: {},       // the version of a decoration the player hung up instead of the best one (growth.js shownVersion)
@@ -111,6 +111,7 @@ function readSave(text) {
   save.upgrades = cleanMap(raw.upgrades, (bought) => (isRecord(bought) ? cleanMap(bought, count) : undefined));
   Object.assign(save.settings, cleanMap(raw.settings, flag));
   save.settings.guardSpeed = isRecord(raw.settings) && SPEEDS.includes(raw.settings.guardSpeed) ? raw.settings.guardSpeed : 1;
+  save.settings.laneZoom = isRecord(raw.settings) && [0, 1, 2].includes(raw.settings.laneZoom) ? raw.settings.laneZoom : 1;
   save.settings.lang = isRecord(raw.settings) ? word(raw.settings.lang) ?? '' : '';
   save.seen = cleanMap(raw.seen, flag);
   save.trays = cleanMap(raw.trays, (ids) => (Array.isArray(ids) ? ids.filter((id) => word(id) !== undefined) : undefined));

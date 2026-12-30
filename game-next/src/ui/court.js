@@ -1,12 +1,12 @@
 // 美食中心: one window. Three or four learned dishes are put on the board (刷新 deals others, a tap on a dish exchanges
 // one), or the menu of the day is taken; the floors reached and what the next chest holds stand above
 // (game/foodcourt.js has the rules). The bill of a run is that of bill.js.
-import { h, glyph, shake, prefersLessMotion } from './dom.js';
-import { page, win, btn, main, cost, seg, pic, heading, tickMark } from './neat.js';
+import { h, shake, prefersLessMotion } from './dom.js';
+import { page, win, btn, main, cost, seg, heading, tickMark } from './neat.js';
 import { LOOK_SHOWN } from '../upcoming.js';
 import { dishIcon, plainDish } from './dishes.js';
 import { gemIcon, stockIcon } from './lifeicons.js';
-import { shardIcon, skillIcon } from './skillicons.js';
+import { skillIcon } from './skillicons.js';
 import { t } from '../lang/lang.js';
 
 /** @param {object} ctx as for createMenus, with `start` (levelstart.js: its shelf of skills) */

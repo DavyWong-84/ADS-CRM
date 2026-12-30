@@ -10,8 +10,8 @@
 // Nothing here costs real money; every price is in coins.
 import { meet } from './portrait.js';
 import { LEGEND, PRICES } from './balance.js';
-import { t } from '../lang/lang.js';
-import { CREW_SHOWN, SS_SHOWN } from '../upcoming.js';
+import { t, language } from '../lang/lang.js';
+import { CREW_SHOWN, SS_SHOWN, ONE_SHOWN } from '../upcoming.js';
 
 const HOUR = 3600000;
 const pick = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
@@ -118,6 +118,8 @@ export const isHidden = ({ face }) => face >= HIDDEN.from;
 export const attrsFor = (one) => (isHidden(one) ? HIDDEN.who[one.face - HIDDEN.from].attrs : [one.attr]);
 /** What everybody calls him, whatever his grade. */
 export const staffName = ({ face }) => (face >= HIDDEN.from ? LEGENDS[face].title : CREW_SHOWN ? CREW[face % CREW.length].name() : STAFF_NAMES[face % STAFF_NAMES.length]);
+/** The name over his picture. With one face for every grade the name stays as well: an S has his title in front of it, 火神阿明. */
+export const calledOf = (one) => { const legend = one.grade >= LEGEND_FROM ? LEGENDS[one.face].title : null; return !legend || isHidden(one) ? legend ?? staffName(one) : !ONE_SHOWN ? legend : language() === 'zh' ? legend + staffName(one) : staffName(one); };
 /** The title he goes by: of the street for a 师傅 and a 名厨, of the gods for a 厨神, none below. */
 export const titleOf = ({ grade, face }) => (grade >= LEGEND_FROM ? LEGENDS[face].title : CREW_SHOWN && grade >= STREET_FROM ? CREW[face % CREW.length].street : null);
 

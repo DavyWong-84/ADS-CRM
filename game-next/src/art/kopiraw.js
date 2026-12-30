@@ -188,9 +188,6 @@ function cutSlice(outline, thick, face, rim, { inset = 0.008, bevel = 0.004, hea
 // A thin steel or wooden rod through `points` (ladle and spoon handles, pot handles).
 const rod = (points, rx, ry = rx, radial = 6) => sweep(points, { rx, ry, radial, tubular: (points.length - 1) * 3 });
 
-// Turn [radius, y] points of a pot's side view into 3D points at angle a around Y.
-const around = (a, pts, cx = 0, cz = 0) => pts.map(([r, y]) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]);
-
 /* ----------------------------------------------------------------- pieces */
 
 // Outline of a slice of kopitiam loaf, w wide and h tall, lying flat with the domed top

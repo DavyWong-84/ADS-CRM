@@ -15,7 +15,8 @@ const picture = (name) => h('img', { src: `assets/ui/${name}.webp`, alt: '', dra
 /** The steps { picture, title, text } as tiles; `open(step)` shows what one has to say. */
 /** A caption of two lines breaks between two words, never within one. */
 const cut = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('zh', { granularity: 'word' });
-const inWords = (text) => (cut && /[\u4e00-\u9fff]/.test(text) ? h('span', null, [...cut.segment(text)].reduce((words, { segment }) => { if (words.length && /^[了的着过]$/.test(segment)) words[words.length - 1] += segment; else words.push(segment); return words; }, []).map((segment) => (segment.length > 1 ? h('span', { class: 'no-word' }, segment) : segment))) : text);
+const clause = (text) => text.split(/(?<=，)/);              // two short halves: over at the comma
+const inWords = (text) => (/，/.test(text) && clause(text).every((part) => part.length < 7) ? h('span', null, clause(text).map((part) => h('span', { class: 'no-word' }, part))) : cut && /[\u4e00-\u9fff]/.test(text) ? h('span', null, [...cut.segment(text)].reduce((words, { segment }) => { if (words.length && /^[了的着过]$/.test(segment)) words[words.length - 1] += segment; else words.push(segment); return words; }, []).map((segment) => (segment.length > 1 ? h('span', { class: 'no-word' }, segment) : segment))) : text);
 export const helpTiles = (steps, open) => h('div', { class: 'no-tiles' }, steps.map((step) => h('button', { class: 'nt-card no-tile tk-on', type: 'button', onclick: () => open(step) }, h('i', { class: 'no-pic' }, step.picture), h('b', null, LOOK_SHOWN ? inWords(step.title) : step.title))));
 export const helpWindow = (step, close) => win(step.title, close, h('p', { class: 'no-text' }, step.text), { wide: 312, foot: btn(t('明白了'), { kind: 'red', cls: 'is-big', go: close }) });
 

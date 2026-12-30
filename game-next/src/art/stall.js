@@ -9,8 +9,8 @@ import {
   THREE, C, TAU, rng, lerp, part, group, place, bake, dynamic, label, glow,
   rbox, cyl, sph, cone, torus, lathe, sweep, slab, capsule, blob, paintFn, paintGrad, mix, darken, lighten,
 } from './kit.js';
-import { D, trayColumns } from './dims.js';
-import { sauceBottle, plate, burner, wok, tray } from './cookware.js';
+import { D } from './dims.js';
+import { sauceBottle } from './cookware.js';
 
 // Colours the shared palette does not have.
 const P = {
@@ -498,37 +498,3 @@ export function holdRack(n = 3, pitch = 0.86) {
 
 /* -------------------------------------------------------------------- dev */
 
-// Dev only: the whole stall dressed for a screenshot (counter, frame, props and the
-// cooking kit placed by dims.js), to judge the set from the game camera.
-export function _devStall() {
-  const Y = D.counterY, g = group([], null, 'devStall');
-  const frame = stallFrame();
-  g.add(stallCounter(), frame);
-  const put = (o, x, y, z, ry = 0) => { g.add(place(o, { p: [x, y, z], r: [0, ry, 0] })); return o; };
-
-  const rack = put(holdRack(3), 0, Y, D.passZ);
-  const onRack = Y + rack.userData.topY;
-  put(plate(), D.passX[0], Y + rack.userData.plateY, D.passZ);
-  put(plate(), D.passX[2], Y + rack.userData.plateY, D.passZ);
-  for (const x of D.wokX) {
-    const b = put(burner(), x, Y, D.wokZ);
-    put(wok(), x, Y + b.userData.wokY, D.wokZ);
-  }
-  const cols = trayColumns(5);
-  D.trayZ.forEach((z, row) => cols.forEach((x, i) => {
-    if (row === 1 && i === 4) put(plateStack(6), x, Y, z);
-    else put(tray(), x, Y, z);
-  }));
-
-  const cat = put(luckyCat(), -0.43, onRack, D.passZ - 0.02);
-  put(orderBell(), 0.43, onRack, D.passZ + 0.02);
-  put(sauceRack(), -1.25, Y, -0.3, Math.PI / 2);
-  put(chopstickHolder(), 1.26, Y, -0.42);
-  put(tipJar(), 1.26, Y, -0.16);
-  put(menuBoard(), -1.2, Y, 0.02, 0.25);
-  put(towel(), 0.3, Y, D.counterZ1 - 0.09);
-  put(gasTank(), -1.75, 0, 1.1);
-
-  g.userData.update = (t, dt) => { frame.userData.update(t, dt); cat.userData.update(t, dt); };
-  return g;
-}

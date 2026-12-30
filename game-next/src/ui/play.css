@@ -218,7 +218,7 @@
   .is-game .nt.nt.nt .mo-score__one .mo-thing { width: 40px; height: 40px; } .is-game .nt.nt.nt .mo-score__bar { left: 74px; right: 34px; }
   .is-game .nt.nt.nt.nt li:has(> .nv-quick) { gap: 5px; } .is-game .nt.nt.nt.nt li:has(> .nv-quick) .nt-text > b { white-space: nowrap; } .is-game .nt.nt.nt.nt li > .nv-quick, .is-game .nt.nt.nt.nt li > .nv-quick ~ .nt-btn { padding-left: 6px; padding-right: 6px; min-width: 0; } .is-game .nt.nt.nt.nt li > .nv-quick ~ .nt-btn { min-width: 50px; }
   :lang(th) .is-game .nt.nt.nt.nt.nt .np-look > b { white-space: normal; font-size: 11px; line-height: 13px; } :lang(th) .is-game .nt.nt.nt.nt.nt li:has(> .nv-quick) .nt-text > b { white-space: normal; font-size: 11px; line-height: 13px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nc-slot > span { font-size: 10px; line-height: 12px; letter-spacing: -.2px; }
-  :lang(th) .is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { font-size: 17px; left: 51%; }
+  :lang(th) .is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { font-size: 17px; left: 54.5%; }
 }
 @media (max-height: 690px) { .is-game .nt.nt.nt.nt .np-titled .np-win__pic { width: 70px; height: 70px; } .is-game .nt.nt.nt.nt .np-titled .np-win__pic > :is(img, svg, .tk-icon) { width: 60px; height: 60px; } .np-body .nt-radar.nt-radar { --r: 53px; } .is-game .nt.nt.nt.nt .np-look { min-height: 92px; } }
 @media (prefers-reduced-motion: reduce) { .tk-touch > i { display: none; } .nb-till.is-full * { animation: none !important; } }
@@ -248,7 +248,7 @@
 .is-game .nt.nt .no-tile .no-word { white-space: nowrap; }
 .is-game .nt.nt.nt.nt .nl-has { display: inline-flex; gap: 3px; padding: 0; border-radius: 0; background: none; box-shadow: none; } .is-game .nt.nt.nt.nt .nl-has > i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2E7FD6; color: #fff; font: 700 13px/1 var(--n-font); font-style: normal; letter-spacing: 0; text-shadow: none; box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(20, 40, 80, .4); } .is-game .nt.nt.nt.nt .nl-menu button > .nl-has { left: 50%; top: auto; bottom: 20px; translate: -50% 0; }
 .is-game .nt.gd.nt.nt .gd-seen__pic > .gd-lv { display: none; }
-.is-game .nt.gd.nt .gd-skills > button > span:not(.nt-face) { flex: 1; } .is-game .nt.gd.nt.nt .gd-skills > button { gap: 3px; padding: 0 3px 0 4px; }
+.is-game .nt.gd.nt .gd-skills > button:not(.is-kins) > span:not(.nt-face) { flex: 1; } .is-game .nt.gd.nt.nt .gd-skills > button { gap: 3px; padding: 0 3px 0 4px; }
 .is-game .nt.nt.nt.nt .ns-party > div { align-items: flex-end; } .is-game .nt.nt.nt.nt .ns-party .nt-face { translate: none; } .is-game .nt.nt.nt.nt .ns-cells small { color: var(--n-ink); }
 .is-game .nt.nt.nt.nt .nq-versions .is-on > .nq-hung { display: none; }
 .is-game .nt.nt.nu-arrange .nu-board { margin-top: 12px; }
@@ -306,7 +306,7 @@
 :lang(th) .is-game .nt.gd.nt.nt .gd-pickskill > button > b { min-height: 26px; display: grid; place-items: center; font-size: 11px; line-height: 13px; white-space: normal; text-align: center; }
 :lang(th) .is-game .nt.nt.nt .ng-panel.is-web { grid-template-columns: 118px minmax(0, 1fr); column-gap: 14px; } :lang(th) .ng-panel.is-web .nt-radar { --r: 50px; } :lang(th) .is-game .nt.nt.nt .ng-panel.is-web .nt-radar__one > small { font-size: 11px; }
 :lang(th) .is-game .nt.nt.nt .nk-utile b { font-size: 11px; letter-spacing: -.2px; }
-@media (min-width: 386px) { :lang(th) .is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { left: 54%; } }
+@media (min-width: 386px) { :lang(th) .is-game .nt.nt.nt.nt:not(.nr-card, .nt-home) > .nt-in > .nt-top:has(> .nt-pill ~ .nt-pill) h1 { left: 54.5%; } }
 /* choosing the 头家 on a narrow phone: a smaller web, so that no name leaves the picture */
 @media (max-width: 385px) { .is-game .nt.nt.nt .ng-panel.is-web { grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; } .ng-panel.is-web .nt-radar { --r: 46px; } .ng-panel.is-web .nt-radar__one > i { width: 22px; height: 22px; } :lang(th) .is-game .nt.nt.nt .ng-panel.is-web { grid-template-columns: 108px minmax(0, 1fr); column-gap: 14px; } :lang(th) .ng-panel.is-web .nt-radar { --r: 42px; } }
 @media (max-width: 385px) { :lang(th) .is-game .nt.nt.nt.nt.nt .ng-four b { font-size: 11px; line-height: 13px; } :lang(th) .is-game .nt.nt.nt.nt.nt .ng-panel.is-web { grid-template-columns: 116px minmax(0, 1fr); column-gap: 20px; } :lang(th) .ng-panel.is-web .nt-radar { --r: 38px; } :lang(th) .is-game .nt.nt.nt.nt.nt .nt-chips button { font-size: 11px; letter-spacing: -.2px; padding-left: 4px; padding-right: 4px; } }

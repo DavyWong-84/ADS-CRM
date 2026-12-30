@@ -168,12 +168,14 @@ function fitBill(box) {
   const set = (full, size) => { box.classList.toggle('is-full', full); box.style.setProperty('--hero', size); hold.style.setProperty('--above', `${size ? Math.round(138 * size) + 8 : 0}px`); };
   const over = () => paper.scrollHeight - paper.clientHeight > 4, room = () => box.offsetTop - safe - 12;
   const large = hold.clientHeight <= 690 ? 0.78 : 1;
-  box.classList.remove('is-over');
+  box.classList.remove('is-over', 'is-quiet');
   set(false, large);
   if (!over() && room() >= 138 * large) return;
   if (!over() && room() >= 138 * 0.72) { set(false, Math.floor(room() / 1.38) / 100); return; }
-  for (const size of [large, 0.86, 0.72, 0.6]) { if (size > large) continue; set(true, size); if (!over()) return; }
-  box.classList.add('is-over');       // what is left over to draw along: the counts, not what was won
+  const packs = () => [large, 0.86, 0.72, 0.6].some((size) => { if (size > large) return false; set(true, size); return !over(); });
+  if (packs()) return;
+  box.classList.add('is-quiet'); if (packs()) return;       // the lines at the foot go first, and everything else stays in its order
+  box.classList.replace('is-quiet', 'is-over');       // what is left over to draw along: the counts, not what was won
 }
 /** No bars at the side: what can be scrolled further down is marked is-goes-on, and its lower edge fades (ui.css). */
 function markScrolls(root) {
@@ -497,7 +499,11 @@ export function createUI({ root, data, icons, audio, on, keepsProgress = true, p
   // level, right under the HUD's top bar and clear of the ingredient trays; on the bill and
   // on a level's card, clear of the buttons (the tip about 升级 must not cover that button).
   function toastTop() {
-    if (sheets.length || paused) return TOAST_GAP;   // a sheet or panel has its buttons at the foot
+    if (sheets.length || paused) {                   // a sheet or panel has its buttons at the foot
+      // a page keeps its title: what is called out stands right below it
+      const on = LOOK_SHOWN && !paused && sheets.length ? menus[sheets.at(-1).name].el : null, bar = on?.querySelector('.nt-top')?.getBoundingClientRect(), over = on?.querySelector(':scope > .nt-dim .nt-win')?.getBoundingClientRect();
+      return bar?.height && !(over?.top < bar.bottom + 40) ? Math.round((bar.bottom - root.getBoundingClientRect().top) / seenAs(root)) + 2 : TOAST_GAP;
+    }
     if (base?.name === 'hud') return uiInsets(root.clientWidth, root.clientHeight).hud + TOAST_GAP;
     if (base?.name === 'home') return LOOK_SHOWN ? Math.round(root.clientHeight * .3) : 62;     // under the top bar, clear of the big button
     return base?.name === 'result' ? TOAST_GAP : null;

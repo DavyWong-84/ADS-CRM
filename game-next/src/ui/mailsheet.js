@@ -11,7 +11,7 @@ import { t } from '../lang/lang.js';
 export function createMail({ data, icons, plus, on, getSave, closeSheet, show, sfx }) {
   const { el, put } = page('is-over nm-mail');
   // the 厨神 who send something write themselves
-  const { LEGENDS, LEGEND_FROM } = plus.staff, legend = (key) => { const face = LEGENDS.findIndex((one) => one.key === key); return [() => staffIcon({ grade: LEGEND_FROM, face }), LEGENDS[face].title]; };
+  const { LEGENDS, LEGEND_FROM, calledOf: CALLED } = plus.staff, legend = (key) => { const face = LEGENDS.findIndex((one) => one.key === key); return [() => staffIcon({ grade: LEGEND_FROM, face }), CALLED({ grade: LEGEND_FROM, face })]; };
   const KINDS = { rank: [() => clay('fest'), t('排名奖励')], fest: [() => clay('fest'), t('活动没领的奖励')], over: [() => clay('drum'), t('溢出的体力')], life: [passIcon, t('终身卡')], month: [monthIcon, t('月卡')], stamina: legend('stamina'), nest: legend('nest'), tapau: legend('ticket') };
   const about = () => h('p', null, t`体力满了以后继续回的，第二天寄到这里，一天最多 ${plus.mail.MAIL.perDay} 点。`);
   let got = null;

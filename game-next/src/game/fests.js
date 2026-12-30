@@ -10,7 +10,7 @@
 // Every number of the events is in this file. Pure functions on the save; `now` in ms, `random` handed in.
 import { giveReward, rewardOf, dayOf } from './daily.js';
 import { keepGift } from './collection.js';
-import { addStock, stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
+import { stockOf, recruit, hiddenOne, PERKS, STAFF_NAMES, WORTH, HIRE } from './staff.js';
 import { ownsLook } from './hero.js';
 import { SS_SHOWN, RICH_SHOWN, TWO_SHOWN, MORE_SHOWN } from '../upcoming.js';
 

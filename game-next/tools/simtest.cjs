@@ -1165,7 +1165,7 @@ function saveTests() {
 
   test('save: default save', () => {
     assert.deepEqual(saves.defaultSave(), {
-      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, seen: {}, trays: {}, layouts: {}, opened: [],
+      v: 1, coins: 0, stars: {}, best: {}, upgrades: {}, settings: { sfx: true, music: true, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, laneZoom: 1, laneAuto: false, lang: '' }, seen: {}, trays: {}, layouts: {}, opened: [],
       kit: { bring: [], skillLv: {}, shards: {}, cards: {}, grades: {}, dishes: {}, gear: {}, pieces: {}, wear: {}, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       ...EMPTY_LIFE,
     });
@@ -1239,7 +1239,7 @@ function saveTests() {
     }));
     assert.deepEqual(saves.createStore(storage).load(), {
       v: 1, coins: 0, stars: { a: 3, c: 2 }, best: { b: 12.5 }, upgrades: { hawker: { wok: 1 } },
-      settings: { sfx: true, music: false, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, lang: '' }, pace: 1, ahead: 0, decor: {}, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
+      settings: { sfx: true, music: false, buzz: true, hints: true, unlockAll: false, skipDraw: false, effects: true, guardSpeed: 1, laneZoom: 1, laneAuto: false, lang: '' }, pace: 1, ahead: 0, decor: {}, seen: { tip: true }, trays: { hawker: ['egg'] }, layouts: { hawker: 'sides' }, opened: null,
       kit: { bring: ['tea'], skillLv: { freeze: 2 }, shards: { freeze: 3 }, cards: {}, grades: {}, dishes: {}, gear: { wok: 20 }, pieces: {}, wear: { wok: 'gold' }, fancy: {}, hearts: {}, bestMoney: {}, bestServed: {}, guests: {} },
       hero: { who: null, xp: 12, spent: { charm: 3 }, talent: 1, face: null }, stamina: { have: null, at: 7 }, daily: { day: '2026-01-02', done: { play: 2 }, chests: [true, false], gift: false, snacks: 2, swaps: 0, runs: {} }, mail: { day: '2026-01-01', at: 0, over: 3, box: [{ id: 'over', day: '', stamina: 9 }] },
       gifts: 3, fest: EMPTY_LIFE.fest, shops: { hawker: { lv: 2, at: 5, fit: { lv: 0, in: {}, look: null } } }, ever: { counts: { serve: 7 }, dishes: {} }, skip: 0, road: 10,

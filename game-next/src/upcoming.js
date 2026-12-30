@@ -41,5 +41,11 @@ export const FOES_SHOWN = shown('foes', false);
 export const TWO_SHOWN = shown('two', false);
 /** 三选一 of 外卖守店 that goes further (终极版 at the tenth card, 飞饼 that takes something from another dish, cards that come one after the other: game/guard-grow.js), attacks that are easier to see (one colour a dish), the window of the monsters by rounds, and grounds that go with them. Waits for Davy's nod. */
 export const GROW_SHOWN = shown('grow', false);
+/** What somebody of the staff is good at grows by itself with every level, by his own gift: nothing to give out, nothing to take back (Davy: 升级员工时候自动上属性,而不需要我们点). Waits for Davy's nod. */
+export const SELF_SHOWN = GROW_SHOWN;
+/** Everybody of the staff has one face and one set of clothes, the same in every grade; the grade is the colour of the frame and its letter. Other clothes come later (Davy: 什么颜色都一样头像,这样辨识度才比较容易). Waits for Davy's nod. */
+export const ONE_SHOWN = LOOK_SHOWN;
+/** 外卖守店 2.0 (game/lane-run.js, ui/lane.js): the shop at the foot of the picture, the monsters come down the road, 三选一 in per cent, dishes that evolve. 1.0 (guard-run.js) stays as it is behind it. Waits for Davy's nod. */
+export const LANE_SHOWN = shown('lane', false);
 /** Rounded letters on every page, and headings no longer in the heaviest of weights (Davy: the other game's letters are the ones he likes, it all looks more at ease): ui/round.css. Waits for Davy's nod. */
 export const ROUND_SHOWN = shown('round', false);

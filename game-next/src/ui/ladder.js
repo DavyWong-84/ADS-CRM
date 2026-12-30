@@ -4,6 +4,8 @@ import { h, glyph } from './dom.js';
 import { clauses } from './neat.js';
 import { statIcon, keyed } from './feats.js';
 import { moreIcon } from './skillicons.js';
+import { KIN, KINS, PLATES, CARDS, RUNGS, schooled } from '../game/lane-data.js';
+import { LANE_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 /** @param tables  guard-data.js   @param rules  game/dishup.js */
@@ -18,8 +20,22 @@ export function createLadder(tables, rules) {
     if (kind === 'last') return { level, icon: moreIcon('crown'), name, value, say: level === TOP ? t`终极版 ${name} 打得更痛 ${value}` : t`终极版 ${name} 更强 ${value}`, last: true };
     return show === 'ease' || by === 'ease' ? { level, icon: statIcon(stat), name, say: t`${name} 少扣一半攻击` } : { level, icon: statIcon(stat), name, value, say: t`${name} 每张多加 ${value}` };
   }
+  /** The same in 2.0 (lane-data.js RUNGS): harder hits, two cards more, a card for nothing, more luck when it evolves; of an aid dish what its colours bring. */
+  function rows2(id) {
+    const colour = (i) => i * PER_COLOUR + 1, late = schooled(id, 1).shut, much = (by) => `+${Math.round(by * 100)}%`, crit = `+${COLOUR.crit * 100}%`, hit = `+${COLOUR.hit}`;
+    if (DISH[id].kind === 'attack') return [
+      ...RUNGS.map(([level, what, by]) => {
+        if (what === 'hit') return { level, icon: moreIcon('hit'), name: t('伤害'), value: much(by), say: t`${PLATES[id].name}的伤害 ${much(by)}` };
+        if (what === 'gift') return { level, icon: moreIcon('star'), name: t('开场带 1 张卡'), say: t('一上场就带 1 张卡') };
+        if (what === 'gold') return { level, icon: moreIcon('crown'), name: t('进化更常中金色'), value: much(by), say: t`进化更常中金色 ${much(by)}`, last: true };
+        const card = CARDS[id].find((one) => one.id === late[by]); return { level, icon: moreIcon('sheet'), name: card.name, say: t`新卡 ${card.name}：${card.say.map((line) => line.join(' ')).join(t('，'))}`, card: true };
+      }), { level: colour(1), icon: moreIcon('bolt'), name: t('暴击率'), value: crit, say: t`更常暴击 ${crit}`, side: true }, { level: colour(2), icon: moreIcon('twice'), name: t('更常出现'), say: t('三选一更常抽到它的卡'), side: true }, { level: colour(3), icon: moreIcon('hit'), name: t('攻击力'), value: hit, say: t`攻击力 ${hit}`, side: true }];
+    const { harm, own } = KINS[DISH[id].kin], more = (i) => ({ level: colour(i), icon: moreIcon('star'), name: t`${COLOURS[i].name}色加成`, value: much(KIN.colour[i] - KIN.colour[i - 1]), say: t`${harm} ${much(KIN.colour[i] - KIN.colour[i - 1])}` });
+    return [more(1), { level: colour(2), icon: moreIcon('star'), name: own, say: t`同菜系两道蓝色：${own}`, card: true }, more(3), more(4)];
+  }
   /** Everything there is, level by level. A dish that helps or that makes the shops easier has what its colours bring. */
   function rows(id) {
+    if (LANE_SHOWN) return rows2(id).sort((a, b) => a.level - b.level || !!a.side - !!b.side);
     const { kind } = DISH[id], colour = (i) => i * PER_COLOUR + 1, much = (i) => `+${Math.round((COLOUR[kind][i] - 1) * 100)}%`, crit = `+${COLOUR.crit * 100}%`, hit = `+${COLOUR.hit}`, tip = `+${COLOUR.tip * 100}%`;
     const list = kind === 'attack'
       ? [...rungsOf(id).map((one) => rung(id, one)), { level: colour(1), icon: moreIcon('bolt'), name: t('暴击率'), value: crit, say: t`更常暴击 ${crit}`, side: true }, { level: colour(2), icon: moreIcon('twice'), name: t('更常出现'), say: t('三选一更常抽到它的卡'), side: true }, { level: colour(3), icon: moreIcon('hit'), name: t('攻击力'), value: hit, say: t`攻击力 ${hit}，还有自己的特效`, side: true }]

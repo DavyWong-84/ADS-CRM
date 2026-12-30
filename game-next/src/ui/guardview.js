@@ -5,7 +5,7 @@
 import { camera, ground, UP, POST, REACH } from '../game/guard-run.js';
 import { GUARD, KINDS, SKILLS, EVOLVES, KNOCK, FOES as CAST, HIGH_UP, RISE, FOOD } from '../game/guard-data.js';
 import { SHEET } from './foesheet.js';
-import { FOES_SHOWN, GROW_SHOWN, ROUND_SHOWN } from '../upcoming.js';
+import { FOES_SHOWN, GROW_SHOWN, LANE_SHOWN, ROUND_SHOWN } from '../upcoming.js';
 import { lastLooks } from './guardlast.js';
 import { LIGHTS } from './lifeicons.js';
 import { t } from '../lang/lang.js';
@@ -18,13 +18,14 @@ const FONT = (ROUND_SHOWN ? '"TJR",' : '') + '"PingFang SC","Noto Sans SC","Micr
 
 // From far away lines and sparks are thinner than near by; numbers and words stay as large as they have to be to be read.
 const HEFT = 0.95, BULK = 1.12;      // HEFT: how large an order is on the picture, times its own size
-const SHEETS = ['bg', 'shop', 'pillars', 'runes', ...(FOES_SHOWN ? [] : ['foes']), 'bosses', 'food'];
+const SHEETS = [...(LANE_SHOWN ? [] : ['bg', 'shop', 'pillars', 'runes']), ...(FOES_SHOWN ? [] : ['foes']), 'bosses', 'food'];
 // where things stand in their pictures; four steps beside each other, three views (front, side, back) below each other
 const FOES = { box: [0, 156, 178, 71, 170], cup: [624, 130, 177, 57, 169], bag: [1144, 141, 155, 63, 147], tiffin: [1708, 138, 143, 63, 135], hurry: [2260, 136, 173, 60, 165] };     // x, width, height, middle, foot
-const FOE_PPU = 42, KING = { w: 300, h: 343, foot: 335, ppu: 88, row: { king: 0, bag: 1, cup: 2, box: 3, hurry: 4 } };
+const FOE_PPU = 42;
+export const KING = { w: 300, h: 343, foot: 335, ppu: 88, row: { king: 0, bag: 1, cup: 2, box: 3, hurry: 4 } };
 const SHOP = { x: 374, y: 756.6, w: 152, h: 86.5 };
 const PILLARS = [[567.9, 727.9, 76, 202, 0], [523.3, 646.6, 88, 237, 78], [431.9, 614.2, 68, 241, 168], [333, 646.6, 88, 237, 238], [294.7, 727.9, 76, 201, 328], [329.3, 830.6, 89, 144, 406], [431.5, 877.6, 77, 102, 497], [526.9, 825.6, 89, 154, 576]];
-const CELL = { noodle: [640, 0, 640], roti: [0, 640, 460], pot: [460, 640, 320], rider_right: [790, 660, 192], rider_left: [990, 660, 192], rider_up: [790, 860, 192], rider_down: [990, 860, 192] };
+export const CELL = { noodle: [640, 0, 640], roti: [0, 640, 460], pot: [460, 640, 320], rider_right: [790, 660, 192], rider_left: [990, 660, 192], rider_up: [790, 860, 192], rider_down: [990, 860, 192] };
 ['wonton', 'duck', 'crab', 'peach', 'prawn', 'oyster', 'cube', 'crown', 'packet', 'ice', 'nball', 'leaf', 'slice', 'fish', 'coin', 'dish'].forEach((name, i) => { CELL[name] = [160 * (i % 4), 160 * floor(i / 4), 160]; });
 const BODY = ['box', 'cup', 'bag', 'tiffin'], PLAIN = { box: '#FFB01F', cup: '#3FA7FF', bag: '#FF4B2E', tiffin: '#22B573' };
 /** How an order looks: [body, colour]; an ordinary one and a big one keep the body they came with. */
@@ -35,7 +36,7 @@ const LOOK = {
 };
 const lookOf = (m) => LOOK[m.kind] ?? [BODY[m.body], PLAIN[BODY[m.body]]];
 /** One of the casts of game/foes.js, if it is one: élites, small ones and the golden guest walk in the picture of somebody of the cast. */
-const castOf = ({ kind, look }) => (CAST[look] ? look : CAST[kind] ? kind : null);
+export const castOf = ({ kind, look }) => (CAST[look] ? look : CAST[kind] ? kind : null);
 
 let art = null;
 /** All pictures, once; asked for again when it did not work. */
@@ -47,17 +48,17 @@ export function loadGuardArt() {
 const load_ = (src) => new Promise((done, fail) => { const one = new Image(); one.onload = () => done(one); one.onerror = () => fail(new Error(src)); one.src = src; });
 const casts = new Map();
 /** The picture of a cast (1 to 10), once. */
-function loadCast(n) {
+export function loadCast(n) {
   if (!casts.has(n)) { const pic = load_(`assets/guard/foes-${n}.webp`); casts.set(n, pic); pic.catch(() => casts.delete(n)); }
   return casts.get(n);
 }
 /** The ground of a 大关 (GROUNDS in ../game/foes.js), once; without it the forest of the beginning stays. */
 const grounds = new Map();
 const loadGround = (n) => { if (!grounds.has(n)) { const pic = load_(`assets/guard/bg-${n}.webp`); grounds.set(n, pic); pic.catch(() => grounds.delete(n)); } return grounds.get(n).catch(() => null); };
-const paper = (w, h, paint, more) => { const k = document.createElement('canvas'); k.width = w; k.height = h; paint(k.getContext('2d', more), k); return k; };
+export const paper = (w, h, paint, more) => { const k = document.createElement('canvas'); k.width = w; k.height = h; paint(k.getContext('2d', more), k); return k; };
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /** The green of a piece of a picture becomes this colour; eyes, teeth and steel stay. */
-const dyed = (pic, x, y, w, h, hex, more = 1.1) => paper(w, h, (c) => {
+export const dyed = (pic, x, y, w, h, hex, more = 1.1) => paper(w, h, (c) => {
   c.drawImage(pic, x, y, w, h, 0, 0, w, h);
   const all = c.getImageData(0, 0, w, h), p = all.data, to = rgb(hex);
   for (let i = 0; i < p.length; i += 4) {
@@ -71,7 +72,7 @@ const dyed = (pic, x, y, w, h, hex, more = 1.1) => paper(w, h, (c) => {
 }, { willReadFrequently: true });
 
 /** Somebody of a cast, four steps in three views, as he is or in one colour: hex, how much of it. */
-const TINT = { cold: ['#4FB4FF', 0.62], dark: ['#2A1810', 0.74], gold: ['#FFB400', 0.5], white: ['#FFFFFF', 0.9] };
+export const TINT = { cold: ['#4FB4FF', 0.62], dark: ['#2A1810', 0.74], gold: ['#FFB400', 0.5], white: ['#FFFFFF', 0.9] };
 const figure = (pic, [, x, y, w, h], tint) => paper(w * 4, h * 3, (c) => {
   c.drawImage(pic, x, y, w * 4, h * 3, 0, 0, w * 4, h * 3);
   if (!tint) return;
@@ -82,7 +83,7 @@ const figure = (pic, [, x, y, w, h], tint) => paper(w * 4, h * 3, (c) => {
 });
 
 const glows = new Map(), sheets = new Map();
-const glowOf = (hex) => { if (!glows.has(hex)) glows.set(hex, paper(96, 96, (c) => { const q = c.createRadialGradient(48, 48, 0, 48, 48, 48), [r, g, b] = rgb(hex); q.addColorStop(0, `rgba(${r},${g},${b},1)`); q.addColorStop(0.35, `rgba(${r},${g},${b},.55)`); q.addColorStop(1, `rgba(${r},${g},${b},0)`); c.fillStyle = q; c.fillRect(0, 0, 96, 96); })); return glows.get(hex); };
+export const glowOf = (hex) => { if (!glows.has(hex)) glows.set(hex, paper(96, 96, (c) => { const q = c.createRadialGradient(48, 48, 0, 48, 48, 48), [r, g, b] = rgb(hex); q.addColorStop(0, `rgba(${r},${g},${b},1)`); q.addColorStop(0.35, `rgba(${r},${g},${b},.55)`); q.addColorStop(1, `rgba(${r},${g},${b},0)`); c.fillStyle = q; c.fillRect(0, 0, 96, 96); })); return glows.get(hex); };
 let cloud = null, flame = null, fume = null, murk = null, omelette = null, fruit = null, runes = null;
 const FROZEN = '#5CC4FF', DARK = '#5A3A2A';          // who walks slowly in the cold is blue all over, who has coffee over the eyes is black
 function extras(pics) {
@@ -108,6 +109,26 @@ function extras(pics) {
     c.fillStyle = '#D9341C'; for (let i = 0; i < 5; i++) { const a = i * 1.3 + 1, r = 36 + 12 * (i % 3); c.beginPath(); c.arc(120 + cos(a) * r, 120 + sin(a) * r, 5 + (i % 2) * 3, 0, PI2); c.fill(); }
   });
   runes ??= ['#7CF3FF', '#FFC83A', '#4DFFA0'].map((hex) => paper(pics.runes.width, pics.runes.height, (c, k) => { c.drawImage(pics.runes, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = hex; c.fillRect(0, 0, k.width, k.height); }));
+}
+
+/**
+ * The things of those who fight from afar, each like nothing the kitchen sends out. r: how large; turn: the way it flies on the screen.
+ * @param {CanvasRenderingContext2D} c
+ */
+export function thrownOn(c, clock, glow) {
+  const line = (x, y, u, v, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(u, v); c.stroke(); }, dot = (x, y, r, hex, rim = true) => { c.fillStyle = hex; c.beginPath(); c.arc(x, y, r, 0, PI2); if (rim) { c.lineWidth = r * 0.5; c.strokeStyle = '#2A1840'; c.stroke(); } c.fill(); };
+  return {
+    pack(r) { c.rotate(clock() * 9); c.fillStyle = '#FF7A2E'; c.fillRect(-r, -r * 0.8, r * 2, r * 1.6); c.strokeRect(-r, -r * 0.8, r * 2, r * 1.6); c.fillStyle = '#FFF3DC'; c.fillRect(-r, -r * 0.25, r * 2, r * 0.5); },
+    stick(r, turn) { c.rotate(turn); c.lineWidth = r * 0.42; c.strokeStyle = '#4A2A12'; line(-r * 2, 0, r * 2, 0, r * 0.7); c.strokeStyle = '#E9B872'; line(-r * 2, 0, r * 2, 0, r * 0.36); for (const [x, hex] of [[-0.6, '#D8402A'], [0.3, '#F2C14A'], [1.1, '#7DBB4E']]) dot(x * r, 0, r * 0.62, hex); },
+    venom(r) { dot(0, 0, r * (1 + 0.12 * sin(clock() * 20)), '#8E3FE0'); dot(-r * 0.35, -r * 0.35, r * 0.34, '#E3C2FF', false); },
+    thorn(r, turn) { c.rotate(turn); c.fillStyle = '#5FD07F'; c.beginPath(); c.moveTo(r * 2.2, 0); c.lineTo(-r * 1.3, -r * 0.5); c.lineTo(-r * 0.8, 0); c.lineTo(-r * 1.3, r * 0.5); c.closePath(); c.stroke(); c.fill(); },
+    arrow(r, turn) { c.rotate(turn); c.strokeStyle = '#3A2010'; line(-r * 2.1, 0, r * 1.5, 0, r * 0.62); c.strokeStyle = '#D9A05A'; line(-r * 2.1, 0, r * 1.5, 0, r * 0.28); c.strokeStyle = '#2A1840'; c.lineWidth = r * 0.3; c.fillStyle = '#E8EDF5'; c.beginPath(); c.moveTo(r * 2.5, 0); c.lineTo(r * 1.2, -r * 0.7); c.lineTo(r * 1.2, r * 0.7); c.closePath(); c.stroke(); c.fill(); c.fillStyle = '#E8483A'; c.fillRect(-r * 2.3, -r * 0.6, r * 0.8, r * 1.2); },
+    bone(r) { c.rotate(clock() * 11); c.strokeStyle = '#4A3A2A'; line(-r, 0, r, 0, r * 1.05); for (const x of [-r, r]) for (const y of [-0.4, 0.4]) dot(x * 1.15, y * r, r * 0.5, '#FFF7E2'); c.strokeStyle = '#FFF7E2'; line(-r, 0, r, 0, r * 0.62); },
+    snow(r) { dot(0, 0, r * 1.15, '#F4FBFF'); dot(r * 0.3, r * 0.35, r * 0.55, '#BFE3FA', false); dot(-r * 0.3, -r * 0.35, r * 0.4, '#FFFFFF', false); },
+    lava(r) { glow(0, 0, r * 3, '#FF6A1E', 0.8); dot(0, 0, r * 1.1, '#FF7A1E'); dot(0, 0, r * 0.55, '#FFE27A', false); },
+    ink(r) { dot(0, 0, r * 1.1, '#3A2468'); dot(r * 0.9, r * 0.5, r * 0.45, '#3A2468'); dot(-r * 0.35, -r * 0.4, r * 0.3, '#A98BE8', false); },
+    beam(r, turn) { c.rotate(turn); c.lineCap = 'round'; for (const [hex, w] of [['#5A1EB0', 1.5], ['#C86AFF', 0.95], ['#FFFFFF', 0.4]]) { c.strokeStyle = hex; line(-r * 2.4, 0, r * 1.6, 0, r * w); } },
+  };
 }
 
 /**
@@ -379,19 +400,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
 
   /* ---------------------------------------------------------- what they throw */
   /** The things of those who fight from afar, each like nothing the kitchen sends out. r: how large; turn: the way it flies on the screen. */
-  const THROWN = {
-    pack(r) { c.rotate(now * 9); c.fillStyle = '#FF7A2E'; c.fillRect(-r, -r * 0.8, r * 2, r * 1.6); c.strokeRect(-r, -r * 0.8, r * 2, r * 1.6); c.fillStyle = '#FFF3DC'; c.fillRect(-r, -r * 0.25, r * 2, r * 0.5); },
-    stick(r, turn) { c.rotate(turn); c.lineWidth = r * 0.42; c.strokeStyle = '#4A2A12'; line(-r * 2, 0, r * 2, 0, r * 0.7); c.strokeStyle = '#E9B872'; line(-r * 2, 0, r * 2, 0, r * 0.36); for (const [x, hex] of [[-0.6, '#D8402A'], [0.3, '#F2C14A'], [1.1, '#7DBB4E']]) dot(x * r, 0, r * 0.62, hex); },
-    venom(r) { dot(0, 0, r * (1 + 0.12 * sin(now * 20)), '#8E3FE0'); dot(-r * 0.35, -r * 0.35, r * 0.34, '#E3C2FF', false); },
-    thorn(r, turn) { c.rotate(turn); c.fillStyle = '#5FD07F'; c.beginPath(); c.moveTo(r * 2.2, 0); c.lineTo(-r * 1.3, -r * 0.5); c.lineTo(-r * 0.8, 0); c.lineTo(-r * 1.3, r * 0.5); c.closePath(); c.stroke(); c.fill(); },
-    arrow(r, turn) { c.rotate(turn); c.strokeStyle = '#3A2010'; line(-r * 2.1, 0, r * 1.5, 0, r * 0.62); c.strokeStyle = '#D9A05A'; line(-r * 2.1, 0, r * 1.5, 0, r * 0.28); c.strokeStyle = '#2A1840'; c.lineWidth = r * 0.3; c.fillStyle = '#E8EDF5'; c.beginPath(); c.moveTo(r * 2.5, 0); c.lineTo(r * 1.2, -r * 0.7); c.lineTo(r * 1.2, r * 0.7); c.closePath(); c.stroke(); c.fill(); c.fillStyle = '#E8483A'; c.fillRect(-r * 2.3, -r * 0.6, r * 0.8, r * 1.2); },
-    bone(r) { c.rotate(now * 11); c.strokeStyle = '#4A3A2A'; line(-r, 0, r, 0, r * 1.05); for (const x of [-r, r]) for (const y of [-0.4, 0.4]) dot(x * 1.15, y * r, r * 0.5, '#FFF7E2'); c.strokeStyle = '#FFF7E2'; line(-r, 0, r, 0, r * 0.62); },
-    snow(r) { dot(0, 0, r * 1.15, '#F4FBFF'); dot(r * 0.3, r * 0.35, r * 0.55, '#BFE3FA', false); dot(-r * 0.3, -r * 0.35, r * 0.4, '#FFFFFF', false); },
-    lava(r) { glow(0, 0, r * 3, '#FF6A1E', 0.8); dot(0, 0, r * 1.1, '#FF7A1E'); dot(0, 0, r * 0.55, '#FFE27A', false); },
-    ink(r) { dot(0, 0, r * 1.1, '#3A2468'); dot(r * 0.9, r * 0.5, r * 0.45, '#3A2468'); dot(-r * 0.35, -r * 0.4, r * 0.3, '#A98BE8', false); },
-    beam(r, turn) { c.rotate(turn); c.lineCap = 'round'; for (const [hex, w] of [['#5A1EB0', 1.5], ['#C86AFF', 0.95], ['#FFFFFF', 0.4]]) { c.strokeStyle = hex; line(-r * 2.4, 0, r * 1.6, 0, r * w); } },
-  };
-  const line = (x, y, u, v, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.lineTo(u, v); c.stroke(); }, dot = (x, y, r, hex, rim = true) => { c.fillStyle = hex; c.beginPath(); c.arc(x, y, r, 0, PI2); if (rim) { c.lineWidth = r * 0.5; c.strokeStyle = '#2A1840'; c.stroke(); } c.fill(); };
+  const THROWN = thrownOn(c, () => now, glow);
   const SPLASH = { pack: '#FF9A4A', stick: '#E9B872', venom: '#A65CF0', thorn: '#5FD07F', arrow: '#D9A05A', bone: '#FFF7E2', snow: '#DDF3FF', lava: '#FF7A1E', ink: '#5A3A9A', beam: '#C86AFF' };
   /** One of them in the air: from who threw it over an arch to the shop. */
   function missile(o) {
@@ -553,7 +562,7 @@ export function createGuardView(canvas, { lean: off = () => false, purse = () =>
     flip(h) { const b = beat(h); const first = b < 0.4; if (!first && (b < 0.6 || b > 0.95)) return; const u = first ? b / 0.4 : (b - 0.6) / 0.35, z = high(h.x, h.y) + (first ? 13 * (1 - u * u) : 4.6 * sin(u * PI)) + 0.1, x = first ? h.x * (0.4 + 0.6 * u) : h.x, y = first ? h.y * (0.4 + 0.6 * u) : h.y, p = at(x, y, z), w = h.R * p.k * 2.1, tilt = first ? 0.72 : cos(u * PI) * 0.72; if (h.plate) { looks.iron(h.x, h.y, h.R, h.a, first ? u : 1, !first); if (first) return; } c.save(); c.translate(p.x, p.y); c.scale(1, tilt); c.rotate(h.a + u * 1.4); c.drawImage(omelette, -w / 2, -w / 2, w, w); if (tilt < 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(150,80,20,.35)'; c.beginPath(); c.arc(0, 0, w * 0.45, 0, PI2); c.fill(); } c.restore(); },
     ink(h) { if (h.t > 0.45) { const u = clamp((h.t - 0.45) * 4) * clamp((h.T - h.t) * 3), n = lean() ? 3 : 7; for (let i = 0; i < n; i++) { const a = i * 2.4 + h.y, r = h.R * (0.25 + 0.1 * i), p = at(h.x + cos(a) * r, h.y + sin(a) * r, high(h.x, h.y) + 0.2); gloom(p.x, p.y, p.k * 1.35 * u, i, 0.85); } return; } const u = h.t / 0.45, p = at(h.x * u, h.y * u, 1.6 + sin(u * PI) * 4 - u * 1.4); streak(trail(h, p), '#4A2C1C', p.k * 1.6, 0.8); c.fillStyle = '#22110A'; c.beginPath(); c.arc(p.x, p.y, 1.05 * p.k, 0, PI2); c.fill(); c.fillStyle = 'rgba(255,220,180,.6)'; c.beginPath(); c.arc(p.x - 0.33 * p.k, p.y - 0.36 * p.k, 0.22 * p.k, 0, PI2); c.fill(); },
     crawl(h) { const z = high(h.x, h.y) + 0.7, p = at(h.x, h.y, z), u = clamp(h.t * 5) * clamp((h.T - h.t) * 4), list = trail(h, p, 26); shadow(h.x, h.y, z - 0.7, 0.9, 0.3 * u); list.forEach((o, i) => { if (i % 5 === 0) smoke(o.x, o.y + 0.3 * p.k, p.k * (0.5 + i * 0.03) * u, i, 0.8); }); c.globalAlpha = u; stamp('crab', p.x, p.y - abs(sin(h.t * 15)) * 2, 3.8 * p.k, 0.16 * sin(h.t * 15)); c.globalAlpha = 1; },
-    shot(h) { h.z = 0.8; const p = thrown(h, 'nball', 2.1, '#7A4420', 16);  },
+    shot(h) { h.z = 0.8; thrown(h, 'nball', 2.1, '#7A4420', 16); },
     ice(h) { thrown(h, 'ice', 2.7, '#BFEFFF', 9); },
     flame(h) { const z = high(h.x, h.y) + h.z, p = at(h.x, h.y, z), list = trail(h, p, 9); shadow(h.x, h.y, z - h.z, 0.5, 0.26); c.globalCompositeOperation = 'lighter'; list.forEach((o, i) => fire(o.x, o.y + 0.5 * p.k, p.k * (0.8 + i * 0.18), i, 0.25 + i * 0.07)); c.globalCompositeOperation = 'source-over'; stamp('prawn', p.x, p.y, 2.4 * p.k, h.t * 8); },
     pierce(h) {

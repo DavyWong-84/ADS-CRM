@@ -1,16 +1,17 @@
 // Builders shared by the home page and its sheets (home.js, heropanel.js, dailysheet.js) and by the
 // screens that show stamina, experience or what a gift held.
 import { h } from './dom.js';
-import { SKILLS, LOOKS, LOOK_SLOTS, RARITY_NAMES } from '../game/powers.js';
+import { SKILLS, LOOKS, LOOK_SLOTS } from '../game/powers.js';
 import { shardIcon, coinIcon, bagIcon, lookIcon } from './skillicons.js';
 import { staminaIcon, pieceIcon, gemIcon, stockIcon, staffIcon, homeIcon } from './lifeicons.js';
 import { MATERIALS, GRADES } from '../game/staff.js';
 import { nameTag } from './dishes.js';
-import { LOOK_SHOWN } from '../upcoming.js';
+import { LOOK_SHOWN, ONE_SHOWN } from '../upcoming.js';
 import { t, language } from '../lang/lang.js';
 
 /** The same people as clay figures: standing on their platform, and head and shoulders. */
-export const facePicture = (who) => `assets/who/${who}-face.webp`;
+const SOFT = ['chen', 'lin', 'mei', 'hui'];      // drawn in the soft style
+export const facePicture = (who) => `assets/who/${who}-${ONE_SHOWN && SOFT.includes(who) ? 'soft' : 'face'}.webp`;
 /** A little clay thing for a button (assets/ui). */
 export const clay = (name) => h('img', { class: 'tk-icon tkl-clay', src: `assets/ui/${name}.webp`, alt: '', draggable: 'false' });
 /** One of the four (game/hero.js CHARACTERS), full length in an outfit, on a transparent ground, 59 wide to 68 high. Made by workshop/clay/heroes.py. */
@@ -55,9 +56,6 @@ export function everySecond(el, tick) {
     if (el.checkVisibility ? el.checkVisibility() : el.offsetParent) tick();
   }, 1000);
 }
-
-/** 稀有 3 级, 普通 1 级; level as in hero.js gearLevel. */
-export const kindText = ({ rarity, step }) => (rarity ? t`${RARITY_NAMES[rarity]} ${step} 级` : t('原装'));
 
 /** One thing a gift, a chest or a bag held, as [picture, text]. */
 export function giftParts(data, gift) {

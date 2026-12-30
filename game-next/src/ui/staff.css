@@ -106,7 +106,7 @@
 .nt-about li { display: flex; align-items: center; gap: 8px; }
 .nt-about li b { white-space: nowrap; }
 .nt-about li.is-missing { opacity: .5; }
-.nt-about li span:last-child { color: var(--n-sub); font-size: 12px; }
+.nt-about li span:last-child { color: var(--n-sub); font-size: 12px; } .is-game .nt-about li span:last-child { color: var(--n-ink); }
 
 .ns-acts .nt-btn { min-width: 110px; }
 .ns-shuts { display: flex; gap: 8px; } .ns-shops:not(:empty) + .ns-shuts { margin-top: 8px; } .ns-shuts .ns-shut { flex: 1 1 0; min-width: 0; }

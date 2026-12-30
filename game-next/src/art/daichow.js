@@ -12,7 +12,7 @@ import {
   box, rbox, cyl, cone, sph, capsule, torus, disc, quad, lathe, sweep, slab, blob,
   paintFn, paintGrad, mix, darken, lighten,
 } from './kit.js';
-import { D, STATION_WIDTH, stationLayout, trayColumns, trayWidth } from './dims.js';
+import { D } from './dims.js';
 import { tray, wok } from './cookware.js';
 
 // Colours the shared palette does not have.
@@ -1171,31 +1171,6 @@ export function daichowYard({ seed = 1, calm = 0.2 } = {}) {
 
 /* -------------------------------------------------------------------- dev */
 
-// Dev only: yard + counter + frame + props with plain stand-ins for the customers, the
-// four cooking stations and the twelve trays, to judge the set from the game cameras.
-export function _devDaichow(opts) {
-  const Y = D.counterY, g = group([], null, 'devDaichow');
-  const yard = daichowYard(opts), frame = daichowFrame();
-  g.add(yard, daichowCounter(), frame);
-  const put = (o, x, y, z, ry = 0) => { g.add(place(o, { p: [x, y, z], r: [0, ry, 0] })); return o; };
-
-  const standIns = group([], null, 'stand-ins');
-  D.customerX.forEach((x, i) => standIns.add(part(capsule(0.3, 1.0, 6, 14), C.cloth[[2, 4, 8][i]], 'soft', { p: [x, 0.8, D.customerZ] })));
-  const types = ['wok', 'wok', 'claypot', 'steamer'], look = { wok: C.iron, claypot: 0x8a5a3c, steamer: C.bamboo };
-  stationLayout(types).forEach((x, i) => standIns.add(part(box(STATION_WIDTH[types[i]], 0.25, D.stationD), look[types[i]], 'soft', { p: [x, Y + 0.125, D.wokZ] })));
-  g.add(bake(standIns));
-  for (const z of D.trayZ) for (const x of trayColumns(6)) put(tray({ w: trayWidth(6) }), x, Y, z);
-
-  put(chilliSaucer(), -1.2, Y, D.passZ);
-  put(bowlStack(5), -0.43, Y, D.passZ);
-  put(orderPad(), 0, Y, D.passZ + 0.02);
-  put(teaPot(), 0.43, Y, D.passZ);
-  put(beerBucket(), 1.2, Y, D.passZ);
-
-  g.userData.update = (t, dt) => { yard.userData.update(t, dt); frame.userData.update(t, dt); };
-  return g;
-}
-
 // Dev only: the worktop under the things that will stand on it (steel tray, black wok,
 // clay-brown, bamboo and food colours), to check that each of them reads against it.
 export function _devWorktop() {
@@ -1214,11 +1189,3 @@ export function _devWorktop() {
   return g;
 }
 
-// Dev only: the yard's pieces side by side, to judge each silhouette on its own.
-export function _devYardProps() {
-  const R = rng(3), { tank } = fishTank(), { fan } = standingFan(), { cart } = oldWokCart();
-  const row = [roundTable(TABLES[0], R), tank, crateStack(), fan, altar(), pottedPlant(R, 1.2), yardLantern(), plasticChair(), drinksChiller(), place(cart, { s: 0.62 })];
-  const xs = [-4.2, -2.0, -0.5, 0.6, 1.6, 2.5, 3.2, 3.9, 4.9, 6.6];
-  row.forEach((o, i) => { o.position.x += xs[i]; if (i === 6) o.position.y = 0.6; });
-  return bake(group(row, null, 'dev-yard-props'));
-}

@@ -60,7 +60,7 @@ function pictures(food, CELL) {
 /* ---------------------------------------------------------------- the views */
 /** k: the brushes of guardview.js (c, at, high, …), `now()` and `pics()` for what changes while it runs. */
 export function lastLooks(k) {
-  const { c, at, high, stamp, glow, fire, wake, trail, shadow, lies, lean, room, puff, shards, burst, ringOf, spill, wayOf, shake, CELL, omelette } = k, arcs = [], ways = new WeakMap();
+  const { c, at, high, glow, fire, trail, shadow, lies, lean, room, puff, shards, burst, ringOf, spill, shake, CELL, omelette } = k, arcs = [], ways = new WeakMap();
   const pic = () => pictures(k.pics().food, CELL);
   /** Where somebody has been, on the ground: a place for every `gap` he has gone. */
   const path = (h, gap, most) => { let list = ways.get(h); if (!list) ways.set(h, (list = [])); const [last] = list; if (!last || hypot(last.x - h.x, last.y - h.y) >= gap) list.unshift({ x: h.x, y: h.y }); if (list.length > most) list.pop(); return list; };

@@ -7,7 +7,7 @@ import { page, top, coinPill, btn, main, win, heading, progress, pic, price, the
 import { createBag } from './bag.js';
 import { personPicture, me, big, clay, lacks } from './lifeparts.js';
 import { attrIcon, pieceIcon, stockIcon } from './lifeicons.js';
-import { skillIcon, shardIcon, bagIcon, moreIcon } from './skillicons.js';
+import { skillIcon, shardIcon, moreIcon } from './skillicons.js';
 import { radar } from './radar.js';
 import { levelNumber } from '../game/growth.js';
 import { stageOfLevel } from './venues.js';
@@ -30,7 +30,7 @@ export function createHeroPanel(ctx) {
   const numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
 
   // the window: { gear: slot } | { skill: id } | { thing: id } | { reset: true } | { born: slot, before }
-  let over = null, asked = null, tab = 'points', chosen = null;
+  let over = null, asked = null, tab = 'points';
   const open = (next) => { over = next; sfx('tap'); render(); }, close = () => { over = null; render(); };
   // kept from one redraw to the next, so that the figure never blinks
   const MANY_ROWS = 8;

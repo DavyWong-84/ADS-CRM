@@ -5,7 +5,7 @@
 // camera of a phone shows of the far end lies below y = 1.8, so the stalls' signs hang there.
 import {
   THREE, C, TAU, rng, part, group, place, bake, dynamic, label, glow,
-  box, rbox, cyl, cone, sph, torus, disc, quad, lathe, blob, paintFn, paintGrad, mix, darken, lighten,
+  box, rbox, cyl, cone, sph, torus, disc, quad, lathe, blob, mix, darken, lighten,
 } from './kit.js';
 import { D } from './dims.js';
 

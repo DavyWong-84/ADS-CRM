@@ -1,7 +1,8 @@
 // 新手礼 (game/starter.js): a window with the eighteen presents of the first hours. On top the next one, with its
 // countdown or the button that takes it; below it all of them in three groups, by how long each has to be waited for.
-import { h, glyph } from './dom.js';
-import { page, win, btn, pic, tickMark } from './neat.js';
+import { h } from './dom.js';
+import { LOOK_SHOWN } from '../upcoming.js';
+import { page, win, btn, tickMark } from './neat.js';
 import { clay, clockText, everySecond } from './lifeparts.js';
 import { sweepIcon } from './lifeicons.js';
 import { rewardParts } from './dailysheet.js';
@@ -19,7 +20,7 @@ export function createStarter({ data, icons, plus, on, getSave, closeSheet, toas
     const { sweeps, trials, skillBox, hire, star, box, ...plain } = presentOf(getSave(), data, present);
     return [
       trials > 0 && [h('span', { class: 'ne-vip' }, clay('pass'), h('em', null, 'VIP')), t`${hours} 小时`, t`VIP ${hours} 小时卡`],
-      star > 0 && [h('span', { class: 'ne-star' }, clay('staff'), h('em', null, 'A')), t('A 级'), t('A 级员工')],
+      star > 0 && [LOOK_SHOWN ? clay('staff') : h('span', { class: 'ne-star' }, clay('staff'), h('em', null, 'A')), t('A 级'), t('A 级员工')],
       box > 0 && [clay('chest-open'), '', t('随机宝箱')],
       sweeps > 0 && [sweepIcon(), String(sweeps), t('扫荡卡')],
       skillBox > 0 && [clay('chest'), String(skillBox), t('技能随机宝箱')],

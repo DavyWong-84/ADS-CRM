@@ -3,14 +3,16 @@
 // in 外卖, it helps there, or it makes life in the shops easier. Takes the place of the three grades of the ingredients.
 //   save.kit.dishes { ckt: 12 }      every dish he has learned (learn); one that is not in it is not known yet
 // Pure functions on the Save object, like collection.js. No content tables where it can do without: hero.js, guard.js and the shops ask here.
+import { AIDS, BESIDE, KIN, KINS, PLATES, HERO } from './lane-data.js';
+import { LANE_SHOWN } from '../upcoming.js';
 import { t } from '../lang/lang.js';
 
 export const TOP = 50, PER_COLOUR = 10;
 /** The colours, as those of the staff; red is kept for later. `brings`: what comes with a colour, by the kind of the dish. */
 export const COLOURS = [{ id: 'white', name: '白' }, { id: 'green', name: '绿' }, { id: 'blue', name: '蓝' }, { id: 'purple', name: '紫' }, { id: 'gold', name: '金' }];
-export const KINDS = [{ id: 'attack', name: '战斗攻击' }, { id: 'aid', name: '战斗辅助' }, { id: 'life', name: '生活·煮菜' }];
+export const KINDS = LANE_SHOWN ? [{ id: 'attack', name: '攻击菜' }, { id: 'aid', name: '辅助菜' }] : [{ id: 'attack', name: '战斗攻击' }, { id: 'aid', name: '战斗辅助' }, { id: 'life', name: '生活·煮菜' }];
 /** What each dish is good for besides being sold. `per`: a level gives so much; `most`: at level 50. */
-export const DISH = {
+const FIRST = {
   ckt: { kind: 'attack' }, ohchien: { kind: 'attack' }, carrotcake: { kind: 'attack' }, wantan: { kind: 'attack' }, currymee: { kind: 'attack' }, cham: { kind: 'attack' },
   kangkung: { kind: 'attack' }, gulurou: { kind: 'attack' }, sambalprawn: { kind: 'attack' }, eggs: { kind: 'attack' }, butterprawn: { kind: 'attack' }, kamheongcrab: { kind: 'attack' },
   bkt: { kind: 'aid', does: 'heal', per: 0.01 }, hokkien: { kind: 'aid', does: 'hit', per: 0.001 }, roastduck: { kind: 'aid', does: 'crit', per: 0.0006 },
@@ -18,6 +20,9 @@ export const DISH = {
   teh: { kind: 'life', does: 'fast', per: 0.01 }, toast: { kind: 'life', does: 'money', per: 0.01 }, friedrice: { kind: 'life', does: 'wait', per: 0.001 },
   yeesang: { kind: 'life', does: 'tip', per: 0.002 }, bbqpork: { kind: 'life', does: 'shop', per: 0.001 }, roastcombo: { kind: 'life', does: 'xp', per: 0.001 },
 };
+/** 外卖 2.0 (lane-data.js): few attack, all the others make a family of attacks stronger (does: 'kin'); beside: [what, how much a level] for the shops. */
+const SECOND = Object.fromEntries([...Object.keys(PLATES).filter((id) => id !== HERO).map((id) => [id, { kind: 'attack' }]), ...Object.entries(AIDS).map(([id, kin]) => [id, { kind: 'aid', does: 'kin', kin, per: kin === 'all' ? KIN.all : KIN.by }])].map(([id, one]) => [id, { ...one, beside: BESIDE[id] ?? null }]));
+export const DISH = LANE_SHOWN ? SECOND : FIRST;
 /** What a level more gives: to the price in the shop, a share; to its 攻击力 in 外卖 (strength.js), which is 100 without anything: 120 at the top. */
 export const PRICE_STEP = 0.006, HIT_STEP = 2.2;
 /** 菜谱总等级: all dishes together; with every so many levels all shops earn a little more. */
@@ -74,7 +79,9 @@ export const GREEN = 1, BLUE = 2, PURPLE = 3, GOLD = 4;
 export const priceShare = (level) => (level - 1) * PRICE_STEP;
 export const hitPoints = (level) => (level - 1) * HIT_STEP + (colourOf(level) >= PURPLE ? COLOUR.hit : 0);
 /** What an aid or a dish of the kitchen gives at this level, as a share, with what its colour adds. */
-export const aidShare = (id, level) => (DISH[id].per ?? 0) * (DISH[id].per >= 0.01 ? level - 1 : level) * COLOUR[DISH[id].kind][colourOf(level)];
+export const aidShare = (id, level) => (DISH[id].does === 'kin' ? DISH[id].per * level + KIN.colour[colourOf(level)] : (DISH[id].per ?? 0) * (DISH[id].per >= 0.01 ? level - 1 : level) * COLOUR[DISH[id].kind][colourOf(level)]);
+/** What a dish does for the shops besides (BESIDE). */
+export const besideShare = (id, level) => (DISH[id].beside?.[1] ?? 0) * level * COLOUR.life[colourOf(level)];
 /** 菜谱总等级: the levels of all he has learned. */
 export const allLevels = (save) => Object.keys(save.kit.dishes ?? {}).reduce((sum, id) => sum + (DISH[id] ? dishLevel(save, id) : 0), 0);
 export const togetherShare = (sum) => Math.floor(sum / TOGETHER.every) * TOGETHER.income;
@@ -86,9 +93,10 @@ const NOTHING = { heal: 0, hit: 0, crit: 0, trust: 0, slow: 0, fog: 0, fast: 0, 
 export function helpOf(save) {
   const all = { ...NOTHING };
   for (const id of Object.keys(save.kit.dishes ?? {})) {
-    const { kind, does } = DISH[id] ?? {}, level = dishLevel(save, id);
-    if (does) all[does] += aidShare(id, level);
-    if (kind === 'life' && colourOf(level) >= PURPLE) all.tip += COLOUR.tip;
+    const { kind, does, beside } = DISH[id] ?? {}, level = dishLevel(save, id);
+    if (does && does !== 'kin') all[does] += aidShare(id, level);
+    if (beside) all[beside[0]] += besideShare(id, level);
+    if ((kind === 'life' || beside) && colourOf(level) >= PURPLE) all.tip += COLOUR.tip;
   }
   return all;
 }
@@ -123,9 +131,12 @@ const DOES = {
 export function gainOf(id, level) {
   const { kind, does } = DISH[id], next = Math.min(TOP, level + 1);
   if (kind === 'attack') return { where: t('外卖'), what: t('攻击力'), now: '+' + Math.round(hitPoints(level)), next: '+' + Math.round(hitPoints(next)) };
+  if (does === 'kin') return { where: t('外卖'), what: KINS[DISH[id].kin].harm, now: '+' + percent(aidShare(id, level)), next: '+' + percent(aidShare(id, next)) };
   const [where, what] = DOES[does]();
   return { where, what, now: '+' + percent(aidShare(id, level)), next: '+' + percent(aidShare(id, next)) };
 }
+/** The same for what it does besides, or null. */
+export function besideOf(id, level) { const { beside } = DISH[id]; if (!beside) return null; const [where, what] = DOES[beside[0]](); return { where, what, now: '+' + percent(besideShare(id, level)), next: '+' + percent(besideShare(id, Math.min(TOP, level + 1))) }; }
 /** What the colours bring, one sentence each, from green on. */
 export const BRINGS = {
   attack: () => [t('暴击率 +3%'), t('三选一更常出现'), t`自己的特效，攻击力 +${COLOUR.hit}`, t('一上场就带一张「变化」卡')],

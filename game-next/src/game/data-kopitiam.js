@@ -74,7 +74,6 @@ export const RECIPES = {
 const REGULARS = ['uncle', 'auntie', 'grandma'];
 const MORNING = ['uncle', 'auntie', 'grandma', 'office', 'student'];
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
-const ALL_MODS = ['toast.butter', 'kopi.o', 'currymee.charsiu'];
 
 // The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [

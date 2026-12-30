@@ -8,9 +8,9 @@
 // that says "kopitiam" inside that narrow corridor while staying softer than the counter.
 import {
   THREE, C, TAU, rng, lerp, clamp, part, group, place, bake, dynamic, label, glow,
-  box, rbox, cyl, cone, sph, capsule, torus, disc, quad, lathe, sweep, slab, blob, paintGrad, mix, darken, lighten,
+  box, rbox, cyl, cone, sph, torus, disc, quad, lathe, sweep, slab, blob, paintGrad, mix, darken, lighten,
 } from './kit.js';
-import { D, stationColumns, trayColumns } from './dims.js';
+import { D, trayColumns } from './dims.js';
 import { tray } from './cookware.js';
 
 // Colours the shared palette does not have.
@@ -1018,29 +1018,6 @@ function hazeOver(root, calm) {
 }
 
 /* -------------------------------------------------------------------- dev */
-
-// Dev only: the whole set as the game will frame it, with plain stand-ins for what the
-// other modules add: three customers, four stations, twelve ingredient trays.
-export function _devKopitiam(opts) {
-  const Y = D.counterY, g = group([], null, 'devKopitiam');
-  const hall = kopitiamHall(opts), frame = kopitiamFrame();
-  g.add(hall, kopitiamCounter(), frame);
-  const put = (o, x, z, ry = 0) => g.add(place(o, { p: [x, Y, z], r: [0, ry, 0] }));
-  put(biscuitJar(), -1.2, -0.36);
-  put(thermos(), 1.2, -0.38, -0.3);
-  put(milkTins(), 1.17, -0.08, 0.5);
-  put(orderSpike(), -1.22, -0.08);
-  put(cupStack(), -0.55, -0.3);
-
-  const standIns = group([], null, 'stand-ins');
-  D.customerX.forEach((x, i) => standIns.add(part(capsule(0.3, 1.0, 6, 14), C.cloth[[1, 8, 4][i]], 'soft', { p: [x, 0.8, D.customerZ] })));
-  for (const x of stationColumns(4)) standIns.add(part(box(D.stationW, 0.25, D.stationD), C.steelDark, 'soft', { p: [x, Y + 0.125, D.wokZ] }));
-  for (const z of D.trayZ) for (const x of trayColumns(6)) standIns.add(place(tray({ w: 0.4 }), { p: [x, Y, z] }));
-  g.add(bake(standIns));
-
-  g.userData.update = (t, dt) => { hall.userData.update(t, dt); frame.userData.update(t, dt); };
-  return g;
-}
 
 // Dev only: proof that the worktop is a calm mid-tone. Everything the other modules put
 // on it, in the colours of the shared sheet: steel trays of food, white cups of coffee

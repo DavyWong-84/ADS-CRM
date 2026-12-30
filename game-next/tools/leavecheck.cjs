@@ -1,7 +1,7 @@
 // Leaves a level through pause -> 回主页, before and after the first dish: the page must change and the stamina must be right.
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright');
-const ROOT = process.argv[2];
+const ROOT = path.resolve(process.argv[2] ?? '.');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json' };
 const serve = () => new Promise((resolve) => {
   const srv = http.createServer((req, res) => {

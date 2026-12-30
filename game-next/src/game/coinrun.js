@@ -4,11 +4,13 @@
 //   save.coin { won: 23 }                 the last stage that was won
 //   save.daily.runs { coin: 2 }           wins and sweeps of today
 import { GUARD, stageAt } from './guard-data.js';
-import { setUp, leadNow } from './guard.js';
+import { setUp, leadNow, laneUp } from './guard.js';
+import { leadIn, toughAt } from './lane-data.js';
+import { heroLevel } from './hero.js';
 import { today } from './daily.js';
 
 /** day: wins a day; after: opens when that stage of 外卖 is won; rounds, levels: how long it is; first: so much more for the first win of a stage; behind: it never lies further behind the 外卖 of the player than that. */
-export const COINRUN = { name: '金币挑战', day: 3, after: 5, rounds: 6, levels: 9, first: 3, behind: 5, soft: 0.72 };
+export const COINRUN = { name: '金币挑战', day: 3, after: 5, rounds: 6, levels: 9, first: 3, behind: 5, soft: 0.72, softer: 0.72 };
 /** What a win of stage n brings. */
 export const coinsAt = (n) => Math.round((1000 + 14 * n * n) / 100) * 100;
 /** The boss who comes when all rounds are on the ground. face: he is drawn with the picture of the big guest of that name. */
@@ -26,6 +28,10 @@ export function coinState(save, now) {
 /** Everything createGuard (guard-run.js) wants to know. */
 export function coinSetUp(save, data, n, seed, now) {
   return { ...setUp(save, data, n, seed, now), lead: leadNow(save), rounds: COINRUN.rounds, levels: COINRUN.levels, bosses: [bossAt(n)], tough: stageAt(n).tough * COINRUN.soft, purse: false };
+}
+/** The same for 外卖守店 2.0 (createLane, lane-run.js). */
+export function coinLane(save, data, n, seed, now) {
+  return { ...laneUp(save, data, n, seed, now), lead: leadIn(heroLevel(save).level), waves: COINRUN.rounds, bosses: [bossAt(n)], tough: toughAt(n) * COINRUN.softer, coin: true };
 }
 /** Books a run that is over: { won, stage, coins, first, left } */
 export function applyCoin(save, result, now) {

@@ -7,9 +7,8 @@
 // Both kinds of model carry a printed picture (prints.js).
 import {
   THREE, C, rng, lerp, clamp, TAU, part, group, bake, dynamic, paint,
-  lathe, sweep, sph, cyl, rbox, box, torus, paintFn, mix, darken, lighten,
+  lathe, sweep, sph, cyl, rbox, box, torus, mix, darken, lighten,
 } from './kit.js';
-import { D } from './dims.js';
 import { wok } from './cookware.js';
 import { TEX, css, printed, turned, flatPrint, printedMesh, stroke, dot, strip, hibiscus, leaf, curl, cloud } from './prints.js';
 import { HAIR, NECK_SINK, SHOULDER_Y, HAND_Y, SLEEVE, SKIN_AREA, X, Y, flat, turnedAt, buildFace, buildSkull, bareArm, sleeve, thigh, shoe } from './figure.js';

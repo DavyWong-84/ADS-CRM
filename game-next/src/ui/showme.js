@@ -5,8 +5,8 @@
 // A tour: { key, on: the page (a sheet of ui.js, or 'home'), when(save): may it come now, used(save): this player knows it
 // already, also: tours that are told with it, steps }. A step: { at: selector of the lit place (the first one that can be
 // seen), say: () => sentence, tap: its tap opens something the next step shows }. A step whose place is not there is left out.
-import { h, glyph, clamp } from './dom.js';
-import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN, FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
+import { h, clamp } from './dom.js';
+import { MIGHT_SHOWN, RANK_SHOWN, LOOK_SHOWN, MORE_SHOWN, ORDER_SHOWN, FOES_SHOWN, GROW_SHOWN, LANE_SHOWN } from '../upcoming.js';
 import { me, personPicture } from './lifeparts.js';
 import { t } from '../lang/lang.js';
 
@@ -15,7 +15,31 @@ const played = (save) => Object.values(save.stars).filter((n) => n > 0).length;
 const bought = (save) => Object.values(save.upgrades).some((shop) => Object.values(shop).some((n) => n > 0));
 const anyOf = (map) => Object.values(map ?? {}).some((n) => (Array.isArray(n) ? n.some(Boolean) : n));
 
+/** What was told about 外卖守店 1.0 and is not so in 2.0 any more. */
+const PAST = ['guard', 'weak', 'cards', 'last', 'focus', 'hold'];
+const LANE_TOURS = [
+  { key: 'lane', on: 'delivery', also: ['gate', 'fair'], steps: [
+    { at: '.gd-stage', say: () => t('怪从上面走下来，别让它们打到店') },
+    { at: '.gd-lobby .gd-menu', say: () => t('学会的攻击菜都带着，打的时候三选一上场') },
+    { at: '.gd-skills .is-kins', say: () => t('辅助菜学会了就有用，一直加伤害') },
+    { at: '.gd-fair', say: () => t('战斗力够「建议」的数字，这一关就好打') },
+    { at: '.nt-foot .nt-main', say: () => t('一张外卖券，打一场') }] },
+  { key: 'lanefear', on: 'delivery', steps: [
+    { at: '.gd-kinds span:has(.gd-fear)', say: () => t('新的：这只怪怕一个菜系') },
+    { at: '.gd-lobby .gd-dish:has(u)', say: () => t('有星星的菜，专打它的弱点') }] },
+  // in the fight, which stands still as long as something is told (lane.js)
+  { key: 'lanecards', on: 'delivery', now: true, steps: [{ at: '.gl-over .gl-hand', say: () => t('选一张，一直加强同一道菜最强') }] },
+  { key: 'lanereel', on: 'delivery', now: true, steps: [{ at: '.gl-over.is-stopped .gl-reel', say: () => t('菜要变身了，三样选一样，金色的最强') }] },
+  { key: 'laneult', on: 'delivery', now: true, steps: [{ at: '.gl-ult.is-ready', say: () => t('发亮了，点一下放大招') }] },
+  { key: 'laneseat', on: 'delivery', now: true, steps: [{ at: '.gl-seat.is-ready', say: () => t('员工发亮了，点一下放技能') }] },
+  { key: 'lanekeys', on: 'delivery', now: true, when: (save) => save.guard.stage > 0, steps: [
+    { at: '.gl-left button:nth-child(1)', say: () => t('点一下，变快一级') },
+    { at: '.gl-left button:nth-child(2)', say: () => t('看哪道菜伤害最高') },
+    { at: '.gl-left button:nth-child(3)', say: () => t('拉近或拉远') },
+    { at: '.gl-right button:not(.is-off)', say: () => t('点一道菜，看它打多远') }] },
+];
 export const TOURS = [
+  ...(LANE_SHOWN ? LANE_TOURS : []),
   { key: 'home', on: 'home', when: (save) => played(save) > 0, used: (save) => played(save) > (ORDER_SHOWN ? 12 : 4), also: ['login1'], steps: [
     ORDER_SHOWN && { at: '.nh-go .nt-main', say: () => t('从这里开下一关') },
     { at: '[data-side="chest"]', say: () => t('隔一阵子就有一份礼物，记得回来拿') },
@@ -107,7 +131,7 @@ export const TOURS = [
   { key: 'trial', on: 'pass', steps: [{ at: '.nv-trial', say: () => t('点「使用」才开始算时间，不用急') }] },
   { key: 'free', on: null, steps: [{ at: '.nt-ad.is-free', say: () => t('现在不用看广告，直接多一次') }], also: ['ad'] },
   { key: 'ad', on: null, steps: [{ at: '.nt-ad:not(.is-free)', say: () => t('看一个广告就多一次，每天 2 次') }] },
-];
+].filter(({ key }) => !(LANE_SHOWN && PAST.includes(key)));
 const seenKey = (key) => 'tour:' + key, AGAIN = 'tour:again';
 /** 重看教学: everything is told once more, also what this player has used for long. */
 export function tellAgain(save) { for (const key of Object.keys(save.seen)) if (key.startsWith('tour:')) delete save.seen[key]; save.seen[AGAIN] = true; }
@@ -154,7 +178,7 @@ export function createShowMe({ root, getSave, where, keep, sfx }) {
   }
   function draw(step, first) {
     const left = tour.steps.length - at - 1;
-    layer.hidden = false;
+    layer.hidden = false; root.classList.add('is-told');
     if (host) { const src = personPicture(getSave().hero?.who ?? me.who); if (host.getAttribute('src') !== src) host.src = src; }
     words.textContent = step.say(); count.textContent = tour.steps.length > 1 ? `${at + 1}/${tour.steps.length}` : ''; on.textContent = left ? t('下一步') : t('知道了');
     skip.hidden = !left && tour.steps.length === 1;       // a single sentence is closed by its one key
@@ -175,7 +199,7 @@ export function createShowMe({ root, getSave, where, keep, sfx }) {
     const r = hole.getBoundingClientRect();
     if (event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) press();
   });
-  function stop() { tour = null; lit = null; cancelAnimationFrame(frame); layer.hidden = true; }
+  function stop() { tour = null; lit = null; cancelAnimationFrame(frame); layer.hidden = true; root.classList.remove('is-told'); }
   function end() { const done = tour; stop(); if (done) { told = done.page; keep([done.key, ...(done.also ?? [])].map(seenKey)); } }
   const timer = setInterval(look, LOOK_MS);
   return { el: layer, get busy() { return !!tour; } };

@@ -4,7 +4,6 @@
 // (game/layouts.js) and keep the order they were put in; the fewer there are, the bigger they get.
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 export const TRAY_RATIO = 1.26;      // width : height of a tray's picture
 export const WOK = { w: 3.173, h: 2.72, cx: 0.5, cy: 0.419, rx: 1.03, ry: 0.745 };   // the stove's picture, in radii of the wok: its size, where the rim's middle is, the rim

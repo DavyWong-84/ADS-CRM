@@ -74,7 +74,6 @@ export const RECIPES = {
 
 const EVERYONE = ['uncle', 'auntie', 'grandma', 'office', 'student', 'kid', 'tourist', 'rider'];
 const BANQUET = ['uncle', 'auntie', 'grandma', 'office', 'tourist', 'kid'];
-const MODS = ['butterprawn.noleaf', 'yeesang.nosalmon'];
 
 // The second and third round (rounds.js): name, theme, dishes, stars.
 const LATER = [

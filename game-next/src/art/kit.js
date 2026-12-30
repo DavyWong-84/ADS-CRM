@@ -447,7 +447,6 @@ export function countTris(o) {
 /* ---------------------------------------------------------- text & sprites */
 
 export const FONT_DISPLAY = '"ZCOOL KuaiLe", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
-export const FONT_BODY = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif';
 
 // Every character the 3D scene paints with the display font. The web font arrives in
 // small pieces, one per group of characters: only what is asked for here gets loaded, and

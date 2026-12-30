@@ -6,7 +6,7 @@ import { skillIcon, temperIcon } from './skillicons.js';
 import { sheetIcon, staffIcon, amaIcon } from './lifeicons.js';
 import { clay } from './lifeparts.js';
 import { stageOfLevel, priceBonus } from './venues.js';
-import { variantIngredients, ingredientName, ingredientIcon, dishIcon, plainDish, nameTag } from './dishes.js';
+import { variantIngredients, ingredientIcon, dishIcon, plainDish } from './dishes.js';
 import { layoutPicture } from './layouts.js';
 import { LAYOUTS, layoutFrom } from '../game/layouts.js';
 import { levelNumber } from '../game/growth.js';

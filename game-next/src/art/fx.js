@@ -6,7 +6,6 @@
 // spark on screen together costs one.
 import { THREE, C, rng, lerp, clamp, TAU, part, group, bake, glow } from './kit.js';
 import { D } from './dims.js';
-import { wok, burner } from './cookware.js';
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -451,38 +450,3 @@ export function createParticles({ max = 260 } = {}) {
 
 /* -------------------------------------------------------------------- dev */
 
-const _size = new THREE.Vector2();
-
-// Viewer only: a wok on its burner with the flame at `level`, and the particles that
-// go with that heat already `t` seconds into their lives. `kinds` overrides which
-// particle kinds are shown.
-export function _devFx(level = 1, t = 1.2, kinds = null) {
-  const b = burner(), w = wok();
-  w.position.y = b.userData.wokY;
-  const rimY = b.userData.wokY + w.userData.rimY - b.userData.flameY;
-  const flame = burnerFlame({ r: b.userData.flameR, rimY });
-  flame.position.y = b.userData.flameY;
-  flame.userData.setLevel(level, true);
-
-  const fx = createParticles();
-  // the viewer knows nothing about setViewport: read the size off the renderer
-  fx.object.onBeforeRender = (renderer) => fx.setViewport(renderer.getDrawingBufferSize(_size).y, 1);
-
-  const show = kinds ?? (level <= 0 ? [] : level < 0.7 ? ['steam'] : level <= 1 ? ['sizzle', 'steam'] : ['ember', 'sizzle']);
-  const food = [0, b.userData.wokY + w.userData.foodY + 0.03, 0];
-  const rim = [0, b.userData.wokY + w.userData.rimY, 0];
-  const every = { steam: 0.3, smoke: 0.3, sizzle: 0.12, ember: 0.1, poof: 0.7, sparkle: 0.7 };
-  const dt = 1 / 60;
-  for (let i = 0; i * dt < t; i++) {
-    for (const kind of show) {
-      const n = Math.round(every[kind] / dt);
-      if (i % n === 0) fx.emit(kind, kind === 'ember' ? rim : food, kind === 'ember' ? { scale: 1.25 } : undefined);
-    }
-    fx.update(dt);
-  }
-
-  const root = group([b, w, flame, fx.object], null, 'devFx');
-  root.userData.update = (time, step) => { flame.userData.update(time, step); fx.update(step); };
-  flame.userData.update(t, dt);
-  return root;
-}

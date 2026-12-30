@@ -7,10 +7,11 @@
 // Pure functions on the Save object.
 import { t } from '../lang/lang.js';
 import { DISH, dishLevel, hitPoints, helpOf } from './dishup.js';
-import { DISH_SHOWN } from '../upcoming.js';
+import { DISH_SHOWN, SELF_SHOWN } from '../upcoming.js';
+import { ATTR_ORDER } from './hero.js';
 import { SKILL_ORDER } from './powers.js';
 import { starPlus, isHidden } from './staff.js';
-import { CRIT, HIGH, FORCE } from './guard-data.js';
+import { CRIT, HIGH, FORCE, EVEN } from './guard-data.js';
 
 /** What each source gives when it is full. more: a share on top of the base. */
 export const FULL = {
@@ -38,7 +39,7 @@ export function giftsOf(one) {
 const total = (list) => list.reduce((sum, n) => sum + n, 0), share = (points) => (points / AT.points) ** AT.bend;
 /** So much of what is full each of them has: { hit, guard, trust, trustMore } of the staff by their attributes, dish, tools, shop, fit, skill. */
 function having(save, team) {
-  const people = team.list.filter((one) => one && !one.temp).map(giftsOf), highs = people.filter(({ lift }) => lift > 0).sort((a, b) => b.lift - a.lift).slice(0, HIGHS.most), lift = 1 + total(highs.map((one) => one.lift)), staff = (id) => share(team.sums[id]) * lift;
+  const people = team.list.filter((one) => one && !one.temp).map(giftsOf), highs = people.filter(({ lift }) => lift > 0).sort((a, b) => b.lift - a.lift).slice(0, HIGHS.most), lift = 1 + total(highs.map((one) => one.lift)), staff = (id) => share(team.sums[id] / (SELF_SHOWN ? EVEN[ATTR_ORDER.indexOf(id)] : 1)) * lift;
   const levels = Object.keys(save.kit.dishes ?? {}).filter((id) => DISH_SHOWN && DISH[id]).map((id) => dishLevel(save, id) - 1).sort((a, b) => b - a).slice(0, AT.dishes), shops = Object.values(save.shops);
   return {
     people, highs, strength: staff('strength'), craft: staff('craft'), agility: staff('agility'), energy: staff('energy'),

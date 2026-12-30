@@ -2,7 +2,7 @@
 // gets, the row it stands in, the key beside it, the places of a page at its foot, the band at its head, the podium of a ranking.
 import { h, glyph } from './dom.js';
 import { btn } from './neat.js';
-import { clay, personPicture, facePicture, me, brief } from './lifeparts.js';
+import { personPicture, facePicture, me, brief } from './lifeparts.js';
 import { giftTile, gotWindow, cheerFor } from './got.js';
 import { t } from '../lang/lang.js';
 

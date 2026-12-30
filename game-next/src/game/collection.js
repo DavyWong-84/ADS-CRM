@@ -22,7 +22,7 @@ import { lacking } from './fitout.js';
 import { ownsLook, wornLook, gearLevel, incomeShare } from './hero.js';
 import { cardExtras } from './cards.js';
 import { AMA, amaIn } from './grandma.js';
-import { dishLevel, dishInfo, priceShare, helpOf, wantedCard, DISH } from './dishup.js';
+import { dishLevel, priceShare, helpOf, wantedCard } from './dishup.js';
 import { DISH_SHOWN } from '../upcoming.js';
 
 const allLevelIds = (data) => data.STAGE_ORDER.flatMap((id) => data.STAGES[id].levels.map((level) => level.id));
@@ -348,8 +348,6 @@ export const CHESTS = {
 const DECOR_COINS = { coins: 0.25 };            // with every step of a decoration
 export const chestParts = (slot, decor = false) => (decor ? [DECOR_COINS, DECOR_COINS, DECOR_COINS] : CHESTS[slot.stageId][roundOf(slot.stageId, slot.at)]);
 
-/** What the next steps of the player's shops still ask for: [{ id, missing }], the most first; [] before there is a shop. */
-export const lackingNow = (save, ids) => (Object.keys(save.shops).length ? ids.map((id) => ({ id, missing: lacking(save, id) })).filter(({ missing }) => missing > 0).sort((a, b) => b.missing - a.missing) : []);
 function chestGift(save, slot, part, data, random) {
   if (part.coins) return { kind: 'coins', amount: Math.max(10, Math.round((slot.levels.at(-1).stars[2] * part.coins) / 10) * 10) };
   if (part.shards) return shardGift(save, data, random, part.shards);
@@ -374,12 +372,6 @@ export function roundChest(save, starsBefore, levelId, data, random) {
     return { slot, state, gifts };
   }
   return null;
-}
-
-/** Is there something to do in 收藏 (a skill or an ingredient that can go up)? For the gear: hero.js gearReady. */
-export function canGrow(save, data) {
-  return openSkills(save, data).some((id) => skillInfo(save, id).ready)
-    || (DISH_SHOWN ? Object.keys(save.kit.dishes ?? {}).some((id) => DISH[id] && dishInfo(save, id, data).ready) : craftOpen(save, data) && openIngredients(save, data).some((id) => materialInfo(save, id).ready));
 }
 
 /* --------------------------------------------------------------- regulars */

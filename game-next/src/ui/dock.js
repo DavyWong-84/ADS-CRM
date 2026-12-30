@@ -1,7 +1,7 @@
 // The five places at the foot of the main pages: 头家, 员工, 主页 in the middle, 厨房, 建筑. Five and no more. What one of them does is done
 // nowhere else; the way to the levels starts on 主页.
 // What opens each of them and when it carries a red dot is asked from the rules; a tap goes there from any of the others.
-import { h, glyph } from './dom.js';
+import { h } from './dom.js';
 import { goBack } from './neat.js';
 import { clay } from './lifeparts.js';
 import { stageOfLevel, builtStageIds, canAffordUpgrade } from './venues.js';
@@ -13,7 +13,7 @@ import { t } from '../lang/lang.js';
 const HERO_FROM = 'hawker-3';           // the level from which on the 头家's page is there
 
 export function createDock({ data, plus, on, getSave, toast, sfx, turnTo, wayBack = null }) {
-  const { collection, hero, staff, balance, business, fitout } = plus, first = builtStageIds(data)[0];
+  const { collection, hero, staff, business, fitout } = plus, first = builtStageIds(data)[0];
   const numberOf = (levelId) => { const { stageId, index } = stageOfLevel(data, levelId); return levelNumber(data, stageId, index); };
   const from = (levelId) => ({ open: (save) => cameTo(save, levelId, data), when: () => t`打到 ${numberOf(levelId)} 就开` });
   const kitReady = (save) => collection.openSkills(save, data).some((id) => collection.skillInfo(save, id).ready);

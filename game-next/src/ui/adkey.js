@@ -23,7 +23,10 @@ export function createAdKey({ data, icons, plus, on, getSave, toast, sfx }) {
     let n = SECONDS;
     const timer = setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } n--; left.textContent = String(n); if (n <= 0) { clearInterval(timer); box.remove(); done(); } }, 1000);
   }
-  return function adKey(place, { what = null, wide = false, give = '+1', then = null, plain = false, word = false } = {}) {
+  /** Something that is not counted by the day (刷新 in 外卖守店 2.0): a film first, or at once for who has a card against them. */
+  adKey.first = (host, done) => { if (!ADS_SHOWN || plus.ads.adFree(getSave(), on.now())) done(); else watch(host, done); };
+  return adKey;
+  function adKey(place, { what = null, wide = false, give = '+1', then = null, plain = false, word = false } = {}) {
     if (!ADS_SHOWN) return null;
     const { left, free } = plus.ads.adState(getSave(), on.now(), place);
     if (!left) return null;
@@ -32,5 +35,5 @@ export function createAdKey({ data, icons, plus, on, getSave, toast, sfx }) {
     if (word) return h('button', { class: 'nt-btn tk-on mo-key mo-ad' + (free ? ' is-free is-red' : ''), type: 'button', 'aria-label': (free ? t`再来 ${give} 次` : t`看广告 ${give} 次`) + t('，') + t`今天还有 ${left} 次`, onclick: go }, !free && film(), free ? t('免费') : t('看广告'));
     const words = wide ? [h('b', null, free ? t`再来 ${give} 次` : t`看广告 ${give} 次`), h('small', null, t`今天还有 ${left} 次`)] : [h('b', null, give), h('small', null, LOOK_SHOWN ? String(left) : t`剩 ${left} 次`)];
     return h(plain ? 'span' : 'button', { class: 'nt-ad tk-on' + (wide ? ' is-wide' : '') + (free ? ' is-free' : ''), ...(plain ? {} : { type: 'button' }), 'aria-label': (free ? t`再来 ${give} 次` : t`看广告 ${give} 次`) + t('，') + t`今天还有 ${left} 次`, onclick: go }, !free && film(), h('span', null, words));
-  };
+  }
 }

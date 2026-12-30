@@ -21,7 +21,7 @@ const FONTS = { th: 'https://fonts.googleapis.com/css2?family=Itim&family=Noto+S
 // Words the browser's Thai dictionary does not know (borrowed ones, dishes): it would break a line
 // in the middle of them. An invisible joiner at each | keeps them whole.
 const WHOLE = {
-  th: ['โก|ปี๊', 'ซัม|บัล', 'รี|โน|เวต', 'อัป|เกรด', 'แบะ|แซ', 'ซิ่ว|ท้อ', 'บัก|กุ๊ด|เต๋', 'ออ|ส่วน', 'ชา|ชัก', 'อั่ง|เปา', 'บา|ติก', 'ไฉ่|ซิง|เอี๊ย',
+  th: ['อา|ม่า|ก็|มา', 'โก|ปี๊', 'ซัม|บัล', 'รี|โน|เวต', 'อัป|เกรด', 'แบะ|แซ', 'ซิ่ว|ท้อ', 'บัก|กุ๊ด|เต๋', 'ออ|ส่วน', 'ชา|ชัก', 'อั่ง|เปา', 'บา|ติก', 'ไฉ่|ซิง|เอี๊ย',
     'หมี่|เหลือง', 'ผัก|กาด', 'หอย|นางรม', 'พอ|ดี|เป๊ะ', 'ผัก|บุ้ง', 'ข้าว|สวย', 'ชั้น|อุ่น', 'ของ|ครบ', 'คิม|เบอร์|ลีย์', 'เมอร์|เด|ก้า', 'คินา|บาลู', 'เด|ลิ|เว|อ|รี', 'ไร|เด|อร์', 'ออ|เด|อร์', 'โจ๊ก|เกอร์', 'คู|ปอง', 'ค|ริ|ติ|คอ|ล', 'ดา|เม|จ', 'สกิ|ล', 'พร|สวรรค์', 'โรตี|บิน', 'เถ้า|แก่', 'เทศ|กาล', 'พลัง|รวม', 'จ้าง|งาน', 'รับ|คน', 'สุด|ยอด', 'ลาย|คราม', 'ไฟ|แดง', 'ยอง|เกอร์', 'ประจำ|วัน', 'สำหรับ|ทดลอง', 'ละลาย|ใจ', 'สาย|กิน', 'ไฟ|กระทะ', 'ใบ|ใหญ่', 'โอกาส|คริ', 'ราย|วัน', 'ราย|สัปดาห์', 'ราย|เดือน'],
 };
 const JOINER = '\u2060';
@@ -80,8 +80,6 @@ export const inChinese = (table, key) => known.get(table)?.[key] ?? table[key];
 const letters = (text) => (lang === 'th' ? text.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e\u2060]/g, '') : text).length;
 /** A name that needs smaller letters on a tag. */
 export const isLongName = (name) => letters(name) > (lang === 'th' ? 7 : 3);
-/** About how wide a name is, given the width of one Chinese character. */
-export const nameWidth = (name, character) => letters(name) * (lang === 'th' ? 0.55 : 1) * character;
 
 function addFont(href) {
   if (href && !document.querySelector(`link[href="${href}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));

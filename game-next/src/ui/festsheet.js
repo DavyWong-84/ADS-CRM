@@ -37,7 +37,7 @@ export const pickDish = ({ data, icons, plus, getSave, dish, want, close, choose
 
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createFest({ data, icons, plus, on, getSave, closeSheet, turnTo, leadBack, toast, sfx }) {
-  const { FESTS, FEST, STAGES, PER_ROUND, ROUNDS, PICKS, LUCK, BAGS, festState, stageGives, roundGives, giftsIn, savedFor, scoreShop, shift, asTickets, TICKET } = plus.fests, { STAFF_NAMES, GRADES, legendOf, staffName } = plus.staff;
+  const { FESTS, FEST, STAGES, PER_ROUND, ROUNDS, PICKS, LUCK, BAGS, festState, stageGives, roundGives, giftsIn, savedFor, scoreShop, shift, asTickets, TICKET } = plus.fests, { GRADES } = plus.staff;
   const { el, put } = page('nf-fest');
   const { RANK, PRIZES, fromOf, prizeAt, prizeOf, standing } = plus.ranks;
   let part = 'stages', tab = null, round = null, prizes = false, got = null, picking = null, wanted = null, dish = null, dishes = false;          // tab: the place of an event, or SHOP; null: the one that runs; picking: A | S, the staff that is being chosen

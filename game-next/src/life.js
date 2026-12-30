@@ -25,13 +25,13 @@ import { CARD_IDS, turnOn, openCard, startTrial } from './game/cards.js';
 import { beginStarter, takeStarter } from './game/starter.js';
 import { takeAd } from './game/ads.js';
 import { takeLogin, chooseCards } from './game/login.js';
-import { takeTicket, buyTicket } from './game/delivery.js';
+import { takeTicket, returnTicket, buyTicket } from './game/delivery.js';
 import { GUARD, forceAt } from './game/guard-data.js';
 import { SKILL_ORDER } from './game/powers.js';
 import { COURT, courtOpen, learnedDishes } from './game/foodcourt.js';
 import { renameShop } from './game/shopname.js';
 import { takeDeed } from './game/deeds.js';
-import { eatMeals, settleMeals } from './game/meals.js';
+import { eatMeals } from './game/meals.js';
 import { buyOffer, buyShelf } from './game/offers.js';
 import { applyCoin, sweepCoin } from './game/coinrun.js';
 import * as guard from './game/guard.js';
@@ -159,6 +159,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     // 外卖守店 (game/guard.js): a run is paid with a ticket; whoever minds a shop learns while the player is away
     guardLook: () => { if (guard.settlePosts(getSave(), now())) keep(); },
     guardStart: () => run((save) => takeTicket(save, now())),
+    guardBack: () => run((save) => returnTicket(save, now())),
     guardDone: (result) => run((save) => ({ ok: true, ...guard.applyGuard(save, random, result, now()) }), () => ({ guard: result.won ? 1 : 0 })),
     // Davy's second batch: 成就, 三餐, 关卡礼包, the shelf for the week and the month, 礼包 of an event, 金币挑战
     takeDeed: (id) => run((save) => takeDeed(save, id)),
@@ -169,6 +170,7 @@ export function createLife({ data, getSave, keep, random = Math.random }) {
     coinDone: (result) => run((save) => ({ ok: true, ...applyCoin(save, result, now()) })),
     coinSweep: () => run((save) => sweepCoin(save, now())),
     guardDish: (id, instead, stage) => run((save) => guard.chooseDish(save, data, id, instead, stage)),
+    guardStrike: (id, instead) => run((save) => guard.chooseStrike(save, data, id, instead)),
     guardSkill: (id, stage) => run((save) => guard.chooseSkill(save, id, stage)),
     guardBest: () => run((save) => guard.placeBest(save)),
     guardPlace: (index, id) => run((save) => guard.placeGuard(save, index, id)),

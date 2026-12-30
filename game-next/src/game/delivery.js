@@ -50,6 +50,13 @@ export function takeTicket(save, now) {
   return { ok: true };
 }
 
+/** The ticket of a run that never began (its pictures did not come). */
+export function returnTicket(save, now) {
+  ticketState(save, now);
+  save.delivery.tickets++;
+  return { ok: true };
+}
+
 /** The dishes the player has learned with their prices: what each costs in its own venue. */
 export function dishesFor(save, data) {
   const loadouts = {}, own = (id) => (loadouts[id] ??= addKit(computeLoadout(save, id, data), save, id, data));

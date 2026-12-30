@@ -3,12 +3,16 @@
 // back stands at the foot on the left in all of them, as on every other page (neat.js).
 import { h, glyph, seenAs } from './dom.js';
 import { dishIcon, plainDish } from './dishes.js';
-import { page as newPage, goBack, top, btn, main, heading, progress, face, letter, plus as empty, win, pic, info, seg, tips, clauses, cash } from './neat.js';
+import { page as newPage, goBack, top, btn, main, heading, progress, face, plus as empty, win, info, seg, tips, clauses, cash } from './neat.js';
 import { clay, big, facePicture } from './lifeparts.js';
 import { attrIcon, stockIcon, chestIcon } from './lifeicons.js';
 import { moreIcon } from './skillicons.js';
 import { wayIcon, statIcon, kindIcon, shopIcon, featIcon, signsOf, keyed } from './feats.js';
 import { radar } from './radar.js';
+import { createLanePage } from './lane.js';
+import { createLaneLobby, kinPic } from './lanelobby.js';
+import { LANDS } from './laneview.js';
+import { FEAR, KINS, wavesAt } from '../game/lane-data.js';
 import { countUp } from './bill.js';
 import { createGuardView, loadGuardArt, paintBoss, paintFoe, paintPlace } from './guardview.js';
 import { ATTRS, ATTR_ORDER, figureOf } from '../game/hero.js';
@@ -16,7 +20,7 @@ import { homeOf } from '../game/foodcourt.js';
 import { levelNumber } from '../game/growth.js';
 import { giftIcon } from './got.js';
 import { rays } from './moreparts.js';
-import { SS_SHOWN, DISH_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, MORE_SHOWN, FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
+import { SS_SHOWN, DISH_SHOWN, MIGHT_SHOWN, LOOK_SHOWN, MORE_SHOWN, FOES_SHOWN, GROW_SHOWN, SELF_SHOWN, LANE_SHOWN } from '../upcoming.js';
 import { t, language } from '../lang/lang.js';
 
 const PIC = 'assets/guard/', COUNT_OFF = 450, CARD_WAIT = 380, BILL_AFTER = 1500, SOUND_GAP = 0.12;
@@ -28,10 +32,11 @@ const percent = (share) => `${Math.round(share * 1000) / 10}%`, ringgit = (rm) =
 const secs = (n) => t`${Math.round(n * 100) / 100} 秒`;
 
 /** @param {object} ctx  as for createMenus (menus.js) */
-export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show, getSave, getSettings, setSetting, plus, holdTaps = () => {} }) {
+export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show, getSave, getSettings, setSetting, plus, adKey, holdTaps = () => {} }) {
   const { guard: rules, guardData: tables } = plus, { GUARD, TRAITS, KINDS, OPENS, FOOD, FEATS, ROLES, EVOLVES, SKILLS, stepOf, CHANGES, RARE, SHOP, FEES, EVENTS, ULTS, SPRINT, TOGETHER, CRIT, FORCE } = tables, { GRADES } = plus.staff;
   const { el, put } = newPage('gd');
-  const nameOf = (one) => (one.temp ? t('临时工') : (LOOK_SHOWN && plus.staff.legendOf(one)?.title) || plus.staff.staffName(one));
+  const learns = () => (SELF_SHOWN ? t('驻店和守店都会长经验，升级时属性自动加，最拿手的加得最多') : t('驻店和守店都会长经验，每级 4 点'));
+  const nameOf = (one) => (one.temp ? t('临时工') : LOOK_SHOWN ? plus.staff.calledOf(one) : plus.staff.staffName(one));
   const dishPic = (id) => (id === 'roti' ? stock('dish') : dishIcon(data, icons, plainDish(id)));
   const roleTag = (id) => h('em', { class: 'gd-role', style: { '--c': ROLES[FOOD[id].role].hex } }, FOOD[id].way ?? ROLES[FOOD[id].role].name);
   /** Under the name of a dish: how far it reaches and how often it strikes. */
@@ -121,13 +126,17 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   /** The shop in the land of this stage. */
   // where a boss waits he stands there alone: beside the shop there is no room for him
   const place = (n = 0) => { const at = GROW_SHOWN && n ? tables.groundAt(n) : 0, bare = at > 0 && LOOK_SHOWN && !!tables.bossOf(n), key = `${at}${bare}`; if (painted !== key) { painted = key; paintPlace(altar, at, () => painted === key, bare).catch(() => { if (painted === key) painted = null; }); } return altar; };
+  /** 2.0: a piece of the road of this stage, with the counter at its foot. */
+  const road = (n = 1) => h('i', { class: 'gd-scene__pic is-lane', 'aria-hidden': 'true', style: { 'background-image': `url(${PIC}lane-${LANDS[tables.groundAt(n)] ?? LANDS[1]}.webp)` } });
+  const turns = (n) => (LANE_SHOWN ? wavesAt(n) : tables.roundsAt(n)), turnsText = (what) => (LANE_SHOWN ? t`${what} 波` : t`${what} 回合`);
   const newHere = (n) => (FOES_SHOWN ? tables.newFoes(n)[0] : Object.keys(OPENS).find((id) => OPENS[id] === n));
 
   // the special orders of a stage, each with its face
   const foesHere = (n) => FOES_SHOWN ? tables.foesAt(n) : Object.keys(tables.sharesAt(n)).sort((a, b) => tables.sharesAt(n)[b] - tables.sharesAt(n)[a]), faces_ = new Map();
   const foePic = (id) => { let pic = faces_.get(id); if (!pic) { pic = h('canvas', { width: 96, height: 96 }); faces_.set(id, pic); paintFoe(pic, id, FOES_SHOWN && KINDS[id]?.elite ? tables.foesAt(stage || 1)[0] : null).then(() => { for (const one of el.querySelectorAll(`canvas[data-foe="${id}"]`)) copy(one, pic); }).catch(() => faces_.delete(id)); } const one = h('canvas', { width: 96, height: 96, 'data-foe': id }); copy(one, pic); return one; };
   /** 弱点: the picture of the attack somebody fears. */
-  const fearPic = (feat) => feat && h('i', { class: 'gd-fear', role: 'img', 'aria-label': tables.FEARS[feat] }, featIcon(feat)), fearPics = (list) => (list ?? []).map(fearPic);
+  const fearsWhat = (feat) => (LANE_SHOWN ? t`怕${KINS[FEAR[feat]].name}` : tables.FEARS[feat]);
+  const fearPic = (feat) => feat && (LANE_SHOWN ? h('i', { class: 'gd-fear is-kin' }, kinPic(FEAR[feat])) : h('i', { class: 'gd-fear', role: 'img', 'aria-label': tables.FEARS[feat] }, featIcon(feat))), fearPics = (list) => (list ?? []).map(fearPic);
   /** Whether a dish is the right one for a stage: of all he knows it hits the most of what its monsters and the boss fear; without the new monsters: suits its orders. */
   const suits = (id, n) => { if (!FOES_SHOWN) return FOOD[id].good?.includes(tables.traitAt(n)); return rules.starred(rules.larder(getSave(), data).attack, n).includes(id); };
   /** The boss at the end of a stage; at the end of the mixed casts two at once. */
@@ -137,12 +146,12 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   function scene(save, n) {
     const boss = tables.bossOf(n), two = FOES_SHOWN ? kingsAt(n)[1] : null, trait = TRAITS[tables.traitAt(n)], stars = rules.starsAt(save, n), fresh = newHere(n), last = rules.nextStage(save), wait = rules.waitsFor(save), rage = rules.rageNow(save, n, on.now());
     const go = (by) => { const to = n + by; if (to < 1 || to > last) { sfx('error'); return; } sfx('tap'); stage = to; redo(); };
-    return h('div', { class: 'gd-scene' }, place(n), two && bossFace(two, 'is-second'), boss && bossFace(boss), LOOK_SHOWN && boss && (two ? h('b', { class: 'gd-scene__boss is-two' }, fearPics(boss.fears), t('双 boss')) : h('b', { class: 'gd-scene__boss' }, boss.name)), FOES_SHOWN && !two && boss?.fears.length > 0 && h('i', { class: 'gd-scene__fear' + (boss.fears.length > 1 ? ' is-two' : '') }, fearPics(boss.fears)),
-      rage > 0 && h('b', { class: 'gd-rage' }, t`越输越强 +${percent(rage)}`),
+    return h('div', { class: 'gd-scene' }, LANE_SHOWN ? road(n) : place(n), two && bossFace(two, 'is-second'), boss && bossFace(boss), LOOK_SHOWN && boss && (two ? h('b', { class: 'gd-scene__boss is-two' }, fearPics(boss.fears), t('双 boss')) : h('b', { class: 'gd-scene__boss' }, boss.name)), FOES_SHOWN && !two && boss?.fears.length > 0 && h('i', { class: 'gd-scene__fear' + (boss.fears.length > 1 ? ' is-two' : '') }, fearPics(boss.fears)),
+      !LOOK_SHOWN && rage > 0 && h('b', { class: 'gd-rage' }, t`越输越强 +${percent(rage)}`),
       // what the 头家 throws himself: it comes along to every stage and takes no place
       h('button', { class: 'gd-chief tk-on', type: 'button', 'aria-label': t('头家的飞饼'), onclick: () => window_('chief') }, h('i', null, chief(save.hero.who)), h('i', null, dishPic(tables.BASE)), h('b', null, FOOD[tables.BASE].name)),
       h('div', { class: 'gd-scene__name' }, h('b', null, t`第 ${n} 关`), h('span', { class: 'gd-stars' }, [1, 2, 3].map((i) => h('i', { class: i <= stars ? 'is-on' : '' }, glyph('star'))))),
-      h('div', { class: 'gd-scene__facts' }, h('span', null, t`${tables.roundsAt(n)} 回合`), h('span', { class: 'is-trait' }, trait.name), !LOOK_SHOWN && boss && h('span', { class: 'is-boss' }, boss.name), !LOOK_SHOWN && tables.isFirm(boss) && h('span', { class: 'is-firm' }, t('免疫控制')), foesHere(n).length > 0 && h('button', { class: 'gd-kinds tk-on', type: 'button', 'aria-label': FOES_SHOWN ? t('这一关的怪') : t('这一关的单'), onclick: () => window_('foes') }, foesHere(n).slice(0, 5).map((id) => (FOES_SHOWN ? h('span', null, foePic(id), fearPic(KINDS[id].fears)) : foePic(id))), fresh && h('b', null, t('新')))),
+      h('div', { class: 'gd-scene__facts' }, h('span', null, turnsText(turns(n))), LOOK_SHOWN && rage > 0 && h('span', { class: 'is-boss' }, t`越输越强 +${percent(rage)}`), !LANE_SHOWN && h('span', { class: 'is-trait' }, trait.name), !LOOK_SHOWN && boss && h('span', { class: 'is-boss' }, boss.name), !LOOK_SHOWN && tables.isFirm(boss) && h('span', { class: 'is-firm' }, t('免疫控制')), foesHere(n).length > 0 && h('button', { class: 'gd-kinds tk-on', type: 'button', 'aria-label': FOES_SHOWN ? t('这一关的怪') : t('这一关的单'), onclick: () => window_('foes') }, foesHere(n).slice(0, 5).map((id) => (FOES_SHOWN ? h('span', null, foePic(id), fearPic(KINDS[id].fears)) : foePic(id))), fresh && h('b', null, t('新')))),
       !LOOK_SHOWN && n > 1 && h('button', { class: 'gd-turn is-left tk-on', type: 'button', 'aria-label': t('上一关'), onclick: () => go(-1) }, glyph('back')), !LOOK_SHOWN && n < last && h('button', { class: 'gd-turn is-right tk-on', type: 'button', 'aria-label': t('下一关'), onclick: () => go(1) }, glyph('next')),
       !LOOK_SHOWN && n === last && wait && h('span', { class: 'gd-later' }, glyph('lock'), t`头家 ${wait.need} 级开第 ${wait.stage} 关`));
   }
@@ -179,8 +188,8 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     if (!state.open) { shut(save, state); return; }
     const n = Math.min(chosen(), rules.nextStage(save)), { have, most } = plus.delivery.ticketState(save, on.now()), team = rules.teamOf(save);
     put([
-      top(GUARD.name, { back: closeSheet, about: () => (GROW_SHOWN ? hints() : about().map((line) => h('p', null, line))), right: h('span', { class: 'nt-pill gd-tickets', 'aria-label': t`外卖券 ${have} 张` }, h('i', null, ticketIcon()), h('b', null, LOOK_SHOWN ? String(have) : `${have}/${most}`)) }),
-      LOOK_SHOWN ? h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-stage' }, scene(save, n), sides(team)), steps(save, n), fair(save, n, team), heading(t('开场三选一的菜')), dishRow(save, n), skillRow(save, n), MORE_SHOWN && chests(save, n)) :
+      top(GUARD.name, { back: closeSheet, about: () => (LANE_SHOWN ? two.hints(chosen()) : GROW_SHOWN ? hints() : about().map((line) => h('p', null, line))), right: h('span', { class: 'nt-pill gd-tickets', 'aria-label': t`外卖券 ${have} 张` }, h('i', null, ticketIcon()), h('b', null, LOOK_SHOWN ? String(have) : `${have}/${most}`)) }),
+      LOOK_SHOWN ? h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-stage' }, scene(save, n), sides(team)), steps(save, n), fair(save, n, team), ...(LANE_SHOWN ? [two.title(), two.row(save, n), two.skills(save, n)] : [heading(t('开场三选一的菜')), dishRow(save, n), skillRow(save, n)]), MORE_SHOWN && chests(save, n)) :
       h('div', { class: 'nt-body gd-lobby' }, scene(save, n), steps(save, n),
         fair(save, n, team), heading(t('开场三选一的菜')), dishRow(save, n),
         heading(t('员工技能')), skillRow(save, n),
@@ -188,16 +197,16 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
           h('button', { class: 'nt-card tk-on', type: 'button', onclick: () => window_('team') }, h('i', { class: 'gd-line__pic' }, clay('staff')), h('span', null, h('b', null, t`员工 ${team.list.filter((one) => one && !one.temp).length}/${team.places}`), h('small', null, t`攻击 +${staffPart(team, 'hit')}% · 防御 +${staffPart(team, 'guard')}%`)), team.list.some((one) => one && !one.temp && rules.freePoints(one) > 0) ? h('i', { class: 'nt-dot', role: 'img', 'aria-label': t('有点数可以加') }) : glyph('next')),
           h('button', { class: 'nt-card tk-on', type: 'button', onclick: () => window_('fees') }, h('i', { class: 'gd-line__pic' }, clay('coin')), h('span', null, h('b', null, t('平台收费')), h('small', null, t`抽成 ${percent(rules.feesState(save).find(({ id }) => id === 'kept').now)}`)), glyph('next')))),
       h('div', { class: 'nt-foot' }, have < 1 && plus.delivery.ticketShop(save, on.now()).left > 0 ? main(t('买外卖券'), () => show('gems')) : main(have > 0 ? t('开始') : t('今天的券用完了'), begin, { cost: have > 0 && h('span', { class: 'nt-cost' }, h('i', null, ticketIcon()), '1'), off: have < 1 })),
-    ], null, open && WINDOWS[open.what]?.(save, n));
+    ], null, open && ((LANE_SHOWN && two.WINDOWS[open.what]) || WINDOWS[open.what])?.(save, n, open));
   }
   /** Not yet: which dishes that attack the player has learned, and which come next. */
   function shut(save, { have, need }) {
     const { attack } = rules.larder(save, data), next = tables.FOOD_IDS.filter((id) => id !== tables.BASE && tables.attacks(id) && !attack.includes(id)).slice(0, Math.max(0, need - have)), first = attack.slice(0, need);
     put([
-      top(GUARD.name, { back: closeSheet, about: () => (GROW_SHOWN ? hints() : about().map((line) => h('p', null, line))) }),
-      h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-scene is-shut' }, place()),
+      top(GUARD.name, { back: closeSheet, about: () => (LANE_SHOWN ? two.hints(1) : GROW_SHOWN ? hints() : about().map((line) => h('p', null, line))) }),
+      h('div', { class: 'nt-body gd-lobby' }, h('div', { class: 'gd-scene is-shut' }, LANE_SHOWN ? road() : place()),
         h('div', { class: 'gd-need' }, h('b', null, have < need ? t`还差 ${need - have} 道能攻击的菜` : t`打完 ${levelNumber(data, 'hawker', 9)} 就开张`), h('small', null, t`学会 ${need} 道就能开店`),
-          h('div', { class: 'gd-menu' }, [...first.map((id) => [id, true]), ...next.map((id) => [id, false])].map(([id, known]) => h('span', { class: 'gd-dish' + (known ? '' : ' is-far') }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), LOOK_SHOWN ? wayPic(id) : roleTag(id), h('b', null, FOOD[id].name), h('small', null, known ? t('学会了') : whereOf(id))))))),
+          LANE_SHOWN ? two.needs(save, need) : h('div', { class: 'gd-menu' }, [...first.map((id) => [id, true]), ...next.map((id) => [id, false])].map(([id, known]) => h('span', { class: 'gd-dish' + (known ? '' : ' is-far') }, h('i', { class: 'gd-dish__pic' }, dishPic(id)), LOOK_SHOWN ? wayPic(id) : roleTag(id), h('b', null, FOOD[id].name), h('small', null, known ? t('学会了') : whereOf(id))))))),
       h('div', { class: 'nt-foot' }, main(t('去闯关'), () => { closeSheet(); on.toMap(); })),
     ]);
   }
@@ -255,12 +264,12 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   }
   /** The monsters of a stage as pictures, each with the rounds it comes in; the one that was tapped stands large above them, with what it can do and what it fears. */
   function crowd(n) {
-    const waves = tables.roundsAt(n), spans = tables.spansAt(n, waves), fresh = tables.newFoes(n), elites = tables.elitesAt(n) ? tables.eliteKinds(n) : [], all = foesHere(n);
-    const more = (feat, by) => h('span', { class: 'gd-crowd__fear' }, fearPic(feat), tables.FEARS[feat], h('b', null, `+${percent(by - 1)}`)), traits = [...new Set(all.map(tables.eliteOf))];
+    const waves = turns(n), spans = tables.spansAt(n, waves), fresh = tables.newFoes(n), elites = tables.elitesAt(n) ? tables.eliteKinds(n) : [], all = foesHere(n);
+    const more = (feat, by) => h('span', { class: 'gd-crowd__fear' }, fearPic(feat), fearsWhat(feat), h('b', null, `+${percent(by - 1)}`)), traits = [...new Set(all.map(tables.eliteOf))];
     const those = [
-      ...all.map((id) => ({ key: id, pic: () => foePic(id), name: KINDS[id].name, when: t`${spans[id][0]}–${spans[id][1]} 回合`, can: KINDS[id], text: [KINDS[id].text, KINDS[id].flies && t('贴地的菜打不到它')], fears: KINDS[id].fears ? [more(KINDS[id].fears, tables.WEAK.foe)] : [], fresh: fresh.includes(id) })),
+      ...all.map((id) => ({ key: id, pic: () => foePic(id), name: KINDS[id].name, when: turnsText(`${spans[id][0]}–${spans[id][1]}`), can: KINDS[id], text: [KINDS[id].text, KINDS[id].flies && t('贴地的菜打不到它')], fears: KINDS[id].fears ? [more(KINDS[id].fears, tables.WEAK.foe)] : [], fresh: fresh.includes(id) })),
       ...(elites.length ? [{ key: 'elite', pic: () => foePic(elites[0]), name: t('精英'), when: t('精英'), can: traits[0], text: [traits.map((can) => can.text).join(t('，'))], fears: [] }] : []),
-      ...tables.bossesAt(n).map((boss, i) => ({ key: `boss${i}`, pic: () => bossFace(boss), name: boss.name, when: t`第 ${boss.at} 回合`, can: tables.traitOf(boss) ?? {}, text: [tables.traitOf(boss)?.text], fears: boss.fears.map((feat) => more(feat, boss.size === 2 ? tables.WEAK.big : tables.WEAK.small)), king: true })),
+      ...tables.bossesAt(n).map((boss, i) => ({ key: `boss${i}`, pic: () => bossFace(boss), name: boss.name, when: LANE_SHOWN ? t`第 ${boss.at} 波` : t`第 ${boss.at} 回合`, can: tables.traitOf(boss) ?? {}, text: [tables.traitOf(boss)?.text], fears: boss.fears.map((feat) => more(feat, boss.size === 2 ? tables.WEAK.big : tables.WEAK.small)), king: true })),
     ];
     const one = those.find(({ key }) => key === open.at) ?? those[0];
     return win(tables.CASTS[tables.castAt(n)].name, () => window_(null), [
@@ -270,8 +279,8 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
   }
   /** The monsters of a stage and its boss, each with what it fears; what they do, and in which rounds they come, stands behind the 「！」. */
   function monsters(n) {
-    const all = foesHere(n), spans = tables.spansAt(n, tables.roundsAt(n)), bosses = tables.bossOf(n) ? kingsAt(n) : [], fresh = tables.newFoes(n), fear = (feat, by) => t`${tables.FEARS[feat]}：多痛 ${percent(by - 1)}`;
-    const weakness = (list) => list.map((feat) => h('span', null, fearPic(feat), tables.FEARS[feat]));
+    const all = foesHere(n), spans = tables.spansAt(n, tables.roundsAt(n)), bosses = tables.bossOf(n) ? kingsAt(n) : [], fresh = tables.newFoes(n), fear = (feat, by) => t`${fearsWhat(feat)}：多痛 ${percent(by - 1)}`;
+    const weakness = (list) => list.map((feat) => h('span', null, fearPic(feat), fearsWhat(feat)));
     const card = (id) => h('div', { class: 'nt-card' }, h('i', { class: 'gd-foes__pic' }, foePic(id), h('i', { class: 'gd-foes__signs' }, signs(KINDS[id]))), h('b', null, KINDS[id].name), fresh.includes(id) && h('u', null, t('新')), weakness(KINDS[id].fears ? [KINDS[id].fears] : []));
     const king = (boss) => h('div', { class: 'nt-card is-king' + (bosses.length > 1 ? ' is-half' : '') }, h('i', { class: 'gd-foes__pic' }, bossFace(boss), h('i', { class: 'gd-foes__signs' }, signs(tables.traitOf(boss) ?? {}))), h('b', null, boss.name), weakness(boss.fears));
     const elites = tables.elitesAt(n) ? tables.eliteKinds(n) : [];
@@ -281,6 +290,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
       ...(elites.length ? [...new Set(all.map(tables.eliteOf))].map((can) => told(moreIcon(signsOf(can)[0] ?? 'crown'), t('精英'), can.text)) : []),
     ].filter(Boolean) });
   }
+  const two = LANE_SHOWN ? createLaneLobby({ data, rules, tables, on, sfx, toast, window_, redo, act, dishPic, lvTag, colourClass: colourOf_, kindPic, told, skillText, whereOf, levelOf: (id) => (levelled?.DISH[id] ? levelled.dishLevel(getSave(), id) : 1) }) : null;
   const WINDOWS = {
     // which special orders come in this stage
     foes: (save, n) => { if (GROW_SHOWN) return crowd(n); if (FOES_SHOWN) return monsters(n); const all = [...foesHere(n), ...(tables.elitesAt(n) ? tables.eliteKinds(n) : [])]; return win(t('这一关的单'), () => window_(null), [h('div', { class: 'gd-foes' }, all.map((id) => h('div', { class: 'nt-card' }, foePic(id), h('b', null, KINDS[id].name, OPENS[id] === n && h('u', null, t('新'))), !LOOK_SHOWN && h('small', null, KINDS[id].text))))], { wide: 340, about: LOOK_SHOWN && (() => all.map((id) => told(foePic(id), KINDS[id].name, KINDS[id].text))) }); },
@@ -312,17 +322,17 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
         h('div', { class: 'gd-powers' }, [[t('攻击力'), number(value('hit'))], [t('防御力'), number(value('guard'))], [t('信誉'), number(value('trust'))], [t('暴击率'), share(value('crit'))], [t('减伤'), share(value('cut'))], [t('卖得贵'), `+${share(value('fee'))}`]].map(([name, value]) => h('div', null, h('b', null, String(value)), h('small', null, name)))),
         h('div', { class: 'gd-team' }, team.list.map((one, i) => h('button', { class: 'tk-on', type: 'button', 'aria-label': one ? nameOf(one) : t('空位'), onclick: () => window_(one && !one.temp ? 'member' : 'pick', { index: i, id: one?.id, tab: null }) }, one && !one.temp ? [face(one, { size: 50 }), h('small', null, t`${rules.levelOf(one).level} 级`), rules.freePoints(one) > 0 && h('i', { class: 'nt-dot' })] : [empty(50), h('small', null, one ? t('临时工') : t('空位'))]))),
         !LOOK_SHOWN && team.places < GUARD.places[2] && h('p', { class: 'gd-note' }, t`每打赢 5 关多 2 个位子`),
-      ], { low: true, cls: 'gd-window', about: LOOK_SHOWN && (() => [team.places < GUARD.places[2] && h('p', null, t`每打赢 5 关多 2 个位子`), h('p', null, t('驻店和守店都会长经验，每级 4 点')), ATTR_ORDER.map((id) => told(attrIcon(id), ATTRS[id].name, { strength: t('攻击更高'), agility: t('信誉更高'), craft: t('防御更高'), energy: t('信誉更高'), charm: t('外卖卖得更贵') }[id]))].flat().filter(Boolean)), foot: [btn(t('自动排班'), { cls: 'is-big', go: () => act(on.guardBest(), t('安排好了')) }), main(t('一键加点'), () => act(on.guardTrainAll(), t('点数加好了')), { off: !free })] });
+      ], { low: true, cls: 'gd-window', about: LOOK_SHOWN && (() => [team.places < GUARD.places[2] && h('p', null, t`每打赢 5 关多 2 个位子`), h('p', null, learns()), ATTR_ORDER.map((id) => told(attrIcon(id), ATTRS[id].name, { strength: t('攻击更高'), agility: t('信誉更高'), craft: t('防御更高'), energy: t('信誉更高'), charm: t('外卖卖得更贵') }[id]))].flat().filter(Boolean)), foot: [btn(t('自动排班'), { cls: 'is-big', go: () => act(on.guardBest(), t('安排好了')) }), SELF_SHOWN ? main(t('好了'), () => window_(null)) : main(t('一键加点'), () => act(on.guardTrainAll(), t('点数加好了')), { off: !free })] });
     },
     /** One of them: his level, his five attributes, his skill. */
     member(save) {
       const one = save.staff.list.find(({ id }) => id === open.id);
       if (!one) return null;
-      const lv = rules.levelOf(one), attrs = rules.attrsOf(one), free = rules.freePoints(one), cap = tables.RANK.cap[one.grade], skill = SKILLS[one.face];
+      const lv = rules.levelOf(one), attrs = rules.attrsOf(one), free = rules.freePoints(one), cap = tables.RANK.cap[one.grade], skill = (!LANE_SHOWN || one.grade >= tables.HIGH - 1) && SKILLS[one.face];
       if (LOOK_SHOWN) return win(nameOf(one), () => window_('team'), [
         h('div', { class: 'gd-who is-short' }, face(one, { size: 62 }), h('div', null, h('p', null, h('b', null, t`${lv.level} 级`)), progress(lv.need ? lv.into : 1, lv.need || 1, 'is-blue'), skill && h('p', { class: 'gd-who__skill' }, h('i', null, kindIcon(skill)), h('b', null, skill.name)))),
-        h('div', { class: 'np-web is-guard' + (free > 0 ? ' is-free' : '') }, radar(ATTR_ORDER.map((id) => ({ id, icon: attrIcon(id), name: ATTRS[id].name, value: attrs[id], text: Math.floor(attrs[id]), add: free > 0 ? attrs[id] + 1 <= cap && (() => { on.guardTrain(one.id, id, 1); sfx('add'); redo(); }) : null })), { full: cap, bend: 0.8, key: 'g' + one.id, addName: (name) => t`${name}加 1 点`, fullWord: t('满') }), free > 0 && h('b', { class: 'np-points', role: 'img', 'aria-label': t`还有 ${free} 点` }, String(free))),
-      ], { low: true, cls: 'gd-window', about: () => [skill && told(kindIcon(skill), skill.name, skillText({ id: one.face, grade: one.grade, more: plus.staff.starPlus(one.up ?? 0, one.grade) })), h('p', null, t('驻店和守店都会长经验，每级 4 点')), lv.need && h('p', null, t`经验 ${lv.into}/${lv.need}`)].filter(Boolean), foot: [btn(t('换人'), { cls: 'is-big', go: () => window_('pick', { index: open.index, id: one.id, tab: null }) }), one.gp?.some((n) => n > 0) && btn(t('重新加点'), { cls: 'is-big', go: () => act(on.guardUntrain(one.id)) }), main(t('好了'), () => window_('team'))] });
+        h('div', { class: 'np-web is-guard' + (free > 0 ? ' is-free' : '') }, radar(ATTR_ORDER.map((id) => ({ id, icon: attrIcon(id), name: ATTRS[id].name, value: attrs[id], text: Math.floor(attrs[id]), add: free > 0 ? attrs[id] + 1 <= cap && (() => { on.guardTrain(one.id, id, 1); sfx('add'); redo(); }) : null })), { full: rules.rimOf(one), bend: 0.8, key: 'g' + one.id, addName: (name) => t`${name}加 1 点`, fullWord: t('满') }), free > 0 && h('b', { class: 'np-points', role: 'img', 'aria-label': t`还有 ${free} 点` }, String(free))),
+      ], { low: true, cls: 'gd-window', about: () => [skill && told(kindIcon(skill), skill.name, skillText({ id: one.face, grade: one.grade, more: plus.staff.starPlus(one.up ?? 0, one.grade) })), h('p', null, learns()), lv.need && h('p', null, t`经验 ${lv.into}/${lv.need}`)].filter(Boolean), foot: [btn(t('换人'), { cls: 'is-big', go: () => window_('pick', { index: open.index, id: one.id, tab: null }) }), !SELF_SHOWN && one.gp?.some((n) => n > 0) && btn(t('重新加点'), { cls: 'is-big', go: () => act(on.guardUntrain(one.id)) }), main(t('好了'), () => window_('team'))] });
       return win(nameOf(one), () => window_('team'), [
         h('div', { class: 'gd-who' }, face(one, { size: 62 }), h('div', null, h('p', null, h('b', null, t`${lv.level} 级`), h('small', null, lv.need ? `${lv.into}/${lv.need}` : t('满级'))), progress(lv.need ? lv.into : 1, lv.need || 1, 'is-blue'), skill && h('p', { class: 'gd-who__skill' }, h('b', null, skill.name), h('small', null, skillText({ id: one.face, grade: one.grade, more: plus.staff.starPlus(one.up ?? 0, one.grade) }))))),
         h('div', { class: 'nt-card gd-attrs' }, ATTR_ORDER.map((id) => h('div', null, h('i', null, attrIcon(id)), h('b', null, ATTRS[id].name), progress(attrs[id], cap), h('span', null, String(Math.floor(attrs[id]))), h('button', { class: 'tk-on', type: 'button', disabled: free < 1 || attrs[id] + 1 > cap, 'aria-label': t`${ATTRS[id].name}加 1 点`, onclick: () => { on.guardTrain(one.id, id, 1); sfx('add'); redo(); } }, '+')))),
@@ -358,15 +368,18 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     stage = n; open = null;
     enter(n);
   }
+  /** 2.0. When its pictures do not come it can be tried again, with the same ticket. */
+  function onRoad(n, how) { fight = lane.start(n, how, () => { stop(); onRoad(n, how); on.deliveryTune(true); }); }
+  /** Away before it began: the ticket is given back. */
+  function turnBack() { const free = coin > 0; stop(); if (free) { closeSheet(); return; } on.guardBack(); page.render(); toast(t('券还给你了')); }
   function enter(n) {
-    const how = rules.setUp(getSave(), data, n, seed, on.now());
-    build(n, how);
+    if (LANE_SHOWN) onRoad(n, rules.laneUp(getSave(), data, n, seed, on.now())); else build(n, rules.setUp(getSave(), data, n, seed, on.now()));
     on.deliveryTune(true);
     holdTaps(COUNT_OFF);
   }
 
   /** 金币挑战: the same run, with a boss of its own; it costs nothing to begin, and nothing to leave. */
-  function beginCoin(n) { coin = n; newSeed(); bill = null; build(n, plus.coinrun.coinSetUp(getSave(), data, n, seed, on.now())); on.deliveryTune(true); holdTaps(COUNT_OFF); }
+  function beginCoin(n) { coin = n; newSeed(); bill = null; if (LANE_SHOWN) onRoad(n, plus.coinrun.coinLane(getSave(), data, n, seed, on.now())); else build(n, plus.coinrun.coinSetUp(getSave(), data, n, seed, on.now())); on.deliveryTune(true); holdTaps(COUNT_OFF); }
 
   const SOUNDS = { disc: 'toss', fling: 'toss', shot: 'plop', flip: 'toss', steps: 'plop', spout: 'pour', hop: 'plop', lance: 'clink', blast: 'toss', roll: 'plop', twister: 'pour', bolt: 'clink', ice: 'clink', ink: 'pour', shell: 'toss', pool: 'pour', pierce: 'toss', vine: 'pour', bounce: 'plop', orbit: 'pour', flame: 'toss', dash: 'toss', crawl: 'clink', bomb: 'toss', arc: 'clink', nova: 'pour', pull: 'pour', rain: 'toss' };
   const LOUD = { toss: 0.34, pour: 0.32, plop: 0.36, clink: 0.4 };
@@ -422,13 +435,13 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     return box;
   }
   const purseAt = () => { const { canvas, ui } = fight, box = canvas.getBoundingClientRect(), at = ui.purse.getBoundingClientRect(), k = seenAs(canvas); fight.purse = at.width ? { x: (at.left - box.left) / k + 12, y: (at.top - box.top) / k + 12 } : null; };
-  const sizes = new ResizeObserver(() => { if (!fight?.view.ready) return; fight.view.resize(); purseAt(); const state = fight.guard?.state; if (state && (fight.still || state.pick)) fight.view.draw(state, 0); });      // a field that stands still is drawn again too
+  const sizes = new ResizeObserver(() => { if (!fight?.view.ready) return; fight.view.resize(); purseAt(); fight.place?.(); const state = fight.guard?.state; if (state && (fight.still || state.pick || state.reel)) fight.view.draw(state, 0); });      // a field that stands still is drawn again too
 
   function dress() {
     const { guard, ui } = fight;
     ui.crew.replaceChildren(...guard.state.crew.map((c) => { const who = rules.skillsOf(getSave()).find(({ id }) => id === c.id)?.one ?? { face: c.id, grade: c.grade }, one = face(who, { size: 42 }); c.node = h('div', { class: 'gd-crew__one' + (c.fusion ? ' is-fused' : '') }, one, h('i')); return c.node; }));
   }
-  function hint(text, poke = false) { if (!fight) return; const { hint: box } = fight.ui; box.hidden = !text; box.classList.toggle('is-at', !!poke?.x); if (text) box.replaceChildren(h('span', null, text), ...(poke ? [h('i', poke.x ? { style: { left: `${poke.x}px`, top: `${poke.y}px` } } : null)] : [])); }
+  function hint(text, poke = false) { if (!fight) return; const { hint: box } = fight.ui; box.hidden = !text; box.classList.toggle('is-at', !!poke?.x); if (text) box.replaceChildren(h('span', null, LANE_SHOWN && language() === 'th' ? text.split(' ').map((part) => [h('b', null, part), ' ']) : text), ...(poke ? [h('i', poke.x ? { style: { left: `${poke.x}px`, top: `${poke.y}px` } } : null)] : [])); }
   /** Big words over the fight; one after the other. */
   function shout(words, small = '', long = 1.2, now = false) { if (!fight) return; if (now) fight.shouts = []; if (fight.shouts.length < 2) fight.shouts.push({ words, small, long, t: 0 }); }
   const lesson = (key, words, x, y) => { if (!fight || !on.firstTime(key)) return; hint(words, x === undefined ? false : fight.view.place(x, y)); clearTimeout(fight.hinted); fight.hinted = setTimeout(() => fight && hint(null), 5000); };
@@ -535,12 +548,16 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     const e = state.event;
     if ((e?.id ?? null) !== ui.event.what) { ui.event.what = e?.id ?? null; ui.event.hidden = !e; if (e) ui.event.replaceChildren(h('b', null, EVENTS[e.id].name), h('i')); }
     if (e) setVar(ui.event, '--v', `${Math.round((e.left / e.long) * 100)}%`);
-    // the words
+    speak(dt);
+    void view;
+  }
+  /** The big words, one after the other. */
+  function speak(dt) {
+    const { ui } = fight;
     if (fight.nextCut && !cutting() && !fight.saying && ui.hint.hidden) { const { c, until } = fight.nextCut; fight.nextCut = null; if (fight.clock < until) cutIn(c); }
     const now = LOOK_SHOWN && cutting() && !fight.saying ? undefined : fight.shouts[0];
-    if (now !== fight.saying) { fight.saying = now; ui.event.classList.toggle('is-under', LOOK_SHOWN && !!now); if (now) ui.shout.replaceChildren(now.words, ...(now.small ? [h('small', null, now.small)] : [])); }
+    if (now !== fight.saying) { fight.saying = now; ui.event?.classList.toggle('is-under', LOOK_SHOWN && !!now); if (now) { ui.shout.replaceChildren(now.words, ...(now.small ? [h('small', null, now.small)] : [])); if (fight.view.call) { ui.shout.style.transform = 'none'; const about = document.createRange(), k = seenAs(fight.canvas), o = fight.canvas.getBoundingClientRect(); about.selectNodeContents(ui.shout); const b = about.getBoundingClientRect(); fight.view.call((b.x - o.x) / k, (b.y - o.y) / k, b.width / k, b.height / k, now.long); } } }
     if (now) { now.t += dt; const a = Math.min(1, now.t / 0.16), z = Math.min(1, Math.max(0, (now.long - now.t) / 0.25)); ui.shout.style.opacity = Math.min(a, z); ui.shout.style.transform = `scale(${2.1 - 1.1 * (1 - (1 - a) ** 3)}) rotate(-5deg)`; if (now.t > now.long) fight.shouts.shift(); } else if (ui.shout.style.opacity !== '0') ui.shout.style.opacity = '0';
-    void view;
   }
 
   /* ---------------------------------------------------- three cards, take one */
@@ -609,9 +626,13 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     if (!res?.evolved && !['fusion', 'join', 'mix'].includes(card.from)) shout(face_(card).name, '', 0.8);
   }
 
+  /** 2.0: the same evening on a road (ui/lane.js); the lobby, the pause and the bill are these here. */
+  const lane = LANE_SHOWN ? createLanePage({ el, put, data, icons, plus, on, sfx, toast, getSave, getSettings, setSetting, lean, sizes, fight: () => fight, words: { shout, ring, hint, lesson, speak }, pause, finish, purseAt, film: adKey.first }) : null;
+
   /* --------------------------------------------------------------- a break */
 
   function pause() {
+    if (fight?.lane && !fight.guard) { turnBack(); return; }
     if (!fight?.guard || fight.over) return;
     fight.still = true; fight.held = false;
     drawPause();
@@ -630,7 +651,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     el.querySelector('.nt-dim')?.remove();
     el.append(over);
   }
-  const hidden = () => { if (document.hidden && fight?.guard && !fight.still && !fight.guard.state.pick) pause(); };
+  const hidden = () => { if (document.hidden && fight?.guard && !fight.still && !fight.guard.state.pick && !fight.guard.state.reel) pause(); };
   document.addEventListener('visibilitychange', hidden);
 
   function stop() {
@@ -678,10 +699,11 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     const lobbyAgain = () => { bill = null; if (won) stage = 0; page.render(); };
     el.className = 'nt gd is-bill';
     const stamps = [1, 2, 3].map((i) => h('i', { class: i <= stars ? 'is-on' : '', style: { '--i': String(i) } }, glyph('star')));
-    const foot = [h('div', { class: 'nt-foot' }, onward && btn(t('再来一次'), { cls: 'is-big', go: () => again(n) }), main(onward ? t('下一关') : t('再来一次'), () => again(onward ? n + 1 : n), { cost: h('span', { class: 'nt-cost' + (have > 0 ? '' : ' is-short') }, h('i', null, ticketIcon()), '1') })), goBack(lobbyAgain)];
+    const fare = () => h('span', { class: 'nt-cost' + (have > 0 ? '' : ' is-short') }, h('i', null, ticketIcon()), '1');
+    const foot = [h('div', { class: 'nt-foot' }, onward && btn(LANE_SHOWN ? [h('span', null, t('再来一次')), fare()] : t('再来一次'), { cls: 'is-big' + (LANE_SHOWN ? ' has-cost' : ''), go: () => again(n) }), main(onward ? t('下一关') : t('再来一次'), () => again(onward ? n + 1 : n), { cost: fare() })), goBack(lobbyAgain)];
     if (LOOK_SHOWN) {
       // the same bill as after a level: 头家 on the sign, stars, what one takes home; how it adds up behind the 「！」
-      const facts = [[result.sent, t('送到')], [result.best, t('最高连击')], [`${result.rounds}/${result.of}`, t('回合')], [result.late, t('超时'), result.late > 0]], share = best && Math.round(best.share * 100);
+      const facts = [[result.sent, t('送到')], [result.best, t('最高连击')], [`${result.rounds}/${result.of}`, LANE_SHOWN ? t('波') : t('回合')], [result.late, t('超时'), result.late > 0]], share = best && Math.round(best.share * 100);
       const brought = [booked.exp > 0 && staff.length > 0 && [clay('staff'), booked.exp, t('员工经验')], ...gifts.map((gift) => (gift.what === 'gems' ? [clay('gem'), gift.count, t('钻石')] : [stockIcon(gift.what), gift.count, plus.staff.MATERIALS[gift.what].name]))].filter(Boolean);
       const news = [wait?.stage === n + 1 && ['is-star', t`头家 ${wait.need} 级开第 ${wait.stage} 关`], booked.rage && ['is-red', t`越输越强：下一场攻击 +${percent(booked.rage.to)}`], booked.record && ['is-red', t('连击新纪录')], booked.comer && ['is-red', t`隐藏员工「${plus.staff.legendOf(booked.comer).title}」来了`], up.length > 0 && ['is-green', t`${up.length} 位员工升级`], places.to > places.from && ['is-star', t`多 ${places.to - places.from} 个员工位子`], booked.takes.to > booked.takes.from && ['is-star', t`员工技能可以带 ${booked.takes.to} 个了`], ...fees.map((id) => ['is-green', t`${FEES[id].name}降了`])].filter(Boolean);
       const marks = [0, 1, 2].map(() => h('i', { class: 'nx-star' }, glyph('star')));
@@ -719,7 +741,7 @@ export function createGuardSheet({ data, icons, on, sfx, toast, closeSheet, show
     render(params = null) { if (el.hidden) coin = params?.coin ?? 0; if (!fight && !bill && !coin) lobby(); },
     opened() { bill = null; open = null; stage = 0; newSeed(); on.guardLook(); loadGuardArt().catch(() => {}); if (coin) beginCoin(coin); else page.render(); },
     // left half way (another page was opened): what was sent counts
-    closed() { if (fight) { const { guard } = fight; stop(); if (guard && !coin) { guard.close(); on.guardDone(guard.result()); } } bill = null; open = null; coin = 0; },
+    closed() { if (fight) { const { guard, lane: road } = fight; stop(); if (road && !guard && !coin) on.guardBack(); if (guard && !coin) { guard.close(); on.guardDone(guard.result()); } } bill = null; open = null; coin = 0; },
     get fight() { return fight; },
   };
   return page;

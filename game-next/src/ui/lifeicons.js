@@ -1,19 +1,14 @@
 // The pictures of the home page and its sheets, in the style of skillicons.js: 48 x 48, a dark ink
 // outline, flat colours. Each call builds a new element; its size is --tk-icon.
-import { CREW_SHOWN, LOOK_SHOWN } from '../upcoming.js';
+import { CREW_SHOWN, LOOK_SHOWN, ONE_SHOWN } from '../upcoming.js';
 import { picture, shape, flat, line, disc, dot, STAR, INK, CREAM, GOLD, RED, clayPicture, moreIcon } from './skillicons.js';
 
 const JADE = '#1FA67A', PURPLE = '#8A56DB';
-/** One colour per attribute, for bars and tags. */
-export const ATTR_COLOURS = { strength: '#E5342B', agility: '#2FA8E6', craft: '#FF9F1C', energy: '#1FA67A', charm: '#E0559B' };
 
 /** 体力 */
 export const staminaIcon = () => clayPicture('drum');
 /** 钻石: a cut stone seen from the side */
 export const gemIcon = () => clayPicture('gem');
-
-/** Experience */
-export const xpIcon = () => picture('tkl-svg', shape(STAR(24, 25, 21), '#7CC7FF', 2.6) + flat(STAR(23, 23.5, 11), '#E1F3FF'));
 
 const ATTR_ART = {
   // a flexed arm
@@ -64,13 +59,6 @@ const HOME_ART = {
   friends: () => shape('M24 43.5C10 34.5 4 26.5 5.5 17.5C7 9.5 18 7 24 15.5C30 7 41 9.5 42.5 17.5C44 26.5 38 34.5 24 43.5Z', RED, 2.5) + flat('M10 17.5C11 13.5 14 12 17 12.5C14 14 12 17 12 21Z', '#FFB3AB'),
   tools: () => shape('M30 5L43 18L38 23L25 10ZM26 14L34 22L15 41C12.5 43.5 9.5 43.5 7 41S4.5 35.5 7 33Z', PURPLE, 2.4) + flat('M11 34L25.5 19.5L28 22L13 37Z', '#CDB0FF'),
 };
-/** 背包: a canvas knapsack with a pocket and a strap. */
-export const packPicture = () => picture('tkl-svg', line('M17 11C17 3.500 31 3.500 31 11', INK, 5.4) + line('M17 11C17 4 31 4 31 11', '#8A5A2C', 2.4)
-  + shape('M10 22C10 13 15 9 24 9S38 13 38 22V38A5 5 0 0 1 33 43H15A5 5 0 0 1 10 38Z', '#3DAE8B', 2.4) + shape('M10 25H6.500A2.500 2.500 0 0 0 4 27.500V36A2.500 2.500 0 0 0 6.500 38.500H10ZM38 25H41.500A2.500 2.500 0 0 1 44 27.500V36A2.500 2.500 0 0 1 41.500 38.500H38Z', '#2B8A6D', 2.2)
-  + shape('M10.500 20C16 25.500 32 25.500 37.500 20C38 12.500 33 9 24 9S10 12.500 10.500 20Z', '#57CBA6', 2.2) + shape('M15.500 29H32.500V38.500H15.500Z', '#2B8A6D', 2.2) + shape('M21 21.500H27V28A3 3 0 0 1 21 28Z', GOLD, 2));
-/** 邮箱: a red post box on its foot */
-export const mailIcon = () => picture('tkl-svg', shape('M20.500 32H27.500V44H20.500Z', '#8A5A2C', 2.2) + shape('M5 33V18C5 11.500 9.500 8 15 8H33C38.500 8 43 11.500 43 18V33Z', RED, 2.4) + shape('M5 33V18C5 11.500 9.500 8 15 8S25 11.500 25 18V33Z', '#F4685F', 2.4)
-  + line('M10.500 20H19.500', INK, 3) + shape('M33 21V12.500H40V17H35.500', GOLD, 2));
 /** 终身卡: a golden card with a cook's hat on it */
 export const passIcon = () => picture('tkl-svg', shape('M8 9H40A4 4 0 0 1 44 13V37A4 4 0 0 1 40 41H8A4 4 0 0 1 4 37V13A4 4 0 0 1 8 9Z', '#2B211B', 2.4) + `<path d="M9 11.800H39A2.200 2.200 0 0 1 41.200 14V36A2.200 2.200 0 0 1 39 38.200H9A2.200 2.200 0 0 1 6.800 36V14A2.200 2.200 0 0 1 9 11.800Z" fill="none" stroke="#F0C050" stroke-width="1.800"/>`
   + flat('M17 27C12 26 12 19 17 18.300C18 13.800 22.500 13.300 24 16C25.500 13.300 30 13.800 31 18.300C36 19 36 26 31 27L30.300 30.500H17.700Z', '#FFD66B') + flat('M17.500 32.200H30.500V35H17.500Z', '#FFD66B'));
@@ -83,13 +71,6 @@ export const sheetIcon = () => (LOOK_SHOWN && moreIcon('sheet')) || picture('tkl
   + [14.5, 24.5, 34.5].map((y, i) => disc(16.500, y, 4.300, '#1E78E6', 0) + line(`M25 ${y}H${[33, 35, 31][i]}`, INK, 2.200)).join('')
   + line('M15.700 12.700L16.900 12.100V17M15 23.200C15.600 21.700 18.200 22 17.900 23.700C17.700 24.900 16.200 25.500 15 26.900H18.200M15.100 32.400H18L16.400 34.300C18.800 34.300 18.600 37.300 16.300 37.100C15.700 37.050 15.200 36.800 14.900 36.400', '#fff', 1.250));
 export const sweepIcon = () => (LOOK_SHOWN && moreIcon('broom')) || picture('tkl-svg', `<g transform="rotate(38 24 24)">${shape('M21.500 -1H26.500V22H21.500Z', '#B97B3E', 2.2)}${shape('M17 21H31V27H17Z', RED, 2.2)}${shape('M16.500 27H31.500L35.500 44H12.500Z', GOLD, 2.4)}${line('M20 31L18.500 43M24 31V43M28 31L29.500 43', INK, 1.7)}</g>` + shape(STAR(37, 36, 7.500), '#FFE48A', 2));
-/** 收钱: an open till with coins */
-export const cashIcon = () => picture('tkl-svg', disc(17, 15, 8, GOLD, 2.2) + disc(31, 15, 8, GOLD, 2.2) + disc(24, 10.500, 8, '#FFE08A', 2.2) + shape('M5 21H43V42H5Z', JADE, 2.4) + shape('M3 18.500H45V26H3Z', '#57CBA6', 2.4) + disc(24, 34, 4.600, CREAM, 2));
-/** 开张礼: a red present with a yellow ribbon */
-export const presentIcon = () => picture('tkl-svg', shape('M7 22H41V43H7Z', RED, 2.4) + shape('M4 14H44V23H4Z', '#F4685F', 2.4) + shape('M20 14H28V43H20Z', GOLD, 2.2) + shape('M24 14C16 14 11.500 11 13 7S21.500 5.500 24 14C26.500 5.500 33.500 3 35 7S32 14 24 14Z', GOLD, 2.3));
-/** 食材卡: two cards, a leaf on the upper one. */
-export const cardIcon = () => picture('tkl-svg', `<g transform="rotate(-13 24 24)">${shape('M8 9H29V38H8Z', '#F2B46A', 2.4)}</g>` + shape('M18 9.500H41V42H18Z', CREAM, 2.4)
-  + shape('M29.500 34C22 30 22.500 21.500 32.500 17.500C38.500 24.500 37 32 29.500 34Z', JADE, 2.2) + line('M29.500 35.500C29.500 29 30.500 25 32.500 21.500', INK, 1.6));
 /** map | daily | album | shop | hero | recipes | friends | tools */
 export const homeIcon = (id) => (LOOK_SHOWN && (id === 'hero' || id === 'shop') ? clayPicture(id === 'hero' ? 'hat' : 'shop') : picture('tkl-svg', HOME_ART[id]()));
 
@@ -98,13 +79,15 @@ export const homeIcon = (id) => (LOOK_SHOWN && (id === 'hero' || id === 'shop') 
 /** The colour of a grade of staff, white to gold: the band of the hat, the edge of the card. */
 export const JOKER_COLOUR = '#B99BEA', JOKER_GOLD = '#F2B632';
 export const GRADE_COLOURS = CREW_SHOWN ? ['#F1EDE4', '#86DBB2', '#8CC0F4', '#B99BEA', '#F2A100', '#E0483C'] : ['#E4DED0', '#7FD9AE', '#FFD24A', '#F58A7C', '#F2A100', '#E0483C'];
-/** A cook's hat with the red band: somebody from the kitchen, nobody knows who yet. */
-export const hatIcon = () => picture('tkl-svg', shape('M12.500 28C5 26.500 4 14.500 12.500 13C14 5.500 21.500 4 24 8.500C26.500 4 34 5.500 35.500 13C44 14.500 43 26.500 35.500 28Z', '#FFFDF3', 2.4) + line('M19 20V27M24 18V27M29 20V27', '#D9CFBC', 1.8, 'stroke-linecap="round"') + shape('M11.500 27H36.500V38.500H11.500Z', RED, 2.4));
 // assets/staff/high.webp: seven in a row; the twelve as SS, the hidden six as S, as SS, and all eighteen in what an SS wears from the fifth star on
 const HIGH = { wide: 7, tall: 6, robe: 5 }, EMPTY = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='208' height='208'/%3E";
 const highCell = ({ grade, face, up = 0 }) => (grade < 5 ? face : up >= HIGH.robe ? 24 + face : face < 12 ? face : face + 6);
+// ONE_SHOWN: the twelve in what they always wear, assets/staff/one.webp (faces, six in a row) and one-large.webp (four in a row); the hidden six as they are as S
+const ONE = { wide: 6, tall: 2 };
+const cell = (sheet, wide, tall, at) => ({ backgroundImage: `url(assets/staff/${sheet}.webp)`, backgroundSize: `${wide * 100}% ${tall * 100}%`, backgroundPosition: `${((at % wide) / (wide - 1)) * 100}% ${(Math.floor(at / wide) / (tall - 1)) * 100}%` });
 /** A member of staff, head and shoulders (assets/staff, drawn by dev/staff): the people as in staff.js FACES, each in the clothes of his grade. */
 export function staffIcon({ grade, face, up }) {
+  if (ONE_SHOWN) { const own = document.createElement('img'); Object.assign(own, { className: 'tk-icon tkl-staff', src: EMPTY, alt: '', draggable: false }); Object.assign(own.style, face < 12 ? cell('one', ONE.wide, ONE.tall, face) : cell('high', HIGH.wide, HIGH.tall, highCell({ grade: 4, face }))); return own; }
   const pic = document.createElement('img'), high = grade > 4 || face >= 12;
   Object.assign(pic, { className: 'tk-icon tkl-staff', src: high ? EMPTY : `assets/staff/${face}-${grade}.webp`, alt: '', draggable: false });
   if (high) { const at = highCell({ grade, face, up }); Object.assign(pic.style, { backgroundImage: 'url(assets/staff/high.webp)', backgroundSize: `${HIGH.wide * 100}% ${HIGH.tall * 100}%`, backgroundPosition: `${((at % HIGH.wide) / (HIGH.wide - 1)) * 100}% ${(Math.floor(at / HIGH.wide) / (HIGH.tall - 1)) * 100}%` }); }
@@ -114,7 +97,7 @@ export function staffIcon({ grade, face, up }) {
 export const LIGHTS = ['#FF7A2E', '#FF9AD0', '#FFC83A', '#E58CFF', '#9FE08A', '#FFD34D', '#5CC4F2', '#8FB6FF', '#FFF0A0', '#FF8A5A', '#FFB03C', '#8DE0A0', '#FFD34D', '#E0A060', '#FF8A2E', '#FF5A3C', '#C8E05A', '#FF4A2E'];
 /** The same one large, for a page of his own: what the style of the element is that shows him. */
 export function staffLarge({ grade, face, up = 0 }) {
-  const [sheet, wide, tall, at] = grade > 4 && up >= HIGH.robe ? ['gods-s5', 6, 3, face] : face >= 12 ? ['gods-hid', 4, 3, face - 12 + (grade > 4 ? 6 : 0)] : [grade > 4 ? 'gods-ss' : 'gods', 4, 3, face];
+  const [sheet, wide, tall, at] = ONE_SHOWN ? (face < 12 ? ['one-large', 4, 3, face] : ['gods-hid', 4, 3, face - 12]) : grade > 4 && up >= HIGH.robe ? ['gods-s5', 6, 3, face] : face >= 12 ? ['gods-hid', 4, 3, face - 12 + (grade > 4 ? 6 : 0)] : [grade > 4 ? 'gods-ss' : 'gods', 4, 3, face];
   return { 'background-image': `url(assets/staff/${sheet}.webp)`, 'background-size': `${wide * 100}% ${tall * 100}%`, 'background-position': `${((at % wide) / (wide - 1)) * 100}% ${(Math.floor(at / wide) / (tall - 1)) * 100}%` };
 }
 

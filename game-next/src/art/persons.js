@@ -5,7 +5,7 @@
 // The silhouette does the work, because the figure is often no more than 100 px high: a round bald man with a
 // moustache, one with a tall quiff and a mug of tea, a sturdy woman under a cloud of curls, a slim one in a
 // rider's cap whose ponytail swings. They are the same four as in the clay pictures (assets/hero).
-import { THREE, C, rng, lerp, clamp, TAU, part, group, dynamic, lathe, sweep, sph, cyl, rbox, box, torus, paintFn, darken, lighten } from './kit.js';
+import { THREE, rng, lerp, clamp, TAU, part, group, dynamic, lathe, sweep, sph, cyl, rbox, box, torus, darken, lighten } from './kit.js';
 import { D } from './dims.js';
 import { TEX, css, stroke, dot, leaf } from './prints.js';
 import { SHOULDER_Y, SLEEVE, LEG, X, Y, headOf, bodyOf, strand, flat, turnedAt, thigh, shin, sole, shoe, printedCloth } from './figure.js';
@@ -270,7 +270,7 @@ export const PERSONS = {
     skin: 0xf5be95, hair: 0x4b302b, brow: 0x4b302b, ears: 0.86, blush: 0.78, nose: [0.026, 0.021, 0.024], noseV: 0.03,
     face: { eyeU: 0.38, eyeV: 0.13, eye: [0.042, 0.057], glint: 0.023, lashes: true, brow: [0.0145, 0.009], browSpan: [0.23, 0.55], lips: 0xe2545f, smile: 0.86, sweat: 0.065, mouthV: -0.25 },
     hairdo(p, skull, hat) {
-      const { head } = p, hair = p.hair, lock = (pts, w, h, steps) => skull.add(part(head.lock(pts, w, h, steps), hair, 'soft'));
+      const { head } = p, hair = p.hair;
       for (const s of [-1, 1]) skull.add(part(sph(0.034, 8, 6), 0xffc93a, 'soft', { p: [s * head.x * 1.04, -0.15, 0.05] })); // earrings
       skull.add(part(head.cap({ tilt: hat ? 0.95 : 0.72, reach: hat ? 1.52 : 1.62, seg: 18, pad: 0.06, rings: hat ? 3 : 4, soft: true }), hair, 'soft'));
       skull.add(glasses(p, 0xf2557f));

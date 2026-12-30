@@ -34,7 +34,7 @@ export function createDailies({ data, icons, plus, on, getSave, closeSheet, show
         h('nav', null, Array.from({ length: STEPS }, (_, i) => from + i).map((n) => h('span', { class: n <= won ? 'is-done' : n === stage ? 'is-on' : '', 'aria-label': t`第 ${n} 关` }, String(n))))),
       h('p', { class: 'mo-asked' }, h('b', null, t('外卖战力')), clay('might'), h('em', { class: mine >= might ? 'is-good' : '' }, number(mine)), h('b', null, t('建议')), h('span', null, number(might))),
       heading(t('奖励')), h('div', { class: 'mo-prize' }, !all && money(first, { first: t('首通') }), money(coins)), h('p', { class: 'mo-times' }, t`剩 ${left} 次`),
-      h('div', { class: 'nt-foot mo-two' }, won > 0 && btn([h('b', null, t`扫第 ${won} 关`), h('span', { class: 'mo-pays' }, clay('coin'), `+${big(sweep)}`)], { cls: 'is-big mo-sweep', off: !left && 'soft', name: t`扫第 ${won} 关` + ` ${big(sweep)}`, go: sweeping }), main(t`打第 ${stage} 关`, go, { off: !left, cost: h('span', { class: 'mo-pays' }, clay('coin'), `+${big(all ? coins : first)}`) }))], null, got.window(draw));
+      h('div', { class: 'nt-foot mo-two' }, won > 0 && btn([h('b', null, t`扫第 ${won} 关`), h('span', { class: 'mo-pays' }, clay('coin'), `+${big(sweep)}`)], { cls: 'is-big mo-sweep', off: !left && 'soft', name: t`扫第 ${won} 关` + ` ${big(sweep)}`, go: sweeping }), main(t`打第 ${stage} 关`, go, { off: !left }))], null, got.window(draw));
   }
   const coinrun = { el: run.el, render() { if (run.el.hidden) got.clear(); draw(); }, closed() { got.clear(); } };
   return { dailies, coinrun };

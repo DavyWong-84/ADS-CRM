@@ -34,7 +34,7 @@ const inWords = (reward) => rewardParts(reward).map(([, much, name]) => `${name}
 export function createDaily({ data, icons, on, plus, getSave, show, closeSheet, toast, sfx, dock, turnTo, adKey }) {
   // the button that costs something and the one for an advertisement, side by side
   const acts = (one, place) => { const ad = adKey(place); return ad ? h('div', { class: 'nt-acts' }, one, ad) : one; };
-  const rules = plus.daily, { STAMINA, GIFTS, WEEK_CHESTS } = rules;
+  const rules = plus.daily, { STAMINA, GIFTS } = rules;
   const staminaNow = () => rules.staminaState(getSave(), data, on.now());
   const staminaPill = () => { const at = staminaNow(), pillEl = pill('drum', String(at.have), { label: t`体力 ${at.have}`, go: () => show('stamina') }); return pillEl; };
 

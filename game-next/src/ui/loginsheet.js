@@ -4,7 +4,7 @@ import { h, glyph } from './dom.js';
 import { page, top, main, seg, letter, face, pic, tickMark } from './neat.js';
 import { clay, big, everySecond, longTime } from './lifeparts.js';
 import { staffLarge } from './lifeicons.js';
-import { giftIcon, giftTile, gotWindow, cheerFor } from './got.js';
+import { giftIcon, gotWindow, cheerFor } from './got.js';
 import { ticketIcon } from './guard.js';
 import { pickStaff, pickDish } from './festsheet.js';
 import { LOOK_SHOWN } from '../upcoming.js';
@@ -17,7 +17,7 @@ const monthIcon = () => h('span', { class: 'ne-vip' }, clay('pass'), h('em', nul
 
 /** @param {object} ctx  see createMenus (menus.js) */
 export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast, sfx }) {
-  const { LOGIN, EVERY, loginState, giftOf } = plus.login, { MATERIALS, staffName, titleOf, legendOf } = plus.staff, { SKILLS } = plus.guardData;
+  const { LOGIN, EVERY, loginState, giftOf } = plus.login, { MATERIALS, calledOf, legendOf } = plus.staff, { SKILLS } = plus.guardData;
   const { el, put } = page('nm-login');
   let week = null, got = null, wanted = null, picking = false, taking = false;
   /** 食材卡 that were given and wait for the dish he wants them for. */
@@ -42,7 +42,7 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     if (month) return [monthIcon(), t`${month} 天`, t('月卡')];
     if (cards) return [clay('baskets'), `×${cards}`, LOOK_SHOWN ? t('自选食材卡') : t('食材卡 自选')];
     if (pick) return [face({ grade: S, face: OTHERS[1] }, { size: 60 }), '', t('S 级员工 自选')];
-    return [face({ grade: S, face: star }, { size: 60 }), '', titleOf({ grade: S, face: star })];
+    return [face({ grade: S, face: star }, { size: 60 }), '', calledOf({ grade: S, face: star })];
   }
   const inWords = (i) => { const [, much, name] = tile(i); return `${name} ${much}`.trim(); };
 
@@ -67,8 +67,8 @@ export function createLogin({ data, icons, plus, on, getSave, closeSheet, toast,
     const who = LOGIN[WEEK - 1].star, one = { grade: S, face: who };
     if (at) return h('div', { class: 'nm-banner is-pick' }, h('i', { class: 'nm-rays' }), h('div', { class: 'nm-three' }, OTHERS.map((f) => h('i', { style: staffLarge({ grade: S, face: f }) }))),
       h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${LOGIN.length} 天`), h('h2', null, letter(S), t('任选一位')), !LOOK_SHOWN && h('p', null, t('十二位 S 级，喜欢谁就带谁走'))));
-    return h('div', { class: 'nm-banner' }, h('i', { class: 'nm-rays' }), h('i', { class: 'nm-self', role: 'img', 'aria-label': titleOf(one), style: staffLarge(one) }),
-      h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${WEEK} 天`), h('h2', null, letter(S), titleOf(one)),
+    return h('div', { class: 'nm-banner' }, h('i', { class: 'nm-rays' }), h('i', { class: 'nm-self', role: 'img', 'aria-label': calledOf(one), style: staffLarge(one) }),
+      h('div', { class: 'nm-say' }, h('span', { class: 'nm-day' }, t`第 ${WEEK} 天`), h('h2', null, letter(S), calledOf(one)),
         h('p', null, pic('shop', null), legendOf(one).line), h('p', null, pic('delivery', null), SKILLS[who].text(SKILLS[who].by[S], SKILLS[who].many[S]))));
   }
 

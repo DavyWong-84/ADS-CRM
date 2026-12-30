@@ -14,7 +14,6 @@ import {
   box, rbox, cyl, cone, sph, capsule, torus, disc, quad, lathe, sweep, blob,
   paintFn, paintGrad, mix, darken, lighten,
 } from './kit.js';
-import { D } from './dims.js';
 
 /* ----------------------------------------------------------------- layout */
 
@@ -628,19 +627,6 @@ export function street({ seed = 1, calm = 0.2 } = {}) {
   };
   root.userData.update(0, 0);
   return root;
-}
-
-// Dev only: the street with stand-ins for the customers and the counter, to judge the
-// backdrop from the game camera.
-export function _devStreet(opts) {
-  const g = group([street(opts)], null, 'dev-street');
-  const extra = group([], null, 'stand-ins');
-  for (const x of D.customerX) extra.add(part(capsule(0.3, 1.0, 6, 14), C.cloth[1], 'soft', { p: [x, 0.8, D.customerZ] }));
-  const depth = D.counterZ1 - D.counterZ0;
-  extra.add(part(box(D.counterW, D.counterY, depth), C.steel, 'soft', { p: [0, D.counterY / 2, (D.counterZ0 + D.counterZ1) / 2] }));
-  g.add(bake(extra));
-  g.userData.update = g.children[0].userData.update;
-  return g;
 }
 
 // Dev only: the middle-ground props side by side, to judge each silhouette on its own.

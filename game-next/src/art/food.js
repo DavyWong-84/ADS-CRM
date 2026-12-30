@@ -11,7 +11,7 @@
 //
 // Food is only ever seen from above, so noodles, leaves, omelettes and sauces are
 // modelled as open top surfaces (ribbon / sheet below): half the triangles of tubes.
-import { THREE, C, rng, lerp, clamp, TAU, part, group, place, bake, merge, sweep, blob, box, cyl, sph, slab, rbox, lathe, torus, disc, paintFn, paintGrad, mix, darken, lighten } from './kit.js';
+import { THREE, C, rng, lerp, clamp, TAU, part, group, place, bake, merge, sweep, blob, box, cyl, sph, slab, rbox, lathe, disc, paintFn, paintGrad, mix, darken, lighten } from './kit.js';
 import { plate, platter, bowl, tray, wok } from './cookware.js';
 import { D } from './dims.js';
 

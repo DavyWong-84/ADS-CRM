@@ -7,7 +7,7 @@
 //   save.week    { id: '2026-12-21', points: 340, chests: [true], done: { win: 12 }, spend: 10000 }      id: the Monday of the week; spend: what the task about coins asks for in it
 import { heroEffects, addXp, gearLevel, heroLevel } from './hero.js';
 import { FESTS_SHOWN, LOGIN_SHOWN, RICH_SHOWN, MORE_SHOWN, DISH_SHOWN } from '../upcoming.js';
-import { openSkills, skillInfo, keepGift, endlessOpen, bagCost, openBags, bagOpen } from './collection.js';
+import { openSkills, skillInfo, keepGift, endlessOpen, bagCost } from './collection.js';
 import { BAG, SKILL_ORDER, SHARD_DRAW, LOOK_SLOTS } from './powers.js';
 import { cameTo } from './save.js';
 import { shopsOpen } from './business.js';

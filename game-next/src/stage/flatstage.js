@@ -4,7 +4,7 @@
 //   where everything stands: flatplan.js     what it looks like: flat.css     steam, sparks, drops: flatfx.js
 import { bossSheet } from '../ui/bosspic.js';
 import { happenPic, HAPPEN_SHEET } from '../ui/happening.js';
-import { flatPlan, WOK, TRAY_RATIO } from './flatplan.js';
+import { flatPlan, WOK } from './flatplan.js';
 import { createFx } from './flatfx.js';
 import { customerSpots } from './people2d.js';
 import { lookOf, trayOf } from './foodpictures.js';

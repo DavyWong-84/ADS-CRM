@@ -3,7 +3,7 @@
 // guard.js (the save: stages, team, skills, fees), guard-run.js (one run) and the pages. How hard a stage is stands in
 // STAGES below, found by tools/guardfit.cjs with pretended hands: change a number up here, run that, and put its table in.
 import { t } from '../lang/lang.js';
-import { FOES_SHOWN, GROW_SHOWN } from '../upcoming.js';
+import { FOES_SHOWN, GROW_SHOWN, LANE_SHOWN } from '../upcoming.js';
 import { FOES, weakAt, STANDS, DOUBLE, HALVES } from './foes.js';
 import { CHAINS, GROWN } from './guard-grow.js';
 
@@ -345,6 +345,8 @@ export const TALENT = {
   // the hidden six (staff.js HIDDEN)
   12: [3, 1, 1, 1, 4], 13: [1, 1, 1, 4, 3], 14: [3, 1, 4, 1, 1], 15: [1, 1, 4, 1, 3], 16: [4, 1, 1, 3, 1], 17: [4, 1, 3, 1, 1],
 };
+/** With SELF_SHOWN the points of a level go where his gift lies. Teams are not strong in all five alike: what a usual one has of each, against an even fifth (measured on ten saves); divided by it a team is worth what it always was. */
+export const EVEN = [0.98, 1.1, 1.05, 0.89, 0.9];
 /** These two do not work for 外卖 below SS. */
 export const LATE = [3, 10];
 /** What there is without anything (strength.js says what adds to it); least: of the attack of an order that always comes through; cut, crit, hurt, boss: the most that all together can bring. */
@@ -408,6 +410,17 @@ export const SIGNS = {
   10: { dish: 'wantan', text: '前面后面同时喷', k: 0.4, stay: 0.5 },
   11: { dish: 'gulurou', text: '滚完裂成两粒，再滚一次', R: 0.75, k: 0.4 },
 };
+/** The same two in 2.0, where the shop is at the foot and nobody comes from the side: what lane-run.js does with them. */
+if (LANE_SHOWN) {
+  const says = {
+    3: (by, n) => t`${n} 只怪退 ${secs(by * 1.6)} 步`, 5: (by, n) => t`${n} 只怪晕 ${secs(by)} 秒，第 50 关前 boss 也晕`, 6: () => t('全场着火 4 秒，boss 更痛'), 9: (by, n) => t`${n} 只怪冻住 ${secs(by)} 秒`,
+    15: () => t('全场大火烧 5 秒'), 16: (by, n) => t`${n} 颗榴莲，专打大只和 boss`, 17: () => t('全场着火 5 秒，boss 特别痛'),
+  }, signs = {
+    0: '着火的怪倒下会炸开', 1: '中了先冻住 0.6 秒', 3: '火系的菜伤害 +25%', 4: '火系的菜伤害 +25%', 5: '落地那一下先痛一次', 6: '一道雷多电 2 只', 7: '群体菜伤害 +25%', 8: '冰系的菜伤害 +25%', 9: '雷系的菜伤害 +25%', 10: '单体菜伤害 +25%', 11: '雷系的菜伤害 +25%',
+  };
+  for (const id of Object.keys(says)) SKILLS[id].text = says[id];
+  for (const id of Object.keys(signs)) SIGNS[id].text = signs[id];
+}
 /** What his stars add from which an SS has a light of his own (the third star, staff.js HIGH_STARS): his 拿手菜 shows it. */
 export const SHINE = 0.3;
 export const SKILL_KINDS = { 延时: '#2E8BE0', 晕眩: '#D9478F', 推回: '#2F8F6B', 双份: '#E07B1A', 信誉: '#23A05B', boss: '#C23B34' };

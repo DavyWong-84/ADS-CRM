@@ -14,7 +14,7 @@ import {
   box, rbox, cyl, cone, sph, capsule, torus, disc, quad, lathe, sweep, slab, blob,
   paintFn, paintGrad, mix, darken, lighten,
 } from './kit.js';
-import { D, STATION_WIDTH, stationLayout, trayColumns, trayWidth } from './dims.js';
+import { D, stationLayout, trayColumns, trayWidth } from './dims.js';
 import { tray, wok } from './cookware.js';
 
 // Colours the shared palette does not have.
@@ -1390,38 +1390,3 @@ export function _devProps() {
   return group(row, null, 'dev-props');
 }
 
-// Dev only: hall + counter + frame + props with plain stand-ins for the customers, the
-// four cooking stations and the twelve trays, to judge the set from the game cameras.
-export function _devResto(opts) {
-  const Y = D.counterY, g = group([], null, 'devResto');
-  const hall = restoHall(opts), frame = restoFrame();
-  g.add(hall, restoCounter(), frame);
-  const put = (o, x, y, z, ry = 0) => { g.add(place(o, { p: [x, y, z], r: [0, ry, 0] })); return o; };
-
-  const standIns = group([], null, 'stand-ins');
-  D.customerX.forEach((x, i) => standIns.add(part(capsule(0.3, 1.0, 6, 14), C.cloth[[2, 4, 8][i]], 'soft', { p: [x, 0.8, D.customerZ] })));
-  const types = ['wok', 'roaster', 'steamer', 'platter'], look = { wok: C.iron, roaster: 0x2b282e, steamer: C.bamboo, platter: C.ceramic };
-  stationLayout(types).forEach((x, i) => standIns.add(part(box(STATION_WIDTH[types[i]], 0.25, D.stationD), look[types[i]], 'soft', { p: [x, Y + 0.125, D.wokZ] })));
-  g.add(bake(standIns));
-  for (const z of D.trayZ) for (const x of trayColumns(6)) put(tray({ w: trayWidth(6) }), x, Y, z);
-
-  put(orchidPot(), -1.2, Y, D.passZ);
-  put(napkinStack(), -0.43, Y, D.passZ);
-  put(serviceBell(), 0, Y, D.passZ + 0.02);
-  put(teaCups(), 0.43, Y, D.passZ);
-  put(menuStand(), 1.2, Y, D.passZ);
-
-  g.userData.update = (t, dt) => { hall.userData.update(t, dt); frame.userData.update(t, dt); };
-  return g;
-}
-
-// Dev only: the hall's pieces side by side, to judge each silhouette on its own.
-export function _devHallProps() {
-  const R = rng(3), row = [
-    banquetTable(TABLES[0], R), tankBank(1.6, false).bank, roastWindow(1.6), flowerStand(R), hallLantern(), chandelier(),
-    place(memoryPicture('cart'), { p: [0, 0.3, 0] }), place(memoryPicture('kopitiam'), { p: [0, 0.3, 0] }), place(memoryPicture('daichow'), { p: [0, 0.3, 0] }),
-  ];
-  const xs = [-5.2, -3.0, -1.1, 0.3, 1.2, 2.5, 3.7, 4.3, 4.9];
-  row.forEach((o, i) => { o.position.x += xs[i]; if (i === 4 || i === 5) o.position.y = 1.1; });
-  return bake(group(row, null, 'dev-hall-props'));
-}
